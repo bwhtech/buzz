@@ -5,11 +5,12 @@ type CardLayout = "row" | "cover"
 const STORAGE_KEY = "buzz:event-card-layout"
 const buttons = [...document.querySelectorAll<HTMLButtonElement>("[data-layout-buttons] .es-pill")]
 
-function storedLayout(): CardLayout {
+function storedLayout(fallback: CardLayout): CardLayout {
 	try {
-		return localStorage.getItem(STORAGE_KEY) === "cover" ? "cover" : "row"
+		const stored = localStorage.getItem(STORAGE_KEY)
+		return stored === "cover" || stored === "row" ? stored : fallback
 	} catch {
-		return "row"
+		return fallback
 	}
 }
 
@@ -35,8 +36,9 @@ function chooseLayout(layout: CardLayout) {
 	}
 }
 
-export function wireCardLayout() {
-	applyLayout(storedLayout())
+// `fallback` is the layout for a viewer who never picked one; it matches the timeline macro's default_layout
+export function wireCardLayout(fallback: CardLayout = "row") {
+	applyLayout(storedLayout(fallback))
 	for (const button of buttons) {
 		const layout = button.dataset.cardLayout as CardLayout
 		button.addEventListener("click", () => chooseLayout(layout))
