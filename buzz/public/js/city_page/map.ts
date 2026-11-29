@@ -32,6 +32,9 @@ function groupByVenue(events: CityEvent[]): CityEvent[][] {
 	return [...groups.values()]
 }
 
+// Listed: its card is not hidden by the list search, nor is the day group around it
+const isListed = (route: string) => !findEventCard(route)?.closest("[hidden]")
+
 export class CityMap {
 	private readonly map: maplibregl.Map
 	private readonly center: maplibregl.LngLat
@@ -61,6 +64,8 @@ export class CityMap {
 			element.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show")
 		})
 		groupByVenue(events).forEach((group, index) => this.addPin(group, index))
+		this.showListedPins()
+		document.addEventListener("city-search", () => this.showListedPins())
 		this.frame()
 		addEventListener("resize", () => this.frame())
 		// The header's theme toggle flips data-mode after load; the tiles follow it
@@ -135,6 +140,12 @@ export class CityMap {
 			const listCard = findEventCard(events[0].route)
 			if (listCard) scrollAndHighlight(listCard)
 		})
+	}
+
+	// A pin shows while any of its events is still listed, so it follows the list search
+	private showListedPins() {
+		for (const pin of new Set(this.pins.values())) pin.hidden = true
+		for (const [route, pin] of this.pins) if (isListed(route)) pin.hidden = false
 	}
 
 	// Hovering an event in the list lights up its pin

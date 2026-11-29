@@ -15,7 +15,8 @@
 	<link rel="stylesheet" href="/assets/buzz/themes/team.css">
 	<link rel="stylesheet" href="/assets/buzz/themes/event_card.css">
 	<link rel="stylesheet" href="/assets/buzz/themes/city.css?v={{ build_version }}">
-	{% if center %}<link rel="stylesheet" href="{{ bundled_asset('venue_map.bundle.css') }}">{% endif %}
+	{# The map's styles only matter once its tiles fade in, so they never hold up the first paint #}
+	{% if center %}<link rel="stylesheet" href="{{ bundled_asset('venue_map.bundle.css') }}" media="print" onload="this.media='all'">{% endif %}
 {% endautoescape %}{% endblock %}
 
 {% block content %}{% autoescape true %}
@@ -57,4 +58,5 @@
 {% block script %}
 	{{ super() }}
 	<script src="{{ bundled_asset('city_page.bundle.ts') }}" defer></script>
+	{% if center %}<script src="{{ bundled_asset('city_map.bundle.ts') }}" defer fetchpriority="low"></script>{% endif %}
 {% endblock %}

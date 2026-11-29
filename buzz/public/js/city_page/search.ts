@@ -1,5 +1,6 @@
-// Search over the upcoming list: it joins the timeline's control row, filters cards and their day
-// groups as you type, and hides a pin once none of its events match. ⌘K focuses it, Escape clears it.
+// Search over the upcoming list: it joins the timeline's control row and filters cards and their day
+// groups as you type, then fires "city-search" so the map can hide unlisted pins. ⌘K focuses it,
+// Escape clears it.
 const cards = () => [
 	...document.querySelectorAll<HTMLElement>('[data-panel="upcoming"] [data-event-card]'),
 ]
@@ -9,7 +10,7 @@ class CitySearch {
 	private readonly input = this.box.querySelector<HTMLInputElement>("input")!
 	private readonly empty = document.querySelector<HTMLElement>("[data-search-empty]")!
 
-	constructor(private readonly pins: Map<string, HTMLElement>) {
+	constructor() {
 		const controls = document.querySelector(".timeline-controls")
 		if (!cards().length) {
 			this.box.hidden = true
@@ -28,19 +29,8 @@ class CitySearch {
 		)) {
 			group.hidden = !group.querySelector("[data-event-card]:not([hidden])")
 		}
-		this.hideUnmatchedPins()
 		this.empty.hidden = cards().some((card) => !card.hidden)
-	}
-
-	private hideUnmatchedPins() {
-		const visible = new Set(
-			cards()
-				.filter((card) => !card.hidden)
-				.map((card) => card.dataset.eventRoute),
-		)
-		const pins = new Set(this.pins.values())
-		for (const pin of pins) pin.hidden = true
-		for (const [route, pin] of this.pins) if (visible.has(route)) pin.hidden = false
+		document.dispatchEvent(new Event("city-search"))
 	}
 
 	private onKey(event: KeyboardEvent) {
@@ -56,6 +46,6 @@ class CitySearch {
 	}
 }
 
-export function wireSearch(pins: Map<string, HTMLElement>): CitySearch {
-	return new CitySearch(pins)
+export function wireSearch(): CitySearch {
+	return new CitySearch()
 }
