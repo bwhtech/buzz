@@ -1,0 +1,39 @@
+{% extends "buzz/templates/event_page/layout.html" %}
+
+{% block title %}{% autoescape true %}{{ title }}{% endautoescape %}{% endblock %}
+
+{% block meta_block %}{% autoescape true %}
+	<meta name="description" content="{{ meta.description }}">
+	<meta property="og:type" content="website">
+	<meta property="og:site_name" content="{{ brand.name }}">
+	<meta property="og:title" content="{{ title }}">
+	<meta property="og:description" content="{{ meta.description }}">
+	<meta property="og:url" content="{{ meta.url }}">
+	<meta name="twitter:card" content="summary">
+	<link rel="canonical" href="{{ meta.url }}">
+	<link rel="stylesheet" href="/assets/buzz/themes/discover.css?v={{ build_version }}">
+{% endautoescape %}{% endblock %}
+
+{% block content %}{% autoescape true %}
+	{% from "buzz/templates/event_page/community_card.html" import community_card with context %}
+	{% from "buzz/templates/event_page/listing_controls.html" import search_form, pagination with context %}
+	<main class="event-content discover-page">
+		<h1 class="event-title">{{ title }}</h1>
+		<p class="listing-description">{{ meta.description }}</p>
+		{{ search_form("/communities", query, _("Search communities")) }}
+
+		<div class="listing-results" data-listing-results>
+			{% if communities %}
+			<div class="community-grid">{% for community in communities %}{{ community_card(community) }}{% endfor %}</div>
+			{% else %}
+			<p class="empty-state discover-empty">{% if query %}{{ _("No communities match “{0}”.").format(query) }}{% else %}{{ _("No communities yet.") }}{% endif %}</p>
+			{% endif %}
+			{{ pagination(previous_url, next_url) }}
+		</div>
+	</main>
+{% endautoescape %}{% endblock %}
+
+{% block script %}
+	{{ super() }}
+	<script src="{{ bundled_asset('listing_search.bundle.ts') }}" defer></script>
+{% endblock %}
