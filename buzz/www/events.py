@@ -1,11 +1,8 @@
-from collections import Counter
-from datetime import date, datetime
+from datetime import datetime
 from urllib.parse import quote
 
 import frappe
 from frappe import _
-from frappe.query_builder import Order
-from frappe.query_builder.functions import Count
 from frappe.utils import (
 	add_days,
 	get_datetime_in_timezone,
@@ -16,7 +13,6 @@ from frappe.utils import (
 	today,
 )
 
-from buzz.events.doctype.community_event_request.community_event_request import EXTERNAL_FIELDS
 from buzz.playground import listing_filters
 from buzz.www.event.date_range import format_day
 from buzz.www.event.index import not_found
@@ -24,8 +20,6 @@ from buzz.www.site_header import apply_site_context
 
 no_cache = 1
 LISTING_LIMIT = 60
-FEATURED_LIMIT = 3
-POPULAR_LIMIT = 8
 CARD_FIELDS = [
 	"title",
 	"route",
@@ -49,7 +43,10 @@ def page_for(form_dict):
 		return CategoryListing(form_dict.category)
 	if form_dict.topic:
 		return TopicListing(form_dict.topic)
-	return DiscoverPage()
+	# Imported here: the timeline it builds on reaches back into this module
+	from buzz.www.all_events import AllEvents
+
+	return AllEvents(form_dict.q, form_dict.page)
 
 
 def hosting_banner_visible(is_guest: bool) -> bool:
@@ -153,106 +150,6 @@ def event_card(event) -> dict:
 		"place": _("Online") if event.medium == "Online" else event.venue_name or _("Venue to be announced"),
 		"image": event.card_image or event.banner_image,
 	}
-
-
-def community_event_card(event) -> dict:
-	"""Opens the host's own page."""
-	return event_card(event) | {"url": event.event_url, "is_external": True}
-
-
-class DiscoverPage:
-	def as_context(self) -> dict:
-		return {
-			"title": _("Discover Events"),
-			"listing": None,
-			"featured_events": [event_card(event) for event in self.featured_events()],
-			"popular_events": self.popular_cards(),
-			"topics": self.topics(),
-			"meta": {
-				"url": get_url("/events"),
-				"description": _("Find popular events and browse by topic."),
-			},
-		}
-
-	def featured_events(self) -> list:
-		events = frappe.get_all(
-			"Buzz Event",
-			filters=upcoming_filters({"is_featured": 1}),
-			fields=CARD_FIELDS + TIME_FIELDS,
-			order_by="start_date asc",
-			limit=FEATURED_LIMIT,
-		)
-		return exclude_ended_events(events)
-
-	def popular_events(self, limit: int = POPULAR_LIMIT) -> list:
-		event = frappe.qb.DocType("Buzz Event")
-		ticket = frappe.qb.DocType("Event Ticket")
-		query = frappe.qb.get_query(
-			"Buzz Event",
-			fields=CARD_FIELDS + TIME_FIELDS,
-			filters=upcoming_filters({"is_featured": 0}),
-		)
-		events = (
-			query.left_join(ticket)
-			.on((ticket.event == event.name) & (ticket.docstatus == 1))
-			.groupby(event.name)
-			.orderby(Count(ticket.name), order=Order.desc)
-			.orderby(event.start_date)
-			.limit(limit)
-		).run(as_dict=True)
-		return sorted(
-			exclude_ended_events(events), key=lambda event: event.start_date or date.min, reverse=True
-		)
-
-	def popular_cards(self) -> list[dict]:
-		"""Events hosted here first; external events a community approved fill any spots left."""
-		cards = [event_card(event) for event in self.popular_events()]
-		spots = POPULAR_LIMIT - len(cards)
-		if spots > 0:
-			cards += [community_event_card(event) for event in self.community_events(limit=spots)]
-		return cards
-
-	def community_events(self, limit: int = POPULAR_LIMIT) -> list:
-		"""Events on other sites that a public community approved."""
-		from buzz.events.doctype.buzz_team.team_page import external_event  # team_page imports this module
-
-		requests = frappe.get_all(
-			"Community Event Request",
-			filters={
-				"community": ["in", listed_communities() or [""]],
-				"status": "Approved",
-				"is_external_event": 1,
-				"end_datetime": [">=", add_days(today(), -1)],
-			},
-			fields=["name", *EXTERNAL_FIELDS],
-			order_by="start_datetime asc",
-			limit=limit,
-		)
-		return exclude_ended_events([external_event(request) for request in requests])
-
-	def topics(self) -> list[dict]:
-		counts = self.topic_counts()
-		return [
-			{
-				"name": topic.name,
-				"url": topic_page_url(topic),
-				"icon_url": icon_url(topic.icon_svg),
-				"event_count": counts.get(topic.name, 0),
-			}
-			for topic in enabled_topics()
-		]
-
-	def topic_counts(self) -> Counter:
-		events = frappe.get_all(
-			"Buzz Event", filters=upcoming_filters(), fields=["name", "start_date", *TIME_FIELDS]
-		)
-		names = [event.name for event in exclude_ended_events(events)] or [""]
-		topics = frappe.get_all(
-			"Event Topic Link",
-			filters={"parenttype": "Buzz Event", "parentfield": "topics", "parent": ["in", names]},
-			pluck="topic",
-		)
-		return Counter(topics)
 
 
 class EventListing:

@@ -37,59 +37,6 @@
 	margin-top: 8px;
 }
 
-.event-rows {
-	display: grid;
-	gap: 16px 32px;
-}
-
-@media (min-width: 720px) {
-	.event-rows {
-		grid-template-columns: 1fr 1fr;
-	}
-}
-
-/* Padded out into the gutter so the hover fill frames the row without shifting it off the column. */
-.event-row {
-	display: flex;
-	align-items: center;
-	gap: 12px;
-	margin: -8px;
-	padding: 8px;
-	border-radius: 16px;
-	transition:
-		transform 160ms var(--ease-out),
-		background-color 150ms ease;
-}
-
-.event-row-image {
-	flex-shrink: 0;
-	width: 64px;
-	height: 64px;
-	border-radius: 8px;
-	background: var(--surface-raised);
-	object-fit: cover;
-}
-
-.event-row-text {
-	display: flex;
-	flex-direction: column;
-	min-width: 0;
-}
-
-@media (hover: hover) and (pointer: fine) {
-	/* Fill lands instantly under the pointer and only fades on the way out, so scanning rows never trails. */
-	.event-row:hover {
-		background: var(--surface);
-		transition:
-			transform 160ms var(--ease-out),
-			background-color 0ms;
-	}
-}
-
-.featured-cards {
-	grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-}
-
 .topic-cards {
 	display: grid;
 	grid-template-columns: repeat(2, 1fr);
@@ -157,13 +104,386 @@
 	transform: scale(0.97);
 }
 
-.event-row:active {
-	transform: scale(0.98);
+.section-header {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 16px;
+}
+
+.section-header .section-title {
+	margin: 0;
+}
+
+.see-all {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	color: var(--ink-muted);
+	font-size: 14px;
+	font-weight: 500;
+	transition: color 150ms ease;
+}
+
+.see-all .icon {
+	width: 16px;
+	height: 16px;
+	transition: transform 160ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.see-all:hover {
+		color: var(--ink-strong);
+	}
+
+	.see-all:hover .icon {
+		transform: translateX(2px);
+	}
+}
+
+/* Event row: a 2:1 thumbnail beside the date, title and place, two to a line on a wide screen.
+   Padded into the gutter so the hover fill frames the row without shifting it. */
+.discover-page .event-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px 24px;
+}
+
+.discover-page .discover-event {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	min-width: 0;
+	margin: -8px;
+	padding: 8px;
+	border-radius: 16px;
+	color: inherit;
+	transition:
+		transform 160ms var(--ease-out),
+		background-color 150ms ease;
+}
+
+.discover-page .discover-event-media {
+	flex-shrink: 0;
+	width: 160px;
+	aspect-ratio: 2 / 1;
+	overflow: hidden;
+	border-radius: 10px;
+	background: var(--surface-raised);
+}
+
+.discover-page .discover-event-media > * {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.discover-page .discover-event-body {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.discover-page .discover-event-when {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 6px;
+	color: var(--ink-muted);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+
+.discover-page .discover-event-title {
+	display: -webkit-box;
+	overflow: hidden;
+	color: var(--ink-strong);
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.35;
+	overflow-wrap: anywhere;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.discover-page .discover-event-meta > span {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	color: var(--ink-muted);
+	font-size: 13px;
+}
+
+.discover-page .discover-event-meta > span > span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.discover-page .discover-event-meta .icon {
+	flex-shrink: 0;
+	width: 14px;
+	height: 14px;
+}
+
+@media (max-width: 560px) {
+	.discover-page .event-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.discover-page .discover-event-media {
+		width: 112px;
+	}
+}
+
+/* Community tile: logo, name, the team's one-liner and its upcoming count */
+.discover-page .community-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+	gap: 16px;
+}
+
+.discover-page .community-card {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	min-width: 0;
+	padding: 16px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--surface);
+	color: inherit;
+	transition:
+		transform 160ms var(--ease-out),
+		border-color 150ms ease;
+}
+
+.discover-page .community-card-logo {
+	display: grid;
+	place-items: center;
+	flex-shrink: 0;
+	width: 44px;
+	height: 44px;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--page-bg);
+	color: var(--ink-strong);
+	font-size: 14px;
+	font-weight: 600;
+	object-fit: cover;
+}
+
+.discover-page .community-card-body {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.discover-page .community-card-name {
+	color: var(--ink-strong);
+	font-size: 15px;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.discover-page .community-card-description {
+	display: -webkit-box;
+	overflow: hidden;
+	color: var(--ink-body);
+	font-size: 14px;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.discover-page .community-card-meta {
+	margin-top: 6px;
+	color: var(--ink-muted);
+	font-size: 13px;
+}
+
+/* City index: name, a leader, the upcoming count, in up to three columns */
+.discover-page .city-list {
+	columns: 3 220px;
+	column-gap: 40px;
+}
+
+.discover-page .city-tile {
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+	padding: 10px 0;
+	border-bottom: 1px solid var(--border);
+	color: inherit;
+	break-inside: avoid;
+	transition: transform 160ms var(--ease-out);
+}
+
+.discover-page .city-tile-name {
+	color: var(--ink-strong);
+	font-weight: 500;
+	overflow-wrap: anywhere;
+}
+
+.discover-page .city-tile-leader {
+	flex: 1;
+}
+
+.discover-page .city-tile-count {
+	flex-shrink: 0;
+	color: var(--ink-muted);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+
+.discover-page .discover-event:active {
+	transform: scale(0.99);
+}
+
+.discover-page .community-card:active {
+	transform: scale(0.97);
+}
+
+/* A full-width row shrinks visibly at 0.97; 0.99 still answers the press */
+.discover-page .city-tile:active {
+	transform: scale(0.99);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	/* Fill lands instantly under the pointer and only fades on the way out */
+	.discover-page .discover-event:hover {
+		background: var(--surface);
+		transition:
+			transform 160ms var(--ease-out),
+			background-color 0ms;
+	}
+
+	.discover-page .community-card:hover {
+		border-color: var(--ink-muted);
+	}
+
+	.discover-page .city-tile:hover .city-tile-name {
+		text-decoration: underline;
+		text-decoration-color: var(--border);
+		text-underline-offset: 3px;
+	}
+}
+
+/* All events and all communities: server-side search, day groups and pages */
+.discover-page .listing-search {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	max-width: 320px;
+	height: 34px;
+	margin-top: 24px;
+	padding: 0 10px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--surface);
+	color: var(--ink-muted);
+	transition: border-color 150ms ease;
+}
+
+.discover-page .listing-search:focus-within {
+	border-color: var(--ink-muted);
+}
+
+.discover-page .listing-search .icon {
+	flex-shrink: 0;
+	width: 15px;
+	height: 15px;
+}
+
+.discover-page .listing-search input {
+	flex: 1;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--ink-strong);
+	font: inherit;
+	font-size: 14px;
+	outline: none;
+}
+
+.discover-page .listing-results {
+	transition: opacity 150ms ease;
+}
+
+/* Dims the old results while a search is on its way */
+.discover-page .listing-results[aria-busy="true"] {
+	opacity: 0.6;
+}
+
+.discover-page .listing-results > .community-grid {
+	margin-top: 24px;
+}
+
+.discover-page .events-day {
+	margin-top: 36px;
+}
+
+/* Sticks under the site header while its day scrolls by */
+.discover-page .events-day-heading {
+	position: sticky;
+	top: 64px;
+	z-index: 2;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin-bottom: 14px;
+	padding: 8px 0;
+	border-bottom: 1px solid var(--border);
+	background: var(--page-bg);
+	color: var(--ink-strong);
+	font-size: 15px;
+	font-weight: 600;
+}
+
+/* Rows scrolling under it fade out instead of cutting off at its edge */
+.discover-page .events-day-heading::after {
+	content: "";
+	position: absolute;
+	top: 100%;
+	right: 0;
+	left: 0;
+	height: 20px;
+	background: linear-gradient(var(--page-bg), transparent);
+	pointer-events: none;
+}
+
+.discover-page .events-day-heading span {
+	color: var(--ink-muted);
+	font-weight: 400;
+}
+
+.discover-page .events-day-heading .live-dot {
+	color: var(--ink-red-7);
+}
+
+.discover-page .listing-pagination {
+	display: flex;
+	justify-content: space-between;
+	margin-top: 40px;
+}
+
+.discover-page .listing-pagination [rel="next"] {
+	margin-left: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
 	.topic-card:active,
-	.event-row:active {
+	.discover-page :is(.discover-event, .community-card, .city-tile):active {
 		transform: none;
+	}
+
+	.see-all .icon,
+	.discover-page :is(.discover-event, .community-card, .city-tile) {
+		transition: none;
 	}
 }
