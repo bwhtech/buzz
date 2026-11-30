@@ -16,20 +16,22 @@ interface RequestFlags {
 
 const NOTICES: Record<RegistrationRequestStatus, RequestNotice> = {
 	Requested: {
-		title: "Request received",
-		message: "The organizer will review it. We'll email you once they decide.",
+		title: "You have already registered",
+		message:
+			"The organizer will review your registration request. You will get updates over email.",
 		theme: "amber",
 		canPay: false,
 	},
 	Waitlisted: {
 		title: "You're on the waitlist",
-		message: "We'll email you if a spot opens.",
+		message:
+			"You are already on the waitlist for this event. Once confirmed, you shall receive the updates over email.",
 		theme: "gray",
 		canPay: false,
 	},
 	"Payment Pending": {
-		title: "You're approved",
-		message: "Pay to confirm your spot.",
+		title: "Payment pending",
+		message: "Your request for joining {0} was approved. Complete payment to confirm your spot!",
 		theme: "amber",
 		canPay: true,
 	},

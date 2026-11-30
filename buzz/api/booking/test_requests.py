@@ -145,7 +145,9 @@ class TestRegistrationRequests(RequestTestCase):
 		with self.set_user("Guest"):
 			self.assertIsNone(RegistrationCard(self.event).open_request())
 
-		self.assertEqual(request, {"label": "Request received", "url": f"/b/booking-success/{name}"})
+		self.assertEqual(
+			request, {"label": "You have already registered", "url": f"/b/booking-success/{name}"}
+		)
 
 	def test_declined_request_is_kept_and_can_be_reopened(self):
 		name = self.request_to_join()

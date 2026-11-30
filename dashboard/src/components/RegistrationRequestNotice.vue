@@ -2,7 +2,7 @@
 	<Alert
 		:theme="notice.theme"
 		:title="__(notice.title)"
-		:description="__(notice.message)"
+		:description="__(notice.message, [eventTitle || __('this event')])"
 		:primary-action="payAction ?? viewAction"
 		:secondary-action="payAction && viewAction"
 	/>
@@ -17,7 +17,12 @@ import type { RequestNotice } from "@/utils/registrationRequest"
 import { serverErrorMessage } from "@/utils/serverError"
 
 // `showLink` adds View request, for pages other than the request's own.
-const props = defineProps<{ bookingId: string; notice: RequestNotice; showLink?: boolean }>()
+const props = defineProps<{
+	bookingId: string
+	notice: RequestNotice
+	eventTitle?: string
+	showLink?: boolean
+}>()
 
 const route = useRoute()
 const router = useRouter()

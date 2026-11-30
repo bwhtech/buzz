@@ -9,7 +9,7 @@ import {
 } from "./registrationRequest.ts"
 
 test("each request status has a notice, other statuses have none", () => {
-	assert.equal(requestNotice("Requested")?.title, "Request received")
+	assert.equal(requestNotice("Requested")?.title, "You have already registered")
 	assert.equal(requestNotice("Waitlisted")?.title, "You're on the waitlist")
 	assert.equal(requestNotice("Rejected")?.theme, "red")
 	assert.equal(requestNotice("Confirmed"), null)

@@ -66,9 +66,9 @@ class RegistrationCard:
 		if not request:
 			return None
 		titles = {
-			"Requested": _("Request received"),
+			"Requested": _("You have already registered"),
 			"Waitlisted": _("You're on the waitlist"),
-			"Payment Pending": _("You're approved: pay to confirm"),
+			"Payment Pending": _("Payment pending"),
 		}
 		return {"label": titles[request.status], "url": f"/b/booking-success/{request.name}"}
 

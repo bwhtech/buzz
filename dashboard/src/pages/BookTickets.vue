@@ -78,6 +78,7 @@
 						v-if="openRequest"
 						:booking-id="openRequest.name"
 						:notice="openRequest.notice"
+						:event-title="eventBookingData.eventDetails?.title"
 						show-link
 					/>
 				</template>
