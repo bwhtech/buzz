@@ -1,0 +1,98 @@
+{% extends "buzz/templates/event_page/layout.html" %}
+
+{% block title %}{% autoescape true %}{{ title }}{% endautoescape %}{% endblock %}
+
+{% block meta_block %}{% autoescape true %}
+	<meta name="description" content="{{ meta.description }}">
+	<meta property="og:type" content="website">
+	<meta property="og:site_name" content="{{ brand.name }}">
+	<meta property="og:title" content="{{ title }}">
+	<meta property="og:description" content="{{ meta.description }}">
+	<meta property="og:url" content="{{ meta.url }}">
+	<meta name="twitter:card" content="summary">
+	<link rel="canonical" href="{{ meta.url }}">
+	<link rel="stylesheet" href="/assets/buzz/themes/discover.css?v={{ build_version }}">
+{% endautoescape %}{% endblock %}
+
+{% block content %}{% autoescape true %}
+	{% from "buzz/templates/event_page/discover_card.html" import discover_card with context %}
+	{% from "buzz/templates/event_page/community_card.html" import community_card with context %}
+
+	{% macro event_count(count) %}{% if count == 1 %}{{ _("1 event") }}{% else %}{{ _("{0} events").format(count) }}{% endif %}{% endmacro %}
+
+	{% macro section_header(heading, url=None) %}
+	<div class="section-header">
+		<h2 class="section-title">{{ heading }}</h2>
+		{% if url %}<a class="see-all" href="{{ url }}">{{ _("See all") }}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>{% endif %}
+	</div>
+	{% endmacro %}
+
+	<main class="event-content discover-page">
+		{% if show_hosting_banner %}{% include "buzz/templates/event_page/hosting_banner.html" %}{% endif %}
+		<h1 class="event-title">{{ title }}</h1>
+		<p class="listing-description">{{ meta.description }}</p>
+
+		{% if featured_events %}
+		<section class="discover-section">
+			{{ section_header(_("Featured")) }}
+			<div class="event-grid">{% for event in featured_events %}{{ discover_card(event) }}{% endfor %}</div>
+		</section>
+		{% endif %}
+
+		<section class="discover-section">
+			{{ section_header(_("Popular events"), "/events") }}
+			{% if popular_events %}
+			<div class="event-grid">{% for event in popular_events %}{{ discover_card(event) }}{% endfor %}</div>
+			{% else %}
+			<div class="discover-empty">
+				<h3 class="discover-empty-title">{{ _("No upcoming events") }}</h3>
+				<p class="empty-state">{{ _("Be the first to bring people together.") }}</p>
+				<a class="es-button" data-variant="solid" data-size="md" href="/b/manage/team/events/new">{{ _("Host an event") }}</a>
+			</div>
+			{% endif %}
+		</section>
+
+		{% if topics %}
+		<section class="discover-section">
+			{{ section_header(_("Browse by topic")) }}
+			<ul class="topic-cards">
+				{% for topic in topics %}
+				<li>
+					<a class="topic-card" href="{{ topic.url }}">
+						{% if topic.icon_url %}<span class="topic-card-icon" style="--icon: url('{{ topic.icon_url }}')" aria-hidden="true"></span>{% endif %}
+						<span class="topic-card-name">{{ topic.name }}</span>
+						<span class="topic-card-count">{{ event_count(topic.event_count) }}</span>
+					</a>
+				</li>
+				{% endfor %}
+			</ul>
+		</section>
+		{% endif %}
+
+		{% if communities %}
+		<section class="discover-section">
+			{{ section_header(_("Communities"), "/communities") }}
+			<div class="community-grid">
+				{% for community in communities %}
+				{{ community_card(community) }}
+				{% endfor %}
+			</div>
+		</section>
+		{% endif %}
+
+		{% if cities %}
+		<section class="discover-section">
+			{{ section_header(_("Explore by city")) }}
+			<div class="city-list">
+				{% for city in cities %}
+				<a class="city-tile" href="{{ city.url }}">
+					<span class="city-tile-name" dir="auto">{{ city.name }}</span>
+					<span class="city-tile-leader" aria-hidden="true"></span>
+					<span class="city-tile-count">{{ event_count(city.event_count) }}</span>
+				</a>
+				{% endfor %}
+			</div>
+		</section>
+		{% endif %}
+	</main>
+{% endautoescape %}{% endblock %}

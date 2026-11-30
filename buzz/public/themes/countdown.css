@@ -70,7 +70,7 @@
 	position: absolute;
 	inset: 0;
 	border-radius: 999px;
-	background: #16a34a;
+	background: var(--ink-red-7);
 }
 
 .live-dot::before {
