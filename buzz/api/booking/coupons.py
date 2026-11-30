@@ -1,3 +1,5 @@
+from itertools import zip_longest
+
 import frappe
 from frappe.utils import flt
 
@@ -63,19 +65,21 @@ def build_cart(request: DiscountQuoteRequest):
 def cart_lines(request: DiscountQuoteRequest) -> list[tuple[str, list[str]]]:
 	"""Each allowed ticket with the add-ons picked for it."""
 	allowed = set(event_ticket_types(request))
-	add_ons = request.add_ons + [[]] * (len(request.ticket_types) - len(request.add_ons))
-	return [line for line in zip(request.ticket_types, add_ons, strict=False) if line[0] in allowed]
+	lines = zip_longest(request.ticket_types, request.add_ons, fillvalue=[])
+	return [line for line in lines if line[0] in allowed]
 
 
 def set_add_on_totals(booking, add_ons_per_attendee: list[list[str]]) -> None:
 	"""Price each attendee's add-ons the way a booking would, from the event's enabled add-ons."""
 	prices = add_on_prices(booking, {name for names in add_ons_per_attendee for name in names})
 	for attendee, names in zip(booking.attendees, add_ons_per_attendee, strict=True):
-		attendee.add_on_total = sum(
-			price
-			for scope, price in (prices[name] for name in names if name in prices)
-			if not scope or attendee.ticket_type in scope
-		)
+		attendee.add_on_total = sum(add_on_price(prices, name, attendee.ticket_type) for name in names)
+
+
+def add_on_price(prices: dict[str, tuple[set[str], float]], name: str, ticket_type: str) -> float:
+	"""Zero for an add-on that is not on sale or not in scope for the ticket type."""
+	scope, price = prices.get(name, (set(), 0))
+	return price if not scope or ticket_type in scope else 0
 
 
 def add_on_prices(booking, names: set[str]) -> dict[str, tuple[set[str], float]]:

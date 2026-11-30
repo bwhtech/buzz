@@ -275,14 +275,14 @@ class BuzzCouponCode(Document):
 			if minimum is None:
 				return currency_message(booking.currency)
 			if self.eligible_subtotal(booking) < minimum:
-				return _("Spend at least {0} on eligible tickets to use this coupon").format(
-					fmt_money(minimum, currency=booking.currency)
-				)
+				return _(
+					"Spend at least {0} on eligible tickets and their add-ons to use this coupon"
+				).format(fmt_money(minimum, currency=booking.currency))
 
 	def discount_for(self, booking: "EventBooking") -> float:
 		if self.discount_type == "None":
 			return 0
-		subtotal = self.discountable_subtotal(booking)
+		subtotal = self.eligible_subtotal(booking)
 		if self.discount_type == "Percentage":
 			return flt(subtotal * flt(self.discount_percentage) / 100, 2)
 		return min(amount_in(self.discount_amounts, booking.currency) or 0, subtotal)
@@ -304,9 +304,6 @@ class BuzzCouponCode(Document):
 		return [attendee for attendee in booking.attendees if str(attendee.ticket_type) in scope]
 
 	def eligible_subtotal(self, booking: "EventBooking") -> float:
-		return sum(flt(attendee.amount) for attendee in self.eligible_attendees(booking))
-
-	def discountable_subtotal(self, booking: "EventBooking") -> float:
 		"""The eligible tickets with their add-ons."""
 		attendees = self.eligible_attendees(booking)
 		return sum(flt(attendee.amount) + flt(attendee.add_on_total) for attendee in attendees)

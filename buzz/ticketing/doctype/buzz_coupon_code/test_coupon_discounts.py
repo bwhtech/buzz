@@ -95,11 +95,10 @@ class TestCouponMinimum(CouponTestCase):
 
 		self.assert_amounts(self.create_booking(coupon, count=3), net=1500, discount=150, total=1350)
 
-	def test_minimum_amount_ignores_add_ons(self):
+	def test_minimum_amount_counts_add_ons(self):
 		coupon = self.create_minimum_amount_coupon(600)
 
-		with self.assertRaises(frappe.ValidationError):
-			self.create_booking_with_add_on(coupon)
+		self.assert_amounts(self.create_booking_with_add_on(coupon), net=700, discount=70, total=630)
 
 	def test_minimum_amount_without_currency_row_refused(self):
 		rows = [{"currency": "USD", "price": 10}]
