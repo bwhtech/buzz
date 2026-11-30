@@ -38,7 +38,7 @@ test.describe("Onboarding as a community host", () => {
 		await page.getByRole("button", { name: "Continue" }).click()
 
 		await page.getByLabel("Community name").fill(communityName)
-		const url = page.getByLabel("Community URL")
+		const url = page.getByLabel("Community page link")
 		await expect(url).toHaveValue(/^onboarding-club-\d+$/)
 
 		const next = page.getByRole("button", { name: "Continue" })

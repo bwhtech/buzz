@@ -1,0 +1,12 @@
+{# A community tile on /discover and /communities: logo, name, one-liner and upcoming count.
+   Import `with context` so it sees `_`; themes/discover.css styles it inside .discover-page. #}
+{% macro community_card(community) %}{% autoescape true %}
+<a class="community-card" href="{{ community.url }}">
+	{% if community.logo %}<img class="community-card-logo" src="{{ community.logo }}" alt="">{% else %}<span class="community-card-logo" aria-hidden="true">{{ community.name[:1] | upper }}</span>{% endif %}
+	<span class="community-card-body">
+		<span class="community-card-name" dir="auto">{{ community.name }}</span>
+		{% if community.description %}<span class="community-card-description" dir="auto">{{ community.description }}</span>{% endif %}
+		<span class="community-card-meta">{% if community.event_count %}{% if community.event_count == 1 %}{{ _("1 upcoming event") }}{% else %}{{ _("{0} upcoming events").format(community.event_count) }}{% endif %}{% else %}{{ _("No upcoming events") }}{% endif %}</span>
+	</span>
+</a>
+{% endautoescape %}{% endmacro %}
