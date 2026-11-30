@@ -2,7 +2,7 @@
 import { computed, watch } from "vue"
 
 import PrefixedInput from "@/components/common/PrefixedInput.vue"
-import SlugStatus from "@/components/common/SlugStatus.vue"
+import SlugCheckIcon from "@/components/common/SlugCheckIcon.vue"
 import { type Availability, useSlugAvailability } from "@/composables/useSlugAvailability"
 
 export type { Availability }
@@ -30,19 +30,16 @@ watch(live.availability, (value) => (availability.value = value), { immediate: t
 </script>
 
 <template>
-	<div class="flex flex-col gap-1.5">
-		<PrefixedInput
-			v-model="lowercaseSlug"
-			class="[&_input]:lowercase"
-			:prefix="prefix"
-			:label="label"
-			:placeholder="placeholder"
-			:disabled="disabled"
-		/>
-		<SlugStatus
-			class="text-sm"
-			:checking="live.checking.value"
-			:availability="live.availability.value"
-		/>
-	</div>
+	<PrefixedInput
+		v-model="lowercaseSlug"
+		class="[&_input]:lowercase"
+		:prefix="prefix"
+		:label="label"
+		:placeholder="placeholder"
+		:disabled="disabled"
+	>
+		<template #suffix>
+			<SlugCheckIcon :checking="live.checking.value" :availability="live.availability.value" />
+		</template>
+	</PrefixedInput>
 </template>
