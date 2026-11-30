@@ -68,7 +68,7 @@ async function moveWithArrowKeys(event: KeyboardEvent, index: number) {
 				<Button
 					variant="ghost"
 					icon="lucide-grip-vertical"
-					class="cursor-grab disabled:invisible"
+					class="cursor-grab active:cursor-grabbing disabled:invisible"
 					:draggable="!disabled"
 					:disabled="disabled"
 					:label="`Reorder ${itemName} ${index + 1}`"
@@ -81,6 +81,7 @@ async function moveWithArrowKeys(event: KeyboardEvent, index: number) {
 					v-if="!disabled && items.length > minRows && !isLocked(item)"
 					variant="ghost"
 					icon="lucide-x"
+					class="transition-opacity duration-0 ease-[cubic-bezier(0.23,1,0.32,1)] [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:duration-150"
 					:label="`Remove ${itemName} ${index + 1}`"
 					@click="removeItem(index)"
 				/>

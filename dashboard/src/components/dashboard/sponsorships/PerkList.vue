@@ -32,6 +32,7 @@ function updatePerk(index: number, value: string) {
 		<template #row="{ item, index, add }">
 			<TextInput
 				:model-value="item"
+				variant="ghost"
 				class="min-w-0 flex-1"
 				:placeholder="placeholder"
 				:aria-label="itemName"
