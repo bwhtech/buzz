@@ -65,7 +65,7 @@ test("an empty queue shows no count or dot", () => {
 
 test("a team offers its sections with settings last, scoped to its id", () => {
 	const items = managerNavigation({ teamId: "T-1", creatingEvent: false, hasSponsorships: true })
-	assert.deepEqual(labels(items), ["Calendar", "Members", "Payments", "Settings"])
+	assert.deepEqual(labels(items), ["Calendar", "Members", "Payments", "Co-hosting", "Settings"])
 	assert.ok(items.every((item) => item.to.startsWith("/manage/communities/T-1/")))
 })
 
@@ -82,6 +82,7 @@ const guestsOnly = {
 	details: "View",
 	guests: "View",
 	ticketing: null,
+	payments: null,
 	talks: null,
 	sponsors: null,
 	communications: null,
@@ -137,7 +138,7 @@ test("transactions stay hidden from a guests-only collaborator", () => {
 		eventId: "EV-1",
 		creatingEvent: false,
 		hasSponsorships: false,
-		access: { ...guestsOnly, guests: "Edit", ticketing: "View", transactions: null },
+		access: { ...guestsOnly, guests: "Edit", ticketing: "View", payments: null },
 	})
 	assert.ok(!labels(items).includes("Transactions"))
 })
@@ -147,7 +148,7 @@ test("transactions sit after payments once the user may view them", () => {
 		eventId: "EV-1",
 		creatingEvent: false,
 		hasSponsorships: false,
-		access: { ...guestsOnly, ticketing: "View", transactions: "View" },
+		access: { ...guestsOnly, ticketing: "View", payments: "View" },
 	})
 	assert.deepEqual(labels(items), [
 		"Overview",

@@ -63,6 +63,19 @@ def personal_team_owner(team: str) -> frappe._dict | None:
 	return frappe.db.get_value("User", user, ["full_name", "user_image", "username", "bio"], as_dict=True)
 
 
+def host_page_url(team: str | None) -> str | None:
+	"""A personal team links to its owner's profile, any other team to its published page."""
+	if not team:
+		return None
+	row = frappe.db.get_value("Buzz Team", team, ["is_personal", "is_published", "route"], as_dict=True)
+	if not row:
+		return None
+	if row.is_personal:
+		owner = personal_team_owner(team)
+		return f"/@{owner.username}" if owner and owner.username and personal_teams_enabled() else None
+	return f"/{row.route}" if row.is_published and row.route else None
+
+
 def fill_blank_username(user: str):
 	# Frappe leaves a Website User's username blank when their first name is taken.
 	if frappe.db.get_value("User", user, "username"):

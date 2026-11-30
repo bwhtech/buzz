@@ -12,9 +12,10 @@ from frappe.utils import (
 )
 
 from buzz.api.booking.services import are_registrations_closed
-from buzz.api.events.services import co_hosts_of, primary_host_of, registration_link
+from buzz.api.events.co_hosts import co_hosts_of, primary_host_of
+from buzz.api.events.services import registration_link
 from buzz.events.countdown import event_countdown
-from buzz.events.doctype.buzz_team.buzz_team import personal_team_owner, personal_teams_enabled
+from buzz.events.doctype.buzz_team.buzz_team import host_page_url
 from buzz.events.doctype.event_venue.details import VenueLocation, venue_details
 from buzz.events.doctype.sponsorship_tier.sponsorship_tier import default_price
 from buzz.events.online_meeting import OnlineMeeting
@@ -60,19 +61,6 @@ def public_links(rows) -> list[dict]:
 		for row in rows
 		if (url := web_url(row.url))
 	]
-
-
-def host_page_url(team: str | None) -> str | None:
-	"""A personal team links to its owner's profile, any other team to its published page."""
-	if not team:
-		return None
-	row = frappe.db.get_value("Buzz Team", team, ["is_personal", "is_published", "route"], as_dict=True)
-	if not row:
-		return None
-	if row.is_personal:
-		owner = personal_team_owner(team)
-		return f"/@{owner.username}" if owner and owner.username and personal_teams_enabled() else None
-	return f"/{row.route}" if row.is_published and row.route else None
 
 
 def format_full_date(date) -> str:
@@ -192,7 +180,7 @@ class EventPage:
 		# The hosting team links to its public page, or a personal team to its owner's profile.
 		primary = primary_host_of(self.event.team)
 		hosts = [frappe._dict(primary.__json__(), url=host_page_url(self.event.team))] if primary else []
-		return hosts + [frappe._dict(host.__json__(), url=None) for host in co_hosts_of(self.event.name)]
+		return hosts + [frappe._dict(host.__json__()) for host in co_hosts_of(self.event.name, public=True)]
 
 	def links(self) -> list[dict]:
 		return public_links(self.event.external_links)

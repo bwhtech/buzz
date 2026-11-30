@@ -22,6 +22,7 @@ from buzz.events.doctype.buzz_form.form_types import (
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings
 from buzz.events.doctype.event_check_in_zone.event_check_in_zone import create_default_zone
 from buzz.events.doctype.event_template.event_template import TEMPLATE_FIELDS
+from buzz.permissions import SECTIONS, can_manage_members
 from buzz.ticketing.doctype.event_ticket_category.event_ticket_category import create_ticket_categories
 from buzz.utils import get_time_zone_label, only_if_app_installed
 
@@ -137,6 +138,7 @@ class BuzzEvent(Document):
 		self.validate_guest_verification_config()
 		self.clear_unused_location()
 		self.validate_co_hosts()
+		self.validate_linked_co_host_changes()
 		self.validate_external_links()
 		self.validate_topics()
 		self.set_time_zone_label()
@@ -160,11 +162,28 @@ class BuzzEvent(Document):
 		return frappe.get_cached_value("Event Venue", self.venue, "venue_name") if self.venue else None
 
 	def validate_co_hosts(self):
-		hosts = [row.host for row in self.co_hosts]
+		for row in self.co_hosts:
+			if bool(row.host) == bool(row.team):
+				frappe.throw(_("Row {0}: a co-host is either an organisation or a team.").format(row.idx))
+			if row.team and row.team == self.team:
+				frappe.throw(_("The team hosting this event cannot also be its co-host."))
+			if row.host and any(row.get(f"{section}_access") for section in SECTIONS):
+				frappe.throw(_("Row {0}: only a team co-host can be given access.").format(row.idx))
+		hosts = [row.host or row.team for row in self.co_hosts]
 		duplicate = next((host for host in hosts if hosts.count(host) > 1), None)
 		if duplicate:
 			label = frappe.db.get_value("Event Host", duplicate, "host_name") or duplicate
 			frappe.throw(_("{0} is already a co-host of this event.").format(label))
+
+	def validate_linked_co_host_changes(self):
+		"""Linked co-hosts carry consent and access, so only the team's Owners and Admins change them."""
+		if self.is_new() or can_manage_members(self.team):
+			return
+		before = self.get_doc_before_save()
+		if before and linked_co_hosts(before) != linked_co_hosts(self):
+			frappe.throw(
+				_("Only an Owner or Admin of the team can change linked co-hosts."), frappe.PermissionError
+			)
 
 	def validate_external_links(self):
 		for row in self.external_links:
@@ -539,3 +558,8 @@ def copy_template_questions(event, template_fields):
 		if form:
 			ConditionValidator(form).drop_link_conditions()
 			form.save(ignore_permissions=True)
+
+
+def linked_co_hosts(doc) -> list[tuple]:
+	fields = ["team", "status", *(f"{section}_access" for section in SECTIONS)]
+	return sorted(tuple(row.get(field) or "" for field in fields) for row in doc.co_hosts if row.team)

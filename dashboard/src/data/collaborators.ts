@@ -17,6 +17,7 @@ export function useCollaborators(event: string) {
 			"details_access",
 			"guests_access",
 			"ticketing_access",
+			"payments_access",
 			"talks_access",
 			"sponsors_access",
 			"communications_access",

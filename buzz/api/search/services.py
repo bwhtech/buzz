@@ -6,14 +6,21 @@ from buzz.api.events.exceptions import CannotManageEvent
 from buzz.api.search.exceptions import UnknownSearchSection
 from buzz.api.search.schemas import EventSearchResponse, PaletteEvent, PaletteEventsResponse, SearchGroup
 from buzz.api.search.sources import SOURCES
-from buzz.permissions import HUMAN_MEMBER_FILTERS, SECTIONS, get_section_access, team_role_access
+from buzz.permissions import (
+	HUMAN_MEMBER_FILTERS,
+	SECTIONS,
+	co_host_access_by_event,
+	get_section_access,
+	higher_level,
+	team_role_access,
+)
 
 MINIMUM_TERM_LENGTH = 2
 
 
 def palette_events(user: str) -> PaletteEventsResponse:
 	teams = team_roles(user)
-	collaborations = collaborator_access_levels(user)
+	collaborations = delegated_access_levels(user)
 	if not teams and not collaborations:
 		return PaletteEventsResponse(events=[])
 	event = frappe.qb.DocType("Buzz Event")
@@ -45,15 +52,17 @@ def team_roles(user: str) -> dict[str, str]:
 	return dict(rows)
 
 
-def collaborator_access_levels(user: str) -> dict[str, dict[str, str | None]]:
+def delegated_access_levels(user: str) -> dict[str, dict[str, str | None]]:
 	rows = frappe.get_all(
 		"Buzz Event Collaborator",
 		filters={"user": user, "status": "Accepted"},
 		fields=["event", *(f"{section}_access" for section in SECTIONS)],
 	)
-	levels = {
-		str(row.event): {section: row[f"{section}_access"] or None for section in SECTIONS} for row in rows
-	}
+	levels = co_host_access_by_event(user)
+	for row in rows:
+		current = levels.setdefault(str(row.event), dict.fromkeys(SECTIONS))
+		for section in SECTIONS:
+			current[section] = higher_level(current[section], row[f"{section}_access"] or None)
 	return {event: access for event, access in levels.items() if any(access.values())}
 
 

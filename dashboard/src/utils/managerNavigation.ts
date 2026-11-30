@@ -95,7 +95,7 @@ function eventItems(
 			label: "Transactions",
 			icon: "lucide-arrow-left-right",
 			to: `${event}/transactions`,
-			section: "transactions",
+			section: "payments",
 			group: "Registration",
 		},
 		{
@@ -193,6 +193,7 @@ function teamItems(teamId: string): ManagerNavItem[] {
 		{ label: "Calendar", icon: "lucide-calendar-days", to: `${team}/calendar` },
 		{ label: "Members", icon: "lucide-users-round", to: `${team}/members` },
 		{ label: "Payments", icon: "lucide-credit-card", to: `${team}/payments` },
+		{ label: "Co-hosting", icon: "lucide-handshake", to: `${team}/co-hosting` },
 		// Settings stays the last item, whatever is added above it.
 		{ label: "Settings", icon: "lucide-settings", to: `${team}/settings` },
 	]

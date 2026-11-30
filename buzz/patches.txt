@@ -58,6 +58,7 @@ buzz.patches.shorten_group_venue_names
 buzz.patches.generate_profile_share_images
 buzz.patches.add_performance_indexes
 buzz.patches.add_remaining_api_indexes
+buzz.patches.split_payments_access_from_ticketing
 
 [post_fixture_sync]
 buzz.patches.move_schedule_to_buzz_schedule

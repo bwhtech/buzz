@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { Avatar, Button, dialog, toast } from "frappe-ui"
+import { Avatar, Badge, Button, Dropdown, dialog, toast } from "frappe-ui"
 import { ref } from "vue"
 
 import AddCoHostDialog from "@/components/dashboard/events/AddCoHostDialog.vue"
+import AddTeamCoHostDialog from "@/components/dashboard/events/co-hosts/AddTeamCoHostDialog.vue"
+import CoHostAccessDrawer from "@/components/dashboard/events/co-hosts/CoHostAccessDrawer.vue"
 import { useRemoveCoHost } from "@/data/events"
 import type { EventHostRef } from "@/types"
 
@@ -14,6 +16,23 @@ const props = defineProps<{
 const emit = defineEmits<{ changed: [] }>()
 
 const adding = ref(false)
+const addingTeam = ref(false)
+const addOptions = [
+	{ label: __("Team or person"), icon: "lucide-users", onClick: () => (addingTeam.value = true) },
+	{
+		label: __("Add details manually"),
+		icon: "lucide-pencil",
+		onClick: () => (adding.value = true),
+	},
+]
+const statusTheme = { Pending: "gray", Declined: "red" } as const
+const accessFor = ref<EventHostRef | null>(null)
+const accessOpen = ref(false)
+
+function manageAccess(host: EventHostRef) {
+	accessFor.value = host
+	accessOpen.value = true
+}
 const removeCoHost = useRemoveCoHost()
 
 function confirmRemove(host: EventHostRef) {
@@ -23,7 +42,8 @@ function confirmRemove(host: EventHostRef) {
 		theme: "red",
 		confirmLabel: __("Remove"),
 		onConfirm: async () => {
-			await removeCoHost.submit({ event: props.event, host: host.host })
+			const target = host.kind === "manual" ? { host: host.host } : { team: host.host }
+			await removeCoHost.submit({ event: props.event, ...target })
 			// useCall settles either way, so the failure has to be rethrown to reach the dialog.
 			if (removeCoHost.error) throw removeCoHost.error
 			emit("changed")
@@ -37,7 +57,9 @@ function confirmRemove(host: EventHostRef) {
 	<section class="space-y-3">
 		<div class="flex items-center justify-between">
 			<h2 class="text-sm font-medium uppercase tracking-wide text-ink-gray-5">Hosted by</h2>
-			<Button :label="__('Add Co-host')" @click="adding = true" />
+			<Dropdown :options="addOptions" align="end">
+				<Button :label="__('Add Co-host')" icon-right="lucide-chevron-down" />
+			</Dropdown>
 		</div>
 
 		<TransitionGroup tag="ul" name="host" class="relative space-y-2">
@@ -55,18 +77,38 @@ function confirmRemove(host: EventHostRef) {
 				<div class="flex min-w-0 items-center gap-3">
 					<Avatar shape="square" size="lg" :image="host.logo ?? undefined" :label="host.label" />
 					<span class="truncate text-base text-ink-gray-8">{{ host.label }}</span>
+					<Badge
+						v-if="host.status !== 'Accepted'"
+						:theme="statusTheme[host.status]"
+						:label="host.status === 'Pending' ? __('Pending') : __('Declined')"
+					/>
 				</div>
 
-				<Button
-					variant="ghost"
-					icon="lucide-x"
-					:aria-label="__('Remove {0}', [host.label])"
-					@click="confirmRemove(host)"
-				/>
+				<div class="flex shrink-0 gap-1">
+					<Button
+						v-if="host.kind !== 'manual' && host.status !== 'Declined'"
+						variant="ghost"
+						:label="__('Manage access')"
+						@click="manageAccess(host)"
+					/>
+					<Button
+						variant="ghost"
+						icon="lucide-x"
+						:aria-label="__('Remove {0}', [host.label])"
+						@click="confirmRemove(host)"
+					/>
+				</div>
 			</li>
 		</TransitionGroup>
 
 		<AddCoHostDialog v-model="adding" :event="event" @added="emit('changed')" />
+		<AddTeamCoHostDialog v-model="addingTeam" :event="event" @added="emit('changed')" />
+		<CoHostAccessDrawer
+			v-model:open="accessOpen"
+			:event="event"
+			:co-host="accessFor"
+			@saved="emit('changed')"
+		/>
 	</section>
 </template>
 

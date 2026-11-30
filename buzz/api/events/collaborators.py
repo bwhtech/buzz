@@ -1,6 +1,7 @@
 import frappe
 from frappe.rate_limiter import rate_limit
 
+from buzz.api.events.event_admin import managed_team, section_values
 from buzz.api.events.exceptions import (
 	AlreadyCollaborator,
 	AlreadyOnTeam,
@@ -20,7 +21,6 @@ from buzz.permissions import (
 	SECTIONS,
 	VIEW,
 	can_manage_members,
-	can_view_transactions,
 	get_section_access,
 	team_role_of,
 )
@@ -34,9 +34,8 @@ class AcceptedInvitation(APIResponse):
 
 @frappe.whitelist()
 def get_event_access(event: str) -> dict[str, str | None]:
-	"""Section -> View | Edit | None for the session user, plus the read-only transactions page."""
-	access = get_section_access(frappe.session.user, event)
-	return access | {"transactions": VIEW if can_view_transactions(event) else None}
+	"""Section -> View | Edit | None for the session user."""
+	return get_section_access(frappe.session.user, event)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -113,25 +112,11 @@ def accept_collaborator_invite(key: str) -> AcceptedInvitation:
 	return AcceptedInvitation(redirect_to=redirect_to)
 
 
-def managed_team(event: str) -> str:
-	team = frappe.get_cached_value("Buzz Event", str(event), "team")
-	if not team:
-		EventNotFound.throw()
-	if not can_manage_members(team):
-		CannotManageEvent.throw()
-	return team
-
-
 def validate_sections(sections: dict) -> None:
 	for section, level in section_values(sections).items():
 		allowed = (VIEW, EDIT) if section == "details_access" else ("", VIEW, EDIT)
 		if level not in allowed:
 			InvalidSectionAccess.throw(section=section.removesuffix("_access"))
-
-
-def section_values(sections: dict) -> dict:
-	fieldnames = [f"{section}_access" for section in SECTIONS]
-	return {fieldname: sections[fieldname] or "" for fieldname in fieldnames if fieldname in sections}
 
 
 def existing_row(event: str, email: str):

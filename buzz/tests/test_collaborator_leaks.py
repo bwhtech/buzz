@@ -58,6 +58,7 @@ class LeakTestCase(TeamPermissionTestCase):
 		cls.ticketing_editor = collaborator(
 			cls.event_a, "leak-ticketing@example.com", ticketing_access="Edit"
 		)
+		cls.payments_editor = collaborator(cls.event_a, "leak-payments@example.com", payments_access="Edit")
 		cls.attendee = UserFactory.create_once("leak-attendee@example.com").name
 		cls.records = {
 			event: cls.booking_records(event) for event in (cls.event_a, cls.event_a2, cls.event_b)
@@ -97,8 +98,8 @@ class TestBookingLinkedDoctypes(LeakTestCase):
 	def test_guests_editor_lists_only_their_events_rows(self):
 		self.assert_lists_only_event_a(self.guests_editor, GUEST_LINKED_DOCTYPES)
 
-	def test_ticketing_editor_lists_only_their_events_money_rows(self):
-		self.assert_lists_only_event_a(self.ticketing_editor, TRANSACTION_DOCTYPES)
+	def test_payments_editor_lists_only_their_events_money_rows(self):
+		self.assert_lists_only_event_a(self.payments_editor, TRANSACTION_DOCTYPES)
 
 	def assert_lists_only_event_a(self, user: str, doctypes: tuple[str, ...]):
 		for doctype in doctypes:
@@ -112,12 +113,13 @@ class TestBookingLinkedDoctypes(LeakTestCase):
 	def test_collaborator_without_guests_lists_none(self):
 		for doctype in GUEST_LINKED_DOCTYPES:
 			with self.subTest(doctype=doctype):
-				self.assertEqual(self.list_as(self.ticketing_editor, doctype), [])
+				self.assertEqual(self.list_as(self.payments_editor, doctype), [])
 
-	def test_guests_editor_lists_no_money_rows(self):
-		for doctype in TRANSACTION_DOCTYPES:
-			with self.subTest(doctype=doctype):
-				self.assertEqual(self.list_as(self.guests_editor, doctype), [])
+	def test_guests_and_ticketing_editors_list_no_money_rows(self):
+		for user in (self.guests_editor, self.ticketing_editor):
+			for doctype in TRANSACTION_DOCTYPES:
+				with self.subTest(user=user, doctype=doctype):
+					self.assertEqual(self.list_as(user, doctype), [])
 
 	def test_another_teams_manager_lists_none(self):
 		for doctype in BOOKING_LINKED_DOCTYPES:
@@ -128,10 +130,12 @@ class TestBookingLinkedDoctypes(LeakTestCase):
 				self.assertIn(self.names(self.event_b, doctype), listed)
 
 	def test_document_reads_follow_the_guests_section(self):
-		self.assert_document_reads(self.guests_editor, (self.ticketing_editor,), GUEST_LINKED_DOCTYPES)
+		self.assert_document_reads(self.guests_editor, (self.payments_editor,), GUEST_LINKED_DOCTYPES)
 
 	def test_document_reads_follow_the_transactions_rule(self):
-		self.assert_document_reads(self.ticketing_editor, (self.guests_editor,), TRANSACTION_DOCTYPES)
+		self.assert_document_reads(
+			self.payments_editor, (self.guests_editor, self.ticketing_editor), TRANSACTION_DOCTYPES
+		)
 
 	def assert_document_reads(self, reader: str, refused: tuple[str, ...], doctypes: tuple[str, ...]):
 		for doctype in doctypes:

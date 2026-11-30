@@ -1,8 +1,11 @@
 import frappe
+from frappe import _
 
-from buzz.api.events import coupons, services, taxes, zoom
+from buzz.api.events import co_hosts, coupons, services, taxes, zoom
 from buzz.api.events import ticket_types as ticket_types_service
 from buzz.api.events.schemas import (
+	CoHostCandidate,
+	CoHostedEvent,
 	CreatedEvent,
 	EventCoupons,
 	EventDetail,
@@ -108,9 +111,41 @@ def add_co_host(
 
 
 @frappe.whitelist(methods=["POST"])
-def remove_co_host(event: str, host: str) -> None:
-	"""Drop a co-host from the event."""
-	services.remove_co_host(event, host)
+def remove_co_host(event: str, host: str | None = None, team: str | None = None) -> None:
+	"""Drop a co-host from the event: a manual one by `host`, a linked team by `team`."""
+	if team:
+		co_hosts.remove_team_co_host(event, team)
+	elif host:
+		services.remove_co_host(event, host)
+	else:
+		frappe.throw(_("Pick the co-host to remove."))
+
+
+@frappe.whitelist(methods=["GET"])
+def search_co_host_candidates(event: str, txt: str = "") -> list[CoHostCandidate]:
+	return co_hosts.search_candidates(event, txt)
+
+
+@frappe.whitelist(methods=["POST"])
+def add_team_co_host(event: str, team: str) -> EventHostRef:
+	"""Link a team, or a person's personal team, as a co-host of the event."""
+	return co_hosts.add_team_co_host(event, team)
+
+
+@frappe.whitelist(methods=["POST"])
+def respond_to_co_host_request(event: str, team: str, accept: bool) -> None:
+	co_hosts.respond_to_request(event, team, accept)
+
+
+@frappe.whitelist(methods=["GET"])
+def get_co_hosting(team: str) -> list[CoHostedEvent]:
+	return co_hosts.co_hosting(team)
+
+
+@frappe.whitelist(methods=["POST"])
+def update_co_host_access(event: str, team: str, sections: dict) -> None:
+	"""Section -> "", View or Edit for every member of a linked co-host, capped by their role."""
+	co_hosts.update_access(event, team, sections)
 
 
 @frappe.whitelist(methods=["GET"])

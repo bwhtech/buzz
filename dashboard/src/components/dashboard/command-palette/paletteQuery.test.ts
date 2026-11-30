@@ -11,6 +11,7 @@ const event = (name: string, title: string): PaletteEvent => ({
 		details: "View",
 		guests: "View",
 		ticketing: null,
+		payments: null,
 		talks: "View",
 		sponsors: null,
 		communications: null,

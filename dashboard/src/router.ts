@@ -215,6 +215,12 @@ const routes: RouteRecordRaw[] = [
 				component: () => import("@/pages/manage/teams/TeamPayments.vue"),
 			},
 			{
+				path: "communities/:teamId/co-hosting",
+				name: "team-co-hosting",
+				meta: { title: "Co-hosting" },
+				component: () => import("@/pages/manage/teams/TeamCoHosting.vue"),
+			},
+			{
 				// One record with an optional section, so the form survives the list and back.
 				path: "communities/:teamId/settings/:section?",
 				name: "team-settings",

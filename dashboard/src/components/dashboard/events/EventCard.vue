@@ -132,11 +132,19 @@ const venue = computed(() => {
 		</div>
 
 		<div
-			v-if="$slots.status || isArchived || event.is_attendee || event.is_external"
+			v-if="
+				$slots.status || isArchived || event.is_co_host || event.is_attendee || event.is_external
+			"
 			class="buzz-event-card-status"
 		>
 			<slot name="status">
 				<Badge v-if="isArchived" theme="amber" :variant="badgeVariant" :label="__('Archived')" />
+				<Badge
+					v-if="event.is_co_host"
+					theme="blue"
+					:variant="badgeVariant"
+					:label="__('Co-host')"
+				/>
 				<Badge v-if="event.is_attendee" theme="violet" :variant="badgeVariant" label="Attending" />
 				<Badge v-if="event.is_external" :variant="badgeVariant" :label="__('External')" />
 			</slot>

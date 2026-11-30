@@ -5,6 +5,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import getdate
 
+from buzz.api.events import get_event_ticket_types
 from buzz.api.events.collaborators import get_event_access
 from buzz.api.events.exceptions import CannotManageEvent
 from buzz.api.filters.exceptions import InvalidFilter
@@ -63,8 +64,11 @@ class TransactionsTestCase(IntegrationTestCase):
 		cls.ticket_type = EventTicketTypeFactory.create(
 			event=cls.event, title="General", prices=[{"currency": "INR", "price": TICKET_PRICE}]
 		).name
-		cls.ticketing_viewer = collaborator(
-			cls.event, "transactions-ticketing@example.com", ticketing_access="View"
+		cls.payments_viewer = collaborator(
+			cls.event, "transactions-payments@example.com", payments_access="View"
+		)
+		cls.payments_editor = collaborator(
+			cls.event, "transactions-payments-edit@example.com", payments_access="Edit"
 		)
 		cls.ticketing_editor = collaborator(
 			cls.event, "transactions-ticketing-edit@example.com", ticketing_access="Edit"
@@ -133,8 +137,8 @@ class TestTransactionsAccess(TransactionsTestCase):
 			"summary": lambda: get_transaction_summary(self.event),
 		}
 
-	def test_team_write_roles_and_ticketing_collaborators_are_allowed(self):
-		for user in (self.owner, self.admin, self.manager, self.ticketing_viewer, "Administrator"):
+	def test_team_write_roles_and_payments_collaborators_are_allowed(self):
+		for user in (self.owner, self.admin, self.manager, self.payments_viewer, "Administrator"):
 			for endpoint, call in self.endpoints().items():
 				with self.subTest(user=user, endpoint=endpoint), self.set_user(user):
 					call()
@@ -144,6 +148,7 @@ class TestTransactionsAccess(TransactionsTestCase):
 			self.viewer,
 			self.frontdesk,
 			self.other_manager,
+			self.ticketing_editor,
 			self.guests_viewer,
 			self.attendee,
 			"Guest",
@@ -154,10 +159,21 @@ class TestTransactionsAccess(TransactionsTestCase):
 					with self.assertRaises(CannotManageEvent):
 						call()
 
-	def test_event_access_reports_the_transactions_page(self):
-		for user, expected in ((self.manager, "View"), (self.ticketing_viewer, "View"), (self.viewer, None)):
+	def test_event_access_reports_the_payments_section(self):
+		for user, expected in (
+			(self.manager, "Edit"),
+			(self.payments_viewer, "View"),
+			(self.ticketing_editor, None),
+			(self.viewer, None),
+		):
 			with self.subTest(user=user), self.set_user(user):
-				self.assertEqual(get_event_access(self.event)["transactions"], expected)
+				self.assertEqual(get_event_access(self.event)["payments"], expected)
+
+	def test_ticket_types_page_shows_revenue_to_payments_access_only(self):
+		with self.set_user(self.manager):
+			self.assertTrue(get_event_ticket_types(self.event).revenue)
+		with self.set_user(self.ticketing_editor):
+			self.assertEqual(get_event_ticket_types(self.event).revenue, [])
 
 	def test_a_booking_of_another_event_is_not_found(self):
 		with self.set_user(self.owner), self.assertRaises(TransactionNotFound):
@@ -399,7 +415,8 @@ class TestPaymentDoctypePermissions(TransactionsTestCase):
 	def test_event_payment_follows_the_transactions_rule(self):
 		payment = self.payment.name
 		self.assertTrue(self.can_read(self.manager, "Event Payment", payment))
-		self.assertTrue(self.can_read(self.ticketing_editor, "Event Payment", payment))
+		self.assertTrue(self.can_read(self.payments_editor, "Event Payment", payment))
+		self.assertFalse(self.can_read(self.ticketing_editor, "Event Payment", payment))
 		self.assertFalse(self.can_read(self.frontdesk, "Event Payment", payment))
 		self.assertFalse(self.can_read(self.guests_editor, "Event Payment", payment))
 		self.assertFalse(self.can_read(self.guests_viewer, "Event Payment", payment))
