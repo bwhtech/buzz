@@ -44,7 +44,7 @@ const browseEvents: Action = {
 	label: __("Browse events"),
 	description: __("Find events to attend."),
 	icon: "lucide-compass",
-	run: () => open("/events"),
+	run: () => open("/discover"),
 }
 
 const actions = computed<Action[]>(() => {

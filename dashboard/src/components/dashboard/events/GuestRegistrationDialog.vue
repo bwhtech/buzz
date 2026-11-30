@@ -19,7 +19,7 @@ const props = defineProps<{ event: string; enabled: boolean; method: string }>()
 const isOpen = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ changed: [] }>()
 
-const enabled = ref(props.enabled)
+const loginRequired = ref(!props.enabled)
 // The doctype's own option strings, so nothing has to be mapped on the way out.
 const method = ref(props.method)
 
@@ -29,7 +29,7 @@ const methods = useVerificationMethods()
 
 watch(isOpen, (open) => {
 	if (!open) return
-	enabled.value = props.enabled
+	loginRequired.value = !props.enabled
 	method.value = props.method
 	methods.submit()
 })
@@ -83,11 +83,11 @@ async function save(close: () => void) {
 			doctype: "Buzz Event",
 			name: props.event,
 			fieldname: {
-				allow_guest_booking: enabled.value ? 1 : 0,
+				allow_guest_booking: loginRequired.value ? 0 : 1,
 				guest_verification_method: method.value,
 			},
 		})
-		toast.success("Guest registration settings saved")
+		toast.success("Registration settings saved")
 		emit("changed")
 		close()
 	} catch (error) {
@@ -112,13 +112,17 @@ const actions = computed<DialogAction[]>(() => [
 </script>
 
 <template>
-	<Dialog v-model="isOpen" title="Guest registration" :actions="actions">
+	<Dialog v-model="isOpen" title="Login required" :actions="actions">
 		<div class="space-y-4">
 			<Switch
-				v-model="enabled"
+				v-model="loginRequired"
 				padded
-				label="Accept guest registrations"
-				description="Guests can register themselves from the registration page."
+				label="Require Login to Register"
+				:description="
+					loginRequired
+						? 'Turn off to let people register without requiring account creation.'
+						: 'Turn on to require account creation and login for registration.'
+				"
 			/>
 
 			<!-- Skeletons rather than enabled options: an option drawn before the site's
@@ -129,7 +133,7 @@ const actions = computed<DialogAction[]>(() => [
 			</div>
 
 			<template v-else>
-				<RadioGroup v-model="method" padded label="Verification method" :disabled="!enabled">
+				<RadioGroup v-model="method" padded label="Guest verification" :disabled="loginRequired">
 					<Radio
 						value="None"
 						label="None"
@@ -138,13 +142,13 @@ const actions = computed<DialogAction[]>(() => [
 					<Radio
 						value="Email OTP"
 						label="Email"
-						description="A 6-digit code is sent by email before the spot is held."
+						description="Guests get a 6-digit code by email before their spot is held."
 						:disabled="!methods.data.email"
 					/>
 					<Radio
 						value="Phone OTP"
-						label="Phone OTP"
-						description="A 6-digit code is sent over SMS before the spot is held."
+						label="Phone"
+						description="Guests get a 6-digit code by SMS before their spot is held."
 						:disabled="!methods.data.phone"
 					/>
 				</RadioGroup>

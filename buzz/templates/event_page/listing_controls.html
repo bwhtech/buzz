@@ -1,0 +1,17 @@
+{# The search box and page links of /events and /communities. listing_search.bundle.ts reloads
+   the results as you type; without it the form is a plain GET. Import `with context` for `_`. #}
+{% macro search_form(action, query, label) %}{% autoescape true %}
+<form class="listing-search" action="{{ action }}" role="search" data-listing-search>
+	<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+	<input type="search" name="q" value="{{ query }}" placeholder="{{ label }}" aria-label="{{ label }}">
+</form>
+{% endautoescape %}{% endmacro %}
+
+{% macro pagination(previous_url, next_url) %}{% autoescape true %}
+{% if previous_url or next_url %}
+<nav class="listing-pagination" aria-label="{{ _('Pages') }}">
+	{% if previous_url %}<a class="es-button" data-variant="subtle" data-size="md" href="{{ previous_url }}" rel="prev">{{ _("Previous") }}</a>{% endif %}
+	{% if next_url %}<a class="es-button" data-variant="subtle" data-size="md" href="{{ next_url }}" rel="next">{{ _("Next") }}</a>{% endif %}
+</nav>
+{% endif %}
+{% endautoescape %}{% endmacro %}

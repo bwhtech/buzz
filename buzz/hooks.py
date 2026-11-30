@@ -20,6 +20,9 @@ after_install = "buzz.install.after_install"
 before_uninstall = "buzz.uninstall.before_uninstall"
 
 
+# /<city> pages: claimed only for a city some venue names, when no page or document lives there
+page_renderer = ["buzz.events.doctype.event_venue.city_page.CityPageRenderer"]
+
 website_route_rules = [
 	{"from_route": "/events/<event_route>/schedule", "to_route": "event/schedule"},
 	{"from_route": "/events/<event_route>", "to_route": "event"},
@@ -90,6 +93,12 @@ website_redirects = [
 	{
 		"source": r"/b/account(/.*)?",
 		"target": r"/b/manage/events",
+		"forward_query_parameters": True,
+	},
+	# The event's Registrations page was renamed to Tickets.
+	{
+		"source": r"/b/manage/events/([^/]+)/registrations",
+		"target": r"/b/manage/events/\1/tickets",
 		"forward_query_parameters": True,
 	},
 ]
