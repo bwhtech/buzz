@@ -51,9 +51,9 @@ const countdown = computed(() => {
 		<template v-if="isLive" #prefix>
 			<span class="relative flex size-2">
 				<span
-					class="absolute inline-flex h-full w-full rounded-full bg-green-500 opacity-75 motion-safe:animate-ping"
+					class="absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75 motion-safe:animate-ping"
 				/>
-				<span class="relative inline-flex size-2 rounded-full bg-green-600" />
+				<span class="relative inline-flex size-2 rounded-full bg-red-600" />
 			</span>
 		</template>
 
