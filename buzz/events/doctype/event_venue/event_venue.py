@@ -65,6 +65,11 @@ class EventVenue(Document):
 		if self.has_value_changed("venue_name") and not self.has_multiple_locations:
 			self.rename_groups()
 		self.geocode_if_moved()
+		if self.has_value_changed("city"):
+			# Imported here: the city page module reaches back into the event pages
+			from buzz.events.doctype.event_venue.city_page import city_routes
+
+			city_routes.clear_cache()
 
 	def geocode_if_moved(self):
 		# A live worker would call Nominatim mid-test.

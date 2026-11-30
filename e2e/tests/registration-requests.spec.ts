@@ -36,13 +36,15 @@ test("guest requests a free ticket, the organizer approves it, and the booking i
 	await bookingPage.submit()
 
 	await expect(guestPage).toHaveURL(/\/booking-success\/.+/)
-	await expect(guestPage.getByText("Request received").first()).toBeVisible({ timeout: 30000 })
+	await expect(guestPage.getByText("You have already registered").first()).toBeVisible({
+		timeout: 30000,
+	})
 	const successUrl = guestPage.url()
 
 	// The request holds no ticket, yet its event is in the guest's feed with the same notice.
 	const booking = new URL(successUrl).pathname.split("/").pop()
 	await guestPage.goto(`/b/manage/events?booking=${booking}`)
-	await expect(guestPage.getByRole("dialog").getByText("Request received")).toBeVisible({
+	await expect(guestPage.getByRole("dialog").getByText("You have already registered")).toBeVisible({
 		timeout: 15000,
 	})
 	await guestPage.goto(successUrl)
@@ -59,7 +61,7 @@ test("guest requests a free ticket, the organizer approves it, and the booking i
 		await guestPage.reload()
 		await expect(guestPage.getByText("Add to calendar").first()).toBeVisible({ timeout: 2000 })
 	}).toPass({ timeout: 20000 })
-	await expect(guestPage.getByText("Request received")).toHaveCount(0)
+	await expect(guestPage.getByText("You have already registered")).toHaveCount(0)
 	await guestContext.close()
 })
 
@@ -94,7 +96,7 @@ test("approving a paid request offers Pay now, which leads to payment", async ({
 		await guestPage.goto(`/b/manage/events?booking=${booking}`)
 		await expect(drawer.getByRole("button", { name: "Pay now" })).toBeVisible({ timeout: 8000 })
 	}).toPass({ timeout: 40000 })
-	await expect(drawer.getByText("You're approved")).toBeVisible()
+	await expect(drawer.getByText("Payment pending")).toBeVisible()
 
 	// The gateway is stubbed: the test asserts the request and the redirect, not a live checkout.
 	const checkoutPath = "/b/checkout-stub"

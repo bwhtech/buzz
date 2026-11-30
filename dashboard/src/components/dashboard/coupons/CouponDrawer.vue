@@ -12,6 +12,7 @@ import {
 } from "@/components/common/drawer"
 import EnabledAlert from "@/components/dashboard/EnabledAlert.vue"
 import { keepLastValue } from "@/components/dashboard/sponsorships/helpers"
+import { useDrawerDraft } from "@/composables/useFormDraft"
 import { useIsMobile } from "@/composables/useIsMobile"
 import type { CouponItem, CouponTicketType } from "@/types"
 import { CouponAvailability } from "@/utils/couponAvailability"
@@ -37,6 +38,7 @@ const props = defineProps<{
 	// The type a new coupon starts on.
 	newCouponType?: CouponValues["coupon_type"]
 	ticketTypes: CouponTicketType[]
+	eventEndDate: string | null
 	canWrite: boolean
 }>()
 const open = defineModel<boolean>("open", { required: true })
@@ -68,7 +70,7 @@ const freeEventAlert = computed(() => {
 			variant: "outline" as const,
 			theme: "gray" as const,
 			onClick: () => {
-				router.push({ name: "event-registrations", params: { eventId: props.event } })
+				router.push({ name: "event-tickets", params: { eventId: props.event } })
 			},
 		},
 	}
@@ -84,12 +86,20 @@ function startingType() {
 }
 
 // A fresh copy each time: sharing savedValues' object would let edits change it too.
-const resetDraft = () =>
-	(draft.value = props.coupon ? couponValuesOf(props.coupon) : blankCouponValues(startingType()))
+const baselineValues = () =>
+	props.coupon ? couponValuesOf(props.coupon) : blankCouponValues(startingType())
+const resetDraft = () => (draft.value = baselineValues())
+
+const storedDraft = useDrawerDraft(
+	() => open.value && (props.coupon ? `coupon:${props.coupon.name}` : `coupon:new:${props.event}`),
+	draft,
+	baselineValues,
+)
 
 watch(open, (opened) => {
 	if (!opened) return
 	resetDraft()
+	storedDraft.restore()
 	showValidationError.value = false
 	step.value = isNew.value ? 1 : 2
 })
@@ -161,6 +171,7 @@ async function create() {
 	}
 	toast.success("Coupon created")
 	emit("changed")
+	storedDraft.clear()
 	open.value = false
 }
 
@@ -178,6 +189,7 @@ async function saveChanges() {
 		return
 	}
 	toast.success("Coupon updated")
+	storedDraft.clear()
 	emit("changed")
 }
 
@@ -186,7 +198,12 @@ function goBack() {
 	if (step.value === 2 && isNew.value) step.value = 1
 	else if (step.value === 1 && !isNew.value) step.value = 2
 	else if (hasChanges.value) resetDraft()
-	else open.value = false
+	else closeAndDiscard()
+}
+
+function closeAndDiscard() {
+	storedDraft.clear()
+	open.value = false
 }
 </script>
 
@@ -276,7 +293,12 @@ function goBack() {
 									<span class="flex-1 text-sm text-ink-gray-8">{{ typeSummary }}</span>
 									<Button v-if="canChangeType" variant="ghost" label="Change" @click="step = 1" />
 								</div>
-								<CouponForm v-model="draft" :ticket-types="ticketTypes" :disabled="!canWrite" />
+								<CouponForm
+									v-model="draft"
+									:ticket-types="ticketTypes"
+									:event-end-date="eventEndDate"
+									:disabled="!canWrite"
+								/>
 							</div>
 						</Transition>
 					</div>

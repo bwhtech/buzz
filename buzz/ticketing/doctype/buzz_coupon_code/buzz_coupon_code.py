@@ -77,6 +77,15 @@ class BuzzCouponCode(Document):
 	def validate_schedule(self):
 		if self.starts_on and self.expires_on and getdate(self.starts_on) > getdate(self.expires_on):
 			frappe.throw(_("The coupon can't start after it expires"))
+		# Checked only when set, so a moved event doesn't block other edits.
+		if self.expires_on and self.has_value_changed("expires_on"):
+			self.validate_expiry_within_event()
+
+	def validate_expiry_within_event(self):
+		event = frappe.get_cached_doc("Buzz Event", str(self.event))
+		event_end = event.end_date or event.start_date
+		if event_end and getdate(self.expires_on) > getdate(event_end):
+			frappe.throw(_("The coupon can't expire after the event ends"))
 
 	def validate_unique_code(self):
 		filters = {"event": self.event, "code": self.code, "name": ["!=", self.name]}
@@ -278,9 +287,9 @@ class BuzzCouponCode(Document):
 			if minimum is None:
 				return currency_message(booking.currency)
 			if self.eligible_subtotal(booking) < minimum:
-				return _("Spend at least {0} on eligible tickets to use this coupon").format(
-					fmt_money(minimum, currency=booking.currency)
-				)
+				return _(
+					"Spend at least {0} on eligible tickets and their add-ons to use this coupon"
+				).format(fmt_money(minimum, currency=booking.currency))
 
 	def discount_for(self, booking: "EventBooking") -> float:
 		if self.discount_type == "None":
@@ -309,7 +318,9 @@ class BuzzCouponCode(Document):
 		return [attendee for attendee in booking.attendees if str(attendee.ticket_type) in scope]
 
 	def eligible_subtotal(self, booking: "EventBooking") -> float:
-		return sum(flt(attendee.amount) for attendee in self.eligible_attendees(booking))
+		"""The eligible tickets with their add-ons."""
+		attendees = self.eligible_attendees(booking)
+		return sum(flt(attendee.amount) + flt(attendee.add_on_total) for attendee in attendees)
 
 	def times_used(self, exclude: str | None = None) -> int:
 		return frappe.db.count("Event Booking", self.usage_filters(exclude))

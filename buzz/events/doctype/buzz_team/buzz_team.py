@@ -98,6 +98,7 @@ class BuzzTeam(WebsiteGenerator):
 		from buzz.events.doctype.event_external_link.event_external_link import EventExternalLink
 
 		about: DF.TextEditor | None
+		is_featured: DF.Check
 		is_personal: DF.Check
 		is_published: DF.Check
 		links: DF.Table[EventExternalLink]

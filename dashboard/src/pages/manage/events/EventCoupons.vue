@@ -155,7 +155,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 							variant="subtle"
 							icon-right="lucide-arrow-right"
 							label="Add a paid ticket type"
-							:route="{ name: 'event-registrations', params: { eventId } }"
+							:route="{ name: 'event-tickets', params: { eventId } }"
 						/>
 						<Button
 							v-if="availability.hasHidden"
@@ -246,6 +246,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		:coupon="selectedCoupon"
 		:new-coupon-type="newCouponType ?? (filter === 'all' ? undefined : filter)"
 		:ticket-types="page.data?.ticket_types ?? []"
+		:event-end-date="page.data?.end_date ?? null"
 		:can-write="!!page.data?.can_write"
 		@changed="page.reload()"
 	/>
