@@ -1378,8 +1378,8 @@ summary.schedule-summary:focus-visible {
 }
 
 .request-dot {
-	background: var(--ink-amber-3);
-	box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink-amber-3) 18%, transparent);
+	background: var(--ink-amber-6);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink-amber-6) 20%, transparent);
 }
 
 .ticket-stack-link {
