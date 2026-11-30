@@ -24,9 +24,9 @@ def get_profile_user(username: str | None) -> frappe._dict:
 
 
 def get_profile_team(user: frappe._dict):
-	"""The personal team behind /@<username>, shown as its owner. Public once it has a published event."""
+	"""The personal team behind /@<username>, shown as its owner."""
 	team = personal_team_of(user.name)
-	if not team or not frappe.db.exists("Buzz Event", {"team": team, "is_published": 1}):
+	if not team:
 		raise frappe.PageDoesNotExistError
 
 	doc = frappe.get_doc("Buzz Team", team)
