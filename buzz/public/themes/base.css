@@ -1398,6 +1398,23 @@ summary.schedule-summary:focus-visible {
 	transition: transform 160ms var(--ease-out);
 }
 
+/* An open request is one row that links to it as a whole. */
+.ticket-stack[data-link] {
+	flex-direction: row;
+	align-items: center;
+}
+
+.ticket-stack-chevron {
+	flex-shrink: 0;
+	width: 16px;
+	height: 16px;
+	margin-left: auto;
+	color: var(--ink-muted);
+	transition:
+		transform 160ms var(--ease-out),
+		color 150ms ease;
+}
+
 .event-aside .label:first-child {
 	margin-top: 0;
 }
@@ -1696,7 +1713,8 @@ summary.schedule-summary:focus-visible {
 		animation-name: page-fade-in;
 	}
 
-	.ticket-stack-link .icon {
+	.ticket-stack-link .icon,
+	.ticket-stack-chevron {
 		transition: none;
 	}
 }
@@ -1853,8 +1871,13 @@ summary:focus-visible {
 		color: var(--ink-strong);
 	}
 
-	.ticket-stack-link:hover .icon {
+	.ticket-stack-link:hover .icon,
+	.ticket-stack[data-link]:hover .ticket-stack-chevron {
 		transform: translateX(2px);
+	}
+
+	.ticket-stack[data-link]:hover .ticket-stack-chevron {
+		color: var(--ink-strong);
 	}
 
 	.tab:hover {
