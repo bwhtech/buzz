@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue"
+import { ref } from "vue"
 
 import GuestRegistrationDialog from "@/components/dashboard/events/GuestRegistrationDialog.vue"
 import QuickActionsRail from "@/components/dashboard/events/QuickActionsRail.vue"
@@ -18,17 +18,6 @@ const emit = defineEmits<{ changed: [] }>()
 
 const dialogOpen = ref(false)
 const guestDialogOpen = ref(false)
-
-const VERIFICATION_LABELS: Record<string, string> = {
-	"Email OTP": "Email verification",
-	"Phone OTP": "Phone verification",
-}
-
-const guestSubtitle = computed(() => {
-	if (!props.allowGuestBooking) return "Disabled"
-	const verification = VERIFICATION_LABELS[props.guestVerificationMethod]
-	return verification ? `Enabled · ${verification}` : "Enabled"
-})
 </script>
 
 <template>
@@ -42,10 +31,10 @@ const guestSubtitle = computed(() => {
 		@toggle="dialogOpen = true"
 	>
 		<QuickActionTile
-			icon="lucide-hat-glasses"
-			title="Guest registration"
-			:subtitle="guestSubtitle"
-			:tone="allowGuestBooking ? 'violet' : 'gray'"
+			icon="lucide-scan-face"
+			title="Login Required"
+			:subtitle="allowGuestBooking ? 'Disabled' : 'Enabled'"
+			:tone="allowGuestBooking ? 'gray' : 'violet'"
 			:disabled="!canWrite"
 			@click="guestDialogOpen = true"
 		/>

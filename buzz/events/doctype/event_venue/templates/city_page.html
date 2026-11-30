@@ -1,0 +1,62 @@
+{% extends "buzz/templates/event_page/layout.html" %}
+
+{% block title %}{% autoescape true %}{{ _("Events in {0}").format(title) }}{% endautoescape %}{% endblock %}
+
+{% block meta_block %}{% autoescape true %}
+	<meta name="description" content="{{ one_liner }}">
+	<meta property="og:type" content="website">
+	<meta property="og:site_name" content="{{ brand.name }}">
+	<meta property="og:title" content="{{ _('Events in {0}').format(title) }}">
+	<meta property="og:description" content="{{ one_liner }}">
+	<meta property="og:url" content="{{ meta.url }}">
+	<meta name="twitter:card" content="summary">
+	<link rel="canonical" href="{{ meta.url }}">
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Joan&display=swap">
+	<link rel="stylesheet" href="/assets/buzz/themes/team.css">
+	<link rel="stylesheet" href="/assets/buzz/themes/event_card.css">
+	<link rel="stylesheet" href="/assets/buzz/themes/city.css?v={{ build_version }}">
+	{# The map's styles only matter once its tiles fade in, so they never hold up the first paint #}
+	{% if center %}<link rel="stylesheet" href="{{ bundled_asset('venue_map.bundle.css') }}" media="print" onload="this.media='all'">{% endif %}
+{% endautoescape %}{% endblock %}
+
+{% block content %}{% autoescape true %}
+	{% from "buzz/templates/event_page/timeline.html" import timeline with context %}
+
+	<main class="event-content team-page city-page">
+		<section class="city-hero"{% if center %} data-has-map{% endif %}>
+			{% if center %}<div class="city-map" data-city-map aria-hidden="true"></div>{% endif %}
+			<div class="city-hero-inner">
+				<header class="city-header">
+					<p class="city-lead">{{ _("What's happening in") }}</p>
+					<h1 class="event-title city-name">{{ title }}</h1>
+					<p class="city-time">
+						<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+						<span data-local-time>{{ local_time }}</span>
+					</p>
+					<p class="city-description">{{ one_liner }}</p>
+				</header>
+			</div>
+			<div class="city-pin-card" data-pin-card inert></div>
+		</section>
+
+		<div class="team-columns">
+			<div class="team-events">
+				<label class="city-search" data-search-box>
+					<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+					<input type="search" placeholder="{{ _('Search events') }}" aria-label="{{ _('Search events in {0}').format(title) }}" data-event-search>
+				</label>
+				<p class="empty-state city-search-empty" data-search-empty hidden>{{ _("No events match your search.") }}</p>
+				{{ timeline(upcoming_days, [], default_layout="cover") }}
+			</div>
+		</div>
+	</main>
+
+	<script type="application/json" id="team-page-data">{{ page_data | tojson }}</script>
+	<script type="application/json" id="city-page-data">{{ {"center": center, "time_zone": time_zone} | tojson }}</script>
+{% endautoescape %}{% endblock %}
+
+{% block script %}
+	{{ super() }}
+	<script src="{{ bundled_asset('city_page.bundle.ts') }}" defer></script>
+	{% if center %}<script src="{{ bundled_asset('city_map.bundle.ts') }}" defer fetchpriority="low"></script>{% endif %}
+{% endblock %}

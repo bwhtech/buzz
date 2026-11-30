@@ -30,18 +30,19 @@ async function seededTicketType(request, event: string): Promise<string> {
 }
 
 // The only published ticket type of the event, so the booking form picks it by default.
+// Created before the others are unpublished: an event must keep one published ticket type.
 async function soleTicketType(request, event: string, title: string, capacity: number) {
-	for (const row of await getList<NamedDoc>(request, "Event Ticket Type", {
-		filters: { event: ["=", event] },
-	})) {
-		await updateDoc(request, "Event Ticket Type", row.name, { is_published: 0 })
-	}
 	const ticketType = await createDoc<NamedDoc>(request, "Event Ticket Type", {
 		event,
 		title,
 		is_published: 1,
 		max_tickets_available: capacity,
 	})
+	for (const row of await getList<NamedDoc>(request, "Event Ticket Type", {
+		filters: { event: ["=", event], name: ["!=", ticketType.name] },
+	})) {
+		await updateDoc(request, "Event Ticket Type", row.name, { is_published: 0 })
+	}
 	return String(ticketType.name)
 }
 

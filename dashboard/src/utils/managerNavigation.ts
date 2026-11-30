@@ -16,12 +16,12 @@ export type ManagerNavItem = {
 	dot?: boolean
 }
 
-// /events is a site page outside the dashboard router; it opens in a new tab so the dashboard stays put.
+// /discover is a site page outside the dashboard router; it opens in a new tab so the dashboard stays put.
 export const discoverEvents = {
 	label: "Discover Events",
 	shortLabel: "Discover",
 	icon: "lucide-compass",
-	href: "/events",
+	href: "/discover",
 }
 
 export const openDiscoverEvents = () => window.open(discoverEvents.href, "_blank", "noopener")
