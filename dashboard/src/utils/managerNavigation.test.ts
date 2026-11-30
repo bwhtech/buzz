@@ -75,7 +75,7 @@ test("creating an event offers no destinations", () => {
 })
 
 test("discover events leaves the dashboard for the public events page", () => {
-	assert.equal(discoverEvents.href, "/events")
+	assert.equal(discoverEvents.href, "/discover")
 })
 
 const guestsOnly = {

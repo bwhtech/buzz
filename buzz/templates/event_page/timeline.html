@@ -51,7 +51,8 @@
 <p class="empty-state" data-filter-empty hidden>{{ _("No events in this country.") }}</p>
 {% endautoescape %}{% endmacro %}
 
-{% macro timeline(upcoming_days, past_days) %}{% autoescape true %}
+{# default_layout is what a viewer who never picked a layout sees: "row" or "cover". #}
+{% macro timeline(upcoming_days, past_days, default_layout="row") %}{% autoescape true %}
 <div class="timeline-controls">
 	<div class="es-tab-buttons" role="radiogroup" data-size="md" data-tab-buttons aria-label="{{ _('Events') }}">
 		<button type="button" class="es-pill" data-size="md" role="radio" aria-checked="true" data-state="active" data-tab="upcoming">{{ _("Upcoming") }}</button>
@@ -65,7 +66,7 @@
 <div data-panel="upcoming">{{ day_groups(upcoming_days, _("No upcoming events"), _("New events will show up here once they are scheduled.")) }}</div>
 <div data-panel="past" hidden>{{ day_groups(past_days, _("No past events"), _("Events show up here after they end.")) }}</div>
 {# Inline, so a viewer who chose cards never sees the rows first; card_layout.ts owns the switch. #}
-<script>try{if(localStorage.getItem("buzz:event-card-layout")==="cover"){document.documentElement.dataset.cardLayout="cover";document.querySelectorAll("[data-event-card]").forEach(function(card){card.dataset.layout="cover"})}}catch(error){}</script>
+<script>(function(){var layout="{{ default_layout }}";try{layout=localStorage.getItem("buzz:event-card-layout")||layout}catch(error){}if(layout==="cover"){document.documentElement.dataset.cardLayout="cover";document.querySelectorAll("[data-event-card]").forEach(function(card){card.dataset.layout="cover"})}})()</script>
 {% endautoescape %}{% endmacro %}
 
 {% macro chevron(path) %}{% autoescape true %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ path }}"/></svg>{% endautoescape %}{% endmacro %}

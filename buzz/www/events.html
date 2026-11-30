@@ -11,7 +11,7 @@
 	<meta property="og:url" content="{{ meta.url }}">
 	<meta name="twitter:card" content="summary">
 	<link rel="canonical" href="{{ meta.url }}">
-	<link rel="stylesheet" href="/assets/buzz/themes/discover.css">
+	<link rel="stylesheet" href="/assets/buzz/themes/discover.css?v={{ build_version }}">
 {% endautoescape %}{% endblock %}
 
 {% block content %}{% autoescape true %}
@@ -28,15 +28,9 @@
 	</a>
 	{% endmacro %}
 
+	{% if listing %}
 	<main class="event-content">
-		{% if show_hosting_banner %}
-		<aside class="hosting-banner">
-			<p>{{ _("Buzz is now open to everyone. Host your first event.") }}</p>
-			<a class="es-button" data-variant="solid" data-size="md" href="/b/manage/team/events/new">{{ _("Start hosting") }}</a>
-		</aside>
-		{% endif %}
-
-		{% if listing %}
+		{% if show_hosting_banner %}{% include "buzz/templates/event_page/hosting_banner.html" %}{% endif %}
 		{% if listing.banner_image %}<img class="event-banner" src="{{ listing.banner_image }}" alt="">{% endif %}
 		<h1 class="event-title">{{ title }}</h1>
 		{% if listing.description %}<p class="listing-description">{{ listing.description }}</p>{% endif %}
@@ -55,63 +49,39 @@
 		{% else %}
 		<p class="empty-state">{{ _("No upcoming events.") }}</p>
 		{% endif %}
-
-		{% else %}
+	</main>
+	{% else %}
+	{% from "buzz/templates/event_page/discover_card.html" import discover_card with context %}
+	{% from "buzz/templates/event_page/listing_controls.html" import search_form, pagination with context %}
+	<main class="event-content discover-page">
+		{% if show_hosting_banner %}{% include "buzz/templates/event_page/hosting_banner.html" %}{% endif %}
 		<h1 class="event-title">{{ title }}</h1>
 		<p class="listing-description">{{ meta.description }}</p>
+		{{ search_form("/events", query, _("Search events")) }}
 
-		{% if featured_events %}
-		<section class="discover-section">
-			<h2 class="section-title">{{ _("Featured") }}</h2>
-			<ul class="event-cards featured-cards">
-				{% for event in featured_events %}<li>{{ event_card(event) }}</li>{% endfor %}
-			</ul>
+		<div class="listing-results" data-listing-results>
+		{% if live_events %}
+		<section class="events-day">
+			<h2 class="events-day-heading"><span class="live-dot"></span>{{ _("Happening now") }}</h2>
+			<div class="event-grid">{% for event in live_events %}{{ discover_card(event) }}{% endfor %}</div>
 		</section>
 		{% endif %}
-
-		<section class="discover-section">
-			<h2 class="section-title">{{ _("Popular events") }}</h2>
-			{% if popular_events %}
-			<ul class="event-rows">
-				{% for event in popular_events %}
-				<li>
-					<a class="event-row" href="{{ event.url }}"{% if event.is_external %} target="_blank" rel="noopener"{% endif %}>
-						{% if event.image %}<img class="event-row-image" src="{{ event.image }}" alt="">{% else %}<event-banner class="event-row-image" seed="{{ event.title }}"></event-banner>{% endif %}
-						<span class="event-row-text">
-							{{ event_date(event) }}
-							<span class="event-card-title">{{ event.title }}</span>
-							{% if event.place %}<span class="event-card-place">{{ event.place }}</span>{% endif %}
-						</span>
-					</a>
-				</li>
-				{% endfor %}
-			</ul>
-			{% else %}
-			{% set new_event_url = "/b/manage/team/events/new" %}
-			<div class="discover-empty">
-				<h3 class="discover-empty-title">{{ _("No upcoming events") }}</h3>
-				<p class="empty-state">{{ _("Be the first to bring people together.") }}</p>
-				<a class="es-button" data-variant="solid" data-size="md" href="{{ new_event_url }}">{{ _("Host an event") }}</a>
-			</div>
-			{% endif %}
+		{% for day in upcoming_days %}
+		<section class="events-day">
+			<h2 class="events-day-heading">{{ day.label }}<span>{{ day.weekday }}</span></h2>
+			<div class="event-grid">{% for event in day.events %}{{ discover_card(event) }}{% endfor %}</div>
 		</section>
-
-		{% if topics %}
-		<section class="discover-section">
-			<h2 class="section-title">{{ _("Browse by category") }}</h2>
-			<ul class="topic-cards">
-				{% for topic in topics %}
-				<li>
-					<a class="topic-card" href="{{ topic.url }}">
-						{% if topic.icon_url %}<span class="topic-card-icon" style="--icon: url('{{ topic.icon_url }}')" aria-hidden="true"></span>{% endif %}
-						<span class="topic-card-name">{{ topic.name }}</span>
-						<span class="topic-card-count">{% if topic.event_count == 1 %}{{ _("1 event") }}{% else %}{{ _("{0} events").format(topic.event_count) }}{% endif %}</span>
-					</a>
-				</li>
-				{% endfor %}
-			</ul>
-		</section>
+		{% endfor %}
+		{% if not live_events and not upcoming_days %}
+		<p class="empty-state discover-empty">{% if query %}{{ _("No upcoming events match “{0}”.").format(query) }}{% else %}{{ _("No upcoming events.") }}{% endif %}</p>
 		{% endif %}
-		{% endif %}
+		{{ pagination(previous_url, next_url) }}
+		</div>
 	</main>
+	{% endif %}
 {% endautoescape %}{% endblock %}
+
+{% block script %}
+	{{ super() }}
+	{% if not listing %}<script src="{{ bundled_asset('listing_search.bundle.ts') }}" defer></script>{% endif %}
+{% endblock %}
