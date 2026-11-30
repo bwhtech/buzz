@@ -1365,7 +1365,8 @@ summary.schedule-summary:focus-visible {
 	font-weight: 500;
 }
 
-.booked-dot {
+.booked-dot,
+.request-dot {
 	flex-shrink: 0;
 	/* Centred on the first line of text */
 	margin: 6px 3px 0;
@@ -1374,6 +1375,11 @@ summary.schedule-summary:focus-visible {
 	border-radius: 50%;
 	background: var(--ink-green-3);
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink-green-3) 18%, transparent);
+}
+
+.request-dot {
+	background: var(--ink-amber-6);
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink-amber-6) 20%, transparent);
 }
 
 .ticket-stack-link {
@@ -1390,6 +1396,23 @@ summary.schedule-summary:focus-visible {
 	width: 14px;
 	height: 14px;
 	transition: transform 160ms var(--ease-out);
+}
+
+/* An open request is one row that links to it as a whole. */
+.ticket-stack[data-link] {
+	flex-direction: row;
+	align-items: center;
+}
+
+.ticket-stack-chevron {
+	flex-shrink: 0;
+	width: 16px;
+	height: 16px;
+	margin-left: auto;
+	color: var(--ink-muted);
+	transition:
+		transform 160ms var(--ease-out),
+		color 150ms ease;
 }
 
 .event-aside .label:first-child {
@@ -1690,7 +1713,8 @@ summary.schedule-summary:focus-visible {
 		animation-name: page-fade-in;
 	}
 
-	.ticket-stack-link .icon {
+	.ticket-stack-link .icon,
+	.ticket-stack-chevron {
 		transition: none;
 	}
 }
@@ -1847,8 +1871,13 @@ summary:focus-visible {
 		color: var(--ink-strong);
 	}
 
-	.ticket-stack-link:hover .icon {
+	.ticket-stack-link:hover .icon,
+	.ticket-stack[data-link]:hover .ticket-stack-chevron {
 		transform: translateX(2px);
+	}
+
+	.ticket-stack[data-link]:hover .ticket-stack-chevron {
+		color: var(--ink-strong);
 	}
 
 	.tab:hover {

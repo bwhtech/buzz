@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import fmt_money, format_date
 
-from buzz.api.booking.event_data import load_available_ticket_type_rows
+from buzz.api.booking.event_data import load_available_ticket_type_rows, open_request_of_user
 from buzz.api.booking.services import are_registrations_closed
 from buzz.api.events.services import registration_link
 from buzz.api.proposals.services import are_proposals_closed, proposal_form, proposal_link
@@ -19,7 +19,11 @@ class RegistrationCard:
 
 	def as_dict(self) -> dict:
 		card = self.state_card()
-		return card | {"booked": self.booked_tickets(), "bar": self.bar_summary(card)}
+		return card | {
+			"booked": self.booked_tickets(),
+			"request": self.open_request(),
+			"bar": self.bar_summary(card),
+		}
 
 	def bar_summary(self, card: dict) -> dict | None:
 		"""The price and spots left, apart, for the page's bottom bar on a phone."""
@@ -56,6 +60,17 @@ class RegistrationCard:
 			return None
 		label = _("1 ticket") if count == 1 else _("{0} tickets").format(count)
 		return {"label": label, "url": f"/b/manage/events?event={self.event.name}"}
+
+	def open_request(self) -> dict | None:
+		request = open_request_of_user(str(self.event.name))
+		if not request:
+			return None
+		titles = {
+			"Requested": _("You have already registered"),
+			"Waitlisted": _("You're on the waitlist"),
+			"Payment Pending": _("Payment pending"),
+		}
+		return {"label": titles[request.status], "url": f"/b/booking-success/{request.name}"}
 
 	def published_ticket_types(self) -> list:
 		filters = {"event": self.event.name, "is_published": 1, "is_hidden": 0}
