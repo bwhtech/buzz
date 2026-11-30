@@ -284,9 +284,9 @@ class BuzzCouponCode(Document):
 			if minimum is None:
 				return currency_message(booking.currency)
 			if self.eligible_subtotal(booking) < minimum:
-				return _("Spend at least {0} on eligible tickets to use this coupon").format(
-					fmt_money(minimum, currency=booking.currency)
-				)
+				return _(
+					"Spend at least {0} on eligible tickets and their add-ons to use this coupon"
+				).format(fmt_money(minimum, currency=booking.currency))
 
 	def discount_for(self, booking: "EventBooking") -> float:
 		if self.discount_type == "None":
@@ -313,7 +313,9 @@ class BuzzCouponCode(Document):
 		return [attendee for attendee in booking.attendees if str(attendee.ticket_type) in scope]
 
 	def eligible_subtotal(self, booking: "EventBooking") -> float:
-		return sum(flt(attendee.amount) for attendee in self.eligible_attendees(booking))
+		"""The eligible tickets with their add-ons."""
+		attendees = self.eligible_attendees(booking)
+		return sum(flt(attendee.amount) + flt(attendee.add_on_total) for attendee in attendees)
 
 	def times_used(self, exclude: str | None = None) -> int:
 		return frappe.db.count("Event Booking", self.usage_filters(exclude))
