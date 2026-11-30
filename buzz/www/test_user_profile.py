@@ -48,10 +48,15 @@ class TestUserProfile(IntegrationTestCase):
 		self.assertEqual(self.visit(self.profile_url()).status_code, 200)
 		self.assertEqual(self.visit(old_url).status_code, 404)
 
-	def test_profile_is_hidden_until_an_event_is_published(self):
+	def test_profile_is_shown_without_published_events(self):
 		user = UserFactory.create()
 		team = create_personal_team_for(user.name).name
 		BuzzEventFactory.create("unpublished", team=team)
+
+		self.assertEqual(self.visit(self.profile_url(user.name)).status_code, 200)
+
+	def test_user_without_a_personal_team_has_no_profile(self):
+		user = UserFactory.create(username=f"teamless-{frappe.generate_hash(length=6)}")
 
 		self.assertEqual(self.visit(self.profile_url(user.name)).status_code, 404)
 
