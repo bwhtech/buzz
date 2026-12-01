@@ -93,23 +93,6 @@ export default defineConfig({
 			dependencies: ["guest-event-setup"],
 		},
 		{
-			name: "custom-forms-setup",
-			testMatch: /custom-forms\.setup\.ts/,
-			use: {
-				storageState: authFile,
-			},
-			dependencies: ["setup"],
-		},
-		{
-			name: "custom-forms-chromium",
-			testMatch: /(custom-forms|form-builder)\.spec\.ts/,
-			use: {
-				...devices["Desktop Chrome"],
-				storageState: authFile,
-			},
-			dependencies: ["custom-forms-setup"],
-		},
-		{
 			name: "event-proposal-setup",
 			testMatch: /event-proposal\.setup\.ts/,
 			use: {
@@ -213,6 +196,23 @@ export default defineConfig({
 				storageState: authFile,
 			},
 			dependencies: ["offline-payment-setup"],
+		},
+		{
+			name: "custom-forms-setup",
+			testMatch: /custom-forms\.setup\.ts/,
+			use: {
+				storageState: authFile,
+			},
+			dependencies: ["setup"],
+		},
+		{
+			name: "custom-forms-chromium",
+			testMatch: /(custom-forms(-access)?|form-builder)\.spec\.ts/,
+			use: {
+				...devices["Desktop Chrome"],
+				storageState: authFile,
+			},
+			dependencies: ["custom-forms-setup"],
 		},
 
 		{
