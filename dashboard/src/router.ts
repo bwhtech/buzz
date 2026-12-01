@@ -37,6 +37,13 @@ const routes: RouteRecordRaw[] = [
 		component: () => import("@/pages/manage/CollaboratorInvite.vue"),
 	},
 	{
+		// Outside the manage shell: the invitee may not have an account yet.
+		path: "/manage/co-host-invite",
+		name: "co-host-invite",
+		meta: { isPublic: true, title: "Host Invitation" },
+		component: () => import("@/pages/manage/CoHostInvite.vue"),
+	},
+	{
 		// Its own page, outside the manage shell: the editor needs the whole width.
 		path: "/manage/events/:eventId/forms/:formName",
 		name: "event-form",
@@ -213,6 +220,12 @@ const routes: RouteRecordRaw[] = [
 				name: "team-payments",
 				meta: { title: "Payments" },
 				component: () => import("@/pages/manage/teams/TeamPayments.vue"),
+			},
+			{
+				path: "communities/:teamId/co-hosting",
+				name: "team-co-hosting",
+				meta: { title: "Co-hosting" },
+				component: () => import("@/pages/manage/teams/TeamCoHosting.vue"),
 			},
 			{
 				// One record with an optional section, so the form survives the list and back.

@@ -67,7 +67,7 @@ export default defineConfig({
 		{
 			name: "chromium",
 			testIgnore:
-				/guest-booking|custom-forms|event-proposal|login-modal|check-in|tickets|language|user-settings|ticket-holds|offline-payment|coupons|registration-requests|onboarding/,
+				/guest-booking|custom-forms|event-proposal|login-modal|check-in|tickets|language|user-settings|ticket-holds|offline-payment|coupons|add-host|registration-requests|onboarding/,
 			use: {
 				...devices["Desktop Chrome"],
 				storageState: authFile,
@@ -231,6 +231,23 @@ export default defineConfig({
 				storageState: authFile,
 			},
 			dependencies: ["coupons-setup"],
+		},
+		{
+			name: "add-host-setup",
+			testMatch: /add-host\.setup\.ts/,
+			use: {
+				storageState: authFile,
+			},
+			dependencies: ["setup"],
+		},
+		{
+			name: "add-host-chromium",
+			testMatch: /add-host\.spec\.ts/,
+			use: {
+				...devices["Desktop Chrome"],
+				storageState: authFile,
+			},
+			dependencies: ["add-host-setup"],
 		},
 		{
 			name: "registration-requests-setup",

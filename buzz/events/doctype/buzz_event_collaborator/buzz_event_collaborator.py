@@ -27,6 +27,7 @@ class BuzzEventCollaborator(Document):
 		email: DF.Data
 		event: DF.Link
 		guests_access: DF.Literal["", "View", "Edit"]
+		payments_access: DF.Literal["", "View", "Edit"]
 		invite_key_hash: DF.Data | None
 		invited_at: DF.Datetime | None
 		invited_by: DF.Link | None

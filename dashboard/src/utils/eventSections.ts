@@ -27,6 +27,12 @@ export const EVENT_SECTIONS: SectionOption[] = [
 		icon: "lucide-ticket",
 	},
 	{
+		key: "payments",
+		label: "Payments",
+		description: "Transactions, payments and refunds.",
+		icon: "lucide-arrow-left-right",
+	},
+	{
 		key: "talks",
 		label: "Talks",
 		description: "Talk proposals and schedule.",
@@ -62,6 +68,7 @@ export function emptySectionLevels(): SectionLevels {
 		details_access: "View",
 		guests_access: "",
 		ticketing_access: "",
+		payments_access: "",
 		talks_access: "",
 		sponsors_access: "",
 		communications_access: "",

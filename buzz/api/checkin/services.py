@@ -28,7 +28,7 @@ from buzz.events.doctype.event_check_in_zone.event_check_in_zone import (
 	default_zone,
 	enabled_zones,
 )
-from buzz.permissions import CHECKIN_ROLES, EDIT, can_check_in, is_unrestricted
+from buzz.permissions import CHECKIN_ROLES, EDIT, can_check_in, co_host_events, is_unrestricted
 from buzz.ticketing.doctype.event_booking_refund.event_booking_refund import get_committed_tickets
 
 if TYPE_CHECKING:
@@ -60,7 +60,7 @@ def checkin_events() -> list[CheckinEvent]:
 			"Buzz Event Collaborator",
 			filters={"user": user, "status": "Accepted", "guests_access": EDIT},
 			pluck="event",
-		)
+		) + co_host_events(user, "guests", EDIT).run(pluck=True)
 		or_filters = [
 			[field, "in", names] for field, names in (("team", teams), ("name", collaborating)) if names
 		]

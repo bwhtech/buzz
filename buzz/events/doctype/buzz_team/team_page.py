@@ -1,5 +1,4 @@
 import textwrap
-from collections import defaultdict
 from datetime import datetime
 from functools import cached_property
 from itertools import groupby
@@ -9,6 +8,7 @@ from frappe import _
 from frappe.utils import date_diff, flt, format_date, get_datetime, get_time, get_url, getdate, today
 
 from buzz.api.communities.queries import time_of_day
+from buzz.api.events.co_hosts import co_host_rows, co_hosted_events
 from buzz.api.maps.services import place_search_enabled
 from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE, is_registration_closed
 from buzz.events.doctype.buzz_team.team_map import TeamMap
@@ -57,22 +57,9 @@ def group_by_day(cards: list[dict]) -> list[dict]:
 
 
 def co_host_names_by_event(events: list[str]) -> dict[str, list[str]]:
-	"""Co-host names per event, in table order, for every card in one query."""
-	if not events:
-		return {}
-	co_host, host = frappe.qb.DocType("Event CoHost"), frappe.qb.DocType("Event Host")
-	rows = (
-		frappe.qb.from_(co_host)
-		.join(host)
-		.on(host.name == co_host.host)
-		.select(co_host.parent, host.host_name)
-		.where((co_host.parenttype == "Buzz Event") & co_host.parent.isin(events))
-		.orderby(co_host.idx)
-	).run(as_dict=True)
-	names = defaultdict(list)
-	for row in rows:
-		names[row.parent].append(row.host_name)
-	return names
+	"""Accepted co-host names per event, in table order, for every card in one query."""
+	rows = co_host_rows(events, public=True)
+	return {event: [host.label for host in hosts] for event, hosts in rows.items()}
 
 
 def starts_at(event) -> datetime:
@@ -252,15 +239,12 @@ class TeamPage(EventTimeline):
 		return [external_event(request) for request in approved_external_requests(self.team.name)]
 
 	def event_filters(self) -> dict:
-		"""The team's own events, plus those its community approved."""
-		filters = {"team": self.team.name}
+		"""The team's own events, plus those its community approved and those it co-hosts."""
+		events = co_hosted_events(self.team.name)
 		if self.team.accept_community_submissions:
 			approved = {"community": self.team.name, "status": "Approved"}
-			filters["name"] = [
-				"in",
-				frappe.get_all("Community Event Request", filters=approved, pluck="event"),
-			]
-		return filters
+			events += frappe.get_all("Community Event Request", filters=approved, pluck="event")
+		return {"team": self.team.name, "name": ["in", events or [""]]}
 
 	def manage_url(self) -> str | None:
 		# Team Owners and Admins lack doctype write, which only System Manager holds

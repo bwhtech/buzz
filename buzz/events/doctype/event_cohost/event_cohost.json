@@ -6,23 +6,149 @@
  "editable_grid": 1,
  "engine": "InnoDB",
  "field_order": [
-  "host"
+  "host",
+  "team",
+  "status",
+  "invite_section",
+  "email",
+  "invited_by",
+  "invite_column",
+  "invited_at",
+  "invite_key_hash",
+  "access_section",
+  "details_access",
+  "guests_access",
+  "ticketing_access",
+  "payments_access",
+  "access_column",
+  "talks_access",
+  "sponsors_access",
+  "communications_access"
  ],
  "fields": [
   {
+   "description": "An organisation with no team on this site.",
    "fieldname": "host",
    "fieldtype": "Link",
    "in_list_view": 1,
    "label": "Host",
-   "options": "Event Host",
-   "reqd": 1
+   "options": "Event Host"
+  },
+  {
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "label": "Team",
+   "options": "Buzz Team"
+  },
+  {
+   "default": "Accepted",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Status",
+   "options": "Accepted\nPending\nDeclined"
+  },
+  {
+   "collapsible": 1,
+   "depends_on": "email",
+   "fieldname": "invite_section",
+   "fieldtype": "Section Break",
+   "label": "Invitation"
+  },
+  {
+   "description": "A person invited by email who has not accepted yet.",
+   "fieldname": "email",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Email",
+   "options": "Email"
+  },
+  {
+   "fieldname": "invited_by",
+   "fieldtype": "Link",
+   "label": "Invited By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "invite_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "invited_at",
+   "fieldtype": "Datetime",
+   "label": "Invited At",
+   "read_only": 1
+  },
+  {
+   "fieldname": "invite_key_hash",
+   "fieldtype": "Data",
+   "hidden": 1,
+   "label": "Invite Key Hash",
+   "search_index": 1
+  },
+  {
+   "depends_on": "team",
+   "description": "What every member of the team may manage, limited by their role in it.",
+   "fieldname": "access_section",
+   "fieldtype": "Section Break",
+   "label": "Access"
+  },
+  {
+   "description": "Overview, details and settings",
+   "fieldname": "details_access",
+   "fieldtype": "Select",
+   "label": "Details",
+   "options": "\nView\nEdit"
+  },
+  {
+   "fieldname": "guests_access",
+   "fieldtype": "Select",
+   "label": "Guests",
+   "options": "\nView\nEdit"
+  },
+  {
+   "fieldname": "ticketing_access",
+   "fieldtype": "Select",
+   "label": "Ticketing",
+   "options": "\nView\nEdit"
+  },
+  {
+   "description": "Transactions, payments and refunds",
+   "fieldname": "payments_access",
+   "fieldtype": "Select",
+   "label": "Payments",
+   "options": "\nView\nEdit"
+  },
+  {
+   "fieldname": "access_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "talks_access",
+   "fieldtype": "Select",
+   "label": "Talks",
+   "options": "\nView\nEdit"
+  },
+  {
+   "fieldname": "sponsors_access",
+   "fieldtype": "Select",
+   "label": "Sponsors",
+   "options": "\nView\nEdit"
+  },
+  {
+   "fieldname": "communications_access",
+   "fieldtype": "Select",
+   "label": "Communications",
+   "options": "\nView\nEdit"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-09-08 12:00:00.000000",
+ "modified": "2026-12-01 18:58:31.956455",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Event CoHost",

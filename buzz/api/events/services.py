@@ -8,6 +8,7 @@ from frappe.utils import add_days, getdate
 
 from buzz.api.booking.guests import email_otp_available, phone_otp_available
 from buzz.api.booking.services import OFFLINE_PAYMENT_METHOD, are_registrations_closed
+from buzz.api.events.co_hosts import accepted_co_host_events, co_hosts_of, primary_host_of
 from buzz.api.events.exceptions import (
 	CannotCreateEvents,
 	CannotManageEvent,
@@ -50,7 +51,6 @@ from buzz.events.doctype.buzz_form.form_types import (
 	REGISTRATION_FORM_DOCTYPE,
 	event_form,
 )
-from buzz.events.doctype.buzz_team.buzz_team import personal_team_owner
 from buzz.events.doctype.event_venue.details import venue_details
 from buzz.permissions import (
 	event_section_permissions,
@@ -58,6 +58,7 @@ from buzz.permissions import (
 	get_section_access,
 	has_section_permission,
 	has_team_access,
+	my_teams,
 )
 from buzz.utils import is_app_installed
 
@@ -84,6 +85,7 @@ def events_for(user: str, filters: MyEventFilters | None = None) -> list[MyEvent
 	venue = frappe.qb.DocType("Event Venue")
 
 	hosted = event.name.isin(event_names(events_with_section_access(user, "details")))
+	co_hosted = event.name.isin(event_names(accepted_co_host_events(my_teams(user))))
 	ticketed = event.name.isin(
 		event_names(
 			frappe.qb.from_(ticket)
@@ -116,16 +118,17 @@ def events_for(user: str, filters: MyEventFilters | None = None) -> list[MyEvent
 			team.team_name,
 			team.logo.as_("team_logo"),
 			Case().when(hosted, 1).else_(0).as_("is_host"),
+			Case().when(co_hosted, 1).else_(0).as_("is_co_host"),
 			Case().when(ticketed, 1).else_(0).as_("is_attendee"),
 		)
-		.where(hosted | ticketed)
+		.where(hosted | co_hosted | ticketed)
 		# Undated events trail the dated ones they are upcoming with
 		.orderby(event.start_date.isnull())
 		.orderby(event.start_date)
 		.orderby(event.start_time)
 	)
 
-	query = narrow(query, event, hosted, ticketed, filters)
+	query = narrow(query, event, hosted | co_hosted, ticketed, filters)
 	rows = query.run(as_dict=True)
 
 	# Buzz Event autonames to integers, while every link to it travels as a string.
@@ -164,7 +167,8 @@ def narrow(query, event, hosted, ticketed, filters: MyEventFilters | None):
 		roles = {"hosting": hosted, "attending": ticketed}
 		query = query.where(Criterion.any([roles[role] for role in filters.role]))
 	if filters.team:
-		query = query.where(event.team.isin(filters.team))
+		co_hosted = event.name.isin(event_names(accepted_co_host_events(filters.team)))
+		query = query.where(event.team.isin(filters.team) | co_hosted)
 	if filters.medium:
 		query = query.where(event.medium.isin(filters.medium))
 	if search := (filters.search or "").strip():
@@ -241,35 +245,6 @@ def event_detail(event: str) -> EventDetail:
 	)
 
 
-def primary_host_of(team: str | None) -> EventHostRef | None:
-	"""The team hosting the event."""
-	if not team:
-		return None
-	row = frappe.get_cached_value("Buzz Team", team, ["team_name", "logo", "is_personal"], as_dict=True)
-	owner = personal_team_owner(team) if row and row.is_personal else None
-	if owner:
-		return EventHostRef(host=team, label=owner.full_name, logo=owner.user_image)
-	return EventHostRef(host=team, label=row.team_name or team, logo=row.logo) if row else None
-
-
-def co_hosts_of(event: str) -> list[EventHostRef]:
-	"""Co-hosts in table order.
-
-	Read as SQL rather than through `get_list`: `Event Host` is filtered to the reader's
-	own teams, and a co-host may belong to another.
-	"""
-	co_host, host = frappe.qb.DocType("Event CoHost"), frappe.qb.DocType("Event Host")
-	rows = (
-		frappe.qb.from_(co_host)
-		.join(host)
-		.on(host.name == co_host.host)
-		.select(host.name, host.host_name, host.logo)
-		.where((co_host.parenttype == "Buzz Event") & (co_host.parent == str(event)))
-		.orderby(co_host.idx)
-	).run(as_dict=True)
-	return [EventHostRef(host=row.name, label=row.host_name or row.name, logo=row.logo) for row in rows]
-
-
 def create_co_host(
 	event: str,
 	host_name: str,
@@ -302,13 +277,13 @@ def create_co_host(
 
 	doc.append("co_hosts", {"host": host.name})
 	doc.save()
-	return EventHostRef(host=host.name, label=host.host_name, logo=host.logo)
+	return EventHostRef(host=host.name, label=host.host_name, logo=host.logo, kind="manual")
 
 
 def remove_co_host(event: str, host: str) -> None:
 	"""Drop a co-host from the event. The Event Host record itself is left alone."""
 	doc = manageable_event(event)
-	doc.co_hosts = [row for row in doc.co_hosts if row.host != host]
+	doc.co_hosts = [row for row in doc.co_hosts if row.team or row.host != host]
 	doc.save()
 
 

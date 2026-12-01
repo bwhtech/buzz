@@ -311,6 +311,8 @@ export interface MyEvent {
 	allow_editing_talks_after_acceptance: boolean
 	is_published?: boolean
 	is_host: boolean
+	/** A team of the user co-hosts it; `is_host` says whether it also gave them access. */
+	is_co_host?: boolean
 	is_attendee: boolean
 	team: string | null
 	team_name: string | null
@@ -480,10 +482,45 @@ export interface VenueDetails {
 }
 
 // One name under "Hosted by": the event's team, or one of its co-hosts.
+export type CoHostStatus = "Accepted" | "Pending" | "Declined"
+
+/** `host` names an Event Host when `kind` is manual, an email when invited, else a Buzz Team. */
 export interface EventHostRef {
 	host: string
 	label: string
 	logo: string | null
+	kind: "manual" | "team" | "person" | "email"
+	status: CoHostStatus
+	url: string | null
+	access: Partial<Record<EventSection, SectionLevel | null>>
+}
+
+export interface CoHostCandidate {
+	team: string
+	label: string
+	logo: string | null
+	kind: "team" | "person"
+	subtitle: string | null
+	managed: boolean
+}
+
+export interface CoHostInvite {
+	event_title: string
+	host_name: string
+	inviter: string
+	email: string
+	has_account: boolean
+}
+
+export interface CoHostedEvent {
+	event: string
+	title: string
+	route: string | null
+	start_date: string | null
+	end_date: string | null
+	host: EventHostRef | null
+	status: "Accepted" | "Pending"
+	access: Partial<Record<EventSection, SectionLevel | null>>
 }
 
 export interface EventExternalLink {
@@ -960,6 +997,7 @@ export type EventSection =
 	| "details"
 	| "guests"
 	| "ticketing"
+	| "payments"
 	| "talks"
 	| "sponsors"
 	| "communications"
@@ -967,10 +1005,7 @@ export type EventSection =
 export type SectionLevel = "View" | "Edit"
 
 // buzz.api.events.collaborators.get_event_access: null means no access to that section.
-// Transactions is derived from team role and ticketing, not a collaborator level of its own.
-export type EventAccess = Record<EventSection, SectionLevel | null> & {
-	transactions?: SectionLevel | null
-}
+export type EventAccess = Record<EventSection, SectionLevel | null>
 
 export type AccessSection = keyof EventAccess
 

@@ -14,8 +14,11 @@ INTEGRATION_ROLE = "Integration"
 HUMAN_MEMBER_FILTERS = {"enabled": 1, "team_role": ["!=", INTEGRATION_ROLE]}
 WRITE_PTYPES = frozenset({"write", "create", "submit", "cancel", "amend", "delete"})
 
-SECTIONS = ("details", "guests", "ticketing", "talks", "sponsors", "communications")
+SECTIONS = ("details", "guests", "ticketing", "payments", "talks", "sponsors", "communications")
+# Money: transactions, payments and refunds. Among team roles only write roles reach it.
+PAYMENTS = "payments"
 EDIT = "Edit"
+TEAM_ROLES = ("Owner", "Admin", "Manager", "Frontdesk", "Viewer")
 VIEW = "View"
 
 DOCTYPE_SECTION = {
@@ -48,6 +51,7 @@ FORM_SECTION = {**DOCTYPE_SECTION, "Event Booking Attendee": "guests"}
 FORM_DOCTYPES_BY_SECTION = {
 	section: [doctype for doctype, mapped in FORM_SECTION.items() if mapped == section]
 	for section in SECTIONS
+	if section in FORM_SECTION.values()
 }
 
 # Attendees, sponsors and speakers reach their own rows without any membership.
@@ -133,28 +137,49 @@ def collaborator_events(user: str, section: str) -> QueryBuilder:
 	)
 
 
+def co_host_events(user: str, section: str, level: str = VIEW) -> QueryBuilder:
+	"""Events a team of the user co-hosts with at least `level` on `section`, where its role reaches it."""
+	co_host = frappe.qb.DocType("Event CoHost")
+	levels = [EDIT] if level == EDIT else [VIEW, EDIT]
+	roles = frozenset(role for role in TEAM_ROLES if team_role_access(role)[section] in levels)
+	return (
+		frappe.qb.from_(co_host)
+		.select(co_host.parent)
+		.where(
+			(co_host.parenttype == "Buzz Event")
+			& (co_host.status == "Accepted")
+			& co_host[f"{section}_access"].isin(levels)
+			& co_host.team.isin(my_teams(user, roles))
+		)
+	)
+
+
+def delegated_events(event_name, user: str, section: str) -> Criterion:
+	"""`event_name` is one the user reaches as a collaborator or through a co-hosting team."""
+	return event_name.isin(collaborator_events(user, section)) | event_name.isin(
+		co_host_events(user, section)
+	)
+
+
 def events_with_section_access(user: str, section: str) -> QueryBuilder:
-	"""The team's events, plus the events a collaborator holds `section` on."""
+	"""The team's events, plus the events a collaborator or co-host holds `section` on."""
 	event = frappe.qb.DocType("Buzz Event")
 	return (
 		frappe.qb.from_(event)
 		.select(event.name)
-		.where(event.team.isin(my_teams(user)) | event.name.isin(collaborator_events(user, section)))
+		.where(event.team.isin(my_teams(user)) | delegated_events(event.name, user, section))
 	)
 
 
 def events_with_transactions_access(user: str) -> QueryBuilder:
-	"""Events whose money the user may see: their teams' as a write role, or ticketing collaborations."""
+	"""Events whose money the user may see: their teams' as a write role, or payments collaborations."""
 	event = frappe.qb.DocType("Buzz Event")
 	return (
 		frappe.qb.from_(event)
 		.select(event.name)
 		.where(
 			event.team.isnotnull()
-			& (
-				event.team.isin(my_teams(user, WRITE_ROLES))
-				| event.name.isin(collaborator_events(user, "ticketing"))
-			)
+			& (event.team.isin(my_teams(user, WRITE_ROLES)) | delegated_events(event.name, user, PAYMENTS))
 		)
 	)
 
@@ -210,12 +235,14 @@ def has_team_access(team: str | None, ptype: str, user: str) -> bool:
 	return bool(team_role) and role_allows(team_role, ptype)
 
 
-def team_role_access(team_role: str) -> dict[str, str]:
+def team_role_access(team_role: str) -> dict[str, str | None]:
 	if team_role in WRITE_ROLES:
 		return dict.fromkeys(SECTIONS, EDIT)
 	if team_role == "Frontdesk":
-		return {section: EDIT if section == "guests" else VIEW for section in SECTIONS}
-	return dict.fromkeys(SECTIONS, VIEW)
+		access = {section: EDIT if section == "guests" else VIEW for section in SECTIONS}
+	else:
+		access = dict.fromkeys(SECTIONS, VIEW)
+	return access | {PAYMENTS: None}
 
 
 def collaborator_access(user: str, event: str) -> dict[str, str | None]:
@@ -225,7 +252,58 @@ def collaborator_access(user: str, event: str) -> dict[str, str | None]:
 		[f"{section}_access" for section in SECTIONS],
 		as_dict=True,
 	)
-	return {section: (row[f"{section}_access"] or None) if row else None for section in SECTIONS}
+	return section_levels(row) if row else dict.fromkeys(SECTIONS)
+
+
+def section_levels(row) -> dict[str, str | None]:
+	"""Section -> View | Edit | None from a row's `<section>_access` fields."""
+	return {section: row.get(f"{section}_access") or None for section in SECTIONS}
+
+
+LEVEL_RANK = {None: 0, VIEW: 1, EDIT: 2}
+
+
+def higher_level(first: str | None, second: str | None) -> str | None:
+	return max(first, second, key=LEVEL_RANK.__getitem__)
+
+
+def lower_level(first: str | None, second: str | None) -> str | None:
+	return min(first, second, key=LEVEL_RANK.__getitem__)
+
+
+def co_host_access_by_event(user: str, events: list[str] | None = None) -> dict[str, dict[str, str | None]]:
+	"""`co_host_access` for many events at once; every co-hosted event when `events` is None."""
+	co_host, membership = frappe.qb.DocType("Event CoHost"), frappe.qb.DocType("Buzz Team Membership")
+	query = (
+		frappe.qb.from_(co_host)
+		.join(membership)
+		.on(membership.team == co_host.team)
+		.select(co_host.parent, membership.team_role, *(co_host[f"{section}_access"] for section in SECTIONS))
+		.where(
+			(co_host.parenttype == "Buzz Event")
+			& (co_host.status == "Accepted")
+			& (membership.user == user)
+			& (membership.enabled == 1)
+			& membership.team_role.isin(TEAM_ROLES)
+		)
+	)
+	if events is not None:
+		query = query.where(co_host.parent.isin(events or [""]))
+	access: dict[str, dict[str, str | None]] = {}
+	for row in query.run(as_dict=True):
+		levels = access.setdefault(str(row.parent), dict.fromkeys(SECTIONS))
+		cap = team_role_access(row.team_role)
+		for section in SECTIONS:
+			granted = lower_level(row[f"{section}_access"] or None, cap[section])
+			levels[section] = higher_level(levels[section], granted)
+	return access
+
+
+def delegated_access(user: str, event: str) -> dict[str, str | None]:
+	"""The higher of a collaborator row and co-host grants, per section."""
+	collaborator = collaborator_access(user, event)
+	co_host = co_host_access_by_event(user, [str(event)]).get(str(event), dict.fromkeys(SECTIONS))
+	return {section: higher_level(collaborator[section], co_host[section]) for section in SECTIONS}
 
 
 def event_team_of(event: str | int | None) -> str | None:
@@ -235,14 +313,14 @@ def event_team_of(event: str | int | None) -> str | None:
 
 
 def get_section_access(user: str, event: str, team: str | None = None) -> dict[str, str | None]:
-	"""Section -> "View" | "Edit" | None, for a team member and a collaborator alike."""
+	"""Section -> "View" | "Edit" | None, for a team member, collaborator or co-host alike."""
 	if is_unrestricted(user):
 		return dict.fromkeys(SECTIONS, EDIT)
 
 	if team is None:
 		team = event_team_of(event)
 	team_role = team_role_of(user, team)
-	return team_role_access(team_role) if team_role else collaborator_access(user, event)
+	return team_role_access(team_role) if team_role else delegated_access(user, event)
 
 
 def event_section_permissions(
@@ -267,7 +345,7 @@ def event_section_permissions(
 			"can_edit_team": team_role in ADMIN_ROLES,
 		}
 
-	level = collaborator_access(user, event)[section]
+	level = delegated_access(user, event)[section]
 	return {
 		"can_read": bool(level),
 		"can_write": level == EDIT,
@@ -277,7 +355,7 @@ def event_section_permissions(
 
 
 def collaborator_allows(user: str, event: str, section: str, ptype: str) -> bool:
-	level = collaborator_access(user, event)[section]
+	level = delegated_access(user, event)[section]
 	if not level or ptype == "delete":
 		return False
 	return level == EDIT or ptype not in WRITE_PTYPES
@@ -329,7 +407,7 @@ def can_check_in(event: str, user: str, team: str | None = None) -> bool:
 def transactions_allows(
 	event: str | None, ptype: str, user: str | None = None, team: str | None = None
 ) -> bool:
-	"""Payments and refunds: team write roles, or a ticketing collaborator. Unlike
+	"""Payments and refunds: team write roles, or a payments collaborator. Unlike
 	has_section_permission, an unstamped event fails closed."""
 	user = user or frappe.session.user
 	if is_unrestricted(user):
@@ -340,7 +418,7 @@ def transactions_allows(
 		return False
 	if team_role := team_role_of(user, team):
 		return team_role in WRITE_ROLES and role_allows(team_role, ptype)
-	return collaborator_allows(user, event, "ticketing", ptype)
+	return collaborator_allows(user, event, PAYMENTS, ptype)
 
 
 def can_view_transactions(event: str | None, user: str | None = None, team: str | None = None) -> bool:

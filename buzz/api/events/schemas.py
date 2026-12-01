@@ -36,6 +36,7 @@ class MyEvent(APIResponse):
 	# An external calendar row has no Buzz state to archive, so it reads as published.
 	is_published: bool = True
 	is_host: bool
+	is_co_host: bool = False
 	is_attendee: bool
 	team: str | None = None
 	team_name: str | None = None
@@ -48,11 +49,52 @@ class MyEventsResponse(APIResponse):
 
 
 class EventHostRef(APIResponse):
-	"""One name under "Hosted by" — the event's team, or one of its co-hosts."""
+	"""One name under "Hosted by" — the event's team, or one of its co-hosts.
+
+	`host` names an Event Host for a manual co-host, an email for an invitation, else a Buzz Team.
+	"""
 
 	host: str
 	label: str
 	logo: str | None = None
+	kind: Literal["manual", "team", "person", "email"] = "team"
+	status: Literal["Accepted", "Pending", "Declined"] = "Accepted"
+	url: str | None = None
+	# Section -> View | Edit | None for a linked co-host; left empty on public pages.
+	access: dict[str, str | None] = Field(default_factory=dict)
+
+
+class CoHostCandidate(APIResponse):
+	team: str
+	label: str
+	logo: str | None = None
+	kind: Literal["team", "person"]
+	subtitle: str | None = None
+	# The caller runs this team, so adding it skips the request.
+	managed: bool = False
+
+
+class CoHostInvite(APIResponse):
+	"""What the invite page shows before the person answers."""
+
+	event_title: str
+	host_name: str
+	inviter: str
+	email: str
+	has_account: bool
+
+
+class CoHostedEvent(APIResponse):
+	"""An event a team co-hosts or is asked to, with what the host lets it manage."""
+
+	event: str
+	title: str
+	route: str | None = None
+	start_date: date | None = None
+	end_date: date | None = None
+	host: EventHostRef | None = None
+	status: Literal["Accepted", "Pending"]
+	access: dict[str, str | None] = Field(default_factory=dict)
 
 
 class EventExternalLink(APIResponse):

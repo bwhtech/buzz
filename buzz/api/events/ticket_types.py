@@ -18,7 +18,7 @@ from buzz.api.events.services import get_event_doc, manageable_event, registrati
 from buzz.api.events.taxes import team_tax_details
 from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE, is_registration_closed
 from buzz.payments import get_payment_gateways_for_event
-from buzz.permissions import event_section_permissions
+from buzz.permissions import can_view_transactions, event_section_permissions
 from buzz.ticketing.doctype.event_ticket_category.event_ticket_category import get_ordered_categories
 from buzz.ticketing.doctype.event_ticket_type.event_ticket_type import tickets_sold_by_currency
 from buzz.ticketing.doctype.ticket_add_on.ticket_add_on import add_on_options
@@ -88,8 +88,13 @@ def event_ticket_types(event: str) -> EventTicketTypes:
 		ticket_types=[ticket_type_item(row, sold, sold_by_currency) for row in rows],
 		add_ons=add_on_items(event_id),
 		payment_providers=payment_providers(event_id, event_doc=doc),
-		revenue=revenue_by_currency(event_id),
+		revenue=revenue_by_currency(event_id) if shows_revenue(event_id, doc.team, perms) else [],
 	)
+
+
+def shows_revenue(event: str, team: str | None, perms: dict[str, bool]) -> bool:
+	"""Team members keep the revenue tiles; a collaborator needs the payments section."""
+	return perms["has_team_read"] or can_view_transactions(event, team=team or "")
 
 
 def ticket_type_rows(event: str) -> list[frappe._dict]:

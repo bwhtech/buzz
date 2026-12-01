@@ -10,7 +10,9 @@ from buzz.api.exceptions import NotPermitted
 from buzz.api.teams import get_my_teams
 from buzz.permissions import (
 	DOCTYPE_SECTION,
+	PAYMENTS,
 	SECTIONS,
+	can_view_transactions,
 	derived_has_permission,
 	get_section_access,
 	has_section_permission,
@@ -77,7 +79,8 @@ class TestSectionWiring(CollaboratorTestCase):
 		self.assertEqual(derived - set(DOCTYPE_SECTION) - {"Buzz Form"}, set())
 
 	def test_every_section_is_mapped(self):
-		self.assertEqual(set(DOCTYPE_SECTION.values()), set(SECTIONS))
+		# Money doctypes follow the transactions rule in booking_permissions instead.
+		self.assertEqual(set(DOCTYPE_SECTION.values()) | {PAYMENTS}, set(SECTIONS))
 
 
 class TestSectionIsolation(CollaboratorTestCase):
@@ -269,8 +272,9 @@ class TestTeamSectionAccess(CollaboratorTestCase):
 		expectations = {
 			"Owner": {section: "Edit" for section in SECTIONS},
 			"Manager": {section: "Edit" for section in SECTIONS},
-			"Frontdesk": {section: "Edit" if section == "guests" else "View" for section in SECTIONS},
-			"Viewer": {section: "View" for section in SECTIONS},
+			"Frontdesk": {section: "Edit" if section == "guests" else "View" for section in SECTIONS}
+			| {PAYMENTS: None},
+			"Viewer": {section: "View" for section in SECTIONS} | {PAYMENTS: None},
 		}
 		for team_role, expected in expectations.items():
 			user = UserFactory.create_once(f"section-{team_role.lower()}@example.com").name
@@ -283,6 +287,29 @@ class TestTeamSectionAccess(CollaboratorTestCase):
 
 	def test_other_teams_member_has_no_access(self):
 		self.assertEqual(set(get_section_access(self.bob, self.event_a).values()), {None})
+
+
+class TestPaymentsSection(CollaboratorTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.ticketing_editor = cls.collaborators["ticketing"]
+		cls.payments_viewer = cls.collaborator_for("payments", level="View")
+		cls.team_viewer = UserFactory.create_once("payments-team-viewer@example.com").name
+		BuzzTeamMembershipFactory.create(team=cls.team_a, user=cls.team_viewer, team_role="Viewer")
+
+	def test_ticketing_edit_without_payments_edits_tickets_but_sees_no_money(self):
+		ticket_type = self.rows["ticketing"][self.event_a]
+		self.assertTrue(
+			self.has_permission_as(self.ticketing_editor, "write", "Event Ticket Type", ticket_type)
+		)
+		self.assertFalse(can_view_transactions(self.event_a, self.ticketing_editor))
+
+	def test_payments_view_sees_money(self):
+		self.assertTrue(can_view_transactions(self.event_a, self.payments_viewer))
+
+	def test_team_viewer_still_sees_no_money(self):
+		self.assertFalse(can_view_transactions(self.event_a, self.team_viewer))
 
 
 class TestCollaboratorCheckin(CollaboratorTestCase):
