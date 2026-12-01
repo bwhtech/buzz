@@ -415,6 +415,7 @@ class EventCheckInRow(APIResponse):
 	name: str
 	ticket: str
 	attendee_name: str | None = None
+	attendee_email: str | None = None
 	ticket_type: str | None = None
 	zone: str | None = None
 	zone_title: str | None = None

@@ -14,10 +14,16 @@ import { useListQuery } from "@/composables/useListQuery"
 import type { EventCheckIn, FrappeError } from "@/types"
 
 import CheckInDayPicker from "./CheckInDayPicker.vue"
+import CheckInExportMenu from "./CheckInExportMenu.vue"
 
 // Every scan, newest first, broken by day like a timeline. A row opens its guest.
 // The event's dates name a scan's day after the event's own: "Day 2".
-const props = defineProps<{ event: string; startDate?: string | null; endDate?: string | null }>()
+const props = defineProps<{
+	event: string
+	title?: string | null
+	startDate?: string | null
+	endDate?: string | null
+}>()
 const emit = defineEmits<{ open: [ticket: string] }>()
 
 const { search, conditions } = useListQuery()
@@ -54,6 +60,12 @@ const groups = computed(() => {
 const isFiltered = computed(() =>
 	Boolean(conditions.value.length || date.value || search.value.trim()),
 )
+// The list as shown, for exporting the same rows.
+const exportQuery = computed(() => ({
+	filters: JSON.stringify(conditions.value),
+	date: date.value,
+	search: search.value.trim(),
+}))
 const total = computed(() => (page.data?.days ?? []).reduce((sum, day) => sum + day.count, 0))
 
 const sentinel = ref<HTMLElement | null>(null)
@@ -67,7 +79,19 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 
 <template>
 	<section class="space-y-3">
-		<SectionHeader :title="__('Check-ins')" :count="page.data && !isFiltered ? total : null" />
+		<SectionHeader :title="__('Check-ins')" :count="page.data && !isFiltered ? total : null">
+			<template #actions>
+				<CheckInExportMenu
+					v-if="total"
+					:event="event"
+					:title="title"
+					:query="exportQuery"
+					:is-filtered="isFiltered"
+					:event-days="eventDays"
+					:day-name="dayName"
+				/>
+			</template>
+		</SectionHeader>
 
 		<ListFilters
 			v-model="conditions"

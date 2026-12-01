@@ -89,6 +89,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		<CheckInFeed
 			ref="feed"
 			:event="eventId"
+			:title="summary.data?.title"
 			:start-date="summary.data?.start_date"
 			:end-date="summary.data?.end_date"
 			@open="openGuest"

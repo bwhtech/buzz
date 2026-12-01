@@ -79,6 +79,7 @@ class CheckInList:
 				self.checkin.name,
 				self.checkin.ticket,
 				self.ticket.attendee_name,
+				self.ticket.attendee_email,
 				ticket_type.title.as_("ticket_type"),
 				self.checkin.zone,
 				zone.title.as_("zone_title"),

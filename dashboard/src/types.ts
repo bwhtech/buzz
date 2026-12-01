@@ -486,6 +486,7 @@ export interface EventCheckIn {
 	name: string
 	ticket: string
 	attendee_name: string | null
+	attendee_email: string | null
 	ticket_type: string | null
 	zone: string | null
 	zone_title: string | null

@@ -40,6 +40,7 @@ class TestGetEventCheckIns(IntegrationTestCase):
 		row = self.check_ins().check_ins[0]
 
 		self.assertEqual((row.zone_title, row.zone_color), ("Lunch", "green"))
+		self.assertEqual(row.attendee_email, "ana@example.com")
 		self.assertIsNotNone(row.ticket_type)
 
 	def test_a_page_says_whether_another_follows(self):
