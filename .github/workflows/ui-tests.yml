@@ -78,6 +78,7 @@ jobs:
         with:
           site-name: buzz.test
           build-assets: true
+          save-cache: ${{ matrix.shard == 1 }}
 
       - name: Create Test User
         if: steps.select.outputs.ui == 'true'

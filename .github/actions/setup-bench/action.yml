@@ -18,6 +18,10 @@ inputs:
     description: "Frappe branch to test against. Empty means frappe's default branch."
     required: false
     default: ""
+  save-cache:
+    description: "Save caches produced during setup. Set false on secondary shards to avoid races."
+    required: false
+    default: "true"
 
 runs:
   using: "composite"
@@ -60,24 +64,24 @@ runs:
         sudo ldconfig
         uv tool install frappe-bench
 
-    # Everything but buzz is pinned to a commit, so the bench built from them is reused
-    # until one of those commits moves.
+    # Everything but buzz and optional extra apps is pinned to a commit, so the base
+    # bench is shared across jobs until one of those commits moves.
     - name: Key the bench
       id: bench-key
       shell: bash -e {0}
       env:
         FRAPPE_BRANCH: ${{ inputs.frappe-branch }}
-        EXTRA_APP_URL: ${{ inputs.extra-app-url }}
       run: |
+        BRANCH_TAG="${FRAPPE_BRANCH:-develop}"
         {
           echo "python $(python --version) bench $(bench --version)"
           git ls-remote https://github.com/frappe/frappe "${FRAPPE_BRANCH:-HEAD}" | head -1
           git ls-remote https://github.com/bwhtech/bwh_payments v1-stable
           echo "frappe_factory_bot $FACTORY_BOT_COMMIT"
-          [ -z "$EXTRA_APP_URL" ] || git ls-remote "$EXTRA_APP_URL" HEAD
         } > "${RUNNER_TEMP}/bench-commits.txt"
         cat "${RUNNER_TEMP}/bench-commits.txt"
-        echo "key=bench-${{ runner.os }}-$(sha256sum "${RUNNER_TEMP}/bench-commits.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        echo "key=bench-${{ runner.os }}-py314-${BRANCH_TAG}-$(sha256sum "${RUNNER_TEMP}/bench-commits.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        echo "restore-prefix=bench-${{ runner.os }}-py314-${BRANCH_TAG}-" >> "$GITHUB_OUTPUT"
 
     - name: Restore the bench
       id: bench-cache
@@ -85,9 +89,11 @@ runs:
       with:
         path: /home/runner/frappe-bench
         key: ${{ steps.bench-key.outputs.key }}
+        restore-keys: |
+          ${{ steps.bench-key.outputs.restore-prefix }}
 
     - name: Init bench
-      if: steps.bench-cache.outputs.cache-hit != 'true'
+      if: steps.bench-cache.outputs.cache-matched-key == ''
       shell: bash -e {0}
       env:
         FRAPPE_BRANCH: ${{ inputs.frappe-branch }}
@@ -105,11 +111,9 @@ runs:
         sed -i '/^watch:/d;/^schedule:/d' Procfile
 
     - name: Get the other apps
-      if: steps.bench-cache.outputs.cache-hit != 'true'
+      if: steps.bench-cache.outputs.cache-matched-key == ''
       shell: bash -e {0}
       working-directory: /home/runner/frappe-bench
-      env:
-        EXTRA_APP_URL: ${{ inputs.extra-app-url }}
       run: |
         # buzz lists bwhtech/bwh_payments in required_apps, so it must precede install-app.
         bench get-app --skip-assets --branch v1-stable https://github.com/bwhtech/bwh_payments
@@ -122,16 +126,40 @@ runs:
         git -C /tmp/frappe_factory_bot checkout "$FACTORY_BOT_COMMIT"
         bench get-app --skip-assets /tmp/frappe_factory_bot
 
-        if [ -n "$EXTRA_APP_URL" ]; then
-          bench get-app --skip-assets "$EXTRA_APP_URL"
+        bench setup requirements --dev
+
+    - name: Update cached bench
+      if: steps.bench-cache.outputs.cache-hit != 'true' && steps.bench-cache.outputs.cache-matched-key != ''
+      shell: bash -e {0}
+      working-directory: /home/runner/frappe-bench
+      env:
+        FRAPPE_BRANCH: ${{ inputs.frappe-branch }}
+      run: |
+        git -C apps/frappe fetch --depth 1 https://github.com/frappe/frappe "${FRAPPE_BRANCH:-HEAD}"
+        git -C apps/frappe reset --hard FETCH_HEAD
+        git -C apps/bwh_payments fetch --depth 1 https://github.com/bwhtech/bwh_payments v1-stable
+        git -C apps/bwh_payments reset --hard FETCH_HEAD
+        if [ "$(git -C apps/frappe_factory_bot rev-parse HEAD)" != "$FACTORY_BOT_COMMIT" ]; then
+          git -C apps/frappe_factory_bot fetch --depth 1 https://github.com/harshtandiya/frappe_factory_bot "$FACTORY_BOT_COMMIT"
+          git -C apps/frappe_factory_bot checkout --detach "$FACTORY_BOT_COMMIT"
         fi
+        uv pip install --quiet --python env/bin/python -e apps/frappe -e apps/bwh_payments -e apps/frappe_factory_bot
+        bench setup requirements --dev
 
     - name: Save the bench
-      if: steps.bench-cache.outputs.cache-hit != 'true'
+      if: steps.bench-cache.outputs.cache-hit != 'true' && inputs.save-cache == 'true' && (github.event_name == 'push' || steps.bench-cache.outputs.cache-matched-key == '')
       uses: actions/cache/save@v4
       with:
         path: /home/runner/frappe-bench
         key: ${{ steps.bench-key.outputs.key }}
+
+    - name: Get extra app
+      if: inputs.extra-app-url != ''
+      shell: bash -e {0}
+      working-directory: /home/runner/frappe-bench
+      env:
+        EXTRA_APP_URL: ${{ inputs.extra-app-url }}
+      run: bench get-app --skip-assets "$EXTRA_APP_URL"
 
     - name: Get buzz
       shell: bash -e {0}
@@ -154,7 +182,7 @@ runs:
     - name: Restore the other apps' assets
       id: assets-cache
       if: inputs.build-assets == 'true'
-      uses: actions/cache@v4
+      uses: actions/cache/restore@v4
       with:
         path: |
           /home/runner/frappe-bench/apps/*/*/public/dist
@@ -219,3 +247,14 @@ runs:
           cat "${RUNNER_TEMP}/build.log"
           exit 1
         fi
+
+    - name: Save the other apps' assets
+      if: inputs.build-assets == 'true' && steps.assets-cache.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          /home/runner/frappe-bench/apps/*/*/public/dist
+          !/home/runner/frappe-bench/apps/buzz/**
+          /home/runner/frappe-bench/sites/assets/assets.json
+          /home/runner/frappe-bench/sites/assets/assets-rtl.json
+        key: ${{ steps.assets-key.outputs.key }}
