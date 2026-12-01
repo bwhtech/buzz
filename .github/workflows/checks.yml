@@ -29,9 +29,16 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: apps/buzz
+          fetch-depth: 2
           filter: blob:none
 
+      - name: Select suites
+        id: select
+        working-directory: apps/buzz
+        run: bash .github/scripts/select-suites.sh
+
       - name: Checkout @framework/ui
+        if: steps.select.outputs.dashboard == 'true'
         uses: actions/checkout@v4
         with:
           repository: frappe/frappe
@@ -39,12 +46,14 @@ jobs:
           sparse-checkout: ui
           filter: blob:none
 
-      - uses: oven-sh/setup-bun@v2
+      - if: steps.select.outputs.dashboard == 'true'
+        uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
 
       # Node 24 runs the unit tests a second time on V8, the engine Chrome ships.
-      - uses: actions/setup-node@v4
+      - if: steps.select.outputs.dashboard == 'true'
+        uses: actions/setup-node@v4
         with:
           node-version: "24"
 
@@ -52,38 +61,50 @@ jobs:
       # bun reads it as is.
       - name: Restore node_modules
         id: modules
+        if: steps.select.outputs.dashboard == 'true'
         uses: actions/cache@v4
         with:
           path: apps/buzz/dashboard/node_modules
           key: dashboard-modules-${{ runner.os }}-bun-1.4.4-${{ hashFiles('apps/buzz/dashboard/yarn.lock', 'apps/buzz/dashboard/package.json') }}
 
+      - name: Cache typecheck build info
+        if: steps.select.outputs.dashboard == 'true'
+        uses: actions/cache@v4
+        with:
+          path: /tmp/dashboard.tsbuildinfo
+          key: dashboard-tsbuildinfo-${{ runner.os }}-${{ hashFiles('apps/buzz/dashboard/tsconfig.json', 'apps/buzz/dashboard/yarn.lock', 'apps/buzz/dashboard/src/**') }}
+          restore-keys: |
+            dashboard-tsbuildinfo-${{ runner.os }}-
+
       - name: Install dependencies
         id: install
-        if: steps.modules.outputs.cache-hit != 'true'
+        if: steps.select.outputs.dashboard == 'true' && steps.modules.outputs.cache-hit != 'true'
         working-directory: apps/buzz/dashboard
         run: bun install --frozen-lockfile
 
       - name: Format
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' }}
         working-directory: apps/buzz
         run: bun fmt --no-script --check
 
       - name: Lint
-        if: ${{ !cancelled() && steps.install.outcome != 'failure' }}
+        if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' && steps.install.outcome != 'failure' }}
         working-directory: apps/buzz
         run: dashboard/node_modules/.bin/oxlint --deny-warnings
 
       - name: Type check
-        if: ${{ !cancelled() && steps.install.outcome != 'failure' }}
+        if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' && steps.install.outcome != 'failure' }}
         working-directory: apps/buzz/dashboard
+        env:
+          TSBUILDINFO_FILE: /tmp/dashboard.tsbuildinfo
         run: bun run typecheck
 
       - name: Unit tests (JavaScriptCore, random order)
-        if: ${{ !cancelled() && steps.install.outcome != 'failure' }}
+        if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' && steps.install.outcome != 'failure' }}
         working-directory: apps/buzz/dashboard
         run: bun run test
 
       - name: Unit tests (V8)
-        if: ${{ !cancelled() && steps.install.outcome != 'failure' }}
+        if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' && steps.install.outcome != 'failure' }}
         working-directory: apps/buzz/dashboard
         run: node --test 'src/**/*.test.ts'
