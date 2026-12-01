@@ -94,6 +94,7 @@ jobs:
           ${{ matrix.frappe-branch == '' && github.event_name == 'pull_request' && '--with-coverage' || '' }}
         env:
           TYPE: server
+          COVERAGE_CORE: sysmon
 
       # Frappe's --coverage omits test folders but not test_*.py files, so the report
       # is rebuilt from the raw data with the test modules left out.
