@@ -6,7 +6,8 @@ import { computed, ref } from "vue"
 import type { TableColumn } from "@/components/common/dataTable"
 import DataTable from "@/components/common/DataTable.vue"
 import SectionHeader from "@/components/common/SectionHeader.vue"
-import type { GuestZone } from "@/types"
+import { tagColorClasses } from "@/components/common/tags/tagColors"
+import type { GuestZone, TagColor } from "@/types"
 
 import CheckInZoneDrawer from "./CheckInZoneDrawer.vue"
 import {
@@ -26,6 +27,7 @@ const ticketTypes = useEventTicketTypes(props.event)
 type ZoneRow = {
 	name: string
 	title: string
+	color: TagColor
 	isDefault: boolean
 	enabled: boolean
 	zone: CheckInZone | null
@@ -38,6 +40,7 @@ function zoneRow(stat: GuestZone, zone: CheckInZone | null): ZoneRow {
 	return {
 		name: stat.name,
 		title: stat.title,
+		color: zone?.color ?? stat.color ?? "gray",
 		isDefault: Boolean(stat.is_default),
 		enabled: zone ? Boolean(zone.enabled) : true,
 		zone,
@@ -120,6 +123,11 @@ function onSaved() {
 		>
 			<template #cell="{ row, column }">
 				<span v-if="column.key === 'zone'" class="flex items-start gap-1.5 py-2">
+					<span
+						class="mt-1.5 size-2 shrink-0 rounded-full"
+						:class="[tagColorClasses(row.color).dot, !row.enabled && 'opacity-50']"
+						aria-hidden="true"
+					/>
 					<button
 						v-if="row.zone && !readOnly"
 						type="button"
