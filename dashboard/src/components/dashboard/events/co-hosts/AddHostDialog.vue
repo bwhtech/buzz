@@ -205,7 +205,7 @@ function handOff(event: "manual" | "collaborator") {
 								<div class="min-w-0 flex-1">
 									<p class="truncate text-base font-medium text-ink-gray-8">{{ targetLabel }}</p>
 									<p class="truncate text-sm text-ink-gray-5">
-										{{ candidate?.subtitle ?? __("Email invite") }}
+										{{ email ? __("Email invite") : candidate?.subtitle }}
 									</p>
 								</div>
 								<Badge
