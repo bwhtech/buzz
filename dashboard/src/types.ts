@@ -457,6 +457,26 @@ export interface EventGuests {
 	zones: GuestZone[]
 }
 
+export interface EventCheckIn {
+	name: string
+	ticket: string
+	attendee_name: string | null
+	ticket_type: string | null
+	zone: string | null
+	zone_title: string | null
+	date: string
+	checked_in_at: string
+	// Who scanned the ticket in.
+	checked_in_by: string | null
+}
+
+export interface EventCheckIns {
+	check_ins: EventCheckIn[]
+	has_next_page: boolean
+	// Every day with a scan, newest first.
+	days: { date: string; count: number }[]
+}
+
 export interface VerificationMethods {
 	email: boolean
 	phone: boolean

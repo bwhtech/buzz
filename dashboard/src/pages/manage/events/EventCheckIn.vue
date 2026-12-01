@@ -3,6 +3,7 @@ import { ErrorMessage, useCall } from "frappe-ui"
 import { NumberCard } from "frappe-ui/charts"
 import { useRoute, useRouter } from "vue-router"
 
+import CheckInFeed from "@/components/dashboard/events/check-ins/CheckInFeed.vue"
 import CheckInZoneTable from "@/components/dashboard/events/checkin-zones/CheckInZoneTable.vue"
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
@@ -47,6 +48,8 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 			:read-only="!canWrite.data?.has_permission"
 			@changed="summary.reload()"
 		/>
+
+		<CheckInFeed :event="eventId" :zones="summary.data?.zones ?? []" />
 
 		<template v-if="access.data?.guests === 'Edit'" #sidebar>
 			<h3 class="text-p-sm font-medium text-ink-gray-5">{{ __("Quick actions") }}</h3>
