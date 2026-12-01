@@ -42,17 +42,33 @@ done
 for pid in ${clone_pids[@]+"${clone_pids[@]}"}; do
 	wait "$pid"
 done
-rm -f "$DUMP_FILE"
+
+reset_database() {
+	local site=$1 database=$2
+	rm -f "sites/$site/.test_records.jsonl"
+	mariadb "${DB[@]}" -e "DROP DATABASE \`$database\`;
+		CREATE DATABASE \`$database\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+	mariadb "${DB[@]}" "$database" < "$DUMP_FILE"
+}
 
 run_worker() {
 	local worker=$1
 	shift
 	local site=$SITE
-	[ "$worker" -eq 1 ] || site="${SITE}_$worker"
+	local database=$SOURCE_DB
+	if [ "$worker" -ne 1 ]; then
+		site="${SITE}_$worker"
+		database="${SOURCE_DB}_$worker"
+	fi
 
+	local ran=0
 	for chunk in $(seq 1 "$TOTAL_CHUNKS"); do
 		mkdir "$QUEUE_DIR/chunk-$chunk" 2>/dev/null || continue
 		local start=$SECONDS
+		if [ "$ran" -gt 0 ]; then
+			reset_database "$site" "$database"
+		fi
+		ran=$((ran + 1))
 		local rc=0
 		bench --site "$site" run-parallel-tests --app buzz --build-number "$chunk" \
 			--total-builds "$TOTAL_CHUNKS" "$@" > "logs/test-chunk-$chunk.log" 2>&1 || rc=$?
