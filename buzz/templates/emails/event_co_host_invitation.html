@@ -1,0 +1,18 @@
+{% extends "buzz/templates/emails/base.html" %}
+
+{% block title %}You were invited to host an event{% endblock %}
+
+{% block content %}
+<p style="margin:0"><strong style="color:#171717">{{ inviter | e }}</strong>{% if host_name %} of {{ host_name | e }}{% endif %} invited you to host <strong style="color:#171717">{{ event_title | e }}</strong> with them. Once you accept, you will be shown on the event page as a host.</p>
+{% if not has_account %}
+<p style="margin:12px 0 0">Accepting creates your Buzz account. You will set a password next.</p>
+{% endif %}
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px">
+  <tr>
+    <td style="background-color:#171717;border-radius:8px">
+      <a href="{{ invite_link | e }}" style="display:block;padding:10px 16px;color:#ffffff;font-size:14px;font-weight:500;text-decoration:none">View invitation</a>
+    </td>
+  </tr>
+</table>
+<p style="margin:16px 0 0;font-size:12px;color:#737373">This link expires in {{ expiry_days }} days.</p>
+{% endblock %}

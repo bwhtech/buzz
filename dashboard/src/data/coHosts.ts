@@ -1,6 +1,6 @@
 import { useCall } from "frappe-ui"
 
-import type { CoHostCandidate, CoHostedEvent, EventHostRef } from "@/types"
+import type { CoHostCandidate, CoHostedEvent, CoHostInvite, EventHostRef } from "@/types"
 import type { SectionLevels } from "@/utils/eventSections"
 
 export function useCoHostCandidates(event: string) {
@@ -12,8 +12,32 @@ export function useCoHostCandidates(event: string) {
 }
 
 export function useAddTeamCoHost() {
-	return useCall<EventHostRef, { event: string; team: string }>({
+	return useCall<EventHostRef, { event: string; team: string; sections: SectionLevels }>({
 		url: "/api/v2/method/buzz.api.events.add_team_co_host",
+		method: "POST",
+		immediate: false,
+	})
+}
+
+export function useInviteCoHost() {
+	return useCall<EventHostRef, { event: string; email: string; sections: SectionLevels }>({
+		url: "/api/v2/method/buzz.api.events.co_host_invites.invite_co_host",
+		method: "POST",
+		immediate: false,
+	})
+}
+
+export function useCoHostInvite(key: string) {
+	return useCall<CoHostInvite, { key: string }>({
+		url: "/api/v2/method/buzz.api.events.co_host_invites.get_co_host_invite",
+		params: { key },
+	})
+}
+
+/** Accepting returns where to go next; declining returns nothing. */
+export function useAnswerCoHostInvite(answer: "accept" | "decline") {
+	return useCall<{ redirect_to: string } | null, { key: string }>({
+		url: `/api/v2/method/buzz.api.events.co_host_invites.${answer}_co_host_invite`,
 		method: "POST",
 		immediate: false,
 	})

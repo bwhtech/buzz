@@ -37,6 +37,13 @@ const routes: RouteRecordRaw[] = [
 		component: () => import("@/pages/manage/CollaboratorInvite.vue"),
 	},
 	{
+		// Outside the manage shell: the invitee may not have an account yet.
+		path: "/manage/co-host-invite",
+		name: "co-host-invite",
+		meta: { isPublic: true, title: "Host Invitation" },
+		component: () => import("@/pages/manage/CoHostInvite.vue"),
+	},
+	{
 		// Its own page, outside the manage shell: the editor needs the whole width.
 		path: "/manage/events/:eventId/forms/:formName",
 		name: "event-form",

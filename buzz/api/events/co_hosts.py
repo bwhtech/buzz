@@ -67,7 +67,8 @@ def co_host_rows(events: list[str], public: bool = False) -> dict[str, list[Even
 		frappe.qb.from_(co_host)
 		.left_join(host)
 		.on(host.name == co_host.host)
-		.select(co_host.parent, co_host.host, co_host.team, co_host.status, host.host_name, host.logo)
+		.select(co_host.parent, co_host.host, co_host.team, co_host.email, co_host.status)
+		.select(host.host_name, host.logo)
 		.select(*(co_host[f"{section}_access"] for section in SECTIONS))
 		.where((co_host.parenttype == "Buzz Event") & co_host.parent.isin(events))
 		.orderby(co_host.idx)
@@ -76,13 +77,27 @@ def co_host_rows(events: list[str], public: bool = False) -> dict[str, list[Even
 		query = query.where(co_host.status == ACCEPTED)
 	by_event = defaultdict(list)
 	for row in query.run(as_dict=True):
-		if ref := linked_host_ref(row, public) if row.team else manual_host_ref(row):
+		if ref := host_ref(row, public):
 			by_event[row.parent].append(ref)
 	return by_event
 
 
 def co_hosts_of(event: str, public: bool = False) -> list[EventHostRef]:
 	return co_host_rows([str(event)], public).get(str(event), [])
+
+
+def host_ref(row, public: bool) -> EventHostRef | None:
+	if row.team:
+		return linked_host_ref(row, public)
+	if row.email:
+		return invited_host_ref(row)
+	return manual_host_ref(row)
+
+
+def invited_host_ref(row) -> EventHostRef:
+	return EventHostRef(
+		host=row.email, label=row.email, kind="email", status=row.status, access=section_levels(row)
+	)
 
 
 def manual_host_ref(row) -> EventHostRef:
@@ -113,9 +128,10 @@ def accepted_co_host_events(teams):
 	)
 
 
-def add_team_co_host(event: str, team: str) -> EventHostRef:
+def add_team_co_host(event: str, team: str, sections: dict | None = None) -> EventHostRef:
 	"""Accepted at once when the caller runs `team` too, else a request the team answers."""
 	host_team = managed_team(event)
+	access = validated_access(sections or {})
 	if team == host_team:
 		CannotCoHostOwnEvent.throw()
 	ensure_invitable(team)
@@ -125,9 +141,9 @@ def add_team_co_host(event: str, team: str) -> EventHostRef:
 	if row and row.status != DECLINED:
 		CoHostAlreadyAdded.throw()
 	if row:
-		row.status = status
+		row.update({"status": status, **access})
 	else:
-		doc.append("co_hosts", {"team": team, "status": status})
+		doc.append("co_hosts", {"team": team, "status": status, **access})
 	doc.save()
 	if status == PENDING:
 		notify_invited_team(doc, team)
@@ -142,10 +158,12 @@ def ensure_invitable(team: str) -> None:
 		TeamNotInvitable.throw()
 
 
-def remove_team_co_host(event: str, team: str) -> None:
+def remove_linked_co_host(event: str, team: str | None = None, email: str | None = None) -> None:
+	"""Remove a linked team, or withdraw an email invitation."""
 	managed_team(event)
 	doc = frappe.get_doc("Buzz Event", event)
-	doc.co_hosts = [row for row in doc.co_hosts if row.team != team]
+	field, value = ("team", team) if team else ("email", email)
+	doc.co_hosts = [row for row in doc.co_hosts if row.get(field) != value]
 	doc.save()
 
 
@@ -167,9 +185,7 @@ def respond_to_request(event: str, team: str, accept: bool) -> None:
 def update_access(event: str, team: str, sections: dict) -> None:
 	"""Set what a linked co-host may manage. The team hears of it when access grows."""
 	managed_team(event)
-	values = section_values(sections)
-	if invalid := next((field for field, level in values.items() if level not in ("", VIEW, EDIT)), None):
-		InvalidSectionAccess.throw(section=invalid.removesuffix("_access"))
+	values = validated_access(sections)
 	doc = frappe.get_doc("Buzz Event", event)
 	row = next((row for row in doc.co_hosts if row.team == team), None)
 	if not row:
@@ -185,6 +201,13 @@ def update_access(event: str, team: str, sections: dict) -> None:
 			team_label(doc.team), team_label(team), doc.title
 		)
 		notify_team_admins(team, str(doc.name), subject, f"/b/manage/communities/{team}/co-hosting")
+
+
+def validated_access(sections: dict) -> dict:
+	values = section_values(sections)
+	if invalid := next((field for field, level in values.items() if level not in ("", VIEW, EDIT)), None):
+		InvalidSectionAccess.throw(section=invalid.removesuffix("_access"))
+	return values
 
 
 def co_hosting(team: str) -> list[CoHostedEvent]:
@@ -223,8 +246,9 @@ def search_candidates(event: str, txt: str) -> list[CoHostCandidate]:
 	host_team = managed_team(event)
 	doc = frappe.get_doc("Buzz Event", event)
 	taken = [host_team, *(row.team for row in doc.co_hosts if row.team)]
-	candidates = team_candidates(txt, taken) + person_candidates(txt, taken)
-	return candidates[:SEARCH_LIMIT]
+	candidates = (team_candidates(txt, taken) + person_candidates(txt, taken))[:SEARCH_LIMIT]
+	managed = set(my_teams(frappe.session.user, ADMIN_ROLES).run(pluck=True))
+	return [candidate.model_copy(update={"managed": candidate.team in managed}) for candidate in candidates]
 
 
 def team_candidates(txt: str, taken: list[str]) -> list[CoHostCandidate]:
@@ -234,7 +258,7 @@ def team_candidates(txt: str, taken: list[str]) -> list[CoHostCandidate]:
 		frappe.qb.from_(team)
 		.select(team.name, team.team_name, team.logo, team.route)
 		.where((team.is_personal == 0) & visible & team.name.notin(taken))
-		.where(team.team_name.like(contains(txt)))
+		.where(team.team_name.like(contains(txt)) | team.route.like(contains(txt)))
 		.orderby(team.team_name)
 		.limit(SEARCH_LIMIT)
 	).run(as_dict=True)

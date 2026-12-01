@@ -111,10 +111,12 @@ def add_co_host(
 
 
 @frappe.whitelist(methods=["POST"])
-def remove_co_host(event: str, host: str | None = None, team: str | None = None) -> None:
-	"""Drop a co-host from the event: a manual one by `host`, a linked team by `team`."""
-	if team:
-		co_hosts.remove_team_co_host(event, team)
+def remove_co_host(
+	event: str, host: str | None = None, team: str | None = None, email: str | None = None
+) -> None:
+	"""Drop a co-host: a manual one by `host`, a linked team by `team`, an invitation by `email`."""
+	if team or email:
+		co_hosts.remove_linked_co_host(event, team, email)
 	elif host:
 		services.remove_co_host(event, host)
 	else:
@@ -127,9 +129,9 @@ def search_co_host_candidates(event: str, txt: str = "") -> list[CoHostCandidate
 
 
 @frappe.whitelist(methods=["POST"])
-def add_team_co_host(event: str, team: str) -> EventHostRef:
+def add_team_co_host(event: str, team: str, sections: dict | None = None) -> EventHostRef:
 	"""Link a team, or a person's personal team, as a co-host of the event."""
-	return co_hosts.add_team_co_host(event, team)
+	return co_hosts.add_team_co_host(event, team, sections)
 
 
 @frappe.whitelist(methods=["POST"])

@@ -19,7 +19,7 @@ from buzz.events.doctype.buzz_form.form_types import (
 	event_form,
 	template_rules,
 )
-from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings
+from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings, is_feature_enabled
 from buzz.events.doctype.event_check_in_zone.event_check_in_zone import create_default_zone
 from buzz.events.doctype.event_template.event_template import TEMPLATE_FIELDS
 from buzz.permissions import SECTIONS, can_manage_members
@@ -43,6 +43,7 @@ RESERVED_EVENT_ROUTES = {
 }
 
 MAX_TOPICS = 5
+MANUAL_CO_HOSTS_FLAG = "feature_manual_co_hosts"
 
 
 class BuzzEvent(Document):
@@ -138,6 +139,7 @@ class BuzzEvent(Document):
 		self.validate_guest_verification_config()
 		self.clear_unused_location()
 		self.validate_co_hosts()
+		self.validate_manual_co_hosts_enabled()
 		self.validate_linked_co_host_changes()
 		self.validate_external_links()
 		self.validate_topics()
@@ -163,17 +165,29 @@ class BuzzEvent(Document):
 
 	def validate_co_hosts(self):
 		for row in self.co_hosts:
-			if bool(row.host) == bool(row.team):
-				frappe.throw(_("Row {0}: a co-host is either an organisation or a team.").format(row.idx))
+			if sum(bool(value) for value in (row.host, row.team, row.email)) != 1:
+				frappe.throw(
+					_("Row {0}: a co-host is an organisation, a team or an invited email.").format(row.idx)
+				)
 			if row.team and row.team == self.team:
 				frappe.throw(_("The team hosting this event cannot also be its co-host."))
 			if row.host and any(row.get(f"{section}_access") for section in SECTIONS):
-				frappe.throw(_("Row {0}: only a team co-host can be given access.").format(row.idx))
-		hosts = [row.host or row.team for row in self.co_hosts]
+				frappe.throw(_("Row {0}: an organisation co-host cannot be given access.").format(row.idx))
+		hosts = [row.host or row.team or row.email for row in self.co_hosts]
 		duplicate = next((host for host in hosts if hosts.count(host) > 1), None)
 		if duplicate:
 			label = frappe.db.get_value("Event Host", duplicate, "host_name") or duplicate
 			frappe.throw(_("{0} is already a co-host of this event.").format(label))
+
+	def validate_manual_co_hosts_enabled(self):
+		"""Only a new hand-typed co-host needs the flag; ones already listed stay editable."""
+		before = self.get_doc_before_save()
+		listed = {row.host for row in before.co_hosts} if before else set()
+		added = any(row.host and row.host not in listed for row in self.co_hosts)
+		if added and self.team and not is_feature_enabled(self.team, MANUAL_CO_HOSTS_FLAG):
+			frappe.throw(
+				_("Adding a co-host by hand is not enabled for this team. Contact your administrator.")
+			)
 
 	def validate_linked_co_host_changes(self):
 		"""Linked co-hosts carry consent and access, so only the team's Owners and Admins change them."""
@@ -561,5 +575,7 @@ def copy_template_questions(event, template_fields):
 
 
 def linked_co_hosts(doc) -> list[tuple]:
-	fields = ["team", "status", *(f"{section}_access" for section in SECTIONS)]
-	return sorted(tuple(row.get(field) or "" for field in fields) for row in doc.co_hosts if row.team)
+	fields = ["team", "email", "status", *(f"{section}_access" for section in SECTIONS)]
+	return sorted(
+		tuple(row.get(field) or "" for field in fields) for row in doc.co_hosts if row.team or row.email
+	)

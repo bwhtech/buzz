@@ -484,12 +484,12 @@ export interface VenueDetails {
 // One name under "Hosted by": the event's team, or one of its co-hosts.
 export type CoHostStatus = "Accepted" | "Pending" | "Declined"
 
-/** `host` names an Event Host when `kind` is manual, else a Buzz Team. */
+/** `host` names an Event Host when `kind` is manual, an email when invited, else a Buzz Team. */
 export interface EventHostRef {
 	host: string
 	label: string
 	logo: string | null
-	kind: "manual" | "team" | "person"
+	kind: "manual" | "team" | "person" | "email"
 	status: CoHostStatus
 	url: string | null
 	access: Partial<Record<EventSection, SectionLevel | null>>
@@ -501,6 +501,15 @@ export interface CoHostCandidate {
 	logo: string | null
 	kind: "team" | "person"
 	subtitle: string | null
+	managed: boolean
+}
+
+export interface CoHostInvite {
+	event_title: string
+	host_name: string
+	inviter: string
+	email: string
+	has_account: boolean
 }
 
 export interface CoHostedEvent {

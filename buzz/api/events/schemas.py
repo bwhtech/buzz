@@ -51,13 +51,13 @@ class MyEventsResponse(APIResponse):
 class EventHostRef(APIResponse):
 	"""One name under "Hosted by" — the event's team, or one of its co-hosts.
 
-	`host` names an Event Host for a manual co-host, else a Buzz Team.
+	`host` names an Event Host for a manual co-host, an email for an invitation, else a Buzz Team.
 	"""
 
 	host: str
 	label: str
 	logo: str | None = None
-	kind: Literal["manual", "team", "person"] = "team"
+	kind: Literal["manual", "team", "person", "email"] = "team"
 	status: Literal["Accepted", "Pending", "Declined"] = "Accepted"
 	url: str | None = None
 	# Section -> View | Edit | None for a linked co-host; left empty on public pages.
@@ -70,6 +70,18 @@ class CoHostCandidate(APIResponse):
 	logo: str | None = None
 	kind: Literal["team", "person"]
 	subtitle: str | None = None
+	# The caller runs this team, so adding it skips the request.
+	managed: bool = False
+
+
+class CoHostInvite(APIResponse):
+	"""What the invite page shows before the person answers."""
+
+	event_title: str
+	host_name: str
+	inviter: str
+	email: str
+	has_account: bool
 
 
 class CoHostedEvent(APIResponse):

@@ -214,7 +214,7 @@ export function useArchiveEvent() {
 
 /** Drop a co-host: a manual one by `host`, a linked team by `team`. */
 export function useRemoveCoHost() {
-	return useCall<null, { event: string; host?: string; team?: string }>({
+	return useCall<null, { event: string; host?: string; team?: string; email?: string }>({
 		url: "/api/v2/method/buzz.api.events.remove_co_host",
 		method: "POST",
 		immediate: false,
