@@ -138,7 +138,12 @@ function onKeydown(event: KeyboardEvent) {
 							}}</span>
 							<span class="block truncate text-sm text-ink-gray-5">{{ row.subtitle }}</span>
 						</span>
-						<Badge v-if="row.managed" theme="gray" variant="solid" :label="__('You manage this')" />
+						<Badge
+							v-if="row.managed"
+							:theme="row.kind === 'person' ? 'violet' : 'gray'"
+							variant="solid"
+							:label="row.kind === 'person' ? __('Your Profile') : __('You manage this')"
+						/>
 						<span
 							class="lucide-arrow-right size-4 text-ink-gray-5 transition-transform duration-150"
 							:class="index === active ? 'translate-x-0.5' : 'opacity-0'"

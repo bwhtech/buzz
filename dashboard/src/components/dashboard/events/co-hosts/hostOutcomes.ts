@@ -17,7 +17,10 @@ export function candidateOutcome(candidate: CoHostCandidate): HostOutcome {
 			...base,
 			pending: false,
 			title: __("{0} is now a host", [candidate.label]),
-			detail: __("You manage this team, so it was added directly."),
+			detail:
+				candidate.kind === "person"
+					? __("It is your profile, so it was added directly.")
+					: __("You manage this team, so it was added directly."),
 		}
 	return {
 		...base,
