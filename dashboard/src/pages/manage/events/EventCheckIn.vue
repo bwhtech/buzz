@@ -3,7 +3,7 @@ import { ErrorMessage, useCall } from "frappe-ui"
 import { NumberCard } from "frappe-ui/charts"
 import { useRoute, useRouter } from "vue-router"
 
-import CheckInZoneCards from "@/components/dashboard/events/checkin-zones/CheckInZoneCards.vue"
+import CheckInZoneTable from "@/components/dashboard/events/checkin-zones/CheckInZoneTable.vue"
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
 import QuickActionTile from "@/components/dashboard/events/QuickActionTile.vue"
@@ -41,20 +41,12 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		/>
 		<ErrorMessage :message="message(summary.error)" />
 
-		<section class="space-y-3">
-			<div>
-				<h2 class="text-lg font-semibold text-ink-gray-9">{{ __("Check-in zones") }}</h2>
-				<p class="mt-1 text-p-base text-ink-gray-5">
-					{{ __("Areas of the venue guests are checked in to, such as entry, workshops or lunch") }}
-				</p>
-			</div>
-			<CheckInZoneCards
-				:event="eventId"
-				:stats="summary.data?.zones ?? []"
-				:read-only="!canWrite.data?.has_permission"
-				@changed="summary.reload()"
-			/>
-		</section>
+		<CheckInZoneTable
+			:event="eventId"
+			:stats="summary.data?.zones ?? []"
+			:read-only="!canWrite.data?.has_permission"
+			@changed="summary.reload()"
+		/>
 
 		<template v-if="access.data?.guests === 'Edit'" #sidebar>
 			<h3 class="text-p-sm font-medium text-ink-gray-5">{{ __("Quick actions") }}</h3>
