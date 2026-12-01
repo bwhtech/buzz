@@ -427,6 +427,7 @@ export interface RegistrationTrend {
 export interface GuestZone {
 	name: string
 	title: string
+	color?: TagColor
 	is_default?: boolean
 	// Guests checked in at the zone, out of the tickets it lets in.
 	checked_in?: number
@@ -464,6 +465,7 @@ export interface EventCheckIn {
 	ticket_type: string | null
 	zone: string | null
 	zone_title: string | null
+	zone_color: TagColor | null
 	date: string
 	checked_in_at: string
 	// Who scanned the ticket in.

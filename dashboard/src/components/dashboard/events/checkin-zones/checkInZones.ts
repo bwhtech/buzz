@@ -1,9 +1,12 @@
 import { useList } from "frappe-ui"
 
+import type { TagColor } from "@/types"
+
 export type CheckInZone = {
 	name: string
 	event?: string
 	title: string
+	color: TagColor
 	is_default: 0 | 1
 	enabled: 0 | 1
 	repeat_rule: "Once per day" | "Once per event"
@@ -21,6 +24,7 @@ export function useCheckInZones(event: string) {
 		fields: [
 			"name",
 			"title",
+			"color",
 			"is_default",
 			"enabled",
 			"repeat_rule",
