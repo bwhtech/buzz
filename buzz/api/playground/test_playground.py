@@ -8,12 +8,24 @@ from buzz.api.playground import download_attachment, get_inbox, reset, start, sw
 from buzz.api.playground.exceptions import NotInSandbox, PlaygroundDisabled, UnknownPersona
 from buzz.api.playground.services import create_sandbox
 from buzz.playground.cleanup import delete_expired_sandboxes, delete_sandbox
+from buzz.playground.demo_data import GUESTS, DemoData
 from buzz.tests.factories import EventBookingFactory
 
 PLAYGROUND_CONF = {"buzz_playground": 1, "mute_emails": 1}
+SMALL_GUEST_LIST = GUESTS[:4]
 
 
 class PlaygroundTestCase(IntegrationTestCase):
+	@classmethod
+	def create_bare_sandbox(cls):
+		with patch.object(DemoData, "create"):
+			return create_sandbox()
+
+	@classmethod
+	def create_small_sandbox(cls):
+		with patch("buzz.playground.demo_data.GUESTS", SMALL_GUEST_LIST):
+			return create_sandbox()
+
 	def setUp(self):
 		self.enterContext(patch.dict(frappe.conf, PLAYGROUND_CONF))
 		# Muted mail caches a dummy outgoing account that would outlive the patched conf.
@@ -53,7 +65,7 @@ class TestSandbox(PlaygroundTestCase):
 
 	def test_a_guest_starts_a_sandbox_with_paid_bookings(self):
 		# The landing page calls start before anyone is logged in.
-		with self.set_user("Guest"):
+		with self.set_user("Guest"), patch("buzz.playground.demo_data.GUESTS", SMALL_GUEST_LIST):
 			start()
 
 		sandbox = frappe.get_last_doc("Playground Sandbox")
@@ -62,7 +74,7 @@ class TestSandbox(PlaygroundTestCase):
 		self.assertTrue(frappe.db.count("Event Booking", paid))
 
 	def test_seeding_leaves_the_inbox_empty(self):
-		sandbox = create_sandbox()
+		sandbox = self.create_small_sandbox()
 		self.assertEqual(self.emails_of(sandbox), [])
 
 	def test_start_is_not_found_without_the_flag(self):
@@ -78,19 +90,20 @@ class TestSandbox(PlaygroundTestCase):
 	def test_start_stops_storing_pdfs_on_the_email_queue(self):
 		self.addCleanup(frappe.db.set_single_value, "System Settings", "store_attached_pdf_document", 1)
 		frappe.db.set_single_value("System Settings", "store_attached_pdf_document", 1)
-		start()
+		with patch.object(DemoData, "create"):
+			start()
 		self.assertFalse(frappe.db.get_single_value("System Settings", "store_attached_pdf_document"))
 
 	def test_switch_persona_logs_in_that_persona(self):
-		sandbox = create_sandbox()
+		sandbox = self.create_bare_sandbox()
 		with self.set_user(sandbox.organizer):
 			response = switch_persona("front_desk")
 		self.login_manager.login_as.assert_called_once_with(sandbox.front_desk)
 		self.assertEqual(response.redirect_to, "/b/check-in")
 
 	def test_reset_moves_the_visitor_to_a_new_sandbox(self):
-		sandbox = create_sandbox()
-		with self.set_user(sandbox.attendee):
+		sandbox = self.create_bare_sandbox()
+		with self.set_user(sandbox.attendee), patch.object(DemoData, "create"):
 			reset()
 
 		new_sandbox = frappe.get_last_doc("Playground Sandbox")
@@ -98,12 +111,12 @@ class TestSandbox(PlaygroundTestCase):
 		self.assertFalse(frappe.db.exists("Playground Sandbox", sandbox.name))
 
 	def test_switch_persona_rejects_an_unknown_persona(self):
-		sandbox = create_sandbox()
+		sandbox = self.create_bare_sandbox()
 		with self.set_user(sandbox.organizer), self.assertRaises(UnknownPersona):
 			switch_persona("Administrator")
 
 	def test_expired_sandboxes_are_deleted(self):
-		sandbox = create_sandbox()
+		sandbox = self.create_bare_sandbox()
 		frappe.db.set_value(
 			"Playground Sandbox", sandbox.name, "expires_on", add_to_date(now_datetime(), hours=-1)
 		)
@@ -114,7 +127,7 @@ class TestSandbox(PlaygroundTestCase):
 		self.assertFalse(frappe.db.exists("Playground Sandbox", sandbox.name))
 
 	def test_delete_sandbox_removes_its_team_events_and_users(self):
-		sandbox = create_sandbox()
+		sandbox = self.create_small_sandbox()
 		self.send(sandbox.organizer)
 
 		delete_sandbox(sandbox.name)
@@ -130,6 +143,7 @@ class TestFlowEvents(PlaygroundTestCase):
 	def setUp(self):
 		super().setUp()
 		self.capture = self.enterContext(patch("buzz.api.playground.services.capture"))
+		self.enterContext(patch.object(DemoData, "create"))
 
 	def event(self, name: str) -> dict:
 		return next(call.args[2] for call in self.capture.call_args_list if call.args[0] == name)
@@ -175,8 +189,8 @@ class TestInbox(PlaygroundTestCase):
 			patch.dict(frappe.conf, PLAYGROUND_CONF),
 			patch.object(frappe.local, "outgoing_email_account", {}, create=True),
 		):
-			cls.sandbox = create_sandbox()
-			cls.other_sandbox = create_sandbox()
+			cls.sandbox = cls.create_small_sandbox()
+			cls.other_sandbox = cls.create_bare_sandbox()
 
 	def setUp(self):
 		super().setUp()
