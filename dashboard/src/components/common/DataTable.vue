@@ -12,6 +12,8 @@ const props = defineProps<{
 	columns: TableColumn[]
 	rows: Row[]
 	rowKey: (row: Row) => string
+	// Rows open on click; off for a reader who cannot act on them.
+	clickable?: boolean
 }>()
 const emit = defineEmits<{ open: [row: Row] }>()
 defineSlots<{ cell(props: { row: Row; column: TableColumn }): unknown }>()
@@ -81,8 +83,8 @@ function cellClass(column: TableColumn) {
 	return [
 		"border-b border-outline-gray-1 px-3 transition-shadow duration-150 ease-out",
 		column.align === "right" && "text-right",
-		pinOf(column) &&
-			"sticky z-[1] bg-surface-base [@media(hover:hover)]:group-hover:bg-surface-gray-1",
+		pinOf(column) && "sticky z-[1] bg-surface-base",
+		pinOf(column) && props.clickable && "[@media(hover:hover)]:group-hover:bg-surface-gray-1",
 		shadowClass(column),
 	]
 }
@@ -109,8 +111,9 @@ function cellClass(column: TableColumn) {
 				<tr
 					v-for="row in rows"
 					:key="rowKey(row)"
-					class="group h-10 cursor-pointer transition-colors duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:hover:bg-surface-gray-1"
-					@click="emit('open', row)"
+					class="group h-10 transition-colors duration-150 ease-out motion-reduce:transition-none"
+					:class="clickable && 'cursor-pointer [@media(hover:hover)]:hover:bg-surface-gray-1'"
+					@click="clickable && emit('open', row)"
 				>
 					<td
 						v-for="column in ordered"
