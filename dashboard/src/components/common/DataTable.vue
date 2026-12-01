@@ -83,7 +83,7 @@ function cellClass(column: TableColumn) {
 	return [
 		"border-b border-outline-gray-1 px-3 transition-shadow duration-150 ease-out",
 		column.align === "right" && "text-right",
-		pinOf(column) && "sticky z-[1] bg-surface-base",
+		pinOf(column) && "sticky z-[1] bg-surface-elevation-1",
 		pinOf(column) && props.clickable && "[@media(hover:hover)]:group-hover:bg-surface-gray-1",
 		shadowClass(column),
 	]
