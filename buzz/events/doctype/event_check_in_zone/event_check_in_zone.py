@@ -22,6 +22,7 @@ class EventCheckinZone(Document):
 			EventCheckinZoneTicketType,
 		)
 
+		color: DF.Literal["gray", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"]
 		enabled: DF.Check
 		event: DF.Link
 		is_default: DF.Check
