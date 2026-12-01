@@ -436,3 +436,29 @@ class EventCheckIns(APIResponse):
 	# Every day with a scan, newest first, so the list can be narrowed to one.
 	days: list[CheckInDay] = Field(default_factory=list)
 	filter_fields: list[FilterField] = Field(default_factory=list)
+
+
+class ZoneSummary(APIResponse):
+	name: str
+	title: str
+	color: str = "gray"
+	is_default: bool = False
+	# Tickets the zone lets in, and how many of them checked in over the chosen days.
+	eligible: int = 0
+	checked_in: int = 0
+	# Guests checked in on each day with a scan here, oldest first.
+	days: list[CheckInDay] = Field(default_factory=list)
+
+
+class CheckInSummary(APIResponse):
+	title: str | None = None
+	start_date: date | None = None
+	end_date: date | None = None
+	# The one day the counts cover; None is the whole event.
+	day: date | None = None
+	total: int
+	# Guests checked in at any zone over the chosen days.
+	checked_in: int
+	zones: list[ZoneSummary]
+	# Guests checked in on each day with a scan, oldest first, days outside the event too.
+	days: list[CheckInDay] = Field(default_factory=list)
