@@ -19,21 +19,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  tests:
+  select:
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    outputs:
+      backend: ${{ steps.select.outputs.backend }}
+    steps:
+      - name: Clone
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          filter: blob:none
+
+      - name: Select suites
+        id: select
+        run: bash .github/scripts/select-suites.sh
+
+  server:
+    name: Server
+    needs: select
+    if: needs.select.outputs.backend == 'true'
     # Pinned: the ubuntu-26.04 image lacks libmysqlclient.so.21 and Playwright support
     runs-on: ubuntu-24.04
     # Budget: the slowest recent run took 8.5 minutes.
     timeout-minutes: 12
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Empty branch installs frappe's default branch (develop).
-          - name: Server
-            frappe-branch: ""
-          - name: Server (version-16)
-            frappe-branch: version-16
-    name: ${{ matrix.name }}
     # pull-requests: write lets the job post the coverage comment.
     permissions:
       contents: read
@@ -69,29 +80,22 @@ jobs:
           fetch-depth: 2
           filter: blob:none
 
-      - name: Select suites
-        id: select
-        run: bash .github/scripts/select-suites.sh
-
       - name: Setup Bench
-        if: steps.select.outputs.backend == 'true'
         uses: ./.github/actions/setup-bench
         with:
           # test_buzz_event imports zoom_integration.tests.zoom_fixtures.
           extra-app-url: https://github.com/bwhtech/zoom_integration
-          frappe-branch: ${{ matrix.frappe-branch }}
-          # Deploys build with version-16's older esbuild, which rejects syntax develop accepts.
-          build-assets: ${{ matrix.frappe-branch == 'version-16' }}
+          frappe-branch: ""
+          build-assets: false
 
       - name: Run Tests
-        if: steps.select.outputs.backend == 'true'
         working-directory: /home/runner/frappe-bench
         # Shards match the runner's 4 cores. Coverage only on frappe develop: its data files are
         # per process there, while version-16 has every shard write the same file. Pull requests
-        # only: the report goes to a PR comment, and collecting it adds about 100s to the suite.
+        # only: the report goes to a PR comment.
         run: >-
           bash "$GITHUB_WORKSPACE/.github/scripts/run-sharded-tests.sh" test_site 4
-          ${{ matrix.frappe-branch == '' && github.event_name == 'pull_request' && '--with-coverage' || '' }}
+          ${{ github.event_name == 'pull_request' && '--with-coverage' || '' }}
         env:
           TYPE: server
           COVERAGE_CORE: sysmon
@@ -99,7 +103,7 @@ jobs:
       # Frappe's --coverage omits test folders but not test_*.py files, so the report
       # is rebuilt from the raw data with the test modules left out.
       - name: Build coverage report
-        if: ${{ !cancelled() && steps.select.outputs.backend == 'true' && github.event_name == 'pull_request' && matrix.frappe-branch == '' }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         continue-on-error: true
         # Reported from the app folder so the table shows paths relative to it.
         working-directory: /home/runner/frappe-bench/apps/buzz
@@ -110,7 +114,7 @@ jobs:
 
       - name: Comment coverage on the pull request
         # A fork's token cannot comment, so only same-repo pull requests get one.
-        if: ${{ !cancelled() && steps.select.outputs.backend == 'true' && github.event_name == 'pull_request' && matrix.frappe-branch == '' && github.event.pull_request.head.repo.full_name == github.repository }}
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         continue-on-error: true
         uses: actions/github-script@v9
         with:
@@ -141,3 +145,59 @@ jobs:
             } else {
               await github.rest.issues.createComment({ ...context.repo, issue_number, body });
             }
+
+  server-v16:
+    name: Server (version-16)
+    needs: select
+    if: needs.select.outputs.backend == 'true'
+    # Pinned: the ubuntu-26.04 image lacks libmysqlclient.so.21 and Playwright support
+    runs-on: ubuntu-24.04
+    # Budget: the slowest recent run took 8.5 minutes.
+    timeout-minutes: 12
+    permissions:
+      contents: read
+
+    env:
+      PYTHONWARNINGS: ignore
+
+    services:
+      redis-cache:
+        image: redis:alpine
+        ports:
+          - 13000:6379
+      redis-queue:
+        image: redis:alpine
+        ports:
+          - 11000:6379
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=2s --health-retries=3
+          --tmpfs=/var/lib/mysql:rw,noexec,nosuid,size=2g
+
+    steps:
+      - name: Clone
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          filter: blob:none
+
+      - name: Setup Bench
+        uses: ./.github/actions/setup-bench
+        with:
+          # test_buzz_event imports zoom_integration.tests.zoom_fixtures.
+          extra-app-url: https://github.com/bwhtech/zoom_integration
+          frappe-branch: version-16
+          # Deploys build with version-16's older esbuild, which rejects syntax develop accepts.
+          build-assets: true
+
+      - name: Run Tests
+        working-directory: /home/runner/frappe-bench
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/run-sharded-tests.sh" test_site 4
+        env:
+          TYPE: server

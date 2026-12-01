@@ -20,7 +20,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  select:
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    outputs:
+      ui: ${{ steps.select.outputs.ui }}
+    steps:
+      - name: Clone
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          filter: blob:none
+
+      - name: Select suites
+        id: select
+        run: bash .github/scripts/select-suites.sh
+
   ui-tests:
+    needs: select
+    if: needs.select.outputs.ui == 'true'
     # Pinned: the ubuntu-26.04 image lacks libmysqlclient.so.21 and Playwright support
     runs-on: ubuntu-24.04
     # Budget: the slowest recent run took 9.5 minutes.
@@ -61,19 +81,13 @@ jobs:
           fetch-depth: 2
           filter: blob:none
 
-      - name: Select suites
-        id: select
-        run: bash .github/scripts/select-suites.sh
-
       - name: Cache Playwright browsers
-        if: steps.select.outputs.ui == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('yarn.lock') }}
 
       - name: Setup Bench
-        if: steps.select.outputs.ui == 'true'
         uses: ./.github/actions/setup-bench
         with:
           site-name: buzz.test
@@ -81,7 +95,6 @@ jobs:
           save-cache: ${{ matrix.shard == 1 }}
 
       - name: Create Test User
-        if: steps.select.outputs.ui == 'true'
         working-directory: /home/runner/frappe-bench
         run: >-
           bench --site buzz.test add-user testuser@buzz.test
@@ -89,7 +102,6 @@ jobs:
           --add-role "System Manager"
 
       - name: Start Frappe Server
-        if: steps.select.outputs.ui == 'true'
         working-directory: /home/runner/frappe-bench
         run: |
           # No SMTP on CI: muting still queues Email Queue rows, it only never sends them.
@@ -104,7 +116,6 @@ jobs:
             'until curl -sf http://buzz.test:8000 > /dev/null; do sleep 1; done'
 
       - name: Install Playwright
-        if: steps.select.outputs.ui == 'true'
         run: |
           # --ignore-scripts skips the postinstall that reinstalls the whole
           # dashboard tree; the tests only need @playwright/test.
@@ -114,7 +125,6 @@ jobs:
           npx playwright install --only-shell chromium
 
       - name: Run Playwright Tests
-        if: steps.select.outputs.ui == 'true'
         run: npx playwright test --shard=${{ matrix.shard }}/2
         env:
           BASE_URL: http://buzz.test:8000
@@ -123,7 +133,7 @@ jobs:
 
       - name: Upload blob report
         uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.select.outputs.ui == 'true' }}
+        if: ${{ !cancelled() }}
         with:
           name: blob-report-${{ matrix.shard }}
           path: blob-report/
@@ -147,27 +157,31 @@ jobs:
           echo "=== Frappe Logs ==="
           cat logs/*.log || true
 
-  # Keeps the required check's name and merges the shards' reports into one.
+  # Keeps the required check's name and merges the shards' reports on failure or manual runs.
   ui-tests-result:
     if: ${{ !cancelled() }}
-    needs: ui-tests
+    needs: [select, ui-tests]
     runs-on: ubuntu-24.04
     name: Playwright E2E Tests
 
     steps:
       - name: Clone
+        if: needs.select.outputs.ui == 'true' && (needs.ui-tests.result == 'failure' || github.event_name == 'workflow_dispatch')
         uses: actions/checkout@v4
         with:
           filter: blob:none
 
-      - uses: actions/setup-node@v4
+      - if: needs.select.outputs.ui == 'true' && (needs.ui-tests.result == 'failure' || github.event_name == 'workflow_dispatch')
+        uses: actions/setup-node@v4
         with:
           node-version: "24"
 
       - name: Install Playwright
+        if: needs.select.outputs.ui == 'true' && (needs.ui-tests.result == 'failure' || github.event_name == 'workflow_dispatch')
         run: yarn install --frozen-lockfile --ignore-scripts
 
       - name: Download blob reports
+        if: needs.select.outputs.ui == 'true' && (needs.ui-tests.result == 'failure' || github.event_name == 'workflow_dispatch')
         # The shards' results decide the check; a missing report must not.
         continue-on-error: true
         uses: actions/download-artifact@v4
@@ -177,10 +191,12 @@ jobs:
           merge-multiple: true
 
       - name: Merge reports
+        if: needs.select.outputs.ui == 'true' && (needs.ui-tests.result == 'failure' || github.event_name == 'workflow_dispatch')
         continue-on-error: true
         run: npx playwright merge-reports --reporter html ./all-blob-reports
 
       - name: Upload Playwright Report
+        if: needs.select.outputs.ui == 'true' && (needs.ui-tests.result == 'failure' || github.event_name == 'workflow_dispatch')
         uses: actions/upload-artifact@v4
         continue-on-error: true
         with:
@@ -189,5 +205,5 @@ jobs:
           retention-days: 7
 
       - name: Fail if a shard failed
-        if: ${{ needs.ui-tests.result != 'success' }}
+        if: ${{ needs.ui-tests.result != 'success' && needs.ui-tests.result != 'skipped' }}
         run: exit 1
