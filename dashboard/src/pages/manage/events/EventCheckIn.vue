@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { ErrorMessage, useCall } from "frappe-ui"
 import { NumberCard } from "frappe-ui/charts"
+import { computed, ref } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
 import CheckInFeed from "@/components/dashboard/events/check-ins/CheckInFeed.vue"
 import CheckInZoneTable from "@/components/dashboard/events/checkin-zones/CheckInZoneTable.vue"
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
+import GuestInfoDrawer from "@/components/dashboard/events/GuestInfoDrawer.vue"
 import QuickActionTile from "@/components/dashboard/events/QuickActionTile.vue"
 import { useCanWriteEvent, useEventAccess } from "@/data/events"
 import PageWithSidebar from "@/layouts/PageWithSidebar.vue"
-import type { EventGuests, FrappeError } from "@/types"
+import type { EventGuest, EventGuests, FrappeError } from "@/types"
 
 const eventId = useRoute().params.eventId as string
 const router = useRouter()
@@ -23,6 +25,29 @@ const summary = useCall<EventGuests, { event: string; limit: number }>({
 const canWrite = useCanWriteEvent(eventId)
 const access = useEventAccess(() => eventId)
 access.fetch()
+
+// A check-in row opens its guest, read through the guest list's own permission check.
+const guest = ref<EventGuest | null>(null)
+const guestLookup = useCall<EventGuests, { event: string; name: string; limit: number }>({
+	url: "/api/v2/method/buzz.api.events.get_event_guests",
+	immediate: false,
+})
+const openGuest = async (ticket: string) => {
+	guest.value =
+		(await guestLookup.submit({ event: eventId, name: ticket, limit: 1 }))?.guests[0] ?? null
+}
+const drawerOpen = computed<boolean>({
+	get: () => guest.value !== null,
+	set: (open) => !open && (guest.value = null),
+})
+
+// A check-in made from the drawer changes the counts and adds a row to the feed.
+const feed = ref<InstanceType<typeof CheckInFeed> | null>(null)
+const onGuestChanged = (ticket: string) => {
+	summary.reload()
+	feed.value?.reload()
+	openGuest(ticket)
+}
 
 const message = (error: unknown) => (error as FrappeError | null)?.message
 </script>
@@ -49,7 +74,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 			@changed="summary.reload()"
 		/>
 
-		<CheckInFeed :event="eventId" :zones="summary.data?.zones ?? []" />
+		<CheckInFeed ref="feed" :event="eventId" :zones="summary.data?.zones ?? []" @open="openGuest" />
 
 		<template v-if="access.data?.guests === 'Edit'" #sidebar>
 			<h3 class="text-p-sm font-medium text-ink-gray-5">{{ __("Quick actions") }}</h3>
@@ -62,4 +87,12 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 			/>
 		</template>
 	</PageWithSidebar>
+
+	<GuestInfoDrawer
+		v-model:open="drawerOpen"
+		:guest="guest"
+		:has-previous="false"
+		:has-next="false"
+		@changed="onGuestChanged"
+	/>
 </template>
