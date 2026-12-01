@@ -86,6 +86,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 			v-model:search="search"
 			:fields="page.data?.filter_fields ?? []"
 			:search-placeholder="__('Search name, email or ticket')"
+			search-class="w-1/2 min-w-48"
 		>
 			<template #after-search>
 				<Select
