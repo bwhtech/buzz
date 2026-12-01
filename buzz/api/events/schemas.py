@@ -185,6 +185,7 @@ class GuestTicketType(APIResponse):
 class ZoneOption(APIResponse):
 	name: str
 	title: str
+	color: str = "gray"
 	is_default: bool = False
 	# Guests checked in at the zone, out of the tickets it lets in.
 	checked_in: int = 0
@@ -417,6 +418,7 @@ class EventCheckInRow(APIResponse):
 	ticket_type: str | None = None
 	zone: str | None = None
 	zone_title: str | None = None
+	zone_color: str | None = None
 	date: date
 	checked_in_at: datetime
 	# Who scanned the ticket in.

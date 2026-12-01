@@ -77,6 +77,7 @@ class CheckInList:
 				ticket_type.title.as_("ticket_type"),
 				self.checkin.zone,
 				zone.title.as_("zone_title"),
+				zone.color.as_("zone_color"),
 				self.checkin.date,
 				self.checkin.creation.as_("checked_in_at"),
 				user.full_name.as_("checked_in_by"),

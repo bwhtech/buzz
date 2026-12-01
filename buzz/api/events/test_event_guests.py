@@ -177,6 +177,14 @@ class TestGuestZones(GuestsTestCase):
 		self.assertEqual(guests.zones[0].eligible, 2)
 		self.assertEqual(guests.checked_in_any_zone, 1)
 
+	def test_each_zone_carries_its_colour(self):
+		frappe.db.set_value("Event Check-in Zone", self.lounge, "color", "purple")
+
+		colours = {zone.name: zone.color for zone in self.guests_as(self.owner).zones}
+
+		self.assertEqual(colours[self.lounge], "purple")
+		self.assertEqual(self.guests_as(self.owner).zones[0].color, "gray")
+
 	def test_gives_each_guest_a_status_per_zone(self):
 		guests = {guest.name: guest for guest in self.guests_as(self.owner).guests}
 

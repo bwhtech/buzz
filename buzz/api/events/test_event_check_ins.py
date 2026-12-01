@@ -30,18 +30,18 @@ class TestGetEventCheckIns(IntegrationTestCase):
 
 		self.assertEqual(self.names(self.check_ins()), ["Bo", "Ana"])
 
-	def test_a_row_names_the_zone_and_the_ticket_type(self):
-		lunch = EventCheckinZoneFactory.create(event=self.event, title="Lunch").name
+	def test_a_row_names_the_zone_its_colour_and_the_ticket_type(self):
+		lunch = EventCheckinZoneFactory.create(event=self.event, title="Lunch", color="green").name
 		self.scan("Ana", zone=lunch)
 
 		row = self.check_ins().check_ins[0]
 
-		self.assertEqual(row.zone_title, "Lunch")
+		self.assertEqual((row.zone_title, row.zone_color), ("Lunch", "green"))
 		self.assertIsNotNone(row.ticket_type)
 
 	def test_a_page_says_whether_another_follows(self):
 		for minutes_ago in (3, 2, 1):
-			self.scan(f"Guest {minutes_ago}", minutes_ago=minutes_ago)
+			self.scan(f"Guest{minutes_ago}", minutes_ago=minutes_ago)
 
 		first, last = self.check_ins(limit=2), self.check_ins(start=2, limit=2)
 
@@ -88,7 +88,12 @@ class TestGetEventCheckIns(IntegrationTestCase):
 
 	def scan(self, first_name: str, minutes_ago: int = 0, **values) -> str:
 		"""Scans a test writes land in the same second, so `creation` is set to order them."""
-		ticket = EventTicketFactory.create("submitted", event=self.event, first_name=first_name).name
+		ticket = EventTicketFactory.create(
+			"submitted",
+			event=self.event,
+			first_name=first_name,
+			attendee_email=f"{first_name.lower()}@example.com",
+		).name
 		scan = EventCheckInFactory.create(event=self.event, ticket=ticket, **values).name
 		scanned_at = add_to_date(now_datetime(), minutes=-minutes_ago)
 		frappe.db.set_value("Event Check In", scan, "creation", scanned_at, update_modified=False)

@@ -93,6 +93,7 @@ class GuestZones:
 			ZoneOption(
 				name=zone.name,
 				title=zone.title,
+				color=zone.color or "gray",
 				is_default=bool(zone.is_default),
 				checked_in=self.counts_by_zone.get(str(zone.name), 0),
 				eligible=self.eligible(zone.name, ticket_counts, total),
