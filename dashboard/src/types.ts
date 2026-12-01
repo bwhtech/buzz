@@ -477,6 +477,7 @@ export interface EventCheckIns {
 	has_next_page: boolean
 	// Every day with a scan, newest first.
 	days: { date: string; count: number }[]
+	filter_fields: FilterField[]
 }
 
 export interface VerificationMethods {

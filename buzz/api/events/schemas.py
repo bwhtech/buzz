@@ -435,3 +435,4 @@ class EventCheckIns(APIResponse):
 	has_next_page: bool = False
 	# Every day with a scan, newest first, so the list can be narrowed to one.
 	days: list[CheckInDay] = Field(default_factory=list)
+	filter_fields: list[FilterField] = Field(default_factory=list)

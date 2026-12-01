@@ -1,9 +1,12 @@
+import json
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, add_to_date, now_datetime, today
 
 from buzz.api.events import get_event_check_ins
 from buzz.api.events.exceptions import CannotManageEvent
+from buzz.api.filters.exceptions import InvalidFilter
 from buzz.tests.factories import (
 	BuzzEventFactory,
 	BuzzTeamFactory,
@@ -53,7 +56,37 @@ class TestGetEventCheckIns(IntegrationTestCase):
 		self.scan("Ana")
 		self.scan("Bo", zone=lunch)
 
-		self.assertEqual(self.names(self.check_ins(zone=lunch)), ["Bo"])
+		self.assertEqual(self.names(self.check_ins(filters=where("zone", "in", [lunch]))), ["Bo"])
+
+	def test_leaves_out_a_ticket_type(self):
+		self.scan("Ana")
+		bo = self.scan("Bo")
+		bo_type = frappe.db.get_value("Event Ticket", bo, "ticket_type")
+
+		self.assertEqual(
+			self.names(self.check_ins(filters=where("ticket_type", "not in", [bo_type]))), ["Ana"]
+		)
+
+	def test_narrows_to_who_checked_the_guest_in(self):
+		self.scan("Ana")
+		bo = self.scan("Bo")
+		frappe.db.set_value("Event Check In", {"ticket": bo}, "owner", self.owner)
+
+		check_ins = self.check_ins(filters=where("checked_in_by", "in", [self.owner]))
+
+		self.assertEqual(self.names(check_ins), ["Bo"])
+		self.assertIn(self.owner, [option.value for option in self.field(check_ins, "checked_in_by").options])
+
+	def test_offers_the_event_zones_to_filter_on(self):
+		lunch = EventCheckinZoneFactory.create(event=self.event, title="Lunch").name
+
+		zones = self.field(self.check_ins(), "zone").options
+
+		self.assertIn((lunch, "Lunch"), [(option.value, option.label) for option in zones])
+
+	def test_an_unknown_filter_is_refused(self):
+		with self.assertRaises(InvalidFilter):
+			self.check_ins(filters=where("owner", "in", ["Administrator"]))
 
 	def test_narrows_to_a_day_and_lists_every_day_with_a_scan(self):
 		yesterday = add_days(today(), -1)
@@ -105,3 +138,10 @@ class TestGetEventCheckIns(IntegrationTestCase):
 
 	def names(self, check_ins) -> list[str]:
 		return [row.attendee_name for row in check_ins.check_ins]
+
+	def field(self, check_ins, key: str):
+		return next(field for field in check_ins.filter_fields if field.key == key)
+
+
+def where(key: str, operator: str, values: list) -> str:
+	return json.dumps([[key, operator, values]])

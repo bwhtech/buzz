@@ -64,12 +64,15 @@ def get_event_check_ins(
 	event: str,
 	start: int = 0,
 	limit: int = check_ins.CHECK_INS_PAGE_SIZE,
-	zone: str | None = None,
+	filters: str | None = None,
 	date: str | None = None,
 	search: str | None = None,
 ) -> EventCheckIns:
-	"""One page of an event's scans, newest first, narrowed to a zone, a day or a guest."""
-	return check_ins.CheckInList(event).page(start, limit, zone, date, search)
+	"""One page of an event's scans, newest first, narrowed to a day or a guest.
+
+	`filters` is a JSON list of `[field, operator, value]` on ticket_type, zone or checked_in_by.
+	"""
+	return check_ins.CheckInList(event).page(start, limit, filters, date, search)
 
 
 @frappe.whitelist(methods=["POST"])

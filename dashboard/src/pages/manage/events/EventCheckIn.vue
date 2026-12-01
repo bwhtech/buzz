@@ -81,7 +81,13 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 			@changed="onZonesChanged"
 		/>
 
-		<CheckInFeed ref="feed" :event="eventId" :zones="summary.data?.zones ?? []" @open="openGuest" />
+		<CheckInFeed
+			ref="feed"
+			:event="eventId"
+			:start-date="summary.data?.start_date"
+			:end-date="summary.data?.end_date"
+			@open="openGuest"
+		/>
 
 		<template v-if="access.data?.guests === 'Edit'" #sidebar>
 			<h3 class="text-p-sm font-medium text-ink-gray-5">{{ __("Quick actions") }}</h3>

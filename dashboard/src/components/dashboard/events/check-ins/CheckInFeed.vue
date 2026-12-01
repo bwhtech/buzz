@@ -1,45 +1,61 @@
 <script setup lang="ts">
 import { useElementVisibility } from "@vueuse/core"
-import { ErrorMessage, LoadingIndicator, Select, TextInput, dayjs, dayjsLocal } from "frappe-ui"
+import { ErrorMessage, LoadingIndicator, Select, dayjs, dayjsLocal } from "frappe-ui"
 import { computed, ref, watchEffect } from "vue"
 
 import EmptyState from "@/components/common/EmptyState.vue"
+import { ListFilters } from "@/components/common/filters"
 import SectionHeader from "@/components/common/SectionHeader.vue"
 import TagBadge from "@/components/common/tags/TagBadge.vue"
 import { useEventCheckIns } from "@/composables/useEventCheckIns"
-import type { EventCheckIn, FrappeError, GuestZone } from "@/types"
+import { useListQuery } from "@/composables/useListQuery"
+import type { EventCheckIn, FrappeError } from "@/types"
 
 // Every scan, newest first, broken by day like a timeline. A row opens its guest.
-const props = defineProps<{ event: string; zones: GuestZone[] }>()
+// The event's dates name a scan's day after the event's own: "Day 2".
+const props = defineProps<{ event: string; startDate?: string | null; endDate?: string | null }>()
 const emit = defineEmits<{ open: [ticket: string] }>()
 
-const zone = ref("")
+const { search, conditions } = useListQuery()
 const date = ref("")
-const search = ref("")
 const { checkIns, page, loadMore, reload, loadingFirstPage, loadingMore } = useEventCheckIns(
 	props.event,
-	{ zone, date, search },
+	{ conditions, date, search },
 )
 defineExpose({ reload })
 
-const dayLabel = (value: string) => {
+const eventDays = computed(() => {
+	if (!props.startDate) return []
+	const last = dayjs(props.endDate || props.startDate)
+	const days: string[] = []
+	for (let day = dayjs(props.startDate); !day.isAfter(last, "day"); day = day.add(1, "day"))
+		days.push(day.format("YYYY-MM-DD"))
+	return days
+})
+
+function dayLabel(value: string) {
 	const day = dayjs(value)
-	if (day.isToday()) return __("Today")
-	if (day.isSame(dayjs().subtract(1, "day"), "day")) return __("Yesterday")
-	return day.format("ddd D MMM")
+	const index = eventDays.value.indexOf(value)
+	const name = day.isToday()
+		? __("Today")
+		: index < 0
+			? __("Outside the event")
+			: eventDays.value.length > 1
+				? __("Day {0}", [index + 1])
+				: __("Event day")
+	return `${name} · ${day.format("ddd D MMM")}`
 }
 
-const zoneOptions = computed(() => [
-	{ value: "", label: __("All zones") },
-	...props.zones.map((row) => ({ value: row.name, label: row.title })),
-])
-const dayOptions = computed(() => [
-	{ value: "", label: __("All days") },
-	...(page.data?.days ?? []).map((day) => ({ value: day.date, label: dayLabel(day.date) })),
-])
 const dayCounts = computed(
 	() => new Map((page.data?.days ?? []).map((day) => [day.date, day.count])),
 )
+const dayOptions = computed(() => [
+	{ value: "", label: __("All days") },
+	...(page.data?.days ?? []).map((day) => ({
+		value: day.date,
+		label: `${dayLabel(day.date)} · ${day.count.toLocaleString()}`,
+	})),
+])
 
 const groups = computed(() => {
 	const byDate = new Map<string, EventCheckIn[]>()
@@ -47,7 +63,9 @@ const groups = computed(() => {
 	return [...byDate].map(([day, rows]) => ({ day, rows }))
 })
 
-const isFiltered = computed(() => Boolean(zone.value || date.value || search.value.trim()))
+const isFiltered = computed(() =>
+	Boolean(conditions.value.length || date.value || search.value.trim()),
+)
 const total = computed(() => (page.data?.days ?? []).reduce((sum, day) => sum + day.count, 0))
 
 const sentinel = ref<HTMLElement | null>(null)
@@ -63,32 +81,22 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 	<section class="space-y-3">
 		<SectionHeader :title="__('Check-ins')" :count="page.data && !isFiltered ? total : null" />
 
-		<div class="flex flex-wrap gap-2">
-			<TextInput
-				v-model="search"
-				class="w-full sm:w-60"
-				type="search"
-				size="sm"
-				:placeholder="__('Search by name or email')"
-				:aria-label="__('Search check-ins')"
-			>
-				<template #prefix><span class="lucide-search size-4 text-ink-gray-5" /></template>
-			</TextInput>
-			<Select
-				v-if="zones.length > 1"
-				v-model="zone"
-				size="sm"
-				:aria-label="__('Zone')"
-				:options="zoneOptions"
-			/>
-			<Select
-				v-if="(page.data?.days.length ?? 0) > 1"
-				v-model="date"
-				size="sm"
-				:aria-label="__('Day')"
-				:options="dayOptions"
-			/>
-		</div>
+		<ListFilters
+			v-model="conditions"
+			v-model:search="search"
+			:fields="page.data?.filter_fields ?? []"
+			:search-placeholder="__('Search name, email or ticket')"
+		>
+			<template #after-search>
+				<Select
+					v-if="(page.data?.days.length ?? 0) > 1"
+					v-model="date"
+					size="sm"
+					:aria-label="__('Day')"
+					:options="dayOptions"
+				/>
+			</template>
+		</ListFilters>
 
 		<ErrorMessage :message="message(page.error)" />
 
@@ -101,7 +109,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 			:title="isFiltered ? __('No matching check-ins') : __('No check-ins yet')"
 			:description="
 				isFiltered
-					? __('Try another zone, day or name.')
+					? __('Try another filter, day or name.')
 					: __('Guests show up here as their tickets are scanned.')
 			"
 		/>
