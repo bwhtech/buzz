@@ -40,9 +40,9 @@ const groups = computed(() =>
 	grouped.value ? byTicket(visible.value) : [{ key: "", rows: visible.value }],
 )
 const flagged = (row: Invitee) => props.attempted && needsName(row)
+const label = (value: string) => props.tiers.find((tier) => tier.value === value)?.label ?? value
 
 function byTicket(rows: Invitee[]) {
-	const label = (value: string) => props.tiers.find((tier) => tier.value === value)?.label ?? value
 	const keys = [...new Set(rows.map((row) => row.ticket_type))]
 	return keys.map((key) => ({
 		key: label(key),

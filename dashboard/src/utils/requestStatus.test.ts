@@ -32,9 +32,10 @@ test("a lapsed approval still reads awaiting payment", () => {
 	assert.equal(requestViewOf(row({ status: "Payment Pending" })), "awaiting")
 })
 
+const waitlist = (overrides: Partial<RegistrationRequest>) =>
+	requestViewOf(row({ request_type: "Waitlist", ...overrides }))
+
 test("waitlist rows map to waiting, invited, expired, registered and removed", () => {
-	const waitlist = (overrides: Partial<RegistrationRequest>) =>
-		requestViewOf(row({ request_type: "Waitlist", ...overrides }))
 	assert.equal(waitlist({ status: "Waitlisted" }), "waiting")
 	assert.equal(waitlist({ status: "Payment Pending", offer_expires_at: "x" }), "invited")
 	assert.equal(waitlist({ status: "Payment Pending", offer_expires_at: null }), "expired")

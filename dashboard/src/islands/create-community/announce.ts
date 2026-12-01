@@ -22,10 +22,11 @@ export function announceCreatedCommunity({ name, url }: CreatedNotice) {
 			action: { label, onClick },
 		})
 
+	const settle = (label: string) => show(label, (again) => again.preventDefault())
+
 	const copy = (event: MouseEvent) => {
 		// Keeps the toast up, to say it worked in place.
 		event.preventDefault()
-		const settle = (label: string) => show(label, (again) => again.preventDefault())
 		navigator.clipboard.writeText(url).then(
 			() => settle(translate("Copied")),
 			() => settle(translate("Could not copy")),

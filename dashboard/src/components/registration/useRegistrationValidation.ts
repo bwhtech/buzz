@@ -41,6 +41,20 @@ interface ValidationInputs {
 	lastNameRequired: () => boolean
 }
 
+// Names what isn't highlighted inline; otherwise points at the highlighted fields.
+function summarize(errors: AttendeeErrors[]) {
+	const named = new Set(
+		errors.flatMap((group) =>
+			Object.entries(group)
+				.filter(([field]) => !INLINE_FIELDS.has(field))
+				.map(([, message]) => message),
+		),
+	)
+	return named.size
+		? [...named].slice(0, 3).join(" · ")
+		: __("Complete the highlighted fields to continue")
+}
+
 export function useRegistrationValidation(inputs: ValidationInputs) {
 	const meErrors = computed(() =>
 		attendeeErrors({ id: 0, ...inputs.me }, inputs.lastNameRequired(), []),
@@ -97,20 +111,6 @@ export function useRegistrationValidation(inputs: ValidationInputs) {
 		return inputs.gatewayNeedsPhone() && !inputs.billing.value.buyer_phone.trim()
 			? [{ buyer_phone: __("Enter a phone number") }]
 			: []
-	}
-
-	// Names what isn't highlighted inline; otherwise points at the highlighted fields.
-	function summarize(errors: AttendeeErrors[]) {
-		const named = new Set(
-			errors.flatMap((group) =>
-				Object.entries(group)
-					.filter(([field]) => !INLINE_FIELDS.has(field))
-					.map(([, message]) => message),
-			),
-		)
-		return named.size
-			? [...named].slice(0, 3).join(" · ")
-			: __("Complete the highlighted fields to continue")
 	}
 
 	return { meErrors, attendeeErrorList, completeAttendees, detailsErrors, errorsFor, summarize }
