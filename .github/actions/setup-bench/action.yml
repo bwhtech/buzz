@@ -255,6 +255,24 @@ runs:
           /home/runner/frappe-bench/sites/assets/assets-rtl.json
         key: ${{ steps.assets-key.outputs.key }}
 
+    - name: Key the base site
+      id: base-site-key
+      shell: bash -e {0}
+      run: |
+        {
+          echo "mariadb 11.8"
+          echo "frappe $(git -C /home/runner/frappe-bench/apps/frappe rev-parse HEAD)"
+          echo "bwh_payments $(git -C /home/runner/frappe-bench/apps/bwh_payments rev-parse HEAD)"
+        } > "${RUNNER_TEMP}/base-site.txt"
+        echo "key=base-site-${{ runner.os }}-mariadb11.8-$(sha256sum "${RUNNER_TEMP}/base-site.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore base site SQL
+      id: base-site-cache
+      uses: actions/cache/restore@v4
+      with:
+        path: /tmp/base-site.sql.gz
+        key: ${{ steps.base-site-key.outputs.key }}
+
     - name: Create site
       shell: bash -e {0}
       working-directory: /home/runner/frappe-bench
@@ -278,7 +296,16 @@ runs:
           SET GLOBAL innodb_flush_log_at_trx_commit = 0;
           SET GLOBAL sync_binlog = 0;"
 
-        bench new-site --db-root-password root --admin-password admin "$SITE"
+        if [ -f /tmp/base-site.sql.gz ]; then
+          gzip -dc /tmp/base-site.sql.gz > /tmp/base-site.sql
+          bench new-site --db-root-password root --admin-password admin --source_sql /tmp/base-site.sql "$SITE"
+          rm -f /tmp/base-site.sql
+        else
+          bench new-site --db-root-password root --admin-password admin "$SITE"
+          bench --site "$SITE" install-app bwh_payments
+          DB_NAME=$(jq -r .db_name "sites/$SITE/site_config.json")
+          mariadb-dump --host 127.0.0.1 --port 3306 -u root -proot --single-transaction --no-tablespaces "$DB_NAME" | gzip -1 > /tmp/base-site.sql.gz
+        fi
 
         if [ -n "$EXTRA_APP_URL" ]; then
           bench --site "$SITE" install-app "$(basename "$EXTRA_APP_URL" .git)"
@@ -294,6 +321,13 @@ runs:
           cat "${RUNNER_TEMP}/build.log"
           exit 1
         fi
+
+    - name: Save base site SQL
+      if: steps.base-site-cache.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: /tmp/base-site.sql.gz
+        key: ${{ steps.base-site-key.outputs.key }}
 
     - name: Save the other apps' assets
       if: inputs.build-assets == 'true' && steps.assets-cache.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
