@@ -83,14 +83,14 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Format
-        if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' }}
+        if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' && steps.install.outcome != 'failure' }}
         working-directory: apps/buzz
-        run: bun fmt --no-script --check
+        run: dashboard/node_modules/.bin/oxfmt --check
 
       - name: Lint
         if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' && steps.install.outcome != 'failure' }}
         working-directory: apps/buzz
-        run: dashboard/node_modules/.bin/oxlint --deny-warnings
+        run: dashboard/node_modules/.bin/oxlint
 
       - name: Type check
         if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' && steps.install.outcome != 'failure' }}

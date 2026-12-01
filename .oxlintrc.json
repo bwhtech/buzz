@@ -2,6 +2,7 @@
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
 	"plugins": ["eslint", "typescript", "unicorn", "oxc", "import"],
 	"categories": { "correctness": "error", "suspicious": "warn" },
+	"options": { "denyWarnings": true, "reportUnusedDisableDirectives": "error" },
 	"env": { "browser": true, "node": true, "es2024": true, "jquery": true },
 	"rules": {
 		"no-underscore-dangle": "off",
@@ -15,7 +16,11 @@
 	"ignorePatterns": [
 		"buzz/public/dist/**",
 		"buzz/public/dashboard/**",
-		"buzz/public/js/lib/**"
+		"buzz/public/js/lib/**",
+		"buzz/templates/includes/**",
+		"playwright-report/**",
+		"test-results/**",
+		"blob-report/**"
 	],
 	"overrides": [
 		{

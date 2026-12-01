@@ -2,6 +2,8 @@ exclude: "node_modules|.git"
 default_stages: [pre-commit]
 default_install_hook_types: [pre-commit, pre-push]
 fail_fast: false
+default_language_version:
+  node: lts
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -31,10 +33,9 @@ repos:
         name: "Run ruff formatter"
 
   - repo: https://github.com/oxc-project/mirrors-oxlint
-    rev: v1.80.0
+    rev: v1.96.0
     hooks:
       - id: oxlint
-        args: ["--deny-warnings"]
         types_or: [javascript, jsx, ts, tsx, vue]
         # Ignore any files that might contain jinja / bundles
         exclude: &oxc_exclude |
@@ -48,7 +49,7 @@ repos:
           )$
 
   - repo: https://github.com/oxc-project/mirrors-oxfmt
-    rev: v0.65.0
+    rev: v0.81.0
     hooks:
       - id: oxfmt
         types_or: [javascript, jsx, ts, tsx, vue]
