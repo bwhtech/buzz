@@ -131,7 +131,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 							{{ dayjsLocal(row.checked_in_at).format("h:mm") }}
 						</span>
 						<span
-							class="absolute -left-[4px] top-3 size-2 rounded-full bg-surface-gray-5 ring-2 ring-outline-white"
+							class="absolute -left-[4px] top-3 size-2 rounded-full bg-surface-gray-5 ring-2 ring-[--surface-elevation-1]"
 							aria-hidden="true"
 						/>
 						<button
