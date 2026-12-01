@@ -1,12 +1,13 @@
 import frappe
 from frappe import _
 
-from buzz.api.events import co_hosts, coupons, services, taxes, zoom
+from buzz.api.events import check_ins, co_hosts, coupons, services, taxes, zoom
 from buzz.api.events import ticket_types as ticket_types_service
 from buzz.api.events.schemas import (
 	CoHostCandidate,
 	CoHostedEvent,
 	CreatedEvent,
+	EventCheckIns,
 	EventCoupons,
 	EventDetail,
 	EventGuestsResponse,
@@ -56,6 +57,19 @@ def get_event_guests(
 	`name` narrows the page to that one ticket, for opening it from a link.
 	"""
 	return services.event_guests(event, search, filters, order, start, limit, zone=zone, name=name)
+
+
+@frappe.whitelist()
+def get_event_check_ins(
+	event: str,
+	start: int = 0,
+	limit: int = check_ins.CHECK_INS_PAGE_SIZE,
+	zone: str | None = None,
+	date: str | None = None,
+	search: str | None = None,
+) -> EventCheckIns:
+	"""One page of an event's scans, newest first, narrowed to a zone, a day or a guest."""
+	return check_ins.CheckInList(event).page(start, limit, zone, date, search)
 
 
 @frappe.whitelist(methods=["POST"])

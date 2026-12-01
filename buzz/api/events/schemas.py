@@ -406,3 +406,30 @@ class EventCoupons(APIResponse):
 	coupons: list[CouponItem]
 	ticket_types: list[CouponTicketType]
 	discounted: list[CurrencyAmount]
+
+
+class EventCheckInRow(APIResponse):
+	"""One scan: a ticket let in at a zone."""
+
+	name: str
+	ticket: str
+	attendee_name: str | None = None
+	ticket_type: str | None = None
+	zone: str | None = None
+	zone_title: str | None = None
+	date: date
+	checked_in_at: datetime
+	# Who scanned the ticket in.
+	checked_in_by: str | None = None
+
+
+class CheckInDay(APIResponse):
+	date: date
+	count: int
+
+
+class EventCheckIns(APIResponse):
+	check_ins: list[EventCheckInRow]
+	has_next_page: bool = False
+	# Every day with a scan, newest first, so the list can be narrowed to one.
+	days: list[CheckInDay] = Field(default_factory=list)
