@@ -39,10 +39,9 @@ runs:
         python-version: "3.14"
 
     - uses: actions/setup-node@v4
+      if: inputs.build-assets == 'true'
       with:
         node-version: "24"
-        cache: yarn
-        cache-dependency-path: dashboard/yarn.lock
 
     - uses: astral-sh/setup-uv@v6
       with:
@@ -92,13 +91,24 @@ runs:
         restore-keys: |
           ${{ steps.bench-key.outputs.restore-prefix }}
 
+    - name: Prepare yarn shim
+      shell: bash -e {0}
+      run: |
+        mkdir -p "${RUNNER_TEMP}/no-yarn"
+        cat <<'EOF' > "${RUNNER_TEMP}/no-yarn/yarn"
+        #!/bin/sh
+        if [ "$1" = "--version" ] || [ "$1" = "-v" ]; then echo "1.22.22"; fi
+        exit 0
+        EOF
+        chmod +x "${RUNNER_TEMP}/no-yarn/yarn"
+
     - name: Init bench
       if: steps.bench-cache.outputs.cache-matched-key == ''
       shell: bash -e {0}
       env:
         FRAPPE_BRANCH: ${{ inputs.frappe-branch }}
       run: |
-        bench init ~/frappe-bench \
+        PATH="${RUNNER_TEMP}/no-yarn:$PATH" bench init ~/frappe-bench \
           ${FRAPPE_BRANCH:+--frappe-branch "$FRAPPE_BRANCH"} \
           --skip-redis-config-generation \
           --skip-assets \
@@ -159,12 +169,66 @@ runs:
       working-directory: /home/runner/frappe-bench
       env:
         EXTRA_APP_URL: ${{ inputs.extra-app-url }}
-      run: bench get-app --skip-assets "$EXTRA_APP_URL"
+      run: PATH="${RUNNER_TEMP}/no-yarn:$PATH" bench get-app --skip-assets "$EXTRA_APP_URL"
 
     - name: Get buzz
       shell: bash -e {0}
       working-directory: /home/runner/frappe-bench
-      run: bench get-app --skip-assets buzz "$GITHUB_WORKSPACE"
+      run: PATH="${RUNNER_TEMP}/no-yarn:$PATH" bench get-app --skip-assets buzz "$GITHUB_WORKSPACE"
+
+    - name: Key node_modules
+      id: nm-key
+      if: inputs.build-assets == 'true'
+      shell: bash -e {0}
+      run: |
+        echo "frappe=frappe-nm-${{ runner.os }}-$(sha256sum /home/runner/frappe-bench/apps/frappe/yarn.lock | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        echo "buzz=buzz-nm-${{ runner.os }}-$(cat /home/runner/frappe-bench/apps/buzz/yarn.lock /home/runner/frappe-bench/apps/buzz/dashboard/yarn.lock | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore frappe node_modules
+      id: frappe-nm
+      if: inputs.build-assets == 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: /home/runner/frappe-bench/apps/frappe/node_modules
+        key: ${{ steps.nm-key.outputs.frappe }}
+
+    - name: Install frappe node_modules
+      if: inputs.build-assets == 'true' && steps.frappe-nm.outputs.cache-hit != 'true'
+      shell: bash -e {0}
+      working-directory: /home/runner/frappe-bench/apps/frappe
+      run: yarn install --frozen-lockfile
+
+    - name: Save frappe node_modules
+      if: inputs.build-assets == 'true' && steps.frappe-nm.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: /home/runner/frappe-bench/apps/frappe/node_modules
+        key: ${{ steps.nm-key.outputs.frappe }}
+
+    - name: Restore buzz node_modules
+      id: buzz-nm
+      if: inputs.build-assets == 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          /home/runner/frappe-bench/apps/buzz/node_modules
+          /home/runner/frappe-bench/apps/buzz/dashboard/node_modules
+        key: ${{ steps.nm-key.outputs.buzz }}
+
+    - name: Install buzz node_modules
+      if: inputs.build-assets == 'true' && steps.buzz-nm.outputs.cache-hit != 'true'
+      shell: bash -e {0}
+      working-directory: /home/runner/frappe-bench/apps/buzz
+      run: yarn install --frozen-lockfile
+
+    - name: Save buzz node_modules
+      if: inputs.build-assets == 'true' && steps.buzz-nm.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          /home/runner/frappe-bench/apps/buzz/node_modules
+          /home/runner/frappe-bench/apps/buzz/dashboard/node_modules
+        key: ${{ steps.nm-key.outputs.buzz }}
 
     - name: Key the other apps' assets
       id: assets-key
@@ -190,23 +254,6 @@ runs:
           /home/runner/frappe-bench/sites/assets/assets.json
           /home/runner/frappe-bench/sites/assets/assets-rtl.json
         key: ${{ steps.assets-key.outputs.key }}
-
-    - name: Install requirements
-      shell: bash -e {0}
-      working-directory: /home/runner/frappe-bench
-      env:
-        BUILD_ASSETS: ${{ inputs.build-assets }}
-      run: |
-        # `--dev` installs only python dev deps and `--node` only runs yarn, so
-        # they share nothing. App requirements came from `bench get-app`.
-        bench setup requirements --dev &
-        dev_pid=$!
-
-        if [ "$BUILD_ASSETS" == "true" ]; then
-          bench setup requirements --node
-        fi
-
-        wait "$dev_pid"
 
     - name: Create site
       shell: bash -e {0}
