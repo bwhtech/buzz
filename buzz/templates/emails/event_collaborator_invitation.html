@@ -2,6 +2,9 @@
 
 {% block title %}You were invited to collaborate{% endblock %}
 
+{#- Invitees are not part of the event yet, so the footer gives no reason. -#}
+{% block reason %}{% endblock %}
+
 {% block content %}
 <p style="margin:0"><strong style="color:#171717">{{ inviter | e }}</strong> invited you to collaborate on <strong style="color:#171717">{{ event_title | e }}</strong>. You will have access to:</p>
 <ul style="margin:12px 0 0;padding-left:20px">

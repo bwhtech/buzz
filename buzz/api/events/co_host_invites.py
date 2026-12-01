@@ -117,6 +117,7 @@ def send_invitation(doc, email: str, key: str) -> None:
 			"has_account": bool(frappe.db.exists("User", email)),
 			"invite_link": get_url(f"{INVITE_PAGE_PATH}?key={key}"),
 			"expiry_days": INVITATION_EXPIRY_DAYS,
+			"event_doc": doc,
 		},
 		reference_doctype="Buzz Event",
 		reference_name=doc.name,
