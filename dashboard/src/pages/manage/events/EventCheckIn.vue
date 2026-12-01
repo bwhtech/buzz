@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { useElementSize } from "@vueuse/core"
+import { useRouteQuery } from "@vueuse/router"
 import { ErrorMessage, useCall } from "frappe-ui"
 import { NumberCard } from "frappe-ui/charts"
-import { computed, ref } from "vue"
+import { computed, ref, useTemplateRef } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import CheckInDayPicker from "@/components/dashboard/events/check-ins/CheckInDayPicker.vue"
 import CheckInFeed from "@/components/dashboard/events/check-ins/CheckInFeed.vue"
 import CheckInZoneTable from "@/components/dashboard/events/checkin-zones/CheckInZoneTable.vue"
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
@@ -18,11 +21,19 @@ import type { CheckInSummary, EventGuest, EventGuests, FrappeError } from "@/typ
 const eventId = useRoute().params.eventId as string
 const router = useRouter()
 
-const summary = useCall<CheckInSummary, { event: string }>({
-	url: "/api/v2/method/buzz.api.events.get_event_check_in_summary",
-	params: { event: eventId },
+// The day scopes every count and row on the page, and lives in the URL; empty is the whole event.
+const dayParam = useRouteQuery<string | null>("day", null)
+const day = computed<string>({
+	get: () => dayParam.value ?? "",
+	set: (value) => (dayParam.value = value || null),
 })
-const { days: eventDays } = useEventDays(
+
+const summary = useCall<CheckInSummary, { event: string; date?: string }>({
+	url: "/api/v2/method/buzz.api.events.get_event_check_in_summary",
+	params: () => ({ event: eventId, ...(day.value && { date: day.value }) }),
+	refetch: true,
+})
+const { days: eventDays, dayName } = useEventDays(
 	() => summary.data?.start_date,
 	() => summary.data?.end_date,
 )
@@ -60,14 +71,36 @@ const onGuestChanged = (ticket: string) => {
 	openGuest(ticket)
 }
 
+// The feed's day headers stick below the day bar.
+const dayBar = useTemplateRef<HTMLElement>("dayBar")
+const { height: dayBarHeight } = useElementSize(dayBar, undefined, { box: "border-box" })
+const showDayBar = computed(
+	() =>
+		eventDays.value.length > 1 ||
+		(summary.data?.days ?? []).some((row) => !eventDays.value.includes(row.date)),
+)
+
 const message = (error: unknown) => (error as FrappeError | null)?.message
 </script>
 
 <template>
 	<EventPageHeader :title="summary.data?.title" section="Check-in" />
 
-	<PageWithSidebar>
+	<PageWithSidebar :style="{ '--day-bar-height': `${showDayBar ? dayBarHeight : 0}px` }">
 		<EventArchivedAlert :event="eventId" />
+
+		<div
+			v-if="showDayBar"
+			ref="dayBar"
+			class="sticky top-0 z-10 -mx-4 bg-surface-elevation-1/90 px-4 py-2 backdrop-blur"
+		>
+			<CheckInDayPicker
+				v-model="day"
+				:event-days="eventDays"
+				:counts="summary.data?.days ?? []"
+				:day-name="dayName"
+			/>
+		</div>
 
 		<NumberCard
 			class="!rounded-5 !border-outline-gray-2 !bg-surface-base sm:max-w-xs"
@@ -89,6 +122,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		<CheckInFeed
 			ref="feed"
 			:event="eventId"
+			:date="day"
 			:start-date="summary.data?.start_date"
 			:end-date="summary.data?.end_date"
 			@open="openGuest"
