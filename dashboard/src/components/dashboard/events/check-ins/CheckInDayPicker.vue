@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Dropdown, dayjs } from "frappe-ui"
+import { Button, Dropdown, dayjs } from "frappe-ui"
 import { computed } from "vue"
 
 import type { CheckInDay } from "@/types"
@@ -52,15 +52,11 @@ const groups = computed(() => {
 
 <template>
 	<Dropdown :options="groups" align="start">
-		<button
-			type="button"
-			class="inline-flex h-8 items-center gap-2 rounded-5 border border-outline-gray-2 bg-surface-base px-2.5 text-base text-ink-gray-8 transition-[border-color,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4 active:scale-[0.97] motion-reduce:transform-none [@media(hover:hover)]:hover:border-outline-gray-3"
+		<Button
+			:label="day ? `${dayName(day)} · ${caption(day)}` : __('All days')"
+			icon-left="lucide-calendar"
+			icon-right="lucide-chevron-down"
 			:aria-label="__('Day')"
-		>
-			<span class="lucide-calendar size-4 text-ink-gray-5" aria-hidden="true" />
-			<span class="font-medium">{{ day ? dayName(day) : __("All days") }}</span>
-			<span v-if="day" class="text-ink-gray-5">{{ caption(day) }}</span>
-			<span class="lucide-chevron-down size-4 text-ink-gray-5" aria-hidden="true" />
-		</button>
+		/>
 	</Dropdown>
 </template>
