@@ -12,15 +12,14 @@ import GuestInfoDrawer from "@/components/dashboard/events/GuestInfoDrawer.vue"
 import QuickActionTile from "@/components/dashboard/events/QuickActionTile.vue"
 import { useCanWriteEvent, useEventAccess } from "@/data/events"
 import PageWithSidebar from "@/layouts/PageWithSidebar.vue"
-import type { EventGuest, EventGuests, FrappeError } from "@/types"
+import type { CheckInSummary, EventGuest, EventGuests, FrappeError } from "@/types"
 
 const eventId = useRoute().params.eventId as string
 const router = useRouter()
 
-// One guest row is enough: the page needs the totals and per-zone counts, not the list.
-const summary = useCall<EventGuests, { event: string; limit: number }>({
-	url: "/api/v2/method/buzz.api.events.get_event_guests",
-	params: { event: eventId, limit: 1 },
+const summary = useCall<CheckInSummary, { event: string }>({
+	url: "/api/v2/method/buzz.api.events.get_event_check_in_summary",
+	params: { event: eventId },
 })
 const canWrite = useCanWriteEvent(eventId)
 const access = useEventAccess(() => eventId)
@@ -68,7 +67,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		<NumberCard
 			class="!rounded-5 !border-outline-gray-2 !bg-surface-base sm:max-w-xs"
 			:title="__('Checked in')"
-			:value="summary.data ? (summary.data.checked_in_any_zone ?? 0) : null"
+			:value="summary.data?.checked_in ?? null"
 			:target="summary.data?.total ?? 0"
 			:loading="summary.loading && !summary.data"
 		/>

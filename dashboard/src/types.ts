@@ -434,6 +434,30 @@ export interface GuestZone {
 	eligible?: number
 }
 
+export interface CheckInDay {
+	date: string
+	count: number
+}
+
+export interface ZoneSummary extends GuestZone {
+	color: TagColor
+	// Guests checked in on each day with a scan here, oldest first.
+	days: CheckInDay[]
+}
+
+export interface CheckInSummary {
+	title: string | null
+	start_date: string | null
+	end_date: string | null
+	// The one day the counts cover; null is the whole event.
+	day: string | null
+	total: number
+	checked_in: number
+	zones: ZoneSummary[]
+	// Every day with a scan, oldest first, days outside the event too.
+	days: CheckInDay[]
+}
+
 export interface ZoneStatus {
 	name: string
 	title: string
