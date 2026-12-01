@@ -1,18 +1,11 @@
 <script setup lang="ts">
 import { useElementVisibility } from "@vueuse/core"
-import {
-	Badge,
-	ErrorMessage,
-	LoadingIndicator,
-	Select,
-	TextInput,
-	dayjs,
-	dayjsLocal,
-} from "frappe-ui"
+import { ErrorMessage, LoadingIndicator, Select, TextInput, dayjs, dayjsLocal } from "frappe-ui"
 import { computed, ref, watchEffect } from "vue"
 
 import EmptyState from "@/components/common/EmptyState.vue"
 import SectionHeader from "@/components/common/SectionHeader.vue"
+import TagBadge from "@/components/common/tags/TagBadge.vue"
 import { useEventCheckIns } from "@/composables/useEventCheckIns"
 import type { EventCheckIn, FrappeError, GuestZone } from "@/types"
 
@@ -145,9 +138,9 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 									{{ row.attendee_name || __("Unnamed guest") }}
 								</span>
 								<span class="shrink-0">{{ __("checked in at") }}</span>
-								<Badge
-									class="min-w-0 max-w-full [&>span]:truncate"
-									size="sm"
+								<TagBadge
+									class="min-w-0 !shrink"
+									:color="row.zone_color ?? 'gray'"
 									:label="row.zone_title || __('Unknown zone')"
 								/>
 							</span>

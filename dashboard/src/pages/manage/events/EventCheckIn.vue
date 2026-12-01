@@ -41,8 +41,15 @@ const drawerOpen = computed<boolean>({
 	set: (open) => !open && (guest.value = null),
 })
 
-// A check-in made from the drawer changes the counts and adds a row to the feed.
 const feed = ref<InstanceType<typeof CheckInFeed> | null>(null)
+
+// A zone's name or colour shows on every one of its rows.
+const onZonesChanged = () => {
+	summary.reload()
+	feed.value?.reload()
+}
+
+// A check-in made from the drawer changes the counts and adds a row to the feed.
 const onGuestChanged = (ticket: string) => {
 	summary.reload()
 	feed.value?.reload()
@@ -71,7 +78,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 			:event="eventId"
 			:stats="summary.data?.zones ?? []"
 			:read-only="!canWrite.data?.has_permission"
-			@changed="summary.reload()"
+			@changed="onZonesChanged"
 		/>
 
 		<CheckInFeed ref="feed" :event="eventId" :zones="summary.data?.zones ?? []" @open="openGuest" />
