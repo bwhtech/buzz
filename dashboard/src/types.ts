@@ -836,10 +836,13 @@ export type TagColor =
 	| "gray"
 	| "red"
 	| "orange"
+	| "amber"
 	| "yellow"
 	| "green"
+	| "teal"
 	| "cyan"
 	| "blue"
+	| "violet"
 	| "purple"
 	| "pink"
 
