@@ -10,6 +10,7 @@ import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
 import GuestInfoDrawer from "@/components/dashboard/events/GuestInfoDrawer.vue"
 import QuickActionTile from "@/components/dashboard/events/QuickActionTile.vue"
+import { useEventDays } from "@/composables/useEventDays"
 import { useCanWriteEvent, useEventAccess } from "@/data/events"
 import PageWithSidebar from "@/layouts/PageWithSidebar.vue"
 import type { CheckInSummary, EventGuest, EventGuests, FrappeError } from "@/types"
@@ -21,6 +22,10 @@ const summary = useCall<CheckInSummary, { event: string }>({
 	url: "/api/v2/method/buzz.api.events.get_event_check_in_summary",
 	params: { event: eventId },
 })
+const { days: eventDays } = useEventDays(
+	() => summary.data?.start_date,
+	() => summary.data?.end_date,
+)
 const canWrite = useCanWriteEvent(eventId)
 const access = useEventAccess(() => eventId)
 access.fetch()
@@ -76,6 +81,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		<CheckInZoneTable
 			:event="eventId"
 			:stats="summary.data?.zones ?? []"
+			:event-days="eventDays"
 			:read-only="!canWrite.data?.has_permission"
 			@changed="onZonesChanged"
 		/>

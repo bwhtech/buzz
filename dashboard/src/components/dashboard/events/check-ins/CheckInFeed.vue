@@ -8,6 +8,7 @@ import { ListFilters } from "@/components/common/filters"
 import SectionHeader from "@/components/common/SectionHeader.vue"
 import TagBadge from "@/components/common/tags/TagBadge.vue"
 import { useEventCheckIns } from "@/composables/useEventCheckIns"
+import { useEventDays } from "@/composables/useEventDays"
 import { useListQuery } from "@/composables/useListQuery"
 import type { EventCheckIn, FrappeError } from "@/types"
 
@@ -24,27 +25,10 @@ const { checkIns, page, loadMore, reload, loadingFirstPage, loadingMore } = useE
 )
 defineExpose({ reload })
 
-const eventDays = computed(() => {
-	if (!props.startDate) return []
-	const last = dayjs(props.endDate || props.startDate)
-	const days: string[] = []
-	for (let day = dayjs(props.startDate); !day.isAfter(last, "day"); day = day.add(1, "day"))
-		days.push(day.format("YYYY-MM-DD"))
-	return days
-})
-
-function dayLabel(value: string) {
-	const day = dayjs(value)
-	const index = eventDays.value.indexOf(value)
-	const name = day.isToday()
-		? __("Today")
-		: index < 0
-			? __("Outside the event")
-			: eventDays.value.length > 1
-				? __("Day {0}", [index + 1])
-				: __("Event day")
-	return `${name} · ${day.format("ddd D MMM")}`
-}
+const { dayLabel } = useEventDays(
+	() => props.startDate,
+	() => props.endDate,
+)
 
 const dayCounts = computed(
 	() => new Map((page.data?.days ?? []).map((day) => [day.date, day.count])),

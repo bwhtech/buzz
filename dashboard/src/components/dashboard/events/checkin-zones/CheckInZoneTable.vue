@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { useMediaQuery } from "@vueuse/core"
-import { Badge } from "frappe-ui"
+import { Badge, dayjs } from "frappe-ui"
 import { computed, ref } from "vue"
 
 import type { TableColumn } from "@/components/common/dataTable"
 import DataTable from "@/components/common/DataTable.vue"
 import SectionHeader from "@/components/common/SectionHeader.vue"
 import { tagColorClasses } from "@/components/common/tags/tagColors"
-import type { GuestZone, TagColor } from "@/types"
+import type { TagColor, ZoneSummary } from "@/types"
 
 import CheckInZoneDrawer from "./CheckInZoneDrawer.vue"
 import {
@@ -17,8 +17,14 @@ import {
 	zoneTicketsLabel,
 } from "./checkInZones"
 
-// `readOnly` hides editing, for a member who cannot edit the event.
-const props = defineProps<{ event: string; stats: GuestZone[]; readOnly?: boolean }>()
+// `readOnly` hides editing, for a member who cannot edit the event. `eventDays` scroll
+// between the pinned columns, one count per day.
+const props = defineProps<{
+	event: string
+	stats: ZoneSummary[]
+	eventDays: string[]
+	readOnly?: boolean
+}>()
 const emit = defineEmits<{ changed: [] }>()
 
 const zones = useCheckInZones(props.event)
@@ -34,9 +40,13 @@ type ZoneRow = {
 	tickets: string
 	checkedIn: number
 	eligible: number
+	dayCounts: Map<string, number>
 }
 
-function zoneRow(stat: GuestZone, zone: CheckInZone | null): ZoneRow {
+function zoneRow(
+	stat: Partial<ZoneSummary> & { name: string; title: string },
+	zone: CheckInZone | null,
+): ZoneRow {
 	return {
 		name: stat.name,
 		title: stat.title,
@@ -47,6 +57,7 @@ function zoneRow(stat: GuestZone, zone: CheckInZone | null): ZoneRow {
 		tickets: zone ? zoneTicketsLabel(zone, ticketTypes.data ?? []) : "",
 		checkedIn: stat.checked_in ?? 0,
 		eligible: stat.eligible ?? 0,
+		dayCounts: new Map(stat.days?.map((day) => [day.date, day.count])),
 	}
 }
 
@@ -64,15 +75,28 @@ const rows = computed(() => {
 // On a phone the zone and its total stay pinned in slimmer columns, and the ticket
 // list gives way to them.
 const isPhone = useMediaQuery("(max-width: 639px)")
+// A one-day event has nothing to break down: its total is its only day.
+const dayColumns = computed<TableColumn[]>(() =>
+	props.eventDays.length > 1
+		? props.eventDays.map((day) => ({
+				key: day,
+				label: dayjs(day).format("ddd D"),
+				width: 56,
+				align: "right",
+			}))
+		: [],
+)
 const columns = computed<TableColumn[]>(() =>
 	isPhone.value
 		? [
 				{ key: "zone", label: __("Zone"), width: 128, pin: "left" },
+				...dayColumns.value,
 				{ key: "checkedIn", label: __("In"), width: 72, pin: "right", align: "right" },
 			]
 		: [
 				{ key: "zone", label: __("Zone"), width: 220, pin: "left" },
 				{ key: "tickets", label: __("Tickets"), width: 180, pin: "left" },
+				...dayColumns.value,
 				{ key: "checkedIn", label: __("Checked in"), width: 120, pin: "right", align: "right" },
 			],
 )
@@ -173,6 +197,15 @@ function onSaved() {
 					{{ row.tickets }}
 				</span>
 
+				<span
+					v-else-if="
+						row.dayCounts.has(column.key) || dayColumns.some((day) => day.key === column.key)
+					"
+					class="tabular-nums"
+					:class="row.dayCounts.get(column.key) ? 'text-ink-gray-8' : 'text-ink-gray-4'"
+				>
+					{{ row.dayCounts.get(column.key) ? count(row.dayCounts.get(column.key)!) : "–" }}
+				</span>
 				<span v-else-if="!row.enabled" class="text-ink-gray-4">—</span>
 				<span v-else-if="isPhone" class="flex flex-col py-1 leading-tight tabular-nums">
 					<span class="text-ink-gray-9">{{ count(row.checkedIn) }}</span>
