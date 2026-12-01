@@ -6,6 +6,7 @@ from frappe.tests import IntegrationTestCase
 
 from buzz import analytics
 from buzz.api.playground.services import create_sandbox
+from buzz.playground.demo_data import DemoData
 
 ENABLED = {"posthog_api_key": "phc_test", "posthog_force_enabled": 1}
 PLAYGROUND = {"buzz_playground": 1, "mute_emails": 1}
@@ -35,7 +36,8 @@ class TestPosthogConfig(IntegrationTestCase):
 		self.enterContext(patch.dict(frappe.conf, {**ENABLED, **PLAYGROUND}))
 
 	def test_identifies_the_sandbox_and_persona(self):
-		sandbox = create_sandbox()
+		with patch.object(DemoData, "create"):
+			sandbox = create_sandbox()
 		with self.set_user(sandbox.attendee):
 			config = analytics.posthog_config()
 
