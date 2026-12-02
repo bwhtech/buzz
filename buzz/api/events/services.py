@@ -15,7 +15,7 @@ from buzz.api.events.exceptions import (
 	EventNotFound,
 	ZoomNotAvailable,
 )
-from buzz.api.events.guest_zones import GuestZones
+from buzz.api.events.guest_zones import CHECKED_IN_KEY, GuestConditions, GuestZones
 from buzz.api.events.schemas import (
 	CreatedEvent,
 	DailyRegistrations,
@@ -38,7 +38,6 @@ from buzz.api.events.schemas import (
 	VerificationMethods,
 )
 from buzz.api.filters.conditions import (
-	ListConditions,
 	filter_field,
 	form_questions_by_doctype,
 	question_fields,
@@ -398,8 +397,8 @@ def event_guests(
 	ticket_types = ticket_types_of(event_id)
 	filter_fields, answer_parents = guest_filter_fields(event_id, ticket_types=ticket_types)
 	ticket_table = frappe.qb.DocType("Event Ticket")
-	standard_filters, extra_criteria = ListConditions(
-		"Event Ticket", filter_fields, answer_parents, event=event_id
+	standard_filters, extra_criteria = GuestConditions(
+		event_id, filter_fields, answer_parents
 	).split_qb_criteria(filters, ticket_table)
 	guest_zones = GuestZones(event_id, load_counts=total > 0)
 	active_zone = guest_zones.resolve_zone(zone)
@@ -513,6 +512,7 @@ def guest_filter_fields(
 		answer_parents.pop(row.fieldname, None)
 	fields = [
 		filter_field("ticket_type", _("Ticket type"), "Link", ticket_type_options),
+		filter_field(CHECKED_IN_KEY, _("Checked in"), "Check", [("1", _("Yes")), ("0", _("No"))]),
 		*question_fields(questions.values()),
 	]
 	return fields, answer_parents

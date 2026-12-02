@@ -2,8 +2,9 @@ import json
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, today
 
-from buzz.api.checkin import checkin_ticket
+from buzz.api.checkin import checkin_ticket, undo_checkin
 from buzz.api.events import get_event, get_event_guests, services
 from buzz.api.events.exceptions import CannotManageEvent, EventNotFound, ZoneNotFound
 from buzz.tests.factories import (
@@ -12,6 +13,7 @@ from buzz.tests.factories import (
 	BuzzTeamFactory,
 	BuzzTeamMembershipFactory,
 	EventBookingFactory,
+	EventCheckInFactory,
 	EventCheckinZoneFactory,
 	EventTicketFactory,
 	EventTicketTypeFactory,
@@ -285,3 +287,68 @@ class TestGuestCustomFiltersAndCheckIn(GuestsTestCase):
 		self.assertTrue(page.has_next_page)
 		self.assertEqual([guest.name for guest in combined.guests], [self.bob])
 		self.assertEqual(combined.matched, 1)
+
+
+class TestGuestAttendanceFilter(GuestsTestCase):
+	def setUp(self):
+		super().setUp()
+		self.vip = str(EventTicketTypeFactory.create(event=self.event, title="VIP").name)
+		self.lounge = EventCheckinZoneFactory.create(event=self.event, title="Lounge").name
+		self.attended_past_day = EventTicketFactory.create(
+			"submitted", event=self.event, ticket_type=self.vip, attendee_email="past@example.com"
+		).name
+		self.attended_other_zone = EventTicketFactory.create(
+			"submitted", event=self.event, attendee_email="lounge@example.com"
+		).name
+		self.undone = EventTicketFactory.create(
+			"submitted", event=self.event, attendee_email="undone@example.com"
+		).name
+		self.absent = EventTicketFactory.create(
+			"submitted", event=self.event, ticket_type=self.vip, attendee_email="absent@example.com"
+		).name
+
+		EventCheckInFactory.create(
+			event=self.event, ticket=self.attended_past_day, date=add_days(today(), -2)
+		)
+		EventCheckInFactory.create(event=self.event, ticket=self.attended_other_zone, zone=self.lounge)
+		checkin_ticket(self.undone)
+		undo_checkin(self.undone)
+
+	def filtered(self, *conditions, **arguments):
+		return self.guests_as(self.owner, filters=json.dumps(list(conditions)), **arguments)
+
+	def test_exposes_checked_in_filter_field(self):
+		field = next(field for field in self.guests_as(self.owner).filter_fields if field.key == "checked_in")
+		self.assertEqual([(opt.value, opt.label) for opt in field.options], [("1", "Yes"), ("0", "No")])
+
+	def test_filters_attended_guests_across_dates_and_zones_ignoring_cancelled_checkins(self):
+		yes = self.filtered(["checked_in", "in", ["1"]])
+		not_no = self.filtered(["checked_in", "not in", ["0"]])
+		no = self.filtered(["checked_in", "in", ["0"]])
+		not_yes = self.filtered(["checked_in", "not in", ["1"]])
+
+		self.assertEqual(
+			{guest.name for guest in yes.guests}, {self.attended_past_day, self.attended_other_zone}
+		)
+		self.assertEqual({guest.name for guest in not_no.guests}, {guest.name for guest in yes.guests})
+		self.assertEqual({guest.name for guest in no.guests}, {self.undone, self.absent})
+		self.assertEqual({guest.name for guest in not_yes.guests}, {guest.name for guest in no.guests})
+		self.assertEqual((yes.matched, no.matched, yes.total), (2, 2, 4))
+
+	def test_both_or_neither_selection_and_blank_value(self):
+		both = self.filtered(["checked_in", "in", ["1", "0"]])
+		neither = self.filtered(["checked_in", "not in", ["1", "0"]])
+		blank = self.filtered(["checked_in", "in", []])
+
+		self.assertEqual(both.matched, 4)
+		self.assertEqual((neither.matched, neither.guests), (0, []))
+		self.assertEqual(blank.matched, 4)
+
+	def test_combines_with_ticket_type_and_paging(self):
+		page = self.filtered(["checked_in", "in", ["1"]], ["ticket_type", "in", [self.vip]])
+		paged = self.filtered(["checked_in", "in", ["1"]], limit=1)
+
+		self.assertEqual([guest.name for guest in page.guests], [self.attended_past_day])
+		self.assertEqual(page.matched, 1)
+		self.assertEqual(paged.matched, 2)
+		self.assertTrue(paged.has_next_page)

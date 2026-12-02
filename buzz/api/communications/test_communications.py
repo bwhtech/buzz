@@ -3,8 +3,9 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_to_date, now_datetime
+from frappe.utils import add_days, add_to_date, now_datetime, today
 
+from buzz.api.checkin import checkin_ticket, undo_checkin
 from buzz.api.communications import (
 	count_recipients,
 	get_event_communications,
@@ -20,6 +21,8 @@ from buzz.tests.factories import (
 	BuzzFormFactory,
 	BuzzTeamFactory,
 	BuzzTeamMembershipFactory,
+	EventCheckInFactory,
+	EventCheckinZoneFactory,
 	EventSponsorFactory,
 	EventTicketFactory,
 	TalkProposalFactory,
@@ -85,6 +88,26 @@ class TestCountRecipients(CommunicationsTestCase):
 
 		self.assertEqual(self.count("Guests", ["diet", "=", "Veg"]), 1)
 		self.assertEqual(self.count("Guests", ["diet", "is", "set"]), 2)
+
+	def test_narrows_guests_by_checked_in(self):
+		lounge = EventCheckinZoneFactory.create(event=self.event, title="Lounge").name
+		first = self.issue_ticket("attended@example.com")
+		duplicate = self.issue_ticket("attended@example.com")
+		second = self.issue_ticket("lounge@example.com")
+		undone = self.issue_ticket("undone@example.com")
+		self.issue_ticket("absent@example.com")
+
+		EventCheckInFactory.create(event=self.event, ticket=first, date=add_days(today(), -1))
+		EventCheckInFactory.create(event=self.event, ticket=duplicate)
+		EventCheckInFactory.create(event=self.event, ticket=second, zone=lounge)
+		checkin_ticket(undone)
+		undo_checkin(undone)
+
+		self.assertEqual(self.count("Guests", ["checked_in", "in", ["1"]]), 2)
+		self.assertEqual(self.count("Guests", ["checked_in", "not in", ["0"]]), 2)
+		self.assertEqual(self.count("Guests", ["checked_in", "in", ["0"]]), 2)
+		self.assertEqual(self.count("Guests", ["checked_in", "in", ["1", "0"]]), 4)
+		self.assertEqual(self.count("Guests", ["checked_in", "not in", ["1", "0"]]), 0)
 
 	def test_counts_proposal_speakers_once(self):
 		self.create_talk_proposal("speaker@example.com")
@@ -187,6 +210,22 @@ class TestSendCommunication(CommunicationsTestCase):
 		with self.set_user(self.manager), self.assertRaises(NoRecipients):
 			send_communication(self.event, "Speakers", "<p>Hi</p>")
 
+	def test_sends_only_to_checked_in_guests(self):
+		attended = self.issue_ticket("here@example.com")
+		self.issue_ticket("missing@example.com")
+		filters = json.dumps([["checked_in", "in", ["1"]]])
+
+		with self.set_user(self.manager), self.assertRaises(NoRecipients):
+			send_communication(self.event, "Guests", "<p>Thanks!</p>", filters=filters)
+
+		EventCheckInFactory.create(event=self.event, ticket=attended)
+		with self.set_user(self.manager):
+			sent = send_communication(self.event, "Guests", "<p>Thanks!</p>", filters=filters)
+
+		self.assertEqual(sent.recipient_count, 1)
+		self.assertEqual(sent.filters, filters)
+		self.assertEqual(queued_recipients(sent.name), {"here@example.com"})
+
 	def test_a_viewer_cannot_send(self):
 		self.issue_ticket("v@example.com")
 
@@ -218,6 +257,8 @@ class TestGetEventCommunications(CommunicationsTestCase):
 
 		self.assertEqual(page.support_email, "team@example.com")
 		self.assertEqual(set(page.filter_fields), {"Guests", "Speakers", "Sponsors"})
+		guest_keys = [field.key for field in page.filter_fields["Guests"]]
+		self.assertIn("checked_in", guest_keys)
 		statuses = next(field for field in page.filter_fields["Speakers"] if field.key == "status")
 		self.assertIn("Accepted", [option.value for option in statuses.options])
 		self.assertTrue(page.can_edit_settings)

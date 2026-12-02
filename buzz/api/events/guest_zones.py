@@ -3,14 +3,66 @@ from datetime import datetime
 
 import frappe
 from frappe.utils import today
-from pypika.terms import ExistsCriterion, ValueWrapper
+from pypika.terms import Criterion, ExistsCriterion, ValueWrapper
 
 from buzz.api.events.exceptions import ZoneNotFound
 from buzz.api.events.schemas import ZoneOption, ZoneStatus
+from buzz.api.filters.conditions import ListConditions
+from buzz.api.filters.schemas import FilterField
 from buzz.events.doctype.event_check_in_zone.event_check_in_zone import (
 	ONCE_PER_EVENT,
 	enabled_zones,
 )
+
+CHECKED_IN_KEY = "checked_in"
+
+
+class GuestConditions(ListConditions):
+	"""Guest filters on Event Ticket, resolving event-wide attendance against Event Check In."""
+
+	def __init__(self, event: str, fields: list[FilterField], answer_parents: dict):
+		super().__init__("Event Ticket", fields, answer_parents, event=event)
+
+	def _add_qb_condition(
+		self,
+		key: str,
+		operator: str,
+		value,
+		table,
+		standard_filters: list[list],
+		exists_criteria: list[Criterion],
+	) -> None:
+		if key == CHECKED_IN_KEY and self.fields[key].section == "standard":
+			criterion = self.checked_in_criterion(table, operator, value)
+			if criterion is not None:
+				exists_criteria.append(criterion)
+			return
+		super()._add_qb_condition(key, operator, value, table, standard_filters, exists_criteria)
+
+	def checked_in_criterion(self, ticket_table, operator: str, value) -> Criterion | None:
+		values = value if isinstance(value, list) else [value]
+		selected = {str(item) for item in values} & {"0", "1"}
+		if operator == "not in":
+			selected = {"0", "1"} - selected
+		if selected == {"0", "1"}:
+			return None
+		if not selected:
+			return ValueWrapper(1) == ValueWrapper(0)
+		return any_checkin_criterion(self.event, ticket_table, selected == {"1"})
+
+
+def any_checkin_criterion(event: str, ticket_table, is_checked_in: bool) -> Criterion:
+	"""Whether a ticket has any submitted check-in on this event, across any zone or date."""
+	checkin = frappe.qb.DocType("Event Check In")
+	subquery = (
+		frappe.qb.from_(checkin)
+		.select(ValueWrapper(1))
+		.where(
+			(checkin.event == str(event)) & (checkin.docstatus == 1) & (checkin.ticket == ticket_table.name)
+		)
+	)
+	criterion = ExistsCriterion(subquery)
+	return criterion if is_checked_in else criterion.negate()
 
 
 class GuestZones:

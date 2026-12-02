@@ -11,6 +11,7 @@ from buzz.api.communications.schemas import (
 	EventCommunicationsResponse,
 	RecipientCount,
 )
+from buzz.api.events.guest_zones import GuestConditions
 from buzz.api.events.services import ensure_event_team_access, guest_filter_fields
 from buzz.api.filters.conditions import ListConditions
 from buzz.api.filters.schemas import FilterField
@@ -25,8 +26,8 @@ def _recipient_query(event: str, audience: str, filters: str | None, *, count_on
 	if audience == "Guests":
 		fields, answer_parents = guest_filter_fields(event_id)
 		ticket = frappe.qb.DocType("Event Ticket")
-		standard_filters, extra_criteria = ListConditions(
-			"Event Ticket", fields, answer_parents, event=event_id
+		standard_filters, extra_criteria = GuestConditions(
+			event_id, fields, answer_parents
 		).split_qb_criteria(filters, ticket)
 		select_fields = [Count(ticket.attendee_email).distinct()] if count_only else ["attendee_email"]
 		query = frappe.qb.get_query(
