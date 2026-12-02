@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 
 from buzz.api.proposals.exceptions import ProposalAlreadyAccepted
@@ -92,6 +94,10 @@ class TestProposalTools(McpToolTestCase):
 
 
 class TestAnnouncementTools(McpToolTestCase):
+	def setUp(self):
+		super().setUp()
+		self.enterContext(patch("frappe.sendmail"))  # CI has no outgoing Email Account.
+
 	def announce(self, user: str, **arguments) -> dict:
 		return self.call(
 			user,

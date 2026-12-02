@@ -128,7 +128,7 @@ class TestMcpAccess(McpTestCase):
 		self.assertTrue(frappe.db.exists("ToDo", {"description": NOTE}))
 
 	def test_write_tool_rolls_back_a_user_error(self):
-		result = self.call_note_writer(lambda: frappe.throw("Refused"))
+		result = self.call_note_writer(lambda: frappe.throw(frappe._("Refused")))
 		self.assertEqual(result["content"][0]["text"], "Refused")
 		self.assertFalse(frappe.db.exists("ToDo", {"description": NOTE}))
 
