@@ -103,9 +103,9 @@ class TestGetEventCheckIns(IntegrationTestCase):
 
 	def test_search_matches_the_guest(self):
 		self.scan("Ana")
-		self.scan("Bo")
+		self.scan("Bartholomew")
 
-		self.assertEqual(self.names(self.check_ins(search="bo")), ["Bo"])
+		self.assertEqual(self.names(self.check_ins(search="bartholomew")), ["Bartholomew"])
 
 	def test_a_cancelled_ticket_drops_out(self):
 		self.scan("Ana")
