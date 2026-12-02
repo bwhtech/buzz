@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Button, Dropdown, call, toast } from "frappe-ui"
+import { Button, Dropdown, toast } from "frappe-ui"
 import { computed, ref } from "vue"
 
 import type { TransactionRow, TransactionsPage } from "@/types"
 import { downloadCsv } from "@/utils/csv"
+import { fetchAllPages } from "@/utils/fetchAllPages"
 
 type ExportQuery = { search: string; filters: string; order: string; status?: string }
 
@@ -19,19 +20,12 @@ const ALL_TRANSACTIONS: ExportQuery = { search: "", filters: "[]", order: "desc"
 
 const exporting = ref<"shown" | "all" | null>(null)
 
-async function fetchAll(query: ExportQuery): Promise<TransactionRow[]> {
-	const all: TransactionRow[] = []
-	for (let start = 0; ; start += 100) {
-		const page: TransactionsPage = await call("buzz.api.transactions.get_event_transactions", {
-			event: props.event,
-			...query,
-			start,
-			limit: 100,
-		})
-		all.push(...page.transactions)
-		if (!page.has_next_page) return all
-	}
-}
+const fetchAll = (query: ExportQuery) =>
+	fetchAllPages<TransactionRow, TransactionsPage>(
+		"buzz.api.transactions.get_event_transactions",
+		{ event: props.event, ...query },
+		(page) => page.transactions,
+	)
 
 const csvRow = (row: TransactionRow) => [
 	row.name,

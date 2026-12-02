@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Button, Dropdown, call, dayjs, dayjsLocal, toast } from "frappe-ui"
+import { Button, Dropdown, dayjs, dayjsLocal, toast } from "frappe-ui"
 import { computed, ref } from "vue"
 
 import type { EventCheckIn, EventCheckIns } from "@/types"
 import { downloadCsv } from "@/utils/csv"
+import { fetchAllPages } from "@/utils/fetchAllPages"
 
 type CheckInQuery = { filters: string; date: string; search: string }
 
@@ -21,19 +22,12 @@ const props = defineProps<{
 const EVERY_CHECK_IN: CheckInQuery = { filters: "[]", date: "", search: "" }
 const exporting = ref(false)
 
-async function fetchAll(query: CheckInQuery): Promise<EventCheckIn[]> {
-	const all: EventCheckIn[] = []
-	for (let start = 0; ; start += 100) {
-		const page: EventCheckIns = await call("buzz.api.events.get_event_check_ins", {
-			event: props.event,
-			...query,
-			start,
-			limit: 100,
-		})
-		all.push(...page.check_ins)
-		if (!page.has_next_page) return all
-	}
-}
+const fetchAll = (query: CheckInQuery) =>
+	fetchAllPages<EventCheckIn, EventCheckIns>(
+		"buzz.api.events.get_event_check_ins",
+		{ event: props.event, ...query },
+		(page) => page.check_ins,
+	)
 
 const timeOf = (row: EventCheckIn) => dayjsLocal(row.checked_in_at).format("YYYY-MM-DD HH:mm")
 

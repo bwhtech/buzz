@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Button, call, toast } from "frappe-ui"
+import { Button, toast } from "frappe-ui"
 import { computed, ref } from "vue"
 
 import QuickActionTile, { PRESSABLE } from "@/components/dashboard/events/QuickActionTile.vue"
 import FormEditCard from "@/components/dashboard/form-builder/FormEditCard.vue"
 import type { EventGuest, EventGuests } from "@/types"
 import { downloadCsv } from "@/utils/csv"
+import { fetchAllPages } from "@/utils/fetchAllPages"
 
 const props = defineProps<{
 	event: string
@@ -19,21 +20,12 @@ const emit = defineEmits<{ invite: [] }>()
 
 const exporting = ref(false)
 
-// The list is paged, so the export walks it: a hundred at a time until the server says
-// there is no next page.
-async function fetchAll(): Promise<EventGuest[]> {
-	const all: EventGuest[] = []
-	for (let start = 0; ; start += 100) {
-		const page: EventGuests = await call("buzz.api.events.get_event_guests", {
-			event: props.event,
-			...props.query,
-			start,
-			limit: 100,
-		})
-		all.push(...page.guests)
-		if (!page.has_next_page) return all
-	}
-}
+const fetchAll = () =>
+	fetchAllPages<EventGuest, EventGuests>(
+		"buzz.api.events.get_event_guests",
+		{ event: props.event, ...props.query },
+		(page) => page.guests,
+	)
 
 async function exportGuests() {
 	exporting.value = true
