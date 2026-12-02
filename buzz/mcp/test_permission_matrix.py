@@ -1,23 +1,18 @@
-import frappe
-from frappe.mcp.tools import success_result
 from frappe.utils import add_days, today
 from pydantic import ValidationError
 
-from buzz.api.exceptions import NotPermitted
-from buzz.mcp.registry import tools_for_user
+from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE, event_form
+from buzz.mcp.registry import all_tools, tools_for_user
 from buzz.mcp.tools.attendee import ATTENDEE_TOOLS
-from buzz.mcp.tools.organizer import ORGANIZER_TOOLS
-from buzz.tests.base_test_cases import TeamPermissionTestCase
+from buzz.mcp.tools.organizer import ORGANIZER_READ_TOOLS
 from buzz.tests.factories import (
 	BuzzEventCollaboratorFactory,
 	BuzzEventFactory,
-	EventBookingFactory,
-	EventTicketFactory,
+	BuzzTeamMembershipFactory,
 	TalkProposalFactory,
 	UserFactory,
 )
-
-REFUSED_ERRORS = (frappe.PermissionError, frappe.DoesNotExistError, NotPermitted)
+from buzz.tests.mcp_test_case import REFUSED_ERRORS, McpToolTestCase
 
 # The collaborator holds View on the event's details and guests, nothing else.
 MATRIX = """
@@ -37,6 +32,24 @@ get_booking                     yes    yes           no               yes     no
 get_ticket                      yes    yes           no               yes     no
 list_my_proposals               yes    yes           yes              yes     yes
 list_my_sponsorship_enquiries   yes    yes           yes              yes     yes
+create_event                    yes    no            no               no      no
+update_event                    yes    no            no               no      no
+create_ticket_type              yes    no            no               no      no
+update_ticket_type              yes    no            no               no      no
+list_event_forms                yes    yes           no               no      no
+get_form                        yes    yes           no               no      no
+set_form_state                  yes    no            no               no      no
+update_form_settings            yes    no            no               no      no
+add_form_field                  yes    no            no               no      no
+update_form_field               yes    no            no               no      no
+remove_form_field               yes    no            no               no      no
+list_registration_requests      yes    no            no               no      no
+approve_registration_request    yes    no            no               no      no
+decline_registration_request    yes    no            no               no      no
+accept_proposal                 yes    no            no               no      no
+reject_proposal                 yes    no            no               no      no
+count_announcement_recipients   yes    no            no               no      no
+send_event_announcement         yes    no            no               no      no
 """
 
 
@@ -44,29 +57,6 @@ def parse_matrix(table: str) -> dict[str, dict[str, bool]]:
 	header, *rows = (line.split() for line in table.strip().splitlines())
 	personas = header[1:]
 	return {row[0]: dict(zip(personas, (cell == "yes" for cell in row[1:]), strict=True)) for row in rows}
-
-
-def find_tool(name: str):
-	return next(tool for tool in ATTENDEE_TOOLS + ORGANIZER_TOOLS if tool.name == name)
-
-
-class McpToolTestCase(TeamPermissionTestCase):
-	@classmethod
-	def setUpClass(cls):
-		super().setUpClass()
-		cls.collaborator = BuzzEventCollaboratorFactory.create("accepted", event=cls.event_a).user
-		cls.booker = UserFactory.create_once("mcp-booker@example.com").name
-		cls.stranger = UserFactory.create_once("mcp-stranger@example.com").name
-		cls.booking = EventBookingFactory.create(event=cls.event_a, user=cls.booker).name
-		cls.ticket = EventTicketFactory.create(
-			"submitted", event=cls.event_a, booking=cls.booking, attendee_email=cls.booker
-		).name
-
-	def call(self, user: str, name: str, **arguments):
-		tool = find_tool(name)
-		with self.set_user(user):
-			validated = tool.arguments.model_validate(arguments)
-			return success_result(tool.handler(**validated.model_dump()))["structuredContent"]
 
 
 class TestPermissionMatrix(McpToolTestCase):
@@ -81,6 +71,12 @@ class TestPermissionMatrix(McpToolTestCase):
 
 	def arguments(self) -> dict[str, dict]:
 		event = str(self.event_a)
+		registration = event_form(event, REGISTRATION_FORM_DOCTYPE)
+		registration.append(
+			"questions", {"label": "Removable", "fieldname": "removable", "fieldtype": "Data"}
+		)
+		registration.save()
+		form = registration.name
 		return {
 			"get_event": {"event": event},
 			"list_event_guests": {"event": event},
@@ -92,10 +88,35 @@ class TestPermissionMatrix(McpToolTestCase):
 			"get_team_overview": {"team": self.team_a},
 			"get_booking": {"booking_id": self.booking},
 			"get_ticket": {"ticket_id": self.ticket},
+			"create_event": {"team": self.team_a, "title": "Matrix Event"},
+			"update_event": {"event": event, "title": "Renamed"},
+			"create_ticket_type": {"event": event, "title": "Matrix Tier"},
+			"update_ticket_type": {"ticket_type": self.ticket_type, "title": "Renamed Tier"},
+			"list_event_forms": {"event": event},
+			"get_form": {"form": form},
+			"set_form_state": {"event": event, "form_type": "sponsorship", "closed": True},
+			"update_form_settings": {"form": form, "submit_label": "Register"},
+			"add_form_field": {"form": form, "label": "Company", "fieldtype": "Data"},
+			"update_form_field": {"form": form, "fieldname": "buyer_phone", "label": "Mobile"},
+			"remove_form_field": {"form": form, "fieldname": "removable"},
+			"list_registration_requests": {"event": event, "request_type": "Approval"},
+			"approve_registration_request": {"booking": self.request()},
+			"decline_registration_request": {"booking": self.request()},
+			"accept_proposal": {"proposal": TalkProposalFactory.create(event=event).name},
+			"reject_proposal": {"proposal": TalkProposalFactory.create(event=event).name},
+			"count_announcement_recipients": {"event": event, "audience": "Guests"},
+			# Approving above issues a ticket to the booker, who is already the one guest.
+			"send_event_announcement": {
+				"event": event,
+				"audience": "Guests",
+				"subject": "Hello",
+				"message": "Doors open at 9",
+				"expected_recipient_count": 1,
+			},
 		}
 
 	def test_every_tool_has_a_row(self):
-		tools = {tool.name for tool in ATTENDEE_TOOLS + ORGANIZER_TOOLS}
+		tools = {tool.name for tool in all_tools()}
 		self.assertEqual(set(parse_matrix(MATRIX)), tools)
 
 	def test_matrix(self):
@@ -119,17 +140,29 @@ class TestToolPayloads(McpToolTestCase):
 		with self.set_user(self.booker):
 			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS)
 
-	def test_team_member_gets_both_sets(self):
+	def test_team_owner_gets_write_tools(self):
 		with self.set_user(self.alice):
-			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_TOOLS)
+			self.assertEqual(tools_for_user(), all_tools())
 
-	def test_collaborator_gets_both_sets(self):
+	def test_team_viewer_gets_no_write_tools(self):
+		viewer = BuzzTeamMembershipFactory.create(team=self.team_a, team_role="Viewer").user
+		with self.set_user(viewer):
+			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_READ_TOOLS)
+
+	def test_view_collaborator_gets_no_write_tools(self):
 		with self.set_user(self.collaborator):
-			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_TOOLS)
+			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_READ_TOOLS)
 
-	def test_desk_user_gets_both_sets(self):
+	def test_edit_collaborator_gets_write_tools(self):
+		editor = BuzzEventCollaboratorFactory.create(
+			"accepted", event=self.event_a, ticketing_access="Edit"
+		).user
+		with self.set_user(editor):
+			self.assertEqual(tools_for_user(), all_tools())
+
+	def test_desk_user_gets_write_tools(self):
 		with self.set_user("Administrator"):
-			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_TOOLS)
+			self.assertEqual(tools_for_user(), all_tools())
 
 	def test_guest_list_leaves_out_contact_details(self):
 		page = self.call(self.alice, "list_event_guests", event=str(self.event_a))
@@ -154,15 +187,22 @@ class TestToolPayloads(McpToolTestCase):
 		self.assertEqual(guest["attendee_email"], self.booker)
 
 	def test_paged_tools_default_to_20_and_cap_at_50(self):
-		paged = [
-			tool for tool in ATTENDEE_TOOLS + ORGANIZER_TOOLS if "limit" in tool.input_schema["properties"]
-		]
+		paged = [tool for tool in all_tools() if "limit" in tool.input_schema["properties"]]
 		self.assertEqual(
 			{tool.name for tool in paged},
-			{"list_event_guests", "list_event_proposals", "list_my_bookings", "list_my_events"},
+			{
+				"list_event_guests",
+				"list_event_proposals",
+				"list_my_bookings",
+				"list_my_events",
+				"list_registration_requests",
+			},
 		)
 		for tool in paged:
-			required = dict.fromkeys(tool.input_schema.get("required", []), "1")
+			required = {
+				key: "Approval" if key == "request_type" else "1"
+				for key in tool.input_schema.get("required", [])
+			}
 			with self.subTest(tool=tool.name):
 				self.assertEqual(tool.arguments.model_validate(required).limit, 20)
 				with self.assertRaises(ValidationError):

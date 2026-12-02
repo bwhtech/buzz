@@ -2,18 +2,46 @@ import frappe
 from frappe.mcp.protocol import METHOD_NOT_FOUND, McpError
 from frappe.mcp.tools import Tool
 from frappe.permissions import SYSTEM_USER_ROLE
+from frappe.query_builder import Criterion
 
 from buzz.mcp.tools.attendee import ATTENDEE_TOOLS
-from buzz.permissions import my_team_names
+from buzz.permissions import EDIT, SECTIONS, WRITE_ROLES, my_team_names
 
 
 def tools_for_user() -> tuple[Tool, ...]:
-	"""Everyone gets the attendee tools; people who run events also get the organizer tools."""
-	from buzz.mcp.tools.organizer import ORGANIZER_TOOLS
-
-	if runs_events(frappe.session.user):
-		return ATTENDEE_TOOLS + ORGANIZER_TOOLS
+	"""Everyone gets the attendee tools; organizers get the read tools, and editors the write tools."""
+	user = frappe.session.user
+	if can_write_events(user):
+		return all_tools()
+	if runs_events(user):
+		return ATTENDEE_TOOLS + organizer_read_tools()
 	return ATTENDEE_TOOLS
+
+
+def all_tools() -> tuple[Tool, ...]:
+	return ATTENDEE_TOOLS + organizer_read_tools() + organizer_write_tools()
+
+
+def organizer_read_tools() -> tuple[Tool, ...]:
+	from buzz.mcp.tools.organizer import ORGANIZER_READ_TOOLS
+
+	return ORGANIZER_READ_TOOLS
+
+
+def organizer_write_tools() -> tuple[Tool, ...]:
+	from buzz.mcp.tools.communications import COMMUNICATION_WRITE_TOOLS
+	from buzz.mcp.tools.events import EVENT_WRITE_TOOLS
+	from buzz.mcp.tools.forms import FORM_WRITE_TOOLS
+	from buzz.mcp.tools.guests import GUEST_WRITE_TOOLS
+	from buzz.mcp.tools.proposals import PROPOSAL_WRITE_TOOLS
+
+	return (
+		EVENT_WRITE_TOOLS
+		+ FORM_WRITE_TOOLS
+		+ GUEST_WRITE_TOOLS
+		+ PROPOSAL_WRITE_TOOLS
+		+ COMMUNICATION_WRITE_TOOLS
+	)
 
 
 def runs_events(user: str) -> bool:
@@ -23,6 +51,29 @@ def runs_events(user: str) -> bool:
 		or bool(my_team_names(user))
 		or bool(frappe.db.exists("Buzz Event Collaborator", {"user": user, "status": "Accepted"}))
 	)
+
+
+def can_write_events(user: str) -> bool:
+	"""Write tools are listed to anyone who can edit some event; each tool checks the event itself."""
+	membership = {"user": user, "enabled": 1, "team_role": ["in", list(WRITE_ROLES)]}
+	return (
+		SYSTEM_USER_ROLE in frappe.get_roles(user)
+		or bool(frappe.db.exists("Buzz Team Membership", membership))
+		or edits_any_section(user)
+	)
+
+
+def edits_any_section(user: str) -> bool:
+	collaborator = frappe.qb.DocType("Buzz Event Collaborator")
+	edits = [collaborator[f"{section}_access"] == EDIT for section in SECTIONS]
+	query = (
+		frappe.qb.from_(collaborator)
+		.select(collaborator.name)
+		.where((collaborator.user == user) & (collaborator.status == "Accepted"))
+		.where(Criterion.any(edits))
+		.limit(1)
+	)
+	return bool(query.run())
 
 
 def find_tool(name: object) -> Tool:

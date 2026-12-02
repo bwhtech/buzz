@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 from frappe.query_builder import Case, Criterion
 from frappe.query_builder.functions import Count, Date
-from frappe.utils import add_days, getdate
+from frappe.utils import add_days, getdate, to_timedelta
 
 from buzz.api.booking.guests import email_otp_available, phone_otp_available
 from buzz.api.booking.services import OFFLINE_PAYMENT_METHOD, are_registrations_closed
@@ -724,6 +724,34 @@ def create_event(new: NewEvent) -> CreatedEvent:
 		book_zoom_meeting(event)
 
 	return CreatedEvent(name=str(event.name), title=event.title)
+
+
+EDITABLE_EVENT_FIELDS = (
+	"title",
+	"about",
+	"start_date",
+	"end_date",
+	"start_time",
+	"end_time",
+	"time_zone",
+	"medium",
+	"venue",
+	"meeting_link",
+	"is_published",
+)
+
+
+def update_event(event: str, **fields) -> EventDetail:
+	"""Change the given fields of an event and keep the rest; None means leave as is."""
+	doc = manageable_event(event, "details")
+	changes = {field: fields[field] for field in EDITABLE_EVENT_FIELDS if fields.get(field) is not None}
+	# Stored times load as timedeltas; validate_dates cannot compare one with a string.
+	for field in ("start_time", "end_time"):
+		if field in changes:
+			changes[field] = to_timedelta(changes[field])
+	doc.update(changes)
+	doc.save()
+	return event_detail(str(doc.name))
 
 
 def book_zoom_meeting(event) -> None:

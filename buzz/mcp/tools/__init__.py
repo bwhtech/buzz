@@ -24,3 +24,27 @@ def read_only_tool(
 		handler=handler,
 		annotations={"readOnlyHint": True},
 	)
+
+
+def write_tool(
+	name: str,
+	description: str,
+	arguments: type[ToolArguments],
+	handler: Callable[..., Any],
+	*,
+	destructive: bool = False,
+	idempotent: bool = False,
+	open_world: bool = False,
+) -> Tool:
+	return Tool(
+		name=name,
+		description=description,
+		arguments=arguments,
+		handler=handler,
+		annotations={
+			"readOnlyHint": False,
+			"destructiveHint": destructive,
+			"idempotentHint": idempotent,
+			"openWorldHint": open_world,
+		},
+	)
