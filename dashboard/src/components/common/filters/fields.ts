@@ -48,6 +48,7 @@ const ICONS_BY_FIELDTYPE: Record<string, string> = {
 const ICONS_BY_FIELD_KEY: Record<string, string> = {
 	tier: "lucide-circle-star",
 	ticket_type: "lucide-tag",
+	checked_in: "lucide-user-check",
 	status: "lucide-circle-dashed",
 	tags: "lucide-tags",
 	role: "lucide-user-round",

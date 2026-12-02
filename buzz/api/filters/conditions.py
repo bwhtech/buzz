@@ -170,20 +170,31 @@ class ListConditions:
 		for key, operator, value in self.parse(filters_json):
 			if is_blank(operator, value):
 				continue
-			if key == TAGS_KEY:
-				exists_criteria.append(self.tags_criterion(table, operator, value))
-				continue
-			field = self.fields[key]
-			if field.section == "question":
-				doctype, link_field = self.answer_parents.get(key, (self.doctype, "name"))
-				criterion = AnswerCondition(
-					doctype, link_field, field, operator, value, event=self.event
-				).qb_criterion(table)
-				if criterion is not None:
-					exists_criteria.append(criterion)
-			else:
-				standard_filters.append([key, operator, f"%{value}%" if "like" in operator else value])
+			self._add_qb_condition(key, operator, value, table, standard_filters, exists_criteria)
 		return standard_filters, exists_criteria
+
+	def _add_qb_condition(
+		self,
+		key: str,
+		operator: str,
+		value,
+		table,
+		standard_filters: list[list],
+		exists_criteria: list[Criterion],
+	) -> None:
+		if key == TAGS_KEY:
+			exists_criteria.append(self.tags_criterion(table, operator, value))
+			return
+		field = self.fields[key]
+		if field.section == "question":
+			doctype, link_field = self.answer_parents.get(key, (self.doctype, "name"))
+			criterion = AnswerCondition(
+				doctype, link_field, field, operator, value, event=self.event
+			).qb_criterion(table)
+			if criterion is not None:
+				exists_criteria.append(criterion)
+			return
+		standard_filters.append([key, operator, f"%{value}%" if "like" in operator else value])
 
 	def parse(self, filters_json: str | None) -> list[list]:
 		triples = frappe.parse_json(filters_json) if filters_json else []
