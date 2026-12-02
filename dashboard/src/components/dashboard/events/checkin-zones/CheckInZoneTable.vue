@@ -18,11 +18,12 @@ import {
 } from "./checkInZones"
 
 // `readOnly` hides editing, for a member who cannot edit the event. `eventDays` scroll
-// between the pinned columns, one count per day.
+// between the pinned columns, one count per day; the `day` picked pins beside the total.
 const props = defineProps<{
 	event: string
 	stats: ZoneSummary[]
 	eventDays: string[]
+	day?: string
 	readOnly?: boolean
 }>()
 const emit = defineEmits<{ changed: [] }>()
@@ -83,6 +84,10 @@ const dayColumns = computed<TableColumn[]>(() =>
 				label: dayjs(day).format("ddd D"),
 				width: 56,
 				align: "right",
+				...(day === props.day && {
+					pin: "right",
+					class: "!bg-surface-gray-1 font-medium !text-ink-gray-9",
+				}),
 			}))
 		: [],
 )
@@ -202,7 +207,11 @@ function onSaved() {
 						row.dayCounts.has(column.key) || dayColumns.some((day) => day.key === column.key)
 					"
 					class="tabular-nums"
-					:class="row.dayCounts.get(column.key) ? 'text-ink-gray-8' : 'text-ink-gray-4'"
+					:class="
+						row.dayCounts.get(column.key) && (!day || day === column.key)
+							? 'text-ink-gray-8'
+							: 'text-ink-gray-4'
+					"
 				>
 					{{ row.dayCounts.get(column.key) ? count(row.dayCounts.get(column.key)!) : "–" }}
 				</span>

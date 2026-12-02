@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { useElementSize, useIntervalFn } from "@vueuse/core"
+import { useRouteQuery } from "@vueuse/router"
 import { ErrorMessage, useCall } from "frappe-ui"
-import { NumberCard } from "frappe-ui/charts"
-import { computed, ref } from "vue"
+import { computed, ref, useTemplateRef } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
+import CheckInDayPicker from "@/components/dashboard/events/check-ins/CheckInDayPicker.vue"
 import CheckInFeed from "@/components/dashboard/events/check-ins/CheckInFeed.vue"
+import CheckInStats from "@/components/dashboard/events/check-ins/CheckInStats.vue"
 import CheckInZoneTable from "@/components/dashboard/events/checkin-zones/CheckInZoneTable.vue"
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
@@ -18,11 +21,21 @@ import type { CheckInSummary, EventGuest, EventGuests, FrappeError } from "@/typ
 const eventId = useRoute().params.eventId as string
 const router = useRouter()
 
+// The day scopes the count and the list, and lives in the URL; empty is the whole event.
+// The zones keep every day and highlight this one.
+const dayParam = useRouteQuery<string | null>("day", null)
+const day = computed<string>({
+	get: () => dayParam.value ?? "",
+	set: (value) => (dayParam.value = value || null),
+})
+
 const summary = useCall<CheckInSummary, { event: string }>({
 	url: "/api/v2/method/buzz.api.events.get_event_check_in_summary",
 	params: { event: eventId },
 })
-const { days: eventDays } = useEventDays(
+// While the event is on, the numbers and the arrivals chart keep up with the door.
+useIntervalFn(() => summary.data?.arrivals && summary.reload(), 30_000)
+const { days: eventDays, dayName } = useEventDays(
 	() => summary.data?.start_date,
 	() => summary.data?.end_date,
 )
@@ -60,28 +73,47 @@ const onGuestChanged = (ticket: string) => {
 	openGuest(ticket)
 }
 
+// One day with no stray scans has nothing to pick between.
+const showDayPicker = computed(
+	() =>
+		eventDays.value.length > 1 ||
+		(summary.data?.days ?? []).some((row) => !eventDays.value.includes(row.date)),
+)
+
+// The feed's day headers stick below the day bar.
+const dayBar = useTemplateRef<HTMLElement>("dayBar")
+const { height: dayBarHeight } = useElementSize(dayBar, undefined, { box: "border-box" })
+
 const message = (error: unknown) => (error as FrappeError | null)?.message
 </script>
 
 <template>
 	<EventPageHeader :title="summary.data?.title" section="Check-in" />
 
-	<PageWithSidebar>
+	<PageWithSidebar :style="{ '--day-bar-height': `${showDayPicker ? dayBarHeight : 0}px` }">
 		<EventArchivedAlert :event="eventId" />
 
-		<NumberCard
-			class="!rounded-5 !border-outline-gray-2 !bg-surface-base sm:max-w-xs"
-			:title="__('Checked in')"
-			:value="summary.data?.checked_in ?? null"
-			:target="summary.data?.total ?? 0"
-			:loading="summary.loading && !summary.data"
-		/>
+		<div
+			v-if="showDayPicker"
+			ref="dayBar"
+			class="sticky top-0 z-10 -mx-4 bg-surface-elevation-1 px-4 py-2"
+		>
+			<CheckInDayPicker
+				v-model="day"
+				:event-days="eventDays"
+				:counts="summary.data?.days ?? []"
+				:day-name="dayName"
+			/>
+		</div>
+
+		<CheckInStats :summary="summary.data" :loading="summary.loading && !summary.data" :day="day" />
 		<ErrorMessage :message="message(summary.error)" />
 
 		<CheckInZoneTable
 			:event="eventId"
 			:stats="summary.data?.zones ?? []"
 			:event-days="eventDays"
+			:day="day"
 			:read-only="!canWrite.data?.has_permission"
 			@changed="onZonesChanged"
 		/>
@@ -89,6 +121,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		<CheckInFeed
 			ref="feed"
 			:event="eventId"
+			:date="day"
 			:title="summary.data?.title"
 			:start-date="summary.data?.start_date"
 			:end-date="summary.data?.end_date"

@@ -1,6 +1,6 @@
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, getdate, today
+from frappe.utils import add_days, add_to_date, getdate, now_datetime, today
 
 from buzz.api.events import get_event_check_in_summary
 from buzz.api.events.exceptions import CannotManageEvent
@@ -94,11 +94,30 @@ class TestGetEventCheckInSummary(IntegrationTestCase):
 		with self.set_user(outsider), self.assertRaises(CannotManageEvent):
 			get_event_check_in_summary(self.event)
 
+	def test_arrivals_count_a_guest_once_at_their_first_scan_today(self):
+		two_hours_ago = add_to_date(now_datetime(), hours=-2)
+		self.scan(self.ana, today(), creation=two_hours_ago)
+		self.scan(self.ana, today())
+		self.scan(self.bo, today())
+		self.scan(self.bo, self.first_day)
+
+		arrivals = self.summary().arrivals
+
+		self.assertEqual([row.count for row in arrivals], [1, 0, 1])
+		self.assertEqual(arrivals[0].hour, f"{two_hours_ago.hour:02d}:00")
+
+	def test_no_arrivals_when_today_is_not_an_event_day(self):
+		frappe.db.set_value("Buzz Event", self.event, "end_date", self.first_day)
+
+		self.assertIsNone(self.summary().arrivals)
+
 	def ticket(self) -> str:
 		return EventTicketFactory.create("submitted", event=self.event).name
 
-	def scan(self, ticket: str, date: str, **values):
-		EventCheckInFactory.create(event=self.event, ticket=ticket, date=date, **values)
+	def scan(self, ticket: str, date: str, creation=None, **values):
+		name = EventCheckInFactory.create(event=self.event, ticket=ticket, date=date, **values).name
+		if creation:
+			frappe.db.set_value("Event Check In", name, "creation", creation)
 
 	def summary(self, **arguments):
 		with self.set_user(self.owner):

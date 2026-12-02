@@ -17,6 +17,16 @@ const day = defineModel<string>({ required: true })
 const countOf = (date: string) => props.counts.find((row) => row.date === date)?.count ?? 0
 const caption = (date: string) => dayjs(date).format("ddd D MMM")
 
+// "21–23 Nov", or "30 Nov – 2 Dec" across months.
+const eventRange = computed(() => {
+	const [first, last] = [props.eventDays[0], props.eventDays.at(-1)].map((date) => dayjs(date))
+	if (!props.eventDays.length) return ""
+	if (first.isSame(last, "day")) return first.format("D MMM")
+	return first.isSame(last, "month")
+		? `${first.format("D")}–${last.format("D MMM")}`
+		: `${first.format("D MMM")} – ${last.format("D MMM")}`
+})
+
 // A day outside the event sits under its own heading, so its date says enough.
 const name = (date: string) =>
 	props.eventDays.includes(date) ? `${props.dayName(date)}, ${caption(date)}` : caption(date)
@@ -53,10 +63,13 @@ const groups = computed(() => {
 <template>
 	<Dropdown :options="groups" align="start">
 		<Button
-			:label="day ? `${dayName(day)} · ${caption(day)}` : __('All days')"
+			variant="outline"
 			icon-left="lucide-calendar"
 			icon-right="lucide-chevron-down"
 			:aria-label="__('Day')"
-		/>
+		>
+			<span class="font-medium">{{ day ? dayName(day) : __("All days") }}</span>
+			<span class="ms-1.5 text-ink-gray-5">{{ day ? caption(day) : eventRange }}</span>
+		</Button>
 	</Dropdown>
 </template>

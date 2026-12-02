@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { useElementVisibility } from "@vueuse/core"
-import { useRouteQuery } from "@vueuse/router"
 import { ErrorMessage, LoadingIndicator, dayjsLocal } from "frappe-ui"
-import { computed, ref, watchEffect } from "vue"
+import { computed, ref, toRef, watchEffect } from "vue"
 
 import EmptyState from "@/components/common/EmptyState.vue"
 import { ListFilters } from "@/components/common/filters"
@@ -13,13 +12,14 @@ import { useEventDays } from "@/composables/useEventDays"
 import { useListQuery } from "@/composables/useListQuery"
 import type { EventCheckIn, FrappeError } from "@/types"
 
-import CheckInDayPicker from "./CheckInDayPicker.vue"
 import CheckInExportMenu from "./CheckInExportMenu.vue"
 
 // Every scan, newest first, broken by day like a timeline. A row opens its guest.
 // The event's dates name a scan's day after the event's own: "Day 2".
+// `date` narrows the list to one day; empty is every day.
 const props = defineProps<{
 	event: string
+	date: string
 	title?: string | null
 	startDate?: string | null
 	endDate?: string | null
@@ -27,12 +27,7 @@ const props = defineProps<{
 const emit = defineEmits<{ open: [ticket: string] }>()
 
 const { search, conditions } = useListQuery()
-// One day of the list, kept in the URL; empty is every day.
-const dayParam = useRouteQuery<string | null>("day", null)
-const date = computed<string>({
-	get: () => dayParam.value ?? "",
-	set: (value) => (dayParam.value = value || null),
-})
+const date = toRef(props, "date")
 const { checkIns, page, loadMore, reload, loadingFirstPage, loadingMore } = useEventCheckIns(
 	props.event,
 	{ conditions, date, search },
@@ -99,17 +94,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 			:fields="page.data?.filter_fields ?? []"
 			:search-placeholder="__('Search name, email or ticket')"
 			search-class="mr-auto w-1/2 min-w-48"
-		>
-			<template #after-search>
-				<CheckInDayPicker
-					v-if="eventDays.length > 1 || (page.data?.days.length ?? 0) > 1"
-					v-model="date"
-					:event-days="eventDays"
-					:counts="page.data?.days ?? []"
-					:day-name="dayName"
-				/>
-			</template>
-		</ListFilters>
+		/>
 
 		<ErrorMessage :message="message(page.error)" />
 
@@ -130,7 +115,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		<div v-else class="space-y-5" :class="loadingFirstPage && 'opacity-60'">
 			<section v-for="group in groups" :key="group.day">
 				<h3
-					class="sticky top-0 z-[2] flex items-center justify-between bg-surface-elevation-1 py-1.5 text-sm font-medium text-ink-gray-8"
+					class="sticky top-[var(--day-bar-height,0px)] z-[2] flex items-center justify-between bg-surface-elevation-1 py-1.5 text-sm font-medium text-ink-gray-8"
 				>
 					{{ dayLabel(group.day) }}
 					<span v-if="!isFiltered" class="font-normal tabular-nums text-ink-gray-5">

@@ -1,11 +1,11 @@
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 import frappe
-from frappe.query_builder.functions import Count
-from frappe.utils import getdate
+from frappe.query_builder.functions import Count, Min
+from frappe.utils import get_datetime, getdate, now_datetime, today
 
 from buzz.api.events.guest_zones import GuestZones
-from buzz.api.events.schemas import CheckInDay, CheckInSummary, ZoneSummary
+from buzz.api.events.schemas import CheckInArrivals, CheckInDay, CheckInSummary, ZoneSummary
 from buzz.api.events.services import ensure_event_team_access, registrations_by_type
 
 
@@ -37,6 +37,7 @@ class CheckInSummaryBuilder:
 			checked_in=any_zone,
 			zones=[self.zone_summary(zone, by_type, per_zone, days_by_zone) for zone in self.zones.zones],
 			days=self.days(),
+			arrivals=self.arrivals() if self.is_live() else None,
 		)
 
 	def zone_summary(self, zone, by_type, per_zone, days_by_zone) -> ZoneSummary:
@@ -101,3 +102,21 @@ class CheckInSummaryBuilder:
 			.orderby(self.checkin.date)
 		).run(as_dict=True)
 		return [CheckInDay(**row) for row in rows]
+
+	def is_live(self) -> bool:
+		start = self.doc.start_date
+		return bool(start) and getdate(start) <= getdate() <= getdate(self.doc.end_date or start)
+
+	def arrivals(self) -> list[CheckInArrivals]:
+		"""Guests by the hour of their first scan today, every hour from the first one to now."""
+		first_scans = (
+			self.scans()
+			.where(self.checkin.date == today())
+			.select(Min(self.checkin.creation))
+			.groupby(self.checkin.ticket)
+		).run(pluck=True)
+		by_hour = Counter(get_datetime(scan).hour for scan in first_scans)
+		if not by_hour:
+			return []
+		hours = range(min(by_hour), max(now_datetime().hour, max(by_hour)) + 1)
+		return [CheckInArrivals(hour=f"{hour:02d}:00", count=by_hour[hour]) for hour in hours]
