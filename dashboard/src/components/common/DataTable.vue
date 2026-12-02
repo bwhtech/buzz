@@ -36,10 +36,6 @@ function measure() {
 // The table grows with its rows and columns while the box around it stays the same size.
 useResizeObserver([scroller, table], measure)
 
-// Columns keep the order given: a pinned one between others sits in place and sticks
-// only once scrolling would carry it past its edge.
-const ordered = computed(() => props.columns)
-
 // Drop order: extra left pins first, then the right pins, then the first left pin.
 const kept = computed(() => {
 	const left = props.columns.filter((column) => column.pin === "left")
@@ -53,8 +49,8 @@ const kept = computed(() => {
 const totalWidth = (columns: TableColumn[]) =>
 	columns.reduce((sum, column) => sum + column.width, 0)
 const pinOf = (column: TableColumn) => (kept.value.has(column.key) ? column.pin : undefined)
-const leftPinned = computed(() => ordered.value.filter((column) => pinOf(column) === "left"))
-const rightPinned = computed(() => ordered.value.filter((column) => pinOf(column) === "right"))
+const leftPinned = computed(() => props.columns.filter((column) => pinOf(column) === "left"))
+const rightPinned = computed(() => props.columns.filter((column) => pinOf(column) === "right"))
 
 const offset = (pinned: TableColumn[], column: TableColumn) =>
 	totalWidth(pinned.slice(0, pinned.indexOf(column)))
@@ -104,7 +100,7 @@ function cellClass(column: TableColumn) {
 			<thead class="text-left text-sm text-ink-gray-5">
 				<tr>
 					<th
-						v-for="column in ordered"
+						v-for="column in columns"
 						:key="column.key"
 						scope="col"
 						class="h-8 whitespace-nowrap font-normal"
@@ -124,7 +120,7 @@ function cellClass(column: TableColumn) {
 					@click="clickable && emit('open', row)"
 				>
 					<td
-						v-for="column in ordered"
+						v-for="column in columns"
 						:key="column.key"
 						:class="cellClass(column)"
 						:style="columnStyle(column)"

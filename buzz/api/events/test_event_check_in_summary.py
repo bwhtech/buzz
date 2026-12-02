@@ -1,6 +1,6 @@
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, add_to_date, getdate, now_datetime, today
+from frappe.utils import add_days, add_to_date, now_datetime, today
 
 from buzz.api.events import get_event_check_in_summary
 from buzz.api.events.exceptions import CannotManageEvent
@@ -44,15 +44,6 @@ class TestGetEventCheckInSummary(IntegrationTestCase):
 		self.scan(self.ana, today())
 
 		self.assertEqual(self.summary().zones[0].checked_in, 1)
-
-	def test_one_day_counts_only_that_day(self):
-		self.scan(self.ana, self.first_day)
-		self.scan(self.bo, today())
-
-		summary = self.summary(date=self.first_day)
-
-		self.assertEqual((summary.zones[0].checked_in, summary.checked_in), (1, 1))
-		self.assertEqual(summary.day, getdate(self.first_day))
 
 	def test_a_scan_outside_the_event_shows_on_its_day_but_adds_to_no_total(self):
 		before = add_days(self.first_day, -3)
@@ -119,6 +110,6 @@ class TestGetEventCheckInSummary(IntegrationTestCase):
 		if creation:
 			frappe.db.set_value("Event Check In", name, "creation", creation)
 
-	def summary(self, **arguments):
+	def summary(self):
 		with self.set_user(self.owner):
-			return get_event_check_in_summary(self.event, **arguments)
+			return get_event_check_in_summary(self.event)

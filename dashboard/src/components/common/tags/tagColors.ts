@@ -18,5 +18,11 @@ export const TAG_COLOR_CLASSES: Record<TagColor, { chip: string; dot: string }> 
 
 export const TAG_COLORS = Object.keys(TAG_COLOR_CLASSES) as TagColor[]
 
+// The first colour, past gray, that none of `used` has yet, so a new one tells apart.
+export const nextUnusedColor = (used: Iterable<TagColor | undefined>, fallback: TagColor) => {
+	const taken = new Set(used)
+	return TAG_COLORS.find((color) => color !== "gray" && !taken.has(color)) ?? fallback
+}
+
 export const tagColorClasses = (color: TagColor) =>
 	TAG_COLOR_CLASSES[color] ?? TAG_COLOR_CLASSES.gray

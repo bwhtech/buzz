@@ -461,8 +461,6 @@ class CheckInSummary(APIResponse):
 	title: str | None = None
 	start_date: date | None = None
 	end_date: date | None = None
-	# The one day the counts cover; None is the whole event.
-	day: date | None = None
 	total: int
 	# Guests checked in at any zone over the chosen days.
 	checked_in: int

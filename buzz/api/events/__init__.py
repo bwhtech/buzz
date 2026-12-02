@@ -77,9 +77,9 @@ def get_event_check_ins(
 
 
 @frappe.whitelist()
-def get_event_check_in_summary(event: str, date: str | None = None) -> CheckInSummary:
-	"""Guests checked in at each enabled zone on `date`, or over the event's days, with each day's count."""
-	return check_in_summary.CheckInSummaryBuilder(event, date).build()
+def get_event_check_in_summary(event: str) -> CheckInSummary:
+	"""Guests checked in at each enabled zone over the event's days, with each day's count."""
+	return check_in_summary.CheckInSummaryBuilder(event).build()
 
 
 @frappe.whitelist(methods=["POST"])

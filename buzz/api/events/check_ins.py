@@ -11,6 +11,17 @@ from buzz.api.filters.schemas import FilterField
 CHECK_INS_PAGE_SIZE = 50
 
 
+def submitted_scans(event: str):
+	"""An event's submitted scans of submitted tickets, joined to their ticket."""
+	checkin, ticket = frappe.qb.DocType("Event Check In"), frappe.qb.DocType("Event Ticket")
+	return (
+		frappe.qb.from_(checkin)
+		.inner_join(ticket)
+		.on(ticket.name == checkin.ticket)
+		.where((checkin.event == event) & (checkin.docstatus == 1) & (ticket.docstatus == 1))
+	)
+
+
 class CheckInList:
 	"""An event's scans, newest first, for the team that can read its guests.
 
@@ -38,16 +49,7 @@ class CheckInList:
 		)
 
 	def scans(self):
-		return (
-			frappe.qb.from_(self.checkin)
-			.inner_join(self.ticket)
-			.on(self.ticket.name == self.checkin.ticket)
-			.where(
-				(self.checkin.event == self.event)
-				& (self.checkin.docstatus == 1)
-				& (self.ticket.docstatus == 1)
-			)
-		)
+		return submitted_scans(self.event)
 
 	def filtered(self, criteria: list, date: str | None, search: str | None):
 		query = self.scans()

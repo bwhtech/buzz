@@ -449,8 +449,6 @@ export interface CheckInSummary {
 	title: string | null
 	start_date: string | null
 	end_date: string | null
-	// The one day the counts cover; null is the whole event.
-	day: string | null
 	total: number
 	checked_in: number
 	zones: ZoneSummary[]

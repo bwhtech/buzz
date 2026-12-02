@@ -49,7 +49,8 @@ export function useEventCheckIns(
 	watch([conditions, date, debouncedSearch], () => (start.value = 0), { flush: "sync" })
 
 	const loadMore = () => {
-		if (page.loading || !page.data?.has_next_page) return
+		// A failed page stops here: the foot stays in view and would step past it otherwise.
+		if (page.loading || page.error || !page.data?.has_next_page) return
 		start.value += CHECK_INS_PAGE_SIZE
 	}
 

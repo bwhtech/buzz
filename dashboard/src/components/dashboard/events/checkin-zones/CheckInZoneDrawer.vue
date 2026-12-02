@@ -9,7 +9,7 @@ import {
 	DrawerDescription,
 	DrawerTitle,
 } from "@/components/common/drawer"
-import { TAG_COLORS, tagColorClasses } from "@/components/common/tags/tagColors"
+import { TAG_COLORS, nextUnusedColor, tagColorClasses } from "@/components/common/tags/tagColors"
 import EnabledAlert from "@/components/dashboard/EnabledAlert.vue"
 import type { TagColor } from "@/types"
 import { serverErrorMessage } from "@/utils/serverError"
@@ -65,10 +65,11 @@ const repeatRuleHelp = computed(() =>
 )
 
 // A new zone takes a colour no other zone has yet, so zones tell apart in the feed.
-const unusedColor = () => {
-	const used = new Set(props.zones.data?.map((row) => row.color))
-	return TAG_COLORS.find((color) => color !== "gray" && !used.has(color)) ?? "gray"
-}
+const unusedColor = () =>
+	nextUnusedColor(
+		(props.zones.data ?? []).map((row) => row.color),
+		"gray",
+	)
 
 watch(open, (opened) => {
 	if (!opened) return

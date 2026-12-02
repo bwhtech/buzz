@@ -19,8 +19,8 @@ const caption = (date: string) => dayjs(date).format("ddd D MMM")
 
 // "21–23 Nov", or "30 Nov – 2 Dec" across months.
 const eventRange = computed(() => {
-	const [first, last] = [props.eventDays[0], props.eventDays.at(-1)].map((date) => dayjs(date))
 	if (!props.eventDays.length) return ""
+	const [first, last] = [props.eventDays[0], props.eventDays.at(-1)].map((date) => dayjs(date))
 	if (first.isSame(last, "day")) return first.format("D MMM")
 	return first.isSame(last, "month")
 		? `${first.format("D")}–${last.format("D MMM")}`
