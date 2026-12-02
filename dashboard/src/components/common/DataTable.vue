@@ -69,7 +69,11 @@ function columnStyle(column: TableColumn) {
 
 function pinOffset(column: TableColumn, style: Record<string, string>) {
 	if (pinOf(column) === "left") style.left = `${offset(leftPinned.value, column)}px`
-	if (pinOf(column) === "right") style.right = `${offset(rightPinned.value.toReversed(), column)}px`
+	if (pinOf(column) === "right") {
+		style.right = `${offset(rightPinned.value.toReversed(), column)}px`
+		// One pinned between scrolling columns also stops at the left pins' edge.
+		if (column === rightPinned.value[0]) style.left = `${totalWidth(leftPinned.value)}px`
+	}
 	return style
 }
 

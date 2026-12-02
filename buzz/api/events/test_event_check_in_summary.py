@@ -86,16 +86,17 @@ class TestGetEventCheckInSummary(IntegrationTestCase):
 			get_event_check_in_summary(self.event)
 
 	def test_arrivals_count_a_guest_once_at_their_first_scan_today(self):
-		two_hours_ago = add_to_date(now_datetime(), hours=-2)
-		self.scan(self.ana, today(), creation=two_hours_ago)
-		self.scan(self.ana, today())
-		self.scan(self.bo, today())
-		self.scan(self.bo, self.first_day)
+		with self.freeze_time(f"{today()} 14:30:00"):
+			self.scan(self.ana, today(), creation=add_to_date(now_datetime(), hours=-2))
+			self.scan(self.ana, today())
+			self.scan(self.bo, today())
+			self.scan(self.bo, self.first_day)
 
-		arrivals = self.summary().arrivals
+			arrivals = self.summary().arrivals
 
-		self.assertEqual([row.count for row in arrivals], [1, 0, 1])
-		self.assertEqual(arrivals[0].hour, f"{two_hours_ago.hour:02d}:00")
+		self.assertEqual(
+			[(row.hour, row.count) for row in arrivals], [("12:00", 1), ("13:00", 0), ("14:00", 1)]
+		)
 
 	def test_no_arrivals_when_today_is_not_an_event_day(self):
 		frappe.db.set_value("Buzz Event", self.event, "end_date", self.first_day)

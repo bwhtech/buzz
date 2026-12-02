@@ -1,6 +1,6 @@
 import frappe
 from frappe import _
-from frappe.query_builder.functions import Count
+from frappe.query_builder.functions import Coalesce, Count, NullIf
 from frappe.utils import getdate
 
 from buzz.api.events.schemas import CheckInDay, EventCheckInRow, EventCheckIns
@@ -88,7 +88,7 @@ class CheckInList:
 				zone.color.as_("zone_color"),
 				self.checkin.date,
 				self.checkin.creation.as_("checked_in_at"),
-				user.full_name.as_("checked_in_by"),
+				Coalesce(NullIf(user.full_name, ""), self.checkin.owner).as_("checked_in_by"),
 			)
 			.orderby(self.checkin.creation, order=frappe.qb.desc)
 			.orderby(self.checkin.name, order=frappe.qb.desc)

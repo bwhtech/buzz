@@ -10,7 +10,8 @@ import TagBadge from "@/components/common/tags/TagBadge.vue"
 import { useEventCheckIns } from "@/composables/useEventCheckIns"
 import { useEventDays } from "@/composables/useEventDays"
 import { useListQuery } from "@/composables/useListQuery"
-import type { EventCheckIn, FrappeError } from "@/types"
+import type { EventCheckIn } from "@/types"
+import { serverErrorMessage } from "@/utils/serverError"
 
 import CheckInExportMenu from "./CheckInExportMenu.vue"
 
@@ -68,8 +69,6 @@ const sentinel = ref<HTMLElement | null>(null)
 // observer alone only fires when it crosses into view.
 const footInView = useElementVisibility(sentinel, { rootMargin: "400px" })
 watchEffect(() => footInView.value && !page.loading && loadMore())
-
-const message = (error: unknown) => (error as FrappeError | null)?.message
 </script>
 
 <template>
@@ -96,7 +95,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 			search-class="mr-auto w-1/2 min-w-48"
 		/>
 
-		<ErrorMessage :message="message(page.error)" />
+		<ErrorMessage :message="serverErrorMessage(page.error)" />
 
 		<div v-if="loadingFirstPage && !checkIns.length" class="flex justify-center py-12">
 			<LoadingIndicator class="size-5 text-ink-gray-5" />
@@ -127,7 +126,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 						<span
 							class="absolute -left-[3.25rem] top-2 w-10 text-right text-xs tabular-nums text-ink-gray-5"
 						>
-							{{ dayjsLocal(row.checked_in_at).format("h:mm") }}
+							{{ dayjsLocal(row.checked_in_at).format("HH:mm") }}
 						</span>
 						<span
 							class="absolute -left-[4px] top-3 size-2 rounded-full bg-surface-gray-5 ring-2 ring-[--surface-elevation-1]"

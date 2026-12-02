@@ -16,7 +16,8 @@ import QuickActionTile from "@/components/dashboard/events/QuickActionTile.vue"
 import { useEventDays } from "@/composables/useEventDays"
 import { useCanWriteEvent, useEventAccess } from "@/data/events"
 import PageWithSidebar from "@/layouts/PageWithSidebar.vue"
-import type { CheckInSummary, EventGuest, EventGuests, FrappeError } from "@/types"
+import type { CheckInSummary, EventGuest, EventGuests } from "@/types"
+import { serverErrorMessage } from "@/utils/serverError"
 
 const eventId = useRoute().params.eventId as string
 const router = useRouter()
@@ -73,9 +74,10 @@ const onGuestChanged = (ticket: string) => {
 	openGuest(ticket)
 }
 
-// One day with no stray scans has nothing to pick between.
+// One day with no stray scans has nothing to pick between, unless the URL picked one.
 const showDayPicker = computed(
 	() =>
+		Boolean(day.value) ||
 		eventDays.value.length > 1 ||
 		(summary.data?.days ?? []).some((row) => !eventDays.value.includes(row.date)),
 )
@@ -83,8 +85,6 @@ const showDayPicker = computed(
 // The feed's day headers stick below the day bar.
 const dayBar = useTemplateRef<HTMLElement>("dayBar")
 const { height: dayBarHeight } = useElementSize(dayBar, undefined, { box: "border-box" })
-
-const message = (error: unknown) => (error as FrappeError | null)?.message
 </script>
 
 <template>
@@ -107,7 +107,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		</div>
 
 		<CheckInStats :summary="summary.data" :loading="summary.loading && !summary.data" :day="day" />
-		<ErrorMessage :message="message(summary.error)" />
+		<ErrorMessage :message="serverErrorMessage(summary.error)" />
 
 		<CheckInZoneTable
 			:event="eventId"
