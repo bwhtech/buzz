@@ -25,7 +25,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Color",
-   "options": "gray\nred\norange\nyellow\ngreen\ncyan\nblue\npurple\npink",
+   "options": "gray\nred\norange\namber\nyellow\ngreen\nteal\ncyan\nblue\nviolet\npurple\npink",
    "reqd": 1
   },
   {
@@ -55,7 +55,7 @@
   }
  ],
  "links": [],
- "modified": "2026-10-10 12:00:00.000000",
+ "modified": "2026-12-01 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Tag",

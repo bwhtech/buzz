@@ -185,6 +185,7 @@ class GuestTicketType(APIResponse):
 class ZoneOption(APIResponse):
 	name: str
 	title: str
+	color: str = "gray"
 	is_default: bool = False
 	# Guests checked in at the zone, out of the tickets it lets in.
 	checked_in: int = 0
@@ -406,3 +407,65 @@ class EventCoupons(APIResponse):
 	coupons: list[CouponItem]
 	ticket_types: list[CouponTicketType]
 	discounted: list[CurrencyAmount]
+
+
+class EventCheckInRow(APIResponse):
+	"""One scan: a ticket let in at a zone."""
+
+	name: str
+	ticket: str
+	attendee_name: str | None = None
+	attendee_email: str | None = None
+	ticket_type: str | None = None
+	zone: str | None = None
+	zone_title: str | None = None
+	zone_color: str | None = None
+	date: date
+	checked_in_at: datetime
+	# Who scanned the ticket in.
+	checked_in_by: str | None = None
+
+
+class CheckInDay(APIResponse):
+	date: date
+	count: int
+
+
+class CheckInArrivals(APIResponse):
+	# A slot's start as "09:15", and guests whose first scan that day fell in its 15 minutes.
+	time: str
+	count: int
+
+
+class EventCheckIns(APIResponse):
+	check_ins: list[EventCheckInRow]
+	has_next_page: bool = False
+	# Every day with a scan, newest first, so the list can be narrowed to one.
+	days: list[CheckInDay] = Field(default_factory=list)
+	filter_fields: list[FilterField] = Field(default_factory=list)
+
+
+class ZoneSummary(APIResponse):
+	name: str
+	title: str
+	color: str = "gray"
+	is_default: bool = False
+	# Tickets the zone lets in, and how many of them checked in over the chosen days.
+	eligible: int = 0
+	checked_in: int = 0
+	# Guests checked in on each day with a scan here, oldest first.
+	days: list[CheckInDay] = Field(default_factory=list)
+
+
+class CheckInSummary(APIResponse):
+	title: str | None = None
+	start_date: date | None = None
+	end_date: date | None = None
+	total: int
+	# Guests checked in at any zone over the chosen days.
+	checked_in: int
+	zones: list[ZoneSummary]
+	# Guests checked in on each day with a scan, oldest first, days outside the event too.
+	days: list[CheckInDay] = Field(default_factory=list)
+	# Today's arrivals every 15 minutes, up to now; None when today is not an event day.
+	arrivals: list[CheckInArrivals] | None = None

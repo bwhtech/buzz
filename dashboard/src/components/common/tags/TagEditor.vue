@@ -8,7 +8,7 @@ import {
 import { computed, nextTick, ref, watch } from "vue"
 
 import TagBadge from "@/components/common/tags/TagBadge.vue"
-import { TAG_COLORS, tagColorClasses } from "@/components/common/tags/tagColors"
+import { TAG_COLORS, nextUnusedColor, tagColorClasses } from "@/components/common/tags/tagColors"
 import { useDocumentTags } from "@/composables/useDocumentTags"
 import type { TagColor, TagItem } from "@/types"
 
@@ -37,10 +37,12 @@ watch(open, (isOpen) => {
 	if (!isOpen) newTagLabel.value = null
 })
 
-const suggestedColor = computed(() => {
-	const used = new Set(options.value.map((tag) => tag.color))
-	return TAG_COLORS.find((color) => color !== "gray" && !used.has(color)) ?? "blue"
-})
+const suggestedColor = computed(() =>
+	nextUnusedColor(
+		options.value.map((tag) => tag.color),
+		"blue",
+	),
+)
 
 const createOption = {
 	type: "custom" as const,

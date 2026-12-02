@@ -427,10 +427,40 @@ export interface RegistrationTrend {
 export interface GuestZone {
 	name: string
 	title: string
+	color?: TagColor
 	is_default?: boolean
 	// Guests checked in at the zone, out of the tickets it lets in.
 	checked_in?: number
 	eligible?: number
+}
+
+export interface CheckInDay {
+	date: string
+	count: number
+}
+
+export interface ZoneSummary extends GuestZone {
+	color: TagColor
+	// Guests checked in on each day with a scan here, oldest first.
+	days: CheckInDay[]
+}
+
+export interface CheckInSummary {
+	title: string | null
+	start_date: string | null
+	end_date: string | null
+	total: number
+	checked_in: number
+	zones: ZoneSummary[]
+	// Every day with a scan, oldest first, days outside the event too.
+	days: CheckInDay[]
+	// Today's arrivals every 15 minutes, up to now; null when today is not an event day.
+	arrivals: CheckInArrivals[] | null
+}
+
+export interface CheckInArrivals {
+	time: string
+	count: number
 }
 
 export interface ZoneStatus {
@@ -455,6 +485,29 @@ export interface EventGuests {
 	has_next_page: boolean
 	filter_fields: FilterField[]
 	zones: GuestZone[]
+}
+
+export interface EventCheckIn {
+	name: string
+	ticket: string
+	attendee_name: string | null
+	attendee_email: string | null
+	ticket_type: string | null
+	zone: string | null
+	zone_title: string | null
+	zone_color: TagColor | null
+	date: string
+	checked_in_at: string
+	// Who scanned the ticket in.
+	checked_in_by: string | null
+}
+
+export interface EventCheckIns {
+	check_ins: EventCheckIn[]
+	has_next_page: boolean
+	// Every day with a scan, newest first.
+	days: { date: string; count: number }[]
+	filter_fields: FilterField[]
 }
 
 export interface VerificationMethods {
@@ -814,10 +867,13 @@ export type TagColor =
 	| "gray"
 	| "red"
 	| "orange"
+	| "amber"
 	| "yellow"
 	| "green"
+	| "teal"
 	| "cyan"
 	| "blue"
+	| "violet"
 	| "purple"
 	| "pink"
 

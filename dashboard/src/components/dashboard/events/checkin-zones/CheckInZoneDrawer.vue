@@ -9,7 +9,9 @@ import {
 	DrawerDescription,
 	DrawerTitle,
 } from "@/components/common/drawer"
+import { TAG_COLORS, nextUnusedColor, tagColorClasses } from "@/components/common/tags/tagColors"
 import EnabledAlert from "@/components/dashboard/EnabledAlert.vue"
+import type { TagColor } from "@/types"
 import { serverErrorMessage } from "@/utils/serverError"
 
 import {
@@ -31,6 +33,7 @@ const emit = defineEmits<{ saved: [] }>()
 
 const form = reactive({
 	title: "",
+	color: "gray" as TagColor,
 	repeat_rule: REPEAT_RULES[0] as RepeatRule,
 	ticket_types: [] as string[],
 })
@@ -61,11 +64,19 @@ const repeatRuleHelp = computed(() =>
 		: __("A guest can check in here again each day of the event."),
 )
 
+// A new zone takes a colour no other zone has yet, so zones tell apart in the feed.
+const unusedColor = () =>
+	nextUnusedColor(
+		(props.zones.data ?? []).map((row) => row.color),
+		"gray",
+	)
+
 watch(open, (opened) => {
 	if (!opened) return
 	errorMessage.value = ""
 	Object.assign(form, {
 		title: props.zone?.title ?? "",
+		color: props.zone?.color ?? unusedColor(),
 		repeat_rule: props.zone?.repeat_rule ?? REPEAT_RULES[0],
 		ticket_types: props.zone?.ticket_types.map((row) => row.ticket_type) ?? [],
 	})
@@ -81,6 +92,7 @@ async function save() {
 	if (!form.title.trim() || isSaving.value) return
 	const values = {
 		title: form.title.trim(),
+		color: form.color,
 		repeat_rule: form.repeat_rule,
 		ticket_types: form.ticket_types.map((ticket_type) => ({ ticket_type })),
 	}
@@ -149,6 +161,29 @@ async function remove() {
 					:label="__('Name')"
 					:placeholder="__('e.g. Lunch, Workshop room')"
 				/>
+
+				<div class="flex flex-col gap-1.5">
+					<FormLabel :label="__('Colour')" />
+					<div role="radiogroup" :aria-label="__('Colour')" class="flex flex-wrap gap-1">
+						<button
+							v-for="color in TAG_COLORS"
+							:key="color"
+							type="button"
+							role="radio"
+							:aria-checked="form.color === color"
+							:aria-label="__(color)"
+							:title="__(color)"
+							class="flex size-7 items-center justify-center rounded-full transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4 active:scale-[0.94]"
+							:class="form.color === color && 'ring-2 ring-outline-gray-3'"
+							@click="form.color = color"
+						>
+							<span class="size-4 rounded-full" :class="tagColorClasses(color).dot" />
+						</button>
+					</div>
+					<span class="text-p-xs text-ink-gray-5">
+						{{ __("Marks the zone in the check-in list.") }}
+					</span>
+				</div>
 
 				<div class="flex flex-col gap-1.5">
 					<FormLabel :label="__('Repeat rule')" />

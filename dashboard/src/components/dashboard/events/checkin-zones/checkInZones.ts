@@ -1,9 +1,12 @@
 import { useList } from "frappe-ui"
 
+import type { TagColor } from "@/types"
+
 export type CheckInZone = {
 	name: string
 	event?: string
 	title: string
+	color: TagColor
 	is_default: 0 | 1
 	enabled: 0 | 1
 	repeat_rule: "Once per day" | "Once per event"
@@ -21,6 +24,7 @@ export function useCheckInZones(event: string) {
 		fields: [
 			"name",
 			"title",
+			"color",
 			"is_default",
 			"enabled",
 			"repeat_rule",
@@ -43,13 +47,12 @@ export function useEventTicketTypes(event: string) {
 	})
 }
 
-/** "Once per day · VIP only", or "· All tickets" when the zone lets every ticket in. */
-export function zoneRulesLabel(zone: CheckInZone, ticketTypes: { name: string; title: string }[]) {
+/** "VIP, Speaker", or "All tickets" when the zone lets every ticket in. */
+export function zoneTicketsLabel(
+	zone: CheckInZone,
+	ticketTypes: { name: string; title: string }[],
+) {
+	if (!zone.ticket_types.length) return __("All tickets")
 	const titles = new Map(ticketTypes.map((row) => [row.name, row.title]))
-	const tickets = zone.ticket_types.length
-		? __("{0} only", [
-				zone.ticket_types.map((row) => titles.get(row.ticket_type) ?? row.ticket_type).join(", "),
-			])
-		: __("All tickets")
-	return `${__(zone.repeat_rule)} · ${tickets}`
+	return zone.ticket_types.map((row) => titles.get(row.ticket_type) ?? row.ticket_type).join(", ")
 }
