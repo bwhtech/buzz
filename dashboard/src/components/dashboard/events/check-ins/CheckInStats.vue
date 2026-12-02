@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { dayjs } from "frappe-ui"
-import { BarChart, NumberCard } from "frappe-ui/charts"
+import { LineChart, NumberCard } from "frappe-ui/charts"
 import { computed } from "vue"
 
 import type { CheckInSummary } from "@/types"
 
-// Guests who came on the day picked, or over the event; today's arrivals by hour while it runs.
+// Guests who came on the day picked, or over the event; today's arrivals every 15 minutes while it runs.
 const props = defineProps<{ summary: CheckInSummary | null; loading: boolean; day: string }>()
 
 const checkedIn = computed(() => {
@@ -35,13 +35,13 @@ const arrivals = computed(() => {
 
 	<div v-if="arrivals.length" class="rounded-5 border border-outline-gray-2 bg-surface-base p-4">
 		<div class="h-56">
-			<BarChart
-				:title="__('Arrivals today, by hour')"
+			<LineChart
+				:title="__('Arrivals today, every 15 minutes')"
 				:data="arrivals"
-				x="hour"
+				x="time"
 				y="count"
 				:y-axis="{ integer: true }"
-				:series-config="{ count: { label: __('Arrivals') } }"
+				:series-config="{ count: { label: __('Arrivals'), echartOptions: { smooth: 0.3 } } }"
 			/>
 		</div>
 	</div>

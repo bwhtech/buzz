@@ -454,12 +454,12 @@ export interface CheckInSummary {
 	zones: ZoneSummary[]
 	// Every day with a scan, oldest first, days outside the event too.
 	days: CheckInDay[]
-	// Today's arrivals by hour, up to now; null when today is not an event day.
+	// Today's arrivals every 15 minutes, up to now; null when today is not an event day.
 	arrivals: CheckInArrivals[] | null
 }
 
 export interface CheckInArrivals {
-	hour: string
+	time: string
 	count: number
 }
 

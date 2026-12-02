@@ -94,9 +94,8 @@ class TestGetEventCheckInSummary(IntegrationTestCase):
 
 			arrivals = self.summary().arrivals
 
-		self.assertEqual(
-			[(row.hour, row.count) for row in arrivals], [("12:00", 1), ("13:00", 0), ("14:00", 1)]
-		)
+		self.assertEqual([row.count for row in arrivals], [1, 0, 0, 0, 0, 0, 0, 0, 1])
+		self.assertEqual((arrivals[0].time, arrivals[-1].time), ("12:30", "14:30"))
 
 	def test_no_arrivals_when_today_is_not_an_event_day(self):
 		frappe.db.set_value("Buzz Event", self.event, "end_date", self.first_day)

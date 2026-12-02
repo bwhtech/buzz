@@ -432,8 +432,8 @@ class CheckInDay(APIResponse):
 
 
 class CheckInArrivals(APIResponse):
-	# The hour as "09:00", and guests whose first scan that day fell in it.
-	hour: str
+	# A slot's start as "09:15", and guests whose first scan that day fell in its 15 minutes.
+	time: str
 	count: int
 
 
@@ -467,5 +467,5 @@ class CheckInSummary(APIResponse):
 	zones: list[ZoneSummary]
 	# Guests checked in on each day with a scan, oldest first, days outside the event too.
 	days: list[CheckInDay] = Field(default_factory=list)
-	# Today's arrivals by hour, up to now; None when today is not an event day.
+	# Today's arrivals every 15 minutes, up to now; None when today is not an event day.
 	arrivals: list[CheckInArrivals] | None = None

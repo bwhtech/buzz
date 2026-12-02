@@ -94,15 +94,27 @@ class CheckInSummaryBuilder:
 		return bool(start) and getdate(start) <= getdate() <= getdate(self.doc.end_date or start)
 
 	def arrivals(self) -> list[CheckInArrivals]:
-		"""Guests by the hour of their first scan today, every hour from the first one to now."""
+		"""Guests by the 15 minutes their first scan today fell in, every slot from the first to now."""
 		first_scans = (
 			self.scans()
 			.where(self.checkin.date == today())
 			.select(Min(self.checkin.creation))
 			.groupby(self.checkin.ticket)
 		).run(pluck=True)
-		by_hour = Counter(get_datetime(scan).hour for scan in first_scans)
-		if not by_hour:
+		by_slot = Counter(slot_of(get_datetime(scan)) for scan in first_scans)
+		if not by_slot:
 			return []
-		hours = range(min(by_hour), max(now_datetime().hour, max(by_hour)) + 1)
-		return [CheckInArrivals(hour=f"{hour:02d}:00", count=by_hour[hour]) for hour in hours]
+		slots = range(min(by_slot), max(slot_of(now_datetime()), max(by_slot)) + 1)
+		return [CheckInArrivals(time=slot_label(slot), count=by_slot[slot]) for slot in slots]
+
+
+SLOT_MINUTES = 15
+
+
+def slot_of(moment) -> int:
+	"""The 15-minute slot of the day a moment falls in, 0 at midnight."""
+	return (moment.hour * 60 + moment.minute) // SLOT_MINUTES
+
+
+def slot_label(slot: int) -> str:
+	return f"{slot * SLOT_MINUTES // 60:02d}:{slot * SLOT_MINUTES % 60:02d}"
