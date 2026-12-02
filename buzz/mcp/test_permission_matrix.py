@@ -6,6 +6,7 @@ from buzz.mcp.registry import all_tools, tools_for_user
 from buzz.mcp.tools.attendee import ATTENDEE_TOOLS
 from buzz.mcp.tools.organizer import ORGANIZER_READ_TOOLS
 from buzz.tests.factories import (
+	BuzzCouponCodeFactory,
 	BuzzEventCollaboratorFactory,
 	BuzzEventFactory,
 	BuzzTeamMembershipFactory,
@@ -52,6 +53,10 @@ count_announcement_recipients   yes    no            no               no      no
 send_event_announcement         yes    no            no               no      no
 find_venues                     yes    no            no               no      no
 create_venue                    yes    no            no               no      no
+list_event_coupons              yes    no            no               no      no
+create_coupon                   yes    no            no               no      no
+update_coupon                   yes    no            no               no      no
+delete_coupon                   yes    no            no               no      no
 """
 
 
@@ -117,6 +122,15 @@ class TestPermissionMatrix(McpToolTestCase):
 			},
 			"find_venues": {"team": self.team_a},
 			"create_venue": {"team": self.team_a, "venue_name": "Matrix Hall", "address": "1 Main St"},
+			"list_event_coupons": {"event": event},
+			"create_coupon": {"event": event, "code": "MATRIX10", "discount_percentage": 10},
+			"update_coupon": {
+				"coupon": BuzzCouponCodeFactory.create(event=event, code="EDITME").name,
+				"enabled": False,
+			},
+			"delete_coupon": {
+				"coupon": BuzzCouponCodeFactory.create(event=event, code="DELETEME").name,
+			},
 		}
 
 	def test_every_tool_has_a_row(self):

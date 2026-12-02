@@ -30,6 +30,7 @@ def organizer_read_tools() -> tuple[Tool, ...]:
 
 def organizer_write_tools() -> tuple[Tool, ...]:
 	from buzz.mcp.tools.communications import COMMUNICATION_WRITE_TOOLS
+	from buzz.mcp.tools.coupons import COUPON_WRITE_TOOLS
 	from buzz.mcp.tools.events import EVENT_WRITE_TOOLS
 	from buzz.mcp.tools.forms import FORM_WRITE_TOOLS
 	from buzz.mcp.tools.guests import GUEST_WRITE_TOOLS
@@ -43,6 +44,7 @@ def organizer_write_tools() -> tuple[Tool, ...]:
 		+ PROPOSAL_WRITE_TOOLS
 		+ COMMUNICATION_WRITE_TOOLS
 		+ VENUE_WRITE_TOOLS
+		+ COUPON_WRITE_TOOLS
 	)
 
 

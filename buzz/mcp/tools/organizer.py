@@ -13,6 +13,7 @@ from buzz.api.tickets.exceptions import TicketNotFound
 from buzz.api.transactions import get_transaction_summary
 from buzz.mcp.tools import NoArguments, PageArguments, read_only_tool
 from buzz.mcp.tools.communications import COMMUNICATION_READ_TOOLS
+from buzz.mcp.tools.coupons import COUPON_READ_TOOLS
 from buzz.mcp.tools.forms import FORM_READ_TOOLS
 from buzz.mcp.tools.venues import VENUE_READ_TOOLS
 
@@ -158,4 +159,5 @@ ORGANIZER_READ_TOOLS = (
 	*FORM_READ_TOOLS,
 	*COMMUNICATION_READ_TOOLS,
 	*VENUE_READ_TOOLS,
+	*COUPON_READ_TOOLS,
 )
