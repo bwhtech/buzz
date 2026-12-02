@@ -36,11 +36,9 @@ function measure() {
 // The table grows with its rows and columns while the box around it stays the same size.
 useResizeObserver([scroller, table], measure)
 
-const ordered = computed(() => [
-	...props.columns.filter((column) => column.pin === "left"),
-	...props.columns.filter((column) => !column.pin),
-	...props.columns.filter((column) => column.pin === "right"),
-])
+// Columns keep the order given: a pinned one between others sits in place and sticks
+// only once scrolling would carry it past its edge.
+const ordered = computed(() => props.columns)
 
 // Drop order: extra left pins first, then the right pins, then the first left pin.
 const kept = computed(() => {
@@ -61,10 +59,19 @@ const rightPinned = computed(() => ordered.value.filter((column) => pinOf(column
 const offset = (pinned: TableColumn[], column: TableColumn) =>
 	totalWidth(pinned.slice(0, pinned.indexOf(column)))
 
+// Offsets add up the pinned widths nearer the edge, so the innermost pin on each side
+// can stretch like the scrolling columns.
+const isInnermostPin = (column: TableColumn) =>
+	column === leftPinned.value.at(-1) || column === rightPinned.value[0]
+
 function columnStyle(column: TableColumn) {
-	if (!column.pin) return { minWidth: `${column.width}px` }
 	const width = `${column.width}px`
-	const style: Record<string, string> = { width, minWidth: width, maxWidth: width }
+	if (!pinOf(column)) return { minWidth: width }
+	if (isInnermostPin(column)) return pinOffset(column, { minWidth: width })
+	return pinOffset(column, { width, minWidth: width, maxWidth: width })
+}
+
+function pinOffset(column: TableColumn, style: Record<string, string>) {
 	if (pinOf(column) === "left") style.left = `${offset(leftPinned.value, column)}px`
 	if (pinOf(column) === "right") style.right = `${offset(rightPinned.value.toReversed(), column)}px`
 	return style
@@ -86,6 +93,7 @@ function cellClass(column: TableColumn) {
 		pinOf(column) && "sticky z-[1] bg-surface-elevation-1",
 		pinOf(column) && props.clickable && "[@media(hover:hover)]:group-hover:bg-surface-gray-1",
 		shadowClass(column),
+		column.class,
 	]
 }
 </script>

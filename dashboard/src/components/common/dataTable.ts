@@ -5,4 +5,6 @@ export interface TableColumn {
 	width: number
 	pin?: "left" | "right"
 	align?: "left" | "right"
+	// Extra classes on the column's header and cells, e.g. to highlight it.
+	class?: string
 }
