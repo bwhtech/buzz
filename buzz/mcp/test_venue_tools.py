@@ -7,8 +7,16 @@ from buzz.api.maps.schemas import PlacePrediction
 from buzz.tests.factories import BuzzTeamMembershipFactory, EventVenueFactory, UserFactory
 from buzz.tests.mcp_test_case import McpToolTestCase
 
+GOOGLE_MAPS_SETTINGS = {"google_maps_enabled": 1, "google_places_api_key": "secret-places-key"}
+
 
 class TestVenueTools(McpToolTestCase):
+	def setUp(self):
+		super().setUp()
+		# The rollback restores the settings row but not its cached copy.
+		self.addCleanup(frappe.clear_document_cache, "Buzz Settings", "Buzz Settings")
+		self.enterContext(self.change_settings("Buzz Settings", GOOGLE_MAPS_SETTINGS))
+
 	def test_find_venues_lists_saved_and_searches_google_places_when_enabled(self):
 		saved = EventVenueFactory.create(
 			team=self.team_a, venue_name="Coffee Mill Roastery", address="Byculla, Mumbai"
@@ -17,8 +25,6 @@ class TestVenueTools(McpToolTestCase):
 			place_id="ChIJsubko123", name="Ajji's House Subko", address="Bandra West, Mumbai"
 		)
 		with (
-			patch("buzz.api.maps.venues.place_search_enabled", return_value=True),
-			patch("buzz.api.maps.services.place_search_enabled", return_value=True),
 			patch("buzz.api.maps.services.GooglePlaces.search", return_value=[prediction]),
 		):
 			result = self.call(self.alice, "find_venues", team=self.team_a, query="Coffee Mill")
@@ -41,8 +47,6 @@ class TestVenueTools(McpToolTestCase):
 	def test_find_venues_falls_back_gracefully_when_google_fails(self):
 		saved = EventVenueFactory.create(team=self.team_a, venue_name="Backup Hall", address="Pune")
 		with (
-			patch("buzz.api.maps.venues.place_search_enabled", return_value=True),
-			patch("buzz.api.maps.services.place_search_enabled", return_value=True),
 			patch("buzz.api.maps.services.GooglePlaces.search", side_effect=PlaceSearchFailed),
 		):
 			result = self.call(self.alice, "find_venues", team=self.team_a, query="Backup")
@@ -54,7 +58,6 @@ class TestVenueTools(McpToolTestCase):
 
 	def test_create_venue_via_google_place_id_and_assign_to_event(self):
 		with (
-			patch("buzz.api.maps.services.place_search_enabled", return_value=True),
 			patch("buzz.api.maps.services.GooglePlaces.address_of", return_value="Bandra West, Mumbai"),
 			patch("buzz.api.maps.services.VenueGeocoder.locate"),
 		):

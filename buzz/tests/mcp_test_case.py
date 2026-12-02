@@ -122,6 +122,7 @@ class McpToolTestCase(TeamPermissionTestCase):
 		super().setUp()
 		# Approving commits to switch isolation level, which would end the test's rollback.
 		self.enterContext(patch("buzz.api.booking.requests.start_capacity_transaction"))
+		self.enterContext(patch("frappe.sendmail"))  # CI has no outgoing Email Account.
 
 	def request(self, request_type: str = "Approval", **overrides) -> str:
 		status = "Requested" if request_type == "Approval" else "Waitlisted"
