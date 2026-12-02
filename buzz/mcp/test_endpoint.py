@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 import frappe
 
+from buzz.mcp import registry
 from buzz.mcp.tools import NoArguments, read_only_tool, write_tool
 from buzz.mcp.tools.events import EVENT_WRITE_TOOLS
 from buzz.tests.mcp_test_case import McpTestCase
@@ -46,9 +47,28 @@ class TestMcpEndpoint(McpTestCase):
 		hints = {tool["name"]: tool["annotations"] for tool in tools}
 		self.assertEqual(
 			hints["update_event"],
-			{"readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
+			{
+				"title": "Update event",
+				"readOnlyHint": False,
+				"destructiveHint": False,
+				"idempotentHint": True,
+				"openWorldHint": False,
+			},
 		)
 		self.assertFalse(hints["create_ticket_type"]["idempotentHint"])
+
+	def test_every_tool_has_a_title_and_the_hints_directories_require(self):
+		for tool in registry.all_tools():
+			annotations = tool.definition()["annotations"]
+			self.assertTrue(annotations["title"], tool.name)
+			self.assertIn("openWorldHint", annotations, tool.name)
+			if not annotations["readOnlyHint"]:
+				self.assertIn("destructiveHint", annotations, tool.name)
+
+	def test_a_tool_that_searches_google_places_is_open_world(self):
+		tools = {tool.name: tool.definition()["annotations"] for tool in registry.all_tools()}
+		self.assertTrue(tools["find_venues"]["openWorldHint"])
+		self.assertFalse(tools["list_my_events"]["openWorldHint"])
 
 	def test_list_my_events(self):
 		result = self.call_tool("list_my_events", authorization=self.authorization)

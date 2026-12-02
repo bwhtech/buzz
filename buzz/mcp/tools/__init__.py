@@ -15,14 +15,19 @@ class PageArguments(ToolArguments):
 
 
 def read_only_tool(
-	name: str, description: str, arguments: type[ToolArguments], handler: Callable[..., Any]
+	name: str,
+	description: str,
+	arguments: type[ToolArguments],
+	handler: Callable[..., Any],
+	*,
+	open_world: bool = False,
 ) -> Tool:
 	return Tool(
 		name=name,
 		description=description,
 		arguments=arguments,
 		handler=handler,
-		annotations={"readOnlyHint": True},
+		annotations=annotations(name, readOnlyHint=True, openWorldHint=open_world),
 	)
 
 
@@ -41,10 +46,15 @@ def write_tool(
 		description=description,
 		arguments=arguments,
 		handler=handler,
-		annotations={
-			"readOnlyHint": False,
-			"destructiveHint": destructive,
-			"idempotentHint": idempotent,
-			"openWorldHint": open_world,
-		},
+		annotations=annotations(
+			name,
+			readOnlyHint=False,
+			destructiveHint=destructive,
+			idempotentHint=idempotent,
+			openWorldHint=open_world,
+		),
 	)
+
+
+def annotations(name: str, **hints: bool) -> dict[str, Any]:
+	return {"title": name.replace("_", " ").capitalize(), **hints}

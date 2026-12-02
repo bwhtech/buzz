@@ -69,8 +69,7 @@ SEND_EVENT_ANNOUNCEMENT = write_tool(
 	name="send_event_announcement",
 	description=(
 		"Email an announcement to an event's guests, speakers or sponsors, now or at scheduled_at. "
-		"First call count_announcement_recipients, then confirm the audience, recipient count, "
-		"subject and message with the user before sending."
+		"Needs expected_recipient_count from count_announcement_recipients."
 	),
 	arguments=AnnouncementArguments,
 	handler=send_event_announcement,

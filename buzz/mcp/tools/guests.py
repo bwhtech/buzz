@@ -72,8 +72,7 @@ APPROVE_REGISTRATION_REQUEST = write_tool(
 DECLINE_REGISTRATION_REQUEST = write_tool(
 	name="decline_registration_request",
 	description=(
-		"Decline an open approval or waitlist request and email the guest, with the optional message. "
-		"Confirm with the user first."
+		"Decline an open approval or waitlist request and email the guest, with the optional message."
 	),
 	arguments=DeclineArguments,
 	handler=decline_registration_request,

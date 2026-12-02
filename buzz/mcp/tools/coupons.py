@@ -109,7 +109,7 @@ UPDATE_COUPON = write_tool(
 DELETE_COUPON = write_tool(
 	name="delete_coupon",
 	description=(
-		"Delete an unused coupon or access code. Confirm with the user first; disable it with "
+		"Delete an unused coupon or access code. Disable it with "
 		"update_coupon(enabled=false) if it has already been used."
 	),
 	arguments=CouponArguments,

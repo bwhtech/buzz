@@ -18,9 +18,7 @@ ACCEPT_PROPOSAL = write_tool(
 
 REJECT_PROPOSAL = write_tool(
 	name="reject_proposal",
-	description=(
-		"Reject a talk proposal. An accepted proposal cannot be rejected. Confirm with the user first."
-	),
+	description="Reject a talk proposal. An accepted proposal cannot be rejected.",
 	arguments=ProposalArguments,
 	handler=reject_proposal,
 	destructive=True,

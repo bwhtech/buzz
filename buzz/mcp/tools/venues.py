@@ -40,12 +40,13 @@ FIND_VENUES = read_only_tool(
 	name="find_venues",
 	description=(
 		"List a team's saved venues and, when Google Places is enabled on the site, search Google "
-		"Places for query in the same call. Always call this before setting venue on create_event "
-		"or update_event; if Google Places is not enabled, ask the user for a Google Maps or "
-		"OpenStreetMap link (or address) and call create_venue."
+		"Places for query in the same call. create_event and update_event take a venue from this "
+		"list. Without Google Places, create_venue adds one from a Google Maps or OpenStreetMap "
+		"link, or an address."
 	),
 	arguments=FindVenuesArguments,
 	handler=find_venues,
+	open_world=True,
 )
 
 CREATE_VENUE = write_tool(
