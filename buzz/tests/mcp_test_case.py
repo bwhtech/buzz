@@ -134,8 +134,8 @@ class McpToolTestCase(TeamPermissionTestCase):
 			**overrides,
 		).name
 
-	def call(self, user: str, name: str, **arguments):
-		tool = next(tool for tool in all_tools() if tool.name == name)
+	def call(self, user: str, tool_name: str, /, **arguments):
+		tool = next(tool for tool in all_tools() if tool.name == tool_name)
 		with self.set_user(user):
 			validated = tool.arguments.model_validate(arguments)
 			return success_result(tool.handler(**validated.model_dump()))["structuredContent"]

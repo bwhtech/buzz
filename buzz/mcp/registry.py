@@ -34,6 +34,7 @@ def organizer_write_tools() -> tuple[Tool, ...]:
 	from buzz.mcp.tools.forms import FORM_WRITE_TOOLS
 	from buzz.mcp.tools.guests import GUEST_WRITE_TOOLS
 	from buzz.mcp.tools.proposals import PROPOSAL_WRITE_TOOLS
+	from buzz.mcp.tools.venues import VENUE_WRITE_TOOLS
 
 	return (
 		EVENT_WRITE_TOOLS
@@ -41,6 +42,7 @@ def organizer_write_tools() -> tuple[Tool, ...]:
 		+ GUEST_WRITE_TOOLS
 		+ PROPOSAL_WRITE_TOOLS
 		+ COMMUNICATION_WRITE_TOOLS
+		+ VENUE_WRITE_TOOLS
 	)
 
 

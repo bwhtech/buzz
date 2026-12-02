@@ -19,7 +19,9 @@ class EventSchedule(ToolArguments):
 	end_time: str | None = Field(default=None, pattern=TIME, description="HH:MM:SS, 24-hour")
 	time_zone: str | None = Field(default=None, description="IANA name, such as Asia/Kolkata")
 	about: str | None = Field(default=None, description="Event description, HTML allowed")
-	venue: str | None = Field(default=None, description="An Event Venue name")
+	venue: str | None = Field(
+		default=None, description="A saved Event Venue name from find_venues or create_venue"
+	)
 
 
 class CreateEventArguments(EventSchedule):

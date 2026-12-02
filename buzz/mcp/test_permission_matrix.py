@@ -50,6 +50,8 @@ accept_proposal                 yes    no            no               no      no
 reject_proposal                 yes    no            no               no      no
 count_announcement_recipients   yes    no            no               no      no
 send_event_announcement         yes    no            no               no      no
+find_venues                     yes    no            no               no      no
+create_venue                    yes    no            no               no      no
 """
 
 
@@ -113,6 +115,8 @@ class TestPermissionMatrix(McpToolTestCase):
 				"message": "Doors open at 9",
 				"expected_recipient_count": 1,
 			},
+			"find_venues": {"team": self.team_a},
+			"create_venue": {"team": self.team_a, "venue_name": "Matrix Hall", "address": "1 Main St"},
 		}
 
 	def test_every_tool_has_a_row(self):

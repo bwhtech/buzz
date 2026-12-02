@@ -746,6 +746,11 @@ def update_event(event: str, **fields) -> EventDetail:
 	"""Change the given fields of an event and keep the rest; None means leave as is."""
 	doc = manageable_event(event, "details")
 	changes = {field: fields[field] for field in EDITABLE_EVENT_FIELDS if fields.get(field) is not None}
+	if "medium" not in changes:
+		if "venue" in changes and "meeting_link" not in changes:
+			changes["medium"] = "In Person"
+		elif "meeting_link" in changes and "venue" not in changes:
+			changes["medium"] = "Online"
 	# Stored times load as timedeltas; validate_dates cannot compare one with a string.
 	for field in ("start_time", "end_time"):
 		if field in changes:
