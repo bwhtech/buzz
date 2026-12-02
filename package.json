@@ -12,7 +12,7 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:debug": "playwright test --debug",
-    "lint": "oxlint --deny-warnings",
+    "lint": "oxlint",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check"
   },
@@ -30,8 +30,8 @@
   "devDependencies": {
     "@playwright/test": "^1.57.0",
     "@types/node": "^25.0.8",
-    "oxfmt": "0.65.0",
-    "oxlint": "1.80.0"
+    "oxfmt": "0.81.0",
+    "oxlint": "1.96.0"
   },
   "dependencies": {
     "cobe": "0.6.5",

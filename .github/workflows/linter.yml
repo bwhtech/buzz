@@ -30,17 +30,20 @@ jobs:
           filter: blob:none
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
-          cache: pip
+          python-version: '3.12'
       - uses: pre-commit/action@v3.0.0
+        env:
+          # Dashboard Checks runs oxlint and oxfmt via bun/node_modules.
+          SKIP: oxlint,oxfmt
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
 
       - name: Download Semgrep rules
         run: git clone --depth 1 https://github.com/frappe/semgrep-rules.git frappe-semgrep-rules
 
       - name: Run Semgrep rules
-        run: |
-          pip install semgrep
-          semgrep ci --config ./frappe-semgrep-rules/rules --config ./.semgrep --config r/python.lang.correctness
+        run: uvx --python 3.12 semgrep ci --config ./frappe-semgrep-rules/rules --config ./.semgrep --config r/python.lang.correctness
 
   deps-vulnerable-check:
     name: 'Vulnerable Dependency Check'
@@ -49,23 +52,13 @@ jobs:
     if: github.event_name == 'pull_request' || github.event_name == 'schedule'
 
     steps:
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.14'
-
       - uses: actions/checkout@v4
-
-      - name: Cache pip
-        uses: actions/cache@v4
         with:
-          path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('**/*requirements.txt', '**/pyproject.toml', '**/setup.py') }}
-          restore-keys: |
-            ${{ runner.os }}-pip-
-            ${{ runner.os }}-
+          filter: blob:none
 
-      - name: Install and run pip-audit
-        run: |
-          pip install pip-audit
-          cd ${GITHUB_WORKSPACE}
-          pip-audit --desc on .
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Run pip-audit
+        run: uvx --python 3.14 pip-audit --desc on .
