@@ -36,6 +36,12 @@ class TestEventWriteTools(McpToolTestCase):
 		self.assertEqual(event["title"], "Renamed")
 		self.assertEqual(str(event["start_date"]), str(start_date))
 
+	def test_update_event_toggles_countdown(self):
+		shown = self.write(self.alice, "update_event", event=str(self.event_a), show_countdown=True)
+		self.assertTrue(shown["show_countdown"])
+		hidden = self.write(self.alice, "update_event", event=str(self.event_a), show_countdown=False)
+		self.assertFalse(hidden["show_countdown"])
+
 	def test_details_editor_updates_event(self):
 		editor = BuzzEventCollaboratorFactory.create("accepted", event=self.event_a, details_access="Edit")
 		event = self.write(editor.user, "update_event", event=str(self.event_a), start_time="09:30:00")

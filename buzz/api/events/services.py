@@ -738,6 +738,7 @@ EDITABLE_EVENT_FIELDS = (
 	"venue",
 	"meeting_link",
 	"is_published",
+	"show_countdown",
 )
 
 

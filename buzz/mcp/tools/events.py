@@ -33,6 +33,9 @@ class UpdateEventArguments(EventSchedule):
 	medium: Literal["In Person", "Online"] | None = None
 	meeting_link: str | None = Field(default=None, description="Online meeting URL")
 	is_published: bool | None = Field(default=None, description="Publish or unpublish the event page")
+	show_countdown: bool | None = Field(
+		default=None, description="Show or hide the countdown on the event page"
+	)
 
 
 class TicketPrice(ToolArguments):
