@@ -31,6 +31,7 @@ class EventMeta:
 			"title": self.event.title,
 			"description": self.description(),
 			"image": image,
+			"image_alt": self.event.title if image else "",
 			"url": self.url(),
 			"card": "summary_large_image" if image else "summary",
 		}

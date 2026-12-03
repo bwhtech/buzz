@@ -103,6 +103,8 @@ website_redirects = [
 	},
 ]
 
+update_website_context = ["buzz.www.route_meta.apply_route_meta"]
+
 # Scheduled Tasks
 # ---------------
 
@@ -140,6 +142,11 @@ doc_events = {
 	"Currency": {
 		"on_update": "buzz.api.payments.currencies.clear_currency_cache",
 		"on_trash": "buzz.api.payments.currencies.clear_currency_cache",
+	},
+	"Website Route Meta": {
+		"on_update": "buzz.www.route_meta.clear_route_meta_cache",
+		"on_trash": "buzz.www.route_meta.clear_route_meta_cache",
+		"after_rename": "buzz.www.route_meta.clear_route_meta_cache",
 	},
 	# Team-direct doctypes. Descendants derive their team through their event link.
 	**{

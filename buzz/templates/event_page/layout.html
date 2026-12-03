@@ -1,6 +1,13 @@
 {% extends "templates/base.html" %}
 
-{% block meta_block %}{% endblock %}
+{% block meta_block %}{% autoescape true %}
+	{%- for name, content in page_meta_tags or () %}
+	<meta {% if name.startswith("og:") %}property{% else %}name{% endif %}="{{ name }}" content="{{ content }}">
+	{%- endfor %}
+	{%- if meta and meta.url %}
+	<link rel="canonical" href="{{ meta.url }}">
+	{%- endif %}
+{% endautoescape %}{% endblock %}
 
 {% block head %}{% autoescape true %}
 	<script>
