@@ -3,7 +3,7 @@
 .community-landing {
 	--landing-width: min(1240px, 100% - 32px);
 	--landing-shadow: 0 30px 80px -20px rgb(0 0 0 / 0.18);
-	--landing-font: InterVar, Inter, system-ui, sans-serif;
+	--landing-font: Inter, Inter Fallback, system-ui, sans-serif;
 	overflow-x: clip;
 	letter-spacing: normal;
 }

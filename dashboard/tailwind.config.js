@@ -2,6 +2,8 @@ import frappeUIPreset, { content as frappeUIContent } from "frappe-ui/tailwind"
 
 export default {
 	presets: [frappeUIPreset],
+	// `hover:` only where a fine pointer can hover, so a tapped control never stays lit.
+	future: { hoverOnlyWhenSupported: true },
 	content: [
 		"./index.html",
 		"./src/**/*.{vue,js,ts,jsx,tsx}",

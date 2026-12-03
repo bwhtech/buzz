@@ -10,6 +10,7 @@ import CommunicationDrawer from "@/components/dashboard/communications/Communica
 import CommunicationHistory from "@/components/dashboard/communications/CommunicationHistory.vue"
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
+import QuickActionsSkeleton from "@/components/dashboard/events/QuickActionsSkeleton.vue"
 import { useQueryParamRecord } from "@/composables/useQueryParamRecord"
 import { useEventCommunications, useSendCommunication } from "@/data/communications"
 import { session } from "@/data/session"
@@ -141,6 +142,7 @@ const canWrite = computed(() => !!page.data?.can_write)
 				:can-edit="page.data.can_edit_settings"
 				@changed="page.reload()"
 			/>
+			<QuickActionsSkeleton v-else-if="!page.error" :tiles="0" :actions="1" note />
 		</template>
 	</PageWithSidebar>
 

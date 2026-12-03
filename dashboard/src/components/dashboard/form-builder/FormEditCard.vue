@@ -1,3 +1,8 @@
+<script lang="ts">
+// The loaded card's exact height, so the placeholder and the card swap without a shift.
+export const FORM_CARD_SKELETON = "h-[194.6px] w-full rounded-5"
+</script>
+
 <script setup lang="ts">
 import { Badge, Button, Skeleton, useDoc } from "frappe-ui"
 import { computed } from "vue"
@@ -75,5 +80,5 @@ const questions = computed(() =>
 			/>
 		</div>
 	</div>
-	<Skeleton v-else-if="doc.loading" class="h-[11.5rem] w-full rounded-5" />
+	<Skeleton v-else-if="!doc.error" :class="FORM_CARD_SKELETON" />
 </template>

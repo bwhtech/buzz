@@ -55,7 +55,7 @@ for (const chip of countryChips) {
 }
 nearbyButton?.addEventListener("click", () => filterByCountry(visitorCountry))
 worldButton?.addEventListener("click", () => filterByCountry(""))
-if (nearbyButton) nearbyButton.hidden = !visitorCountry
+if (nearbyButton) nearbyButton.disabled = !visitorCountry
 for (const card of document.querySelectorAll<HTMLElement>("[data-event-card]")) {
 	card.addEventListener("pointerenter", () => map?.highlightEvent(card.dataset.eventRoute || null))
 	card.addEventListener("pointerleave", () => map?.highlightEvent(null))

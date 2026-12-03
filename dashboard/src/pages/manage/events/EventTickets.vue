@@ -7,6 +7,7 @@ import AddOnDrawer from "@/components/dashboard/add-ons/AddOnDrawer.vue"
 import AddOnsSection from "@/components/dashboard/add-ons/AddOnsSection.vue"
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
+import QuickActionsSkeleton from "@/components/dashboard/events/QuickActionsSkeleton.vue"
 import RegistrationActions from "@/components/dashboard/events/RegistrationActions.vue"
 import NewTicketTypeDrawer from "@/components/dashboard/ticket-types/NewTicketTypeDrawer.vue"
 import TicketCategoryDialog from "@/components/dashboard/ticket-types/TicketCategoryDialog.vue"
@@ -113,6 +114,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 				:guest-verification-method="page.data.guest_verification_method"
 				@changed="page.reload()"
 			/>
+			<QuickActionsSkeleton v-else-if="!page.error" :tiles="2" form />
 		</template>
 	</PageWithSidebar>
 

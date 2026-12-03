@@ -5,6 +5,8 @@
 html {
 	/* Landscape iOS inflates text it guesses is too small. */
 	-webkit-text-size-adjust: 100%;
+	/* Controls give their own press feedback, so the browser's tap flash is off. */
+	-webkit-tap-highlight-color: transparent;
 }
 
 /* Controls fire on tap at once, and a long press never selects their label or pops the

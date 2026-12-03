@@ -53,7 +53,7 @@ const errorMessage = computed(() => (list.error as FrappeError | null)?.message)
 		</p>
 
 		<div v-if="list.loading && !list.data" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-			<Skeleton v-for="card in 3" :key="card" class="h-40 w-full rounded-4" />
+			<Skeleton v-for="card in 3" :key="card" class="h-[182.4px] w-full rounded-4" />
 		</div>
 		<ErrorMessage v-else-if="errorMessage" :message="errorMessage" />
 		<div v-else-if="sponsors.length" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -1,12 +1,7 @@
 <template>
 	<div>
 		<!-- First load only: the availability poll must not unmount the form and drop its hold. -->
-		<div
-			v-if="eventBookingResource.loading && !eventBookingResource.data"
-			class="flex justify-center py-16"
-		>
-			<Spinner class="w-8 h-8" />
-		</div>
+		<RegistrationSkeleton v-if="firstLoad" />
 		<div v-else-if="eventNotFound" class="flex flex-col items-center justify-center py-16 px-4">
 			<div class="text-center max-w-md">
 				<h2 class="text-2xl-semibold text-ink-gray-8 mb-2">
@@ -89,11 +84,12 @@
 
 <script setup lang="ts">
 import { useIntervalFn } from "@vueuse/core"
-import { Spinner, useCall, usePageMeta } from "frappe-ui"
-import { computed, reactive, ref, watch } from "vue"
+import { useCall, usePageMeta } from "frappe-ui"
+import { computed, onUnmounted, reactive, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 
 import type { CoreField } from "@/components/registration/coreFields"
+import RegistrationSkeleton from "@/components/registration/RegistrationSkeleton.vue"
 import RegistrationRequestNotice from "@/components/RegistrationRequestNotice.vue"
 import { holdTokenKey } from "@/composables/useTicketHold"
 import { session } from "@/data/session"
@@ -105,6 +101,7 @@ import type {
 	OfflineMethod,
 } from "@/types"
 import type { LogicRule } from "@/utils/formLogic"
+import { siteHeaderHidden } from "@/utils/navbar"
 import { requestNotice } from "@/utils/registrationRequest"
 
 import BookingForm from "../components/BookingForm.vue"
@@ -217,6 +214,19 @@ const eventBookingResource = useCall<
 		}
 	},
 })
+
+// The form draws its own header, so the site header stays hidden unless a message shows instead.
+siteHeaderHidden.value = true
+const firstLoad = computed(() => eventBookingResource.loading && !eventBookingResource.data)
+const showsMessage = computed(
+	() =>
+		!firstLoad.value &&
+		(eventNotFound.value ||
+			registrationsClosed.value ||
+			!eventBookingData.availableTicketTypes?.length),
+)
+watch(showsMessage, (shows) => shows && (siteHeaderHidden.value = false))
+onUnmounted(() => (siteHeaderHidden.value = false))
 
 function changeAccessCode(code: string) {
 	accessCode.value = code

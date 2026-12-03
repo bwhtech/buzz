@@ -1,5 +1,5 @@
 <template>
-	<Dialog v-model="is_open" size="md" @after-leave="view = 'login'">
+	<Dialog v-model="is_open" size="md" position="top" @after-leave="view = 'login'">
 		<template #title>
 			<h3 class="text-2xl-semibold text-ink-gray-9">
 				{{ view_title }}

@@ -71,9 +71,15 @@ usePageMeta(() => {
 	return { title: `${__(section)} | ${workspace.value.title}` }
 })
 
+// The root list waits for sponsorships, so a late Sponsorship item never re-flows the tabs.
+const navigationPending = computed(() => {
+	if (eventId.value) return !eventAccess.data
+	return !teamId.value && !sponsorships.isFinished
+})
+
 // The sidebar empties while a workspace opens, so the old destinations don't linger.
 const items = computed(() =>
-	openingTeam.value || (eventId.value && !eventAccess.data)
+	openingTeam.value || navigationPending.value
 		? []
 		: managerNavigation({
 				eventId: eventId.value,

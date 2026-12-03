@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { dayjs } from "frappe-ui"
+import { Skeleton, dayjs } from "frappe-ui"
 import { LineChart, NumberCard } from "frappe-ui/charts"
 import { computed } from "vue"
 
@@ -24,13 +24,15 @@ const arrivals = computed(() => {
 </script>
 
 <template>
+	<!-- The card's own loading state is taller than the loaded card. -->
+	<Skeleton v-if="loading" class="h-[88.5px] w-full rounded-5 sm:max-w-xs" />
 	<NumberCard
+		v-else
 		class="!rounded-5 !border-outline-gray-2 !bg-surface-base sm:max-w-xs"
 		:title="__('Checked in')"
 		:value="checkedIn"
 		:target="summary?.total ?? 0"
 		:progress="{ value: percent }"
-		:loading="loading"
 	/>
 
 	<div v-if="arrivals.length" class="rounded-5 border border-outline-gray-2 bg-surface-base p-4">

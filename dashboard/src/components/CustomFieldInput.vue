@@ -228,6 +228,7 @@ import { computed, defineAsyncComponent, type PropType } from "vue"
 import LucideX from "~icons/lucide/x"
 
 import PhoneInput from "@/components/PhoneInput.vue"
+import RichTextFieldPlaceholder from "@/components/RichTextFieldPlaceholder.vue"
 import {
 	type FrappeField,
 	getFieldOptions,
@@ -238,7 +239,11 @@ import {
 } from "@/composables/useCustomFields"
 
 // Loaded only for a form that has a rich text question: the editor is the app's largest chunk.
-const RichTextFieldInput = defineAsyncComponent(() => import("@/components/RichTextFieldInput.vue"))
+const RichTextFieldInput = defineAsyncComponent({
+	loader: () => import("@/components/RichTextFieldInput.vue"),
+	loadingComponent: RichTextFieldPlaceholder,
+	delay: 0,
+})
 
 const props = defineProps({
 	field: {

@@ -317,8 +317,10 @@
 	text-underline-offset: 2px;
 }
 
-.venue-map-row-link:hover {
-	color: var(--ink-strong);
+@media (hover: hover) and (pointer: fine) {
+	.venue-map-row-link:hover {
+		color: var(--ink-strong);
+	}
 }
 
 .venue-map-row:not(:has(.venue-map-row-link)) .venue-map-row-button {

@@ -7,8 +7,9 @@ import CollaboratorsPanel from "@/components/dashboard/events/collaborators/Coll
 import EventFormsPanel from "@/components/dashboard/events/EventFormsPanel.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
 import EventThemeSetting from "@/components/dashboard/events/EventThemeSetting.vue"
+import SettingsSectionSkeleton from "@/components/dashboard/events/SettingsSectionSkeleton.vue"
 import { useArchiveEvent, useCanWriteEvent, useEventDoc } from "@/data/events"
-import { teams } from "@/data/teams"
+import { teams, teamsLoaded } from "@/data/teams"
 import { canManageMembers } from "@/utils/teamRoles"
 
 // A settings row and the group it belongs to. The page renders whatever this describes,
@@ -42,6 +43,9 @@ const busy = computed(() => event.setValue.loading || archiveEvent.loading)
 const canManageCollaborators = computed(() =>
 	canManageMembers(teams.value.find((team) => team.name === event.doc?.team)?.team_role),
 )
+
+// Collaborators and Forms depend on permissions; until those land their sections hold space.
+const permissionsPending = computed(() => !event.doc || !teamsLoaded.value || !canWrite.data)
 
 const settingGroups = computed<SettingGroup[]>(() => [
 	{ name: "danger", title: __("Danger"), settings: [archiveSetting()] },
@@ -114,9 +118,19 @@ async function unarchive() {
 			</div>
 		</section>
 
-		<CollaboratorsPanel v-if="canManageCollaborators" :event="eventId" />
-
-		<EventFormsPanel v-if="canWrite.data?.has_permission" :event="eventId" />
+		<template v-if="permissionsPending">
+			<SettingsSectionSkeleton
+				:title="__('Collaborators')"
+				:description="
+					__('Give someone access to this event only. Your team members already see every event.')
+				"
+			/>
+			<SettingsSectionSkeleton title="Forms" row-class="h-[4.5rem]" />
+		</template>
+		<template v-else>
+			<CollaboratorsPanel v-if="canManageCollaborators" :event="eventId" />
+			<EventFormsPanel v-if="canWrite.data?.has_permission" :event="eventId" />
+		</template>
 
 		<section v-for="group in settingGroups" :key="group.name" class="space-y-3">
 			<h2 class="text-lg font-semibold text-ink-gray-9">{{ group.title }}</h2>
