@@ -288,3 +288,61 @@ class TicketTypeAccess:
 	def other_ticket_types(self) -> list[str]:
 		filters = {"event": self.event.name, "name": ["!=", self.ticket_type]}
 		return frappe.get_all("Event Ticket Type", filters=filters, pluck="name")
+
+
+TICKET_TYPE_EDITABLE_FIELDS = (
+	"title",
+	"description",
+	"prices",
+	"max_tickets_available",
+	"category",
+	"auto_unpublish_after",
+	"is_published",
+	"is_hidden",
+	"requires_approval",
+	"enable_waitlist",
+)
+ACCESS_FIELDS = ("requires_approval", "enable_waitlist")
+
+
+def create_ticket_type(event: str, title: str, **fields) -> TicketTypeItem:
+	manageable_event(event, "ticketing")
+	doc = frappe.new_doc("Event Ticket Type", event=event, title=title)
+	return save_ticket_type_with_access(doc, fields)
+
+
+def update_ticket_type(ticket_type: str, **fields) -> TicketTypeItem:
+	"""Change the given fields of a ticket type and keep the rest; None means leave as is."""
+	doc = frappe.get_doc("Event Ticket Type", ticket_type)
+	manageable_event(doc.event, "ticketing")
+	return save_ticket_type_with_access(doc, fields)
+
+
+def save_ticket_type_with_access(doc, fields: dict) -> TicketTypeItem:
+	access = {field: fields.pop(field) for field in ACCESS_FIELDS if fields.get(field) is not None}
+	save_ticket_type(doc, fields)
+	if access:
+		update_access(str(doc.name), access)
+	return ticket_type_detail(doc)
+
+
+def update_access(ticket_type: str, values: dict[str, bool]) -> None:
+	"""Through TicketTypeAccess, so turning one off also clears the event-wide flag."""
+	access = TicketTypeAccess(ticket_type)
+	for field, enabled in values.items():
+		access.set(field, enabled)
+	invalidate_event_booking_cache(access.event.name)
+
+
+def save_ticket_type(doc, fields: dict) -> TicketTypeItem:
+	doc.update(
+		{field: fields[field] for field in TICKET_TYPE_EDITABLE_FIELDS if fields.get(field) is not None}
+	)
+	doc.save()
+	return ticket_type_detail(doc)
+
+
+def ticket_type_detail(doc) -> TicketTypeItem:
+	name = str(doc.name)
+	row = next(row for row in ticket_type_rows(doc.event) if str(row.name) == name)
+	return ticket_type_item(row, tickets_sold_by_type(doc.event), tickets_sold_by_currency([name]))

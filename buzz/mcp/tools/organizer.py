@@ -12,6 +12,10 @@ from buzz.api.teams import get_my_teams, get_team_overview
 from buzz.api.tickets.exceptions import TicketNotFound
 from buzz.api.transactions import get_transaction_summary
 from buzz.mcp.tools import NoArguments, PageArguments, read_only_tool
+from buzz.mcp.tools.communications import COMMUNICATION_READ_TOOLS
+from buzz.mcp.tools.coupons import COUPON_READ_TOOLS
+from buzz.mcp.tools.forms import FORM_READ_TOOLS
+from buzz.mcp.tools.venues import VENUE_READ_TOOLS
 
 # Contact details stay out of bulk lists; get_guest returns them for one guest at a time.
 # No search tool: event search shows guest emails.
@@ -142,7 +146,7 @@ GET_TEAM_OVERVIEW = read_only_tool(
 	handler=get_team_overview,
 )
 
-ORGANIZER_TOOLS = (
+ORGANIZER_READ_TOOLS = (
 	GET_EVENT,
 	LIST_EVENT_GUESTS,
 	GET_GUEST,
@@ -152,4 +156,8 @@ ORGANIZER_TOOLS = (
 	LIST_EVENT_PROPOSALS,
 	LIST_MY_TEAMS,
 	GET_TEAM_OVERVIEW,
+	*FORM_READ_TOOLS,
+	*COMMUNICATION_READ_TOOLS,
+	*VENUE_READ_TOOLS,
+	*COUPON_READ_TOOLS,
 )

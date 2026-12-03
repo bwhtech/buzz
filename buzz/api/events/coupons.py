@@ -6,7 +6,7 @@ from frappe.utils import flt, getdate
 
 from buzz.api.events.exceptions import CannotManageEvent
 from buzz.api.events.schemas import CouponItem, CouponTicketType, CurrencyAmount, EventCoupons
-from buzz.api.events.services import get_event_doc, registration_link
+from buzz.api.events.services import get_event_doc, manageable_event, registration_link
 from buzz.permissions import event_section_permissions
 
 COUPON_FIELDS = [
@@ -202,3 +202,66 @@ def coupon_redemption_stats(event: str) -> tuple[Counter, list[CurrencyAmount]]:
 		for currency in sorted(discounted_totals, key=lambda key: key or "")
 	]
 	return used, discounted
+
+
+COUPON_EDITABLE_FIELDS = (
+	"coupon_type",
+	"code",
+	"enabled",
+	"description",
+	"discount_type",
+	"discount_percentage",
+	"discount_amounts",
+	"applies_to_all_ticket_types",
+	"minimum_requirement",
+	"minimum_order_amounts",
+	"minimum_ticket_count",
+	"usage_limit",
+	"once_per_buyer",
+	"starts_on",
+	"expires_on",
+)
+
+
+def create_coupon(event: str, code: str, **fields) -> CouponItem:
+	manageable_event(event, "ticketing")
+	doc = frappe.new_doc("Buzz Coupon Code", event=str(event), code=code)
+	if fields.get("coupon_type") == "Access Code" and fields.get("discount_type") is None:
+		fields["discount_type"] = "None"
+	return save_coupon(doc, fields)
+
+
+def update_coupon(coupon: str, **fields) -> CouponItem:
+	"""Change the given fields of a coupon or access code and keep the rest; None leaves a field as is."""
+	doc = frappe.get_doc("Buzz Coupon Code", coupon)
+	manageable_event(doc.event, "ticketing")
+	return save_coupon(doc, fields)
+
+
+def delete_coupon(coupon: str) -> dict:
+	doc = frappe.get_doc("Buzz Coupon Code", coupon)
+	manageable_event(doc.event, "ticketing")
+	code = doc.code
+	doc.delete()
+	return {"deleted": coupon, "code": code}
+
+
+def save_coupon(doc, fields: dict) -> CouponItem:
+	changes = {field: fields[field] for field in COUPON_EDITABLE_FIELDS if fields.get(field) is not None}
+	for date_field in ("starts_on", "expires_on"):
+		if changes.get(date_field) == "":
+			changes[date_field] = None
+	ticket_types = fields.get("ticket_types")
+	if ticket_types is not None:
+		changes["ticket_types"] = [{"ticket_type": str(tt)} for tt in ticket_types]
+		if ticket_types and "applies_to_all_ticket_types" not in changes:
+			changes["applies_to_all_ticket_types"] = 0
+	doc.update(changes)
+	doc.save()
+	return coupon_detail(doc)
+
+
+def coupon_detail(doc) -> CouponItem:
+	row = next(row for row in coupon_rows(str(doc.event)) if row.name == doc.name)
+	used, _discounted = coupon_redemption_stats(str(doc.event))
+	return coupon_item(row, used.get(doc.name, 0))

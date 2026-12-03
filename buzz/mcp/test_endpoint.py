@@ -2,9 +2,12 @@ from unittest.mock import patch
 
 import frappe
 
-from buzz.mcp.tools import NoArguments, read_only_tool
+from buzz.mcp import registry
+from buzz.mcp.tools import NoArguments, read_only_tool, write_tool
+from buzz.mcp.tools.events import EVENT_WRITE_TOOLS
 from buzz.tests.mcp_test_case import McpTestCase
 
+NOTE = "written by a write tool"
 INITIALIZE = {
 	"protocolVersion": "2025-11-25",
 	"capabilities": {},
@@ -22,6 +25,7 @@ class TestMcpEndpoint(McpTestCase):
 		result = self.rpc("initialize", INITIALIZE, authorization=self.authorization).json["result"]
 		self.assertEqual(result["serverInfo"]["name"], "buzz")
 		self.assertIn("read-only", result["instructions"])
+		self.assertIn("write tools", result["instructions"])
 
 	def test_ping(self):
 		response = self.rpc("ping", authorization=self.authorization)
@@ -36,6 +40,35 @@ class TestMcpEndpoint(McpTestCase):
 		self.assertIn("list_my_events", [tool["name"] for tool in tools])
 		for tool in tools:
 			self.assertTrue(tool["annotations"]["readOnlyHint"], tool["name"])
+
+	def test_write_tools_carry_their_hints(self):
+		with patch("buzz.mcp.registry.tools_for_user", return_value=EVENT_WRITE_TOOLS):
+			tools = self.rpc("tools/list", authorization=self.authorization).json["result"]["tools"]
+		hints = {tool["name"]: tool["annotations"] for tool in tools}
+		self.assertEqual(
+			hints["update_event"],
+			{
+				"title": "Update event",
+				"readOnlyHint": False,
+				"destructiveHint": False,
+				"idempotentHint": True,
+				"openWorldHint": False,
+			},
+		)
+		self.assertFalse(hints["create_ticket_type"]["idempotentHint"])
+
+	def test_every_tool_has_a_title_and_the_hints_directories_require(self):
+		for tool in registry.all_tools():
+			annotations = tool.definition()["annotations"]
+			self.assertTrue(annotations["title"], tool.name)
+			self.assertIn("openWorldHint", annotations, tool.name)
+			if not annotations["readOnlyHint"]:
+				self.assertIn("destructiveHint", annotations, tool.name)
+
+	def test_a_tool_that_searches_google_places_is_open_world(self):
+		tools = {tool.name: tool.definition()["annotations"] for tool in registry.all_tools()}
+		self.assertTrue(tools["find_venues"]["openWorldHint"])
+		self.assertFalse(tools["list_my_events"]["openWorldHint"])
 
 	def test_list_my_events(self):
 		result = self.call_tool("list_my_events", authorization=self.authorization)
@@ -69,7 +102,7 @@ class TestMcpAccess(McpTestCase):
 		self.assertEqual(response.status_code, 401)
 
 	def test_disabled_endpoint_is_not_found(self):
-		self.set_buzz_settings(enable_mcp=0)
+		self.set_system_settings(enable_mcp=0)
 		self.assertEqual(self.rpc("ping", authorization=self.bearer_for(self.attendee)).status_code, 404)
 
 	def test_only_post(self):
@@ -108,3 +141,33 @@ class TestMcpAccess(McpTestCase):
 		self.assertTrue(result["isError"])
 		self.assertRegex(result["content"][0]["text"], "(?i)read.only")
 		self.assertFalse(frappe.db.exists("ToDo", {"description": "written by a tool"}))
+
+	def test_write_tool_commits(self):
+		result = self.call_note_writer(lambda: None)
+		self.assertFalse(result["isError"])
+		self.assertTrue(frappe.db.exists("ToDo", {"description": NOTE}))
+
+	def test_write_tool_rolls_back_a_user_error(self):
+		result = self.call_note_writer(lambda: frappe.throw(frappe._("Refused")))
+		self.assertEqual(result["content"][0]["text"], "Refused")
+		self.assertFalse(frappe.db.exists("ToDo", {"description": NOTE}))
+
+	def test_write_tool_rolls_back_an_internal_error(self):
+		result = self.call_note_writer(lambda: 1 / 0)
+		self.assertTrue(result["isError"])
+		self.assertFalse(frappe.db.exists("ToDo", {"description": NOTE}))
+
+	def call_note_writer(self, then) -> dict:
+		def write_note():
+			frappe.get_doc(doctype="ToDo", description=NOTE).db_insert()
+			then()
+
+		self.addCleanup(self.delete_notes)
+		writer = write_tool("write_note", "Writes.", NoArguments, write_note)
+		authorization = self.bearer_for(self.attendee)
+		with patch("buzz.mcp.registry.tools_for_user", return_value=(writer,)):
+			return self.call_tool("write_note", authorization=authorization)
+
+	def delete_notes(self):
+		frappe.db.delete("ToDo", {"description": NOTE})
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- removes what the test client committed

@@ -35,7 +35,6 @@ class BuzzSettings(Document):
 		default_sponsor_deck_reply_to: DF.Data | None
 		default_ticket_email_template: DF.Link | None
 		enable_communities: DF.Check
-		enable_mcp: DF.Check
 		enable_onboarding: DF.Check
 		event_page_theme: DF.Link | None
 		event_proposal_banner_title: DF.Data | None

@@ -9,7 +9,7 @@ from buzz.api.events.exceptions import CannotManageEvent
 from buzz.api.events.services import ensure_event_team_access
 from buzz.api.filters.conditions import ListConditions, filter_field, form_questions, question_fields
 from buzz.api.filters.schemas import FilterField
-from buzz.api.proposals.exceptions import ProposalFormMissing
+from buzz.api.proposals.exceptions import ProposalAlreadyAccepted, ProposalFormMissing
 from buzz.api.proposals.schemas import (
 	AcceptedProposal,
 	DailySubmissions,
@@ -250,6 +250,7 @@ def set_proposal_state(event: str, closed: bool) -> ProposalState:
 	if not form:
 		ProposalFormMissing.throw()
 
+	form.flags.ignore_permissions = True
 	form.set_closed(closed)
 	return ProposalState(proposals_closed=form.is_closed)
 
@@ -329,6 +330,7 @@ def counts_by_status(event: str) -> list:
 
 
 ACCEPTED = "Accepted"
+REJECTED = "Rejected"
 
 
 def accept_proposal(proposal: str) -> AcceptedProposal:
@@ -352,3 +354,16 @@ def accept_proposal(proposal: str) -> AcceptedProposal:
 	doc.status = ACCEPTED
 	doc.save()
 	return AcceptedProposal(proposal=doc.name, talk=str(existing), status=doc.status)
+
+
+def reject_proposal(proposal: str) -> dict:
+	"""Reject a proposal that is not on the programme yet."""
+	doc = frappe.get_doc("Talk Proposal", proposal)
+	if not derived_has_permission(doc, ptype="write"):
+		frappe.throw(_("Only the event's team can reject a proposal."), frappe.PermissionError)
+	if doc.status == ACCEPTED or frappe.db.exists("Event Talk", {"proposal": doc.name}):
+		ProposalAlreadyAccepted.throw()
+
+	doc.status = REJECTED
+	doc.save()
+	return {"proposal": doc.name, "status": doc.status}

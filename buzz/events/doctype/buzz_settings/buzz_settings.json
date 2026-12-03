@@ -63,8 +63,6 @@
   "default_sponsor_deck_cc",
   "mcp_tab",
   "mcp_section",
-  "enable_mcp",
-  "mcp_limits_column",
   "mcp_requests_per_minute",
   "mcp_calls_per_hour",
   "mcp_calls_per_day",
@@ -415,17 +413,7 @@
    "fieldname": "mcp_section",
    "fieldtype": "Section Break",
    "label": "MCP Server",
-   "description": "Lets people connect AI assistants such as Claude to Buzz over MCP. Every tool is read-only."
-  },
-  {
-   "fieldname": "enable_mcp",
-   "fieldtype": "Check",
-   "label": "Enable MCP Server",
-   "default": "0"
-  },
-  {
-   "fieldname": "mcp_limits_column",
-   "fieldtype": "Column Break"
+   "description": "Rate limits and quotas for the Buzz MCP server. Enable MCP under System Settings."
   },
   {
    "fieldname": "mcp_requests_per_minute",
@@ -516,7 +504,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-17 10:00:00.000000",
+ "modified": "2026-12-02 16:30:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Settings",

@@ -18,7 +18,7 @@ def requests_per_minute() -> int:
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST", "DELETE"])
 @rate_limit(endpoint="buzz.mcp.endpoint.handle", limit=requests_per_minute, seconds=60, user_based=True)
 def handle() -> Response:
-	if not frappe.db.get_single_value("Buzz Settings", "enable_mcp"):
+	if not frappe.get_system_settings("enable_mcp"):
 		raise NotFound
 	frappe.local.mcp_request = RequestContext()
 	return McpServer(frappe.request).respond()
