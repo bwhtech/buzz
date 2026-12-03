@@ -1,5 +1,18 @@
 <template>
-	<div>
+	<div
+		v-if="login_context_resource.loading && !login_context"
+		class="space-y-4 motion-safe:animate-pulse"
+		role="status"
+		:aria-label="__('Loading')"
+	>
+		<!-- The site's settings decide which ways to log in show. -->
+		<div v-for="index in 2" :key="index" class="space-y-1.5">
+			<div class="h-4 w-16 rounded bg-surface-gray-2" />
+			<div class="h-7 rounded bg-surface-gray-2" />
+		</div>
+		<div class="h-7 rounded bg-surface-gray-2" />
+	</div>
+	<div v-else>
 		<div
 			v-if="login_context?.login_banner"
 			class="rounded-5 bg-surface-gray-2 p-3 prose prose-sm max-w-none mb-6"

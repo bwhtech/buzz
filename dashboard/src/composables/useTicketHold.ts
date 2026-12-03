@@ -42,8 +42,15 @@ export function useTicketHold(
 	)
 	const expired = computed(() => secondsLeft.value === 0)
 
+	const holdScheduled = ref(false)
+	const holdPending = computed(() => holdScheduled.value || holdCall.loading)
+
+	function canHold() {
+		return Boolean(eventId.value && (holdToken.value || Object.keys(quantities.value).length))
+	}
+
 	async function hold() {
-		if (!eventId.value || (!holdToken.value && !Object.keys(quantities.value).length)) return
+		if (!canHold()) return
 		const data = await holdCall
 			.submit({
 				event: eventId.value,
@@ -61,7 +68,11 @@ export function useTicketHold(
 
 	function scheduleHold() {
 		clearTimeout(resizeTimer)
-		resizeTimer = setTimeout(hold, RESIZE_DELAY_MS)
+		holdScheduled.value = canHold()
+		resizeTimer = setTimeout(() => {
+			holdScheduled.value = false
+			hold()
+		}, RESIZE_DELAY_MS)
 	}
 
 	// The server renews a lapsed token, and keeps the expiry of one that is still live.
@@ -77,6 +88,7 @@ export function useTicketHold(
 
 	function release() {
 		clearTimeout(resizeTimer)
+		holdScheduled.value = false
 		if (keepOnLeave || !holdToken.value) return
 		// keepalive lets the request finish after the page is gone.
 		fetch(RELEASE_URL, {
@@ -111,6 +123,7 @@ export function useTicketHold(
 		secondsLeft,
 		expired,
 		holdError: computed(() => holdCall.error),
+		holdPending,
 		waitlisted,
 		holdAgain,
 		keepHold,
