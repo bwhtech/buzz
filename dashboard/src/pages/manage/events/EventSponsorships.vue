@@ -6,6 +6,7 @@ import { useRoute } from "vue-router"
 import ListSection from "@/components/common/ListSection.vue"
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
+import QuickActionsSkeleton from "@/components/dashboard/events/QuickActionsSkeleton.vue"
 import ImportDialog from "@/components/dashboard/imports/ImportDialog.vue"
 import AddPricedItemDialog from "@/components/dashboard/sponsorships/AddPricedItemDialog.vue"
 import AddSponsorDialog from "@/components/dashboard/sponsorships/AddSponsorDialog.vue"
@@ -162,8 +163,10 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 			<EnquiriesSection ref="enquiriesSection" :event="eventId" @open="select('enquiry', $event)" />
 		</template>
 
-		<template v-if="page.data?.form" #sidebar>
+		<!-- Kept while loading, so the actions have a placeholder; dropped once there is no form. -->
+		<template v-if="page.data ? page.data.form : !page.error" #sidebar>
 			<EventSponsorshipActions
+				v-if="page.data?.form"
 				:event="eventId"
 				:form="page.data.form"
 				:can-write="!!page.data.can_write"
@@ -171,6 +174,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 				@changed="page.reload()"
 				@import="importOpen = true"
 			/>
+			<QuickActionsSkeleton v-else form :actions="1" />
 		</template>
 	</PageWithSidebar>
 

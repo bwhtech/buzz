@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { APPROVAL_MODES, type ApprovalMode } from "@/utils/approvalMode"
 
-defineProps<{ mode: ApprovalMode; disabled: boolean }>()
+// `mode` is null while loading: the cards hold their place with none picked.
+defineProps<{ mode: ApprovalMode | null; disabled: boolean }>()
 const emit = defineEmits<{ pick: [mode: ApprovalMode] }>()
 </script>
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Badge, Button, useList } from "frappe-ui"
+import { Badge, Button, Skeleton, useList } from "frappe-ui"
 
 import EmptyState from "@/components/common/EmptyState.vue"
 import { FORM_SECTIONS } from "@/components/dashboard/form-builder/useFormBuilder"
@@ -21,7 +21,10 @@ const forms = useList<{ name: string; title: string; form_doctype: string; publi
 	<section class="space-y-3">
 		<h2 class="text-lg font-semibold text-ink-gray-9">Forms</h2>
 		<div class="overflow-hidden rounded-6 border border-outline-gray-2">
-			<div v-if="forms.data?.length" class="divide-y divide-outline-gray-1">
+			<div v-if="!forms.data" class="p-1">
+				<Skeleton class="h-[4.5rem] w-full rounded-5" />
+			</div>
+			<div v-else-if="forms.data.length" class="divide-y divide-outline-gray-1">
 				<div
 					v-for="form in forms.data"
 					:key="form.name"

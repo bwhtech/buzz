@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { TabButtons } from "frappe-ui"
 
-defineProps<{ enabled: boolean; offerHours: string; disabled: boolean }>()
+// `enabled` is null while loading: the row holds its place without claiming either state.
+defineProps<{ enabled: boolean | null; offerHours: string; disabled: boolean }>()
 const emit = defineEmits<{ toggle: [enabled: boolean]; hours: [hours: string] }>()
 
 const HOURS = ["24", "48", "72"].map((value) => ({ label: `${value}h`, value }))
@@ -24,7 +25,10 @@ const HOURS = ["24", "48", "72"].map((value) => ({ label: `${value}h`, value }))
 				<span class="lucide-list-ordered size-4 shrink-0 text-ink-gray-6" aria-hidden="true" />
 				<span class="flex flex-1 flex-col gap-0.5">
 					<span class="text-base font-medium text-ink-gray-9">Waitlist for sold-out tickets</span>
-					<span class="text-sm leading-snug text-ink-gray-5">
+					<span
+						class="text-sm leading-snug text-ink-gray-5"
+						:class="enabled === null && 'invisible'"
+					>
 						{{ enabled ? "People can join the queue" : "Sold-out ticket types just show Sold out" }}
 					</span>
 				</span>
@@ -33,7 +37,7 @@ const HOURS = ["24", "48", "72"].map((value) => ({ label: `${value}h`, value }))
 					role="switch"
 					class="sr-only"
 					aria-label="Waitlist for sold-out tickets"
-					:checked="enabled"
+					:checked="Boolean(enabled)"
 					:disabled="disabled"
 					@change="emit('toggle', ($event.target as HTMLInputElement).checked)"
 				/>

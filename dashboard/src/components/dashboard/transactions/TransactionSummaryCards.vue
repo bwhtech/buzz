@@ -23,6 +23,8 @@ const props = defineProps<{ event: string }>()
 const emit = defineEmits<{ reviewPending: [] }>()
 
 const CARD = "!rounded-5 !border-outline-gray-2 !bg-surface-base"
+// NumberCard drops its sparkline band while loading; the band's height is held instead.
+const sparklineCard = computed(() => [CARD, !stats.value && "min-h-[8.75rem]"])
 
 const PERIODS = [
 	{ label: "7D", value: "7d" },
@@ -110,7 +112,7 @@ const footnote = computed(() =>
 
 		<div v-else class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
 			<NumberCard
-				:class="CARD"
+				:class="sparklineCard"
 				class="sm:col-span-2"
 				title="Net revenue"
 				:loading="!stats"
@@ -128,7 +130,7 @@ const footnote = computed(() =>
 				:loading="!stats"
 			/>
 			<NumberCard
-				:class="CARD"
+				:class="sparklineCard"
 				title="Paid bookings"
 				:loading="!stats"
 				:value="stats ? stats.bookings.toLocaleString() : null"

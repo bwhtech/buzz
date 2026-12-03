@@ -12,6 +12,7 @@ import CheckInZoneTable from "@/components/dashboard/events/checkin-zones/CheckI
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
 import GuestInfoDrawer from "@/components/dashboard/events/GuestInfoDrawer.vue"
+import QuickActionsSkeleton from "@/components/dashboard/events/QuickActionsSkeleton.vue"
 import QuickActionTile from "@/components/dashboard/events/QuickActionTile.vue"
 import { useEventDays } from "@/composables/useEventDays"
 import { useCanWriteEvent, useEventAccess } from "@/data/events"
@@ -115,6 +116,7 @@ const { height: dayBarHeight } = useElementSize(dayBar, undefined, { box: "borde
 			:event-days="eventDays"
 			:day="day"
 			:read-only="!canWrite.data?.has_permission"
+			:loading="summary.loading && !summary.data"
 			@changed="onZonesChanged"
 		/>
 
@@ -128,15 +130,19 @@ const { height: dayBarHeight } = useElementSize(dayBar, undefined, { box: "borde
 			@open="openGuest"
 		/>
 
-		<template v-if="access.data?.guests === 'Edit'" #sidebar>
-			<h3 class="text-p-sm font-medium text-ink-gray-5">{{ __("Quick actions") }}</h3>
-			<QuickActionTile
-				icon="lucide-scan-line"
-				:title="__('Check in guests')"
-				:subtitle="__('Scan tickets or search by name')"
-				tone="green"
-				@click="router.push({ name: 'check-in', params: { eventName: eventId } })"
-			/>
+		<!-- Kept while access loads, so the tile has a placeholder; dropped without access. -->
+		<template v-if="access.data ? access.data.guests === 'Edit' : !access.error" #sidebar>
+			<QuickActionsSkeleton v-if="!access.data" bare />
+			<template v-else>
+				<h3 class="text-p-sm font-medium text-ink-gray-5">{{ __("Quick actions") }}</h3>
+				<QuickActionTile
+					icon="lucide-scan-line"
+					:title="__('Check in guests')"
+					:subtitle="__('Scan tickets or search by name')"
+					tone="green"
+					@click="router.push({ name: 'check-in', params: { eventName: eventId } })"
+				/>
+			</template>
 		</template>
 	</PageWithSidebar>
 

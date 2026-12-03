@@ -181,22 +181,21 @@ const seatsFreeFor = (row: RegistrationRequest | null) =>
 	<PageWithSidebar>
 		<EventArchivedAlert :event="eventId" />
 
-		<template v-if="settings.data">
-			<WaitlistSettings
-				v-if="waitlist"
-				:enabled="settings.data.enable_waitlist"
-				:offer-hours="rules.offerHours.value"
-				:disabled="readOnly"
-				@toggle="rules.setWaitlist"
-				@hours="rules.setOfferHours"
-			/>
-			<ApprovalModeCards
-				v-else
-				:mode="rules.mode.value"
-				:disabled="readOnly"
-				@pick="rules.pickMode"
-			/>
-		</template>
+		<!-- Rendered while settings load, disabled and unset, so the queue below stays put. -->
+		<WaitlistSettings
+			v-if="waitlist"
+			:enabled="settings.data ? settings.data.enable_waitlist : null"
+			:offer-hours="rules.offerHours.value"
+			:disabled="readOnly"
+			@toggle="rules.setWaitlist"
+			@hours="rules.setOfferHours"
+		/>
+		<ApprovalModeCards
+			v-else
+			:mode="settings.data ? rules.mode.value : null"
+			:disabled="readOnly"
+			@pick="rules.pickMode"
+		/>
 
 		<!-- Settings above, the daily queue below: a rule and heading keep them apart. -->
 		<section class="space-y-4 border-t border-outline-gray-1 pt-8">

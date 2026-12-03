@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useMediaQuery } from "@vueuse/core"
-import { Badge, dayjs } from "frappe-ui"
+import { Badge, Skeleton, dayjs } from "frappe-ui"
 import { computed, ref } from "vue"
 
 import type { TableColumn } from "@/components/common/dataTable"
@@ -25,6 +25,7 @@ const props = defineProps<{
 	eventDays: string[]
 	day?: string
 	readOnly?: boolean
+	loading?: boolean
 }>()
 const emit = defineEmits<{ changed: [] }>()
 
@@ -125,7 +126,9 @@ function onSaved() {
 <template>
 	<section class="space-y-3">
 		<div>
+			<!-- Button height held: the Add action shows once write access is known. -->
 			<SectionHeader
+				class="min-h-7"
 				:title="__('Check-in zones')"
 				:action="
 					readOnly
@@ -143,7 +146,10 @@ function onSaved() {
 			</p>
 		</div>
 
+		<!-- One row, the default zone every event has. -->
+		<Skeleton v-if="loading" class="h-[76.7px] w-full rounded-4 sm:h-[72px]" />
 		<DataTable
+			v-else
 			:columns="columns"
 			:rows="rows"
 			:row-key="(row) => row.name"

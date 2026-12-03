@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useElementVisibility } from "@vueuse/core"
-import { ErrorMessage, LoadingIndicator, dayjsLocal } from "frappe-ui"
+import { ErrorMessage, LoadingIndicator, Skeleton, dayjsLocal } from "frappe-ui"
 import { computed, ref, toRef, watchEffect } from "vue"
 
 import EmptyState from "@/components/common/EmptyState.vue"
@@ -73,7 +73,12 @@ watchEffect(() => footInView.value && !page.loading && loadMore())
 
 <template>
 	<section class="space-y-3">
-		<SectionHeader :title="__('Check-ins')" :count="page.data && !isFiltered ? total : null">
+		<!-- Button height held: the export menu shows once there are check-ins. -->
+		<SectionHeader
+			class="min-h-7"
+			:title="__('Check-ins')"
+			:count="page.data && !isFiltered ? total : null"
+		>
 			<template #actions>
 				<CheckInExportMenu
 					v-if="total"
@@ -97,8 +102,12 @@ watchEffect(() => footInView.value && !page.loading && loadMore())
 
 		<ErrorMessage :message="serverErrorMessage(page.error)" />
 
-		<div v-if="loadingFirstPage && !checkIns.length" class="flex justify-center py-12">
-			<LoadingIndicator class="size-5 text-ink-gray-5" />
+		<!-- A day heading and rows at the loaded sizes. -->
+		<div v-if="loadingFirstPage && !checkIns.length" aria-hidden="true">
+			<div class="py-1.5"><Skeleton class="h-[17.5px] w-32 rounded-3" /></div>
+			<div v-for="row in 3" :key="row" class="ml-[3.25rem] py-0.5">
+				<Skeleton class="h-7 w-full rounded-3" />
+			</div>
 		</div>
 		<EmptyState
 			v-else-if="!checkIns.length"

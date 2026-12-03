@@ -63,7 +63,7 @@ const actions = computed(() => [
 		@click="emit('invite')"
 	/>
 	<FormEditCard v-if="registrationForm" :form="registrationForm" />
-	<section>
+	<section class="space-y-1 pt-1">
 		<Button
 			v-for="action in actions"
 			:key="action.label"

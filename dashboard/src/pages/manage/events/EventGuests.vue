@@ -14,6 +14,7 @@ import GuestInfoDrawer from "@/components/dashboard/events/GuestInfoDrawer.vue"
 import GuestQuickActions from "@/components/dashboard/events/GuestQuickActions.vue"
 import GuestStatCards from "@/components/dashboard/events/GuestStatCards.vue"
 import InviteGuestsDialog from "@/components/dashboard/events/invites/InviteGuestsDialog.vue"
+import QuickActionsSkeleton from "@/components/dashboard/events/QuickActionsSkeleton.vue"
 import { useDeepLinkedRecord } from "@/composables/useDeepLinkedRecord"
 import { useEventGuests } from "@/composables/useEventGuests"
 import { useListQuery } from "@/composables/useListQuery"
@@ -46,6 +47,11 @@ const registrationForm = useList<{ name: string }>({
 	fields: ["name"],
 	limit: 1,
 })
+
+// The actions read both besides the page, so they wait for both and arrive in one piece.
+const actionsDataLoaded = computed(() =>
+	[canWrite, registrationForm].every((call) => call.data || call.error),
+)
 
 const inviting = ref(false)
 const tiers = computed(
@@ -191,7 +197,7 @@ useIntersectionObserver(sentinel, ([entry]) => entry?.isIntersecting && loadMore
 		</section>
 		<template #sidebar>
 			<GuestQuickActions
-				v-if="page.data"
+				v-if="page.data && actionsDataLoaded"
 				:event="eventId"
 				:title="page.data.title"
 				:query="exportQuery"
@@ -199,6 +205,7 @@ useIntersectionObserver(sentinel, ([entry]) => entry?.isIntersecting && loadMore
 				:can-invite="Boolean(canWrite.data?.has_permission)"
 				@invite="inviting = true"
 			/>
+			<QuickActionsSkeleton v-else-if="!page.error" bare form :actions="1" />
 		</template>
 	</PageWithSidebar>
 
