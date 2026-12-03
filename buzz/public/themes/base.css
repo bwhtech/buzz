@@ -4,6 +4,39 @@
 	box-sizing: border-box;
 }
 
+/* A dialog's scroll lock drops the scrollbar; the gutter stays so the page doesn't slide.
+ * Controls give their own press feedback, so the browser's tap flash is off. */
+html {
+	scrollbar-gutter: stable;
+	-webkit-tap-highlight-color: transparent;
+	-webkit-text-size-adjust: 100%;
+}
+
+/* Controls fire on tap at once, and a long press never selects their label. */
+button,
+a,
+[role="button"],
+[role="tab"] {
+	touch-action: manipulation;
+}
+
+button,
+[role="button"],
+[role="tab"] {
+	-webkit-user-select: none;
+	user-select: none;
+	-webkit-touch-callout: none;
+}
+
+/* iOS zooms into a focused field under 16px and stays zoomed. */
+@media (pointer: coarse) {
+	input,
+	textarea,
+	select {
+		font-size: 16px !important;
+	}
+}
+
 body,
 h1,
 h2,
@@ -125,6 +158,16 @@ body {
 	src: url("/assets/buzz/fonts/LeagueGothic-Latin.woff2") format("woff2");
 }
 
+/* Arial scaled to Inter's metrics, so text keeps its line breaks and height when Inter swaps in. */
+@font-face {
+	font-family: "Inter Fallback";
+	src: local("Arial"), local("Liberation Sans");
+	size-adjust: 107.4%;
+	ascent-override: 90.2%;
+	descent-override: 22.48%;
+	line-gap-override: 0%;
+}
+
 /* Solid buttons take the theme's accent. Unlayered, so it wins over espresso's layered default. */
 .es-button:not([data-theme]) {
 	--bt-solid-bg: var(--accent);
@@ -203,6 +246,14 @@ body {
 	font-weight: 600;
 	letter-spacing: 0.09em;
 	text-transform: uppercase;
+}
+
+/* The doubled class outranks Tailwind's .prose, which an island stylesheet adds after load. */
+.prose.prose {
+	max-width: none;
+	color: inherit;
+	font-size: inherit;
+	line-height: inherit;
 }
 
 .prose > * + * {
@@ -354,8 +405,10 @@ body {
 	font-size: 13px;
 }
 
-.schedule-back:hover {
-	color: var(--ink-strong);
+@media (hover: hover) and (pointer: fine) {
+	.schedule-back:hover {
+		color: var(--ink-strong);
+	}
 }
 
 .schedule-heading {
@@ -560,8 +613,8 @@ body {
 	box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
 }
 
-/* The day buttons name the day, and a filtered slot no longer has all its sessions. */
-.schedule[data-ready] .schedule-day > .label,
+/* The day buttons name the day (the heading returns without scripting), and a filtered slot no longer has all its sessions. */
+.schedule-day > .label,
 .schedule[data-filtered] .schedule-parallel {
 	display: none;
 }
@@ -1437,8 +1490,10 @@ summary.schedule-summary:focus-visible {
 	gap: 4px;
 }
 
-.venue-link:hover {
-	text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+	.venue-link:hover {
+		text-decoration: underline;
+	}
 }
 
 /* The arrow only fills the middle of Lucide's 24px box, so the markup crops the box to the

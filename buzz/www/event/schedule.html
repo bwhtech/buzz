@@ -70,10 +70,11 @@
 		</li>
 		{% endmacro %}
 
+		<noscript><style>.schedule-day > .label { display: block; }</style></noscript>
 		<event-schedule class="schedule" data-time-zone="{{ event_time_zone }}" data-local-note="{{ _('Times shown in your time zone, {0}') }}">
 			<div class="schedule-controls">
 			{% if schedule | length > 1 %}
-			<div class="schedule-days" role="group" aria-label="{{ _('Days') }}" data-controls hidden>
+			<div class="schedule-days" role="group" aria-label="{{ _('Days') }}" data-controls>
 				{% for day in schedule %}
 				<button class="schedule-day-button" type="button" data-day="{{ day.key }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">
 					<span class="schedule-day-name">{{ day.day }}</span>
@@ -83,7 +84,7 @@
 				{% endfor %}
 			</div>
 			{% endif %}
-			<div class="schedule-filters" data-controls hidden>
+			<div class="schedule-filters" data-controls>
 				<label class="schedule-search-field">
 					<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
 					<input class="schedule-search" type="search" placeholder="{{ _('Search sessions') }}" aria-label="{{ _('Search sessions') }}">
@@ -95,7 +96,7 @@
 				</div>
 				{% endif %}
 			</div>
-			<div class="schedule-layouts schedule-segments" role="group" aria-label="{{ _('Layout') }}" data-controls hidden>
+			<div class="schedule-layouts schedule-segments" role="group" aria-label="{{ _('Layout') }}" data-controls>
 				<button class="schedule-layout-button" type="button" data-layout="list" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h.01"/><path d="M3 18h.01"/><path d="M3 6h.01"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M8 6h13"/></svg>{{ _("List") }}</button>
 				<button class="schedule-layout-button" type="button" data-layout="grid" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/><path d="M15 3v18"/></svg>{{ _("Grid") }}</button>
 			</div>
