@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, get_url, today
 
+from buzz.events.default_og_image import static_og_image
 from buzz.events.doctype.buzz_team.team_map import TeamMap
 from buzz.events.doctype.buzz_team.team_page import group_by_day
 from buzz.www.site_header import apply_site_context
@@ -38,7 +39,9 @@ class CommunityLanding:
 		description = _("Host events, gather your people and grow together. One page, free to start.")
 		return {
 			"title": _("Communities"),
-			"meta": frappe._dict(description=description, url=get_url("/community")),
+			"meta": frappe._dict(
+				description=description, url=get_url("/community"), **static_og_image("community")
+			),
 			"upcoming_days": group_by_day(upcoming),
 			"past_days": group_by_day(past),
 			**team_map,

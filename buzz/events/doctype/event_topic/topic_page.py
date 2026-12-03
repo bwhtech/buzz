@@ -4,6 +4,7 @@ from functools import cached_property
 from frappe import _
 from frappe.utils import get_url
 
+from buzz.events.default_og_image import static_og_image
 from buzz.events.doctype.buzz_team.team_map import TeamMap
 from buzz.events.doctype.buzz_team.team_page import EventTimeline, group_by_day
 from buzz.www.event.meta import DESCRIPTION_LENGTH
@@ -60,4 +61,9 @@ class TopicPage(EventTimeline):
 		return {
 			"url": get_url(f"/{self.topic.route}"),
 			"description": textwrap.shorten(text, DESCRIPTION_LENGTH, placeholder="…") if text else "",
+			**static_og_image(*self.og_image_keys()),
 		}
+
+	def og_image_keys(self) -> list[str]:
+		route = self.topic.route
+		return [f"topics/{route}", "topic"] if route else ["topic"]
