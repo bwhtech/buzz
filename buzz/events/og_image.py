@@ -39,6 +39,8 @@ COLOURS = {
 
 
 def generate(event_name: str):
+	from buzz.events import schedule_og_image
+
 	# Not `event`: frappe.enqueue takes that keyword for itself
 	doc = frappe.get_doc("Buzz Event", event_name)
 	if not doc.is_published:
@@ -47,6 +49,7 @@ def generate(event_name: str):
 	# Form images show the event's banner, title and theme, so they follow it
 	for form in frappe.get_all("Buzz Form", filters={"event": doc.name, "publish": 1}, pluck="name"):
 		enqueue_generate_form(form)
+	schedule_og_image.enqueue_for_event(str(doc.name))
 
 
 def generate_form(form_name: str):

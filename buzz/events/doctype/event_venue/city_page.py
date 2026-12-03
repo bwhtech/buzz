@@ -90,10 +90,13 @@ class CityPage(EventTimeline):
 		}
 
 	def meta(self, description: str) -> dict:
+		from buzz.events.city_og_image import city_og_image_meta
+
 		return {
 			"url": get_url(f"/{cleanup_page_name(self.city)}"),
 			"title": _("Events in {0}").format(self.city),
 			"description": description,
+			**city_og_image_meta(self.city),
 		}
 
 	def end(self, event) -> dict:

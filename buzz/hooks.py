@@ -118,6 +118,7 @@ scheduler_events = {
 		"buzz.telemetry_scan.send_site_profile",
 		# Teams' share images count their upcoming events, which drift as days pass
 		"buzz.events.community_og_image.enqueue_all_published",
+		"buzz.events.city_og_image.enqueue_all_cities",
 	],
 }
 
@@ -160,12 +161,21 @@ doc_events["Buzz Event"].update(
 		"on_update": [
 			"buzz.events.buzz_events_listing.enqueue_push",
 			"buzz.api.booking.cache.invalidate_for_event",
+			"buzz.events.city_og_image.enqueue_for_event",
 		],
 		"on_trash": [
 			"buzz.events.buzz_events_listing.enqueue_remove",
 			"buzz.api.booking.cache.invalidate_for_event",
+			"buzz.events.city_og_image.enqueue_for_event",
 		],
 		"after_rename": ["buzz.api.booking.cache.invalidate_for_event"],
+	}
+)
+
+doc_events["Event Venue"].update(
+	{
+		"on_update": ["buzz.events.city_og_image.enqueue_for_venue"],
+		"on_trash": ["buzz.events.city_og_image.enqueue_for_venue"],
 	}
 )
 

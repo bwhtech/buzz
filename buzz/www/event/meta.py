@@ -2,8 +2,10 @@ import textwrap
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from frappe import _
 from frappe.utils import get_system_timezone, get_time, get_url, getdate
 
+from buzz.events.default_og_image import static_og_image
 from buzz.html_lines import plain_text
 
 DESCRIPTION_LENGTH = 160
@@ -26,14 +28,11 @@ class EventMeta:
 		self.context = context
 
 	def as_dict(self) -> dict:
-		image = self.image()
 		return {
 			"title": self.event.title,
 			"description": self.description(),
-			"image": image,
-			"image_alt": self.event.title if image else "",
 			"url": self.url(),
-			"card": "summary_large_image" if image else "summary",
+			**self.image_meta(),
 		}
 
 	def url(self) -> str:
@@ -41,13 +40,64 @@ class EventMeta:
 
 	def description(self) -> str:
 		text = self.event.short_description or plain_text(self.event.about, " ")
-		return textwrap.shorten(text, DESCRIPTION_LENGTH, placeholder="…")
+		if not text:
+			text = self.fallback_description()
+		return textwrap.shorten(text, DESCRIPTION_LENGTH, placeholder="…") if text else ""
 
-	def image(self) -> str:
+	def fallback_description(self) -> str:
+		parts = [self.date_label(), self.place_label(), self.host_label()]
+		return " · ".join(part for part in parts if part)
+
+	def date_label(self) -> str | None:
+		date_range = self.context.get("date_range") or {}
+		if date_range.get("is_multi_day"):
+			return date_range.get("date_range_with_weekdays")
+		full_date = (self.context.get("event_date") or {}).get("full_date")
+		return None if not full_date or full_date == _("Date to be announced") else full_date
+
+	def place_label(self) -> str | None:
+		return _("Online") if self.is_online() else (self.context.get("venue") or {}).get("name")
+
+	def host_label(self) -> str | None:
+		hosts = self.context.get("hosts")
+		if not hosts:
+			return None
+		label = hosts[0].get("label") if isinstance(hosts[0], dict) else hosts[0].label
+		return _("Hosted by {0}").format(label) if label else None
+
+	def raw_image(self) -> str | None:
 		# Crawlers get a 403 on private files, which drops the preview image silently
 		urls = [self.event.get(field) for field in IMAGE_FIELDS]
-		public = next((url for url in urls if url and not url.startswith("/private/")), None)
+		return next((url for url in urls if url and not url.startswith("/private/")), None)
+
+	def image(self) -> str:
+		public = self.raw_image()
 		return get_url(public) if public else ""
+
+	def image_size(self, public: str) -> tuple[int, int] | None:
+		from buzz.events.og_image import HEIGHT, WIDTH, uploaded_image
+
+		if public == self.event.og_image:
+			return (WIDTH, HEIGHT)
+		uploaded = uploaded_image(public)
+		return uploaded.size if uploaded else None
+
+	def image_meta(self) -> dict:
+		if public := self.raw_image():
+			return {
+				"image": get_url(public),
+				"image_size": self.image_size(public),
+				"image_alt": self.event.title,
+				"card": "summary_large_image",
+			}
+		fallback = static_og_image("event")
+		image = fallback.get("image", "")
+		return {
+			"image": image,
+			"image_size": fallback.get("image_size"),
+			"image_alt": self.event.title if image else "",
+			"card": fallback.get("card", "summary"),
+		}
 
 	def structured_data(self) -> dict | None:
 		# Search engines reject an Event without a start date
