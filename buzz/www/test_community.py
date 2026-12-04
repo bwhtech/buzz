@@ -25,6 +25,9 @@ class TestCommunityLanding(IntegrationTestCase):
 		self.assertIn("es-tab-buttons", html)
 		self.assertIn("team-page-data", html)
 		self.assertIn("buzz-footer", html)
+		self.assertIn("data-why-buzz", html)
+		self.assertEqual(html.count("data-feature-card"), 9)
+		self.assertEqual(html.count('class="pro-badge"'), 2)
 
 	def test_the_page_is_not_found_while_communities_are_off(self):
 		with self.change_settings("Buzz Settings", enable_communities=0):

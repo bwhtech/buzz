@@ -1,5 +1,7 @@
-// The /community landing page: the hero globe and the feature demos. team_page.bundle.ts runs the preview.
+// The /community landing page: the hero globe, the feature demos and the "Built on Buzz" cards.
+// team_page.bundle.ts runs the preview.
 import { CommunityGlobe } from "./community_landing/globe"
+import { WhyBuzz } from "./community_landing/why_buzz"
 
 const canvas = document.querySelector<HTMLCanvasElement>("[data-globe]")
 // Without WebGL the hero closes up instead of leaving a blank horizon. The probe uses a spare
@@ -7,6 +9,9 @@ const canvas = document.querySelector<HTMLCanvasElement>("[data-globe]")
 const hasWebGL = Boolean(document.createElement("canvas").getContext("webgl"))
 if (canvas && hasWebGL) CommunityGlobe.mount(canvas)
 else canvas?.parentElement?.setAttribute("hidden", "")
+
+const whyBuzz = document.querySelector<HTMLElement>("[data-why-buzz]")
+if (whyBuzz) WhyBuzz.mount(whyBuzz)
 
 // Each demo plays once: pressing its button shows the outcome.
 for (const trigger of document.querySelectorAll<HTMLElement>("[data-demo-trigger]")) {
