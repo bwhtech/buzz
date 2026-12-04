@@ -60,4 +60,5 @@ class TopicPage(EventTimeline):
 		return {
 			"url": get_url(f"/{self.topic.route}"),
 			"description": textwrap.shorten(text, DESCRIPTION_LENGTH, placeholder="…") if text else "",
+			"image": self.topic.og_image and get_url(self.topic.og_image),
 		}

@@ -23,6 +23,7 @@ class EventTopic(WebsiteGenerator):
 		icon_svg: DF.Code | None
 		is_published: DF.Check
 		is_standard: DF.Check
+		og_image: DF.AttachImage | None
 		route: DF.Data | None
 		short_description: DF.SmallText | None
 	# end: auto-generated types
@@ -32,6 +33,21 @@ class EventTopic(WebsiteGenerator):
 		if not self.enabled:
 			self.is_published = 0
 		super().validate()
+
+	def on_update(self):
+		from buzz.share_images.topic_image import enqueue_generate
+
+		super().on_update()
+		if self.share_image_needs_update():
+			enqueue_generate(self.name)
+
+	def share_image_needs_update(self) -> bool:
+		from buzz.share_images.topic_image import TopicShareImage
+
+		# An unpublished topic keeps no image
+		if not self.is_published:
+			return bool(self.og_image)
+		return TopicShareImage(self).needs_update()
 
 	def make_route(self) -> str:
 		route = cleanup_page_name(self.name)
