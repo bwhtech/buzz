@@ -77,6 +77,13 @@ class TestEventMeta(IntegrationTestCase):
 		meta = EventPage(event.route).as_context()["meta"]
 		self.assertEqual(meta["image_size"], (800, 400))
 
+	def test_event_without_an_image_gets_the_shipped_buzz_image(self):
+		event = self.create_event(meta_image="", banner_image="", card_image="")
+		meta = EventPage(event.route).as_context()["meta"]
+
+		self.assertEqual(meta["image"], get_url("/assets/buzz/images/og/buzz.png"))
+		self.assertEqual((meta["card"], meta["image_size"]), ("summary_large_image", (1200, 630)))
+
 	def test_static_event_fallback_does_not_pollute_structured_data(self):
 		event = self.create_event(meta_image="", banner_image="", card_image="")
 		with tempfile.TemporaryDirectory() as directory:

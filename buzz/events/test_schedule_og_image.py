@@ -122,6 +122,16 @@ class TestScheduleOgImage(IntegrationTestCase):
 		]
 		self.assertEqual([call.kwargs["schedule_name"] for call in schedule_calls], [self.schedule.name])
 
+	def test_schedule_page_without_an_image_gets_the_shipped_buzz_image(self):
+		frappe.db.set_value(
+			"Buzz Event", self.event.name, {"meta_image": "", "banner_image": "", "card_image": ""}
+		)
+		tags = self.render_schedule_tags()
+
+		self.assertEqual(tags["og:image"], get_url("/assets/buzz/images/og/buzz.png"))
+		self.assertEqual((tags["og:image:width"], tags["og:image:height"]), ("1200", "630"))
+		self.assertEqual(tags["twitter:card"], "summary_large_image")
+
 	def test_schedule_page_image_precedence_and_route_meta_override(self):
 		with tempfile.TemporaryDirectory() as directory:
 			root = os.path.join(os.path.realpath(directory), "og")

@@ -66,4 +66,4 @@ class TopicPage(EventTimeline):
 
 	def og_image_keys(self) -> list[str]:
 		route = self.topic.route
-		return [f"topics/{route}", "topic"] if route else ["topic"]
+		return [f"topics/{route}", "topic", "buzz"] if route else ["topic", "buzz"]

@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import set_request
+from frappe.utils import get_url, set_request
 from frappe.website.serve import get_response_content
 
 from buzz.events.doctype.buzz_team.buzz_team import create_personal_team_for
@@ -137,6 +137,15 @@ class TestPageRouteMetaRender(RouteMetaRenderTestCase):
 		self.assertTrue(tags["og:image"].endswith("/files/discover-og.png"))
 		self.assert_single_tags(html, {"og:title": "Custom Discover", "twitter:card": "summary_large_image"})
 		self.assert_single_tags(html, {"og:type": "website", "canonical": tags["og:url"]})
+
+	def test_team_page_without_an_image_renders_the_shipped_buzz_image(self):
+		team = BuzzTeamFactory.create_owned_by(None, "community")
+
+		html = self.render(f"/{team.route}")
+
+		expected = {"og:image": get_url("/assets/buzz/images/og/buzz.png")}
+		expected |= {"og:image:width": "1200", "og:image:height": "630"}
+		self.assert_single_tags(html, expected | {"twitter:card": "summary_large_image"})
 
 	def test_team_page_override_image_drops_stale_size(self):
 		team = BuzzTeamFactory.create_owned_by(None, "community")

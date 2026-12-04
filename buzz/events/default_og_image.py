@@ -27,6 +27,7 @@ STATIC_OG_SLOTS = {
 	"topics/open-source": "Open Source topic",
 	"topics/startups": "Startups topic",
 	"topics/tech": "Tech topic",
+	"buzz": "Default Buzz share image",
 }
 
 

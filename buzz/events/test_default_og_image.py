@@ -9,7 +9,7 @@ from frappe.utils import get_url, set_request
 from frappe.website.serve import get_response_content
 from PIL import Image
 
-from buzz.events.default_og_image import static_og_image
+from buzz.events.default_og_image import STATIC_OG_SLOTS, static_og_image
 from buzz.events.doctype.buzz_team.buzz_team import create_personal_team_for
 from buzz.events.doctype.buzz_team.team_page import TeamPage
 from buzz.events.doctype.event_topic.topic_page import TopicPage
@@ -20,7 +20,34 @@ from buzz.www.user_profile import ProfilePage, get_profile_team, get_user_by_use
 META_TAG = re.compile(r'<meta (?:property|name)="([^"]*)" content="([^"]*)">')
 
 
-class OgImageTestCase(IntegrationTestCase):
+SHIPPED_SLOTS = ["discover", "events", "communities", "community", "buzz"]
+SHIPPED_SLOTS += [key for key in STATIC_OG_SLOTS if key.startswith("topics/")]
+
+
+class StaticImageAssertions(IntegrationTestCase):
+	def assert_static_image(self, meta: dict, key: str):
+		self.assertEqual(meta["image"], get_url(f"/assets/buzz/images/og/{key}.png"))
+		self.assertEqual(meta["image_size"], (1200, 630))
+		self.assertEqual(meta["card"], "summary_large_image")
+
+
+class TestShippedOgImages(StaticImageAssertions):
+	def test_shipped_slots_resolve_to_share_sized_images(self):
+		self.assertEqual(len(SHIPPED_SLOTS), 13)
+		for key in SHIPPED_SLOTS:
+			with self.subTest(key):
+				self.assert_static_image(static_og_image(key), key)
+
+	def test_pages_without_their_own_artwork_get_the_buzz_image(self):
+		topic = EventTopicFactory.build(route="unlisted-topic")
+		team = BuzzTeamFactory.create_owned_by(None, "community")
+
+		self.assert_static_image(TopicPage(topic).meta(), "buzz")
+		self.assert_static_image(TeamPage(team).meta(), "buzz")
+		self.assert_static_image(TeamPage(team).meta(fallback_key="profile"), "buzz")
+
+
+class OgImageTestCase(StaticImageAssertions):
 	def setUp(self):
 		directory = tempfile.TemporaryDirectory()
 		self.addCleanup(directory.cleanup)
@@ -32,11 +59,6 @@ class OgImageTestCase(IntegrationTestCase):
 		path = os.path.join(self.root, f"{key}.png")
 		os.makedirs(os.path.dirname(path), exist_ok=True)
 		Image.new("RGB", (1200, 630)).save(path)
-
-	def assert_static_image(self, meta: dict, key: str):
-		self.assertEqual(meta["image"], get_url(f"/assets/buzz/images/og/{key}.png"))
-		self.assertEqual(meta["image_size"], (1200, 630))
-		self.assertEqual(meta["card"], "summary_large_image")
 
 
 class TestStaticOgImage(OgImageTestCase):
@@ -55,6 +77,16 @@ class TestStaticOgImage(OgImageTestCase):
 		self.add_image("topics/ai")
 
 		self.assert_static_image(static_og_image("topics/ai", "topic"), "topics/ai")
+
+	def test_buzz_image_is_the_last_fallback_of_a_topic_page(self):
+		topic = EventTopicFactory.build(route="ai")
+		self.assertNotIn("image", TopicPage(topic).meta())
+		self.add_image("buzz")
+		self.assert_static_image(TopicPage(topic).meta(), "buzz")
+
+		self.add_image("topic")
+
+		self.assert_static_image(TopicPage(topic).meta(), "topic")
 
 	def test_path_traversal_is_rejected(self):
 		self.add_image("topic")

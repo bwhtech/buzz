@@ -45,7 +45,7 @@ def schedule_image_meta(page: EventPage, title: str) -> dict:
 		}
 	if EventMeta(page.event, {}).raw_image():
 		return {}
-	fallback = static_og_image("schedule")
+	fallback = static_og_image("schedule", "buzz")
 	image = fallback.get("image", "")
 	return {
 		"image": image,

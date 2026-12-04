@@ -90,7 +90,7 @@ class EventMeta:
 				"image_alt": self.event.title,
 				"card": "summary_large_image",
 			}
-		fallback = static_og_image("event")
+		fallback = static_og_image("event", "buzz")
 		image = fallback.get("image", "")
 		return {
 			"image": image,

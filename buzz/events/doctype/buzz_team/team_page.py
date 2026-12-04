@@ -288,7 +288,9 @@ class TeamPage(EventTimeline):
 	def image_meta(self, fallback_key: str) -> dict:
 		image = self.share_image()
 		if not image:
-			return {"image": "", "image_size": None, "card": "summary"} | static_og_image(fallback_key)
+			return {"image": "", "image_size": None, "card": "summary"} | static_og_image(
+				fallback_key, "buzz"
+			)
 		size = self.image_size(image)
 		is_large = size and size[0] >= LARGE_CARD_ASPECT * size[1]
 		card = "summary_large_image" if is_large else "summary"
