@@ -1,10 +1,13 @@
+import json
+
 import frappe
+from frappe.integrations.oauth2 import _get_protected_resource_metadata, is_oauth_metadata_enabled
 from frappe.mcp.transport import RequestContext
 from frappe.rate_limiter import rate_limit
 from werkzeug.exceptions import NotFound
 from werkzeug.wrappers import Response
 
-from buzz.mcp.server import McpServer
+from buzz.mcp.server import McpServer, sibling_method_url
 
 NO_LIMIT = 10**9
 
@@ -22,3 +25,14 @@ def handle() -> Response:
 		raise NotFound
 	frappe.local.mcp_request = RequestContext()
 	return McpServer(frappe.request).respond()
+
+
+# MCP clients read this before signing in, to find where to authorize.
+# nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def resource_metadata() -> Response:
+	"""Frappe's protected resource metadata, with `resource` set to this endpoint as clients require."""
+	if not frappe.get_system_settings("enable_mcp") or not is_oauth_metadata_enabled("resource"):
+		raise NotFound
+	metadata = {**_get_protected_resource_metadata(), "resource": sibling_method_url("handle")}
+	return Response(json.dumps(metadata), mimetype="application/json")

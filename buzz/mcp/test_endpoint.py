@@ -5,8 +5,9 @@ import frappe
 from buzz.mcp import registry
 from buzz.mcp.tools import NoArguments, read_only_tool, write_tool
 from buzz.mcp.tools.events import EVENT_WRITE_TOOLS
-from buzz.tests.mcp_test_case import McpTestCase
+from buzz.tests.mcp_test_case import ENDPOINT, McpTestCase
 
+METADATA = "/api/v2/method/buzz.mcp.endpoint.resource_metadata"
 NOTE = "written by a write tool"
 INITIALIZE = {
 	"protocolVersion": "2025-11-25",
@@ -88,18 +89,47 @@ class TestMcpAccess(McpTestCase):
 	def setUp(self):
 		super().setUp()
 		self.attendee = self.website_user("mcp-attendee@example.com")
+		self.set_single_settings("OAuth Settings", show_protected_resource_metadata=1)
 
-	def test_guest_gets_401_with_oauth_metadata(self):
+	def test_guest_401_points_to_buzz_metadata(self):
 		response = self.rpc("ping")
 		self.assertEqual(response.status_code, 401)
+		self.assertEqual(
+			response.headers["WWW-Authenticate"],
+			f'Bearer resource_metadata="{frappe.utils.get_url()}{METADATA}"',
+		)
 
-	def test_api_key_is_refused(self):
+	def test_api_key_is_refused_and_pointed_to_buzz_metadata(self):
 		user = frappe.get_doc("User", self.attendee)
 		user.api_key = frappe.generate_hash(length=15)
 		user.api_secret = "secret-for-test"
 		user.save(ignore_permissions=True)
 		response = self.rpc("ping", authorization=f"token {user.api_key}:secret-for-test")
 		self.assertEqual(response.status_code, 401)
+		self.assertIn(METADATA, response.headers["WWW-Authenticate"])
+
+	def test_metadata_resource_is_the_endpoint(self):
+		response = self.get(METADATA)
+		self.assertEqual(response.mimetype, "application/json")
+		self.assertEqual(response.json["resource"], frappe.utils.get_url() + ENDPOINT)
+		self.assertEqual(response.json["authorization_servers"][0], frappe.utils.get_url())
+
+	def test_v1_metadata_names_the_v1_endpoint(self):
+		response = self.get("/api/method/buzz.mcp.endpoint.resource_metadata")
+		self.assertEqual(
+			response.json["resource"], frappe.utils.get_url() + "/api/method/buzz.mcp.endpoint.handle"
+		)
+
+	def test_metadata_is_not_found_when_mcp_is_disabled(self):
+		self.set_system_settings(enable_mcp=0)
+		self.assertEqual(self.get(METADATA).status_code, 404)
+
+	def test_metadata_is_not_found_when_oauth_settings_hide_it(self):
+		self.set_single_settings("OAuth Settings", show_protected_resource_metadata=0)
+		self.assertEqual(self.get(METADATA).status_code, 404)
+
+	def get(self, path: str):
+		return self.post(method="GET", path=path, body="")
 
 	def test_disabled_endpoint_is_not_found(self):
 		self.set_system_settings(enable_mcp=0)
