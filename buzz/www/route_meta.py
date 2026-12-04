@@ -15,10 +15,8 @@ def apply_route_meta(context) -> None:
 	if context.get("body_class") != "event-page" or not context.get("meta"):
 		return
 
-	route = current_route(context)
-	overrides = route_meta_for(route) if route else []
+	overrides = all_route_meta().get(current_route(context), [])
 	context.page_meta_tags = merge_meta_tags(default_meta_tags(context), overrides)
-	context.route_meta_override_keys = {key for key, _value in clean_meta_tags(overrides)}
 
 
 def current_route(context: dict) -> str:
@@ -27,29 +25,22 @@ def current_route(context: dict) -> str:
 	return path or urlparse(url).path.strip("/")
 
 
-def route_meta_for(route: str) -> list[tuple[str, str]]:
-	return all_route_meta().get(route.strip("/"), [])
-
-
 def all_route_meta() -> dict[str, list[tuple[str, str]]]:
 	cached = frappe.cache.get_value(CACHE_KEY)
 	if cached is not None:
 		return cached
 
-	grouped = {}
-	for row in query_meta_tag_rows():
-		grouped.setdefault(row.parent.strip("/"), []).append((row.key, row.value))
-	frappe.cache.set_value(CACHE_KEY, grouped)
-	return grouped
-
-
-def query_meta_tag_rows() -> list:
-	return frappe.get_all(
+	rows = frappe.get_all(
 		"Website Meta Tag",
 		filters={"parenttype": "Website Route Meta"},
 		fields=["parent", "key", "value"],
 		order_by="parent asc, idx asc",
 	)
+	grouped = {}
+	for row in rows:
+		grouped.setdefault(row.parent.strip("/"), []).append((row.key, row.value))
+	frappe.cache.set_value(CACHE_KEY, grouped)
+	return grouped
 
 
 def clear_route_meta_cache(*_args, **_kwargs) -> None:
@@ -88,17 +79,13 @@ def merge_meta_tags(
 	merged = dict(clean_meta_tags(defaults.items()))
 	tags = clean_meta_tags(overrides)
 	override_keys = {key for key, _value in tags}
-	if "og:image" in override_keys:
-		drop_image_companions(merged)
+	if override_keys & IMAGE_META_KEYS:
+		for key in IMAGE_COMPANION_KEYS:
+			merged.pop(key, None)
 	merged.update(tags)
 	if override_keys & {"og:image", "twitter:image"} and "twitter:card" not in override_keys:
 		merged["twitter:card"] = "summary_large_image"
 	return list(merged.items())
-
-
-def drop_image_companions(tags: dict[str, str]) -> None:
-	for key in IMAGE_COMPANION_KEYS:
-		tags.pop(key, None)
 
 
 def clean_meta_tags(tags) -> list[tuple[str, str]]:

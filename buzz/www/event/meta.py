@@ -62,7 +62,7 @@ class EventMeta:
 		hosts = self.context.get("hosts")
 		if not hosts:
 			return None
-		label = hosts[0].get("label") if isinstance(hosts[0], dict) else hosts[0].label
+		label = hosts[0].label
 		return _("Hosted by {0}").format(label) if label else None
 
 	def raw_image(self) -> str | None:
@@ -75,12 +75,9 @@ class EventMeta:
 		return get_url(public) if public else ""
 
 	def image_size(self, public: str) -> tuple[int, int] | None:
-		from buzz.events.og_image import HEIGHT, WIDTH, uploaded_image
+		from buzz.events.og_image import HEIGHT, WIDTH
 
-		if public == self.event.og_image:
-			return (WIDTH, HEIGHT)
-		uploaded = uploaded_image(public)
-		return uploaded.size if uploaded else None
+		return (WIDTH, HEIGHT) if public == self.event.og_image else None
 
 	def image_meta(self) -> dict:
 		if public := self.raw_image():
@@ -90,14 +87,9 @@ class EventMeta:
 				"image_alt": self.event.title,
 				"card": "summary_large_image",
 			}
-		fallback = static_og_image("event", "buzz")
-		image = fallback.get("image", "")
-		return {
-			"image": image,
-			"image_size": fallback.get("image_size"),
-			"image_alt": self.event.title if image else "",
-			"card": fallback.get("card", "summary"),
-		}
+		return {"image": "", "image_size": None, "card": "summary"} | static_og_image(
+			"event", "buzz", alt=self.event.title
+		)
 
 	def structured_data(self) -> dict | None:
 		# Search engines reject an Event without a start date

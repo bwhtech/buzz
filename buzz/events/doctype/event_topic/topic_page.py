@@ -61,9 +61,5 @@ class TopicPage(EventTimeline):
 		return {
 			"url": get_url(f"/{self.topic.route}"),
 			"description": textwrap.shorten(text, DESCRIPTION_LENGTH, placeholder="…") if text else "",
-			**static_og_image(*self.og_image_keys()),
+			**static_og_image(f"topics/{self.topic.route or ''}", "topic", "buzz"),
 		}
-
-	def og_image_keys(self) -> list[str]:
-		route = self.topic.route
-		return [f"topics/{route}", "topic", "buzz"] if route else ["topic", "buzz"]

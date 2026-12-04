@@ -1,8 +1,9 @@
-import hashlib
 import io
 import math
 import os
+import re
 from concurrent.futures import ThreadPoolExecutor
+from functools import cache
 
 import frappe
 import requests
@@ -17,27 +18,28 @@ from buzz.events.og_image import (
 	HEIGHT,
 	WIDTH,
 	WORDMARK_SIZE,
+	OgImage,
 	delete_files,
 	png_bytes,
 	recoloured_wordmark,
-	site_host,
 	site_language,
 )
-from buzz.events.og_text import font, is_drawable
+from buzz.events.og_text import OgText, font
 
 RENDER_VERSION = 2
 CACHE_PREFIX = "buzz:city_og_image:"
+MISS_CACHE_SECONDS = 300
 
 MAP_ZOOM = 13
 TILE_SIZE = 256
 MAP_TILE_URL = "https://tile.openstreetmap.org/{zoom}/{tile_x}/{tile_y}.png"
 MAP_USER_AGENT = "Buzz/1.0 (+https://buzz.events)"
 MAP_REQUEST_TIMEOUT = 3.0
-MAP_WORKERS = 8
+MAP_WORKERS = 2
+MAX_TILE_BYTES = 2 * 1024 * 1024
 MAP_TONE_WEIGHT = 0.26
 MAX_MERCATOR_LATITUDE = 85.05112878
 
-VIGNETTE_SCALE = 4
 VIGNETTE_RADIUS_X = 550
 VIGNETTE_RADIUS_Y = 285
 VIGNETTE_MAX_ALPHA = 248
@@ -49,6 +51,7 @@ CITY_TEXT_MARGIN = 160
 LABEL_FONT_SIZE = 21
 LABEL_LETTER_SPACING = 4.5
 ATTRIBUTION_FONT_SIZE = 14
+MISSING_GLYPH = "\uffff"
 
 INK_TITLE = "#111111"
 INK_MUTED = "#666666"
@@ -64,18 +67,31 @@ def cache_key(city: str) -> str:
 	return f"{CACHE_PREFIX}{city_slug(city)}"
 
 
+@cache
 def joan_font(size: int) -> ImageFont.FreeTypeFont:
 	path = frappe.get_app_path("buzz", "public", "fonts", "Joan-Regular.ttf")
 	return ImageFont.truetype(path, size)
 
 
+@cache
+def joan_missing_glyph() -> bytes:
+	return bytes(joan_font(CITY_FONT_MAX_SIZE).getmask(MISSING_GLYPH))
+
+
+def is_drawable_in_joan(text: str) -> bool:
+	typeface = joan_font(CITY_FONT_MAX_SIZE)
+	missing = joan_missing_glyph()
+	return all(bytes(typeface.getmask(character)) != missing for character in text if not character.isspace())
+
+
 def fitted_city_font(city: str) -> ImageFont.FreeTypeFont:
+	base = joan_font(CITY_FONT_MAX_SIZE)
 	max_width = WIDTH - CITY_TEXT_MARGIN
 	size = CITY_FONT_MAX_SIZE
-	typeface = joan_font(size)
+	typeface = base
 	while size > CITY_FONT_MIN_SIZE and typeface.getlength(city) > max_width:
 		size -= CITY_FONT_STEP
-		typeface = joan_font(size)
+		typeface = base.font_variant(size=size)
 	return typeface
 
 
@@ -95,13 +111,15 @@ def fetch_tile(
 	try:
 		response = session.get(url, timeout=MAP_REQUEST_TIMEOUT)
 		response.raise_for_status()
+		if len(response.content) > MAX_TILE_BYTES:
+			return None
 		return Image.open(io.BytesIO(response.content)).convert("RGB")
-	except (requests.RequestException, OSError):
+	except (requests.RequestException, OSError, Image.DecompressionBombError):
 		return None
 
 
 def fetch_map_backdrop(center: list[float] | None) -> Image.Image | None:
-	if not center or getattr(frappe, "in_test", False):
+	if not center or frappe.in_test:
 		return None
 	center_x, center_y, tile_count = project_to_tile_pixels(center[0], center[1], MAP_ZOOM)
 	x_start = math.floor((center_x - WIDTH / 2) / TILE_SIZE)
@@ -147,47 +165,24 @@ def paste_tiles(
 	return fetched
 
 
+def vignette_alpha(distance: float) -> int:
+	falloff = max(0.0, 1.0 - distance)
+	return round(VIGNETTE_MAX_ALPHA * falloff * falloff * (3.0 - 2.0 * falloff))
+
+
 def apply_center_vignette(image: Image.Image) -> Image.Image:
-	scaled_width = WIDTH // VIGNETTE_SCALE
-	scaled_height = math.ceil(HEIGHT / VIGNETTE_SCALE)
-	glow = Image.new("RGBA", (scaled_width, scaled_height), (255, 255, 255, 0))
-	radius_x = VIGNETTE_RADIUS_X / VIGNETTE_SCALE
-	radius_y = VIGNETTE_RADIUS_Y / VIGNETTE_SCALE
-	center_x, center_y = scaled_width / 2, scaled_height / 2
-	pixels = glow.load()
-
-	for y in range(scaled_height):
-		delta_y = (y - center_y) / radius_y
-		delta_y_squared = delta_y * delta_y
-		for x in range(scaled_width):
-			delta_x = (x - center_x) / radius_x
-			distance = math.sqrt(delta_x * delta_x + delta_y_squared)
-			if distance < 1.0:
-				falloff = 1.0 - distance
-				alpha = round(VIGNETTE_MAX_ALPHA * (falloff * falloff * (3.0 - 2.0 * falloff)))
-				pixels[x, y] = (255, 255, 255, alpha)
-
-	resized = glow.resize((WIDTH, HEIGHT), Image.BILINEAR)
-	return Image.alpha_composite(image.convert("RGBA"), resized).convert("RGB")
+	size = (2 * VIGNETTE_RADIUS_X, 2 * VIGNETTE_RADIUS_Y)
+	gradient = Image.radial_gradient("L").resize(size, Image.BILINEAR)
+	alpha = gradient.point([vignette_alpha(level / 255) for level in range(256)])
+	mask = Image.new("L", (WIDTH, HEIGHT))
+	mask.paste(alpha, ((WIDTH - size[0]) // 2, (HEIGHT - size[1]) // 2))
+	return Image.composite(Image.new("RGB", (WIDTH, HEIGHT), "#ffffff"), image.convert("RGB"), mask)
 
 
-def draw_spaced_centered(
-	draw: ImageDraw.ImageDraw,
-	text: str,
-	center_y: int,
-	typeface: ImageFont.FreeTypeFont,
-	spacing: float,
-	fill: str,
-):
-	total_width = typeface.getlength(text) + spacing * max(0, len(text) - 1)
-	start_x = (WIDTH - total_width) / 2
-	for index, character in enumerate(text):
-		offset = typeface.getlength(text[:index]) + spacing * index
-		draw.text((start_x + offset, center_y), character, font=typeface, fill=fill, anchor="lm")
-
-
-class CityOgImage:
+class CityOgImage(OgImage):
 	"""Share image for a city page, keyed by city name and rounded venue median coordinates."""
+
+	render_version = RENDER_VERSION
 
 	def __init__(self, city: str):
 		from buzz.events.doctype.event_venue.city_page import CityPage
@@ -203,17 +198,17 @@ class CityOgImage:
 		rounded_center = [round(self.center[0], 3), round(self.center[1], 3)] if self.center else None
 		return [self.city, rounded_center]
 
-	def input_hash(self) -> str:
-		parts = [RENDER_VERSION, *self.hash_parts(), site_host()]
-		return hashlib.sha1(repr(parts).encode()).hexdigest()[:12]
-
-	def file_name(self) -> str:
-		return f"og-city-{self.slug}-{self.input_hash()}.png"
+	def file_name(self, map_missing: bool = False) -> str:
+		suffix = "-nomap" if map_missing else ""
+		return f"og-city-{self.slug}-{self.input_hash()}{suffix}.png"
 
 	def can_render(self) -> bool:
-		return bool(self.city and self.slug and is_drawable(self.city))
+		return bool(self.city and self.slug and is_drawable_in_joan(self.city))
 
 	def render(self) -> bytes:
+		return self.render_with_status()[0]
+
+	def render_with_status(self) -> tuple[bytes, bool]:
 		backdrop = fetch_map_backdrop(self.center)
 		has_map = backdrop is not None
 		canvas = (
@@ -223,13 +218,12 @@ class CityOgImage:
 		)
 		image = apply_center_vignette(canvas)
 		self.draw_overlay(image, has_map)
-		return png_bytes(image)
+		return png_bytes(image), has_map
 
 	def draw_overlay(self, image: Image.Image, has_map: bool):
 		draw = ImageDraw.Draw(image)
-		draw_spaced_centered(
-			draw, self.label, 228, font("SemiBold", LABEL_FONT_SIZE), LABEL_LETTER_SPACING, INK_MUTED
-		)
+		label = OgText(self.label, font("SemiBold", LABEL_FONT_SIZE), LABEL_LETTER_SPACING)
+		label.draw(image, ((WIDTH - label.width()) / 2, 228), INK_MUTED)
 		draw.text((WIDTH // 2, 330), self.city, font=fitted_city_font(self.city), fill=INK_TITLE, anchor="mm")
 		wordmark = recoloured_wordmark(INK_TITLE)
 		image.paste(wordmark, (WIDTH // 2 - WORDMARK_SIZE[0] // 2, 435), wordmark)
@@ -243,12 +237,12 @@ class CityOgImage:
 			)
 
 	def save(self) -> str:
-		content = self.render()
+		content, has_map = self.render_with_status()
 		previous = existing_city_files(self.slug)
 		file = frappe.get_doc(
 			{
 				"doctype": "File",
-				"file_name": self.file_name(),
+				"file_name": self.file_name(map_missing=bool(self.center) and not has_map),
 				"is_private": 0,
 				"content": content,
 			}
@@ -258,15 +252,23 @@ class CityOgImage:
 		return file.file_url
 
 
-def existing_city_files(slug: str) -> list[str]:
-	return frappe.get_all(
+def city_files(slug: str, **filters) -> list[dict]:
+	exact_name = re.compile(rf"^og-city-{re.escape(slug)}-[0-9a-f]{{12}}(?:-nomap)?\.png$")
+	rows = frappe.get_all(
 		"File",
 		filters={
 			"file_name": ["like", f"og-city-{slug}-%.png"],
 			"attached_to_doctype": ["is", "not set"],
+			**filters,
 		},
-		pluck="name",
+		fields=["name", "file_name", "file_url"],
+		order_by="creation desc",
 	)
+	return [row for row in rows if exact_name.match(row.file_name)]
+
+
+def existing_city_files(slug: str) -> list[str]:
+	return [row.name for row in city_files(slug)]
 
 
 def file_exists_on_disk(file_url: str) -> bool:
@@ -285,20 +287,9 @@ def get_city_og_url(city: str) -> str | None:
 	if cached is not None:
 		return cached if cached and file_exists_on_disk(cached) else None
 
-	slug = city_slug(city)
-	rows = frappe.get_all(
-		"File",
-		filters={
-			"file_name": ["like", f"og-city-{slug}-%.png"],
-			"attached_to_doctype": ["is", "not set"],
-			"is_private": 0,
-		},
-		order_by="creation desc",
-		limit=1,
-		pluck="file_url",
-	)
-	file_url = rows[0] if rows and file_exists_on_disk(rows[0]) else ""
-	frappe.cache.set_value(key, file_url)
+	rows = city_files(city_slug(city), is_private=0)
+	file_url = rows[0].file_url if rows and file_exists_on_disk(rows[0].file_url) else ""
+	frappe.cache.set_value(key, file_url, expires_in_sec=None if file_url else MISS_CACHE_SECONDS)
 	return file_url or None
 
 

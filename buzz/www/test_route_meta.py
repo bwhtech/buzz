@@ -6,12 +6,16 @@ from frappe.utils import get_url
 
 from buzz.tests.factories import WebsiteRouteMetaFactory
 from buzz.www.route_meta import (
+	all_route_meta,
 	apply_route_meta,
 	clear_route_meta_cache,
 	default_meta_tags,
 	merge_meta_tags,
-	route_meta_for,
 )
+
+
+def route_meta_for(route: str) -> list[tuple[str, str]]:
+	return all_route_meta().get(route, [])
 
 
 def meta_tag_rows(**tags: str) -> list[dict]:
@@ -96,6 +100,15 @@ class TestMergeMetaTags(IntegrationTestCase):
 		self.assertNotIn("og:image:width", tags)
 		self.assertNotIn("og:image:height", tags)
 
+	def test_any_image_override_drops_stale_size_and_alt(self):
+		defaults = {"og:image:width": "1200", "og:image:height": "630", "og:image:alt": "Old"}
+
+		tags = dict(merge_meta_tags(defaults, [("twitter:image", "/files/a.png")]))
+
+		self.assertNotIn("og:image:width", tags)
+		self.assertNotIn("og:image:height", tags)
+		self.assertNotIn("og:image:alt", tags)
+
 	def test_newlines_are_replaced_and_empty_overrides_skipped(self):
 		overrides = [
 			("description", " First\r\nSecond\nThird "),
@@ -131,7 +144,7 @@ class TestRouteMeta(IntegrationTestCase):
 		self.assertEqual(route_meta_for(route), [])
 
 		record = WebsiteRouteMetaFactory.create(name=route, meta_tags=meta_tag_rows(robots="all"))
-		self.assertEqual(route_meta_for(f"/{route}/"), [("robots", "all")])
+		self.assertEqual(route_meta_for(route), [("robots", "all")])
 
 		record.meta_tags[0].value = "noindex"
 		record.save()
@@ -159,7 +172,6 @@ class TestRouteMeta(IntegrationTestCase):
 		apply_route_meta(context)
 
 		self.assertEqual(dict(context.page_meta_tags)["og:title"], "Custom")
-		self.assertEqual(context.route_meta_override_keys, {"og:title"})
 
 	def test_apply_falls_back_to_meta_url(self):
 		record = WebsiteRouteMetaFactory.create(meta_tags=meta_tag_rows(robots="noindex"))

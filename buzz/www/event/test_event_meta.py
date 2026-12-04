@@ -66,7 +66,7 @@ class TestEventMeta(IntegrationTestCase):
 		self.assertEqual(meta["image_size"], (1200, 630))
 		self.assertEqual(meta["card"], "summary_large_image")
 
-	def test_uploaded_banner_reports_actual_dimensions(self):
+	def test_uploaded_banner_reports_no_dimensions_without_reading_the_file(self):
 		buffer = io.BytesIO()
 		Image.new("RGB", (800, 400)).save(buffer, "PNG")
 		file = FileFactory.create(file_name="event-banner-test.png", content=buffer.getvalue())
@@ -74,8 +74,10 @@ class TestEventMeta(IntegrationTestCase):
 		self.addCleanup(frappe.delete_doc, "File", file.name, ignore_permissions=True)
 		self.addCleanup(frappe.db.set_value, "Buzz Event", event.name, "banner_image", "")
 
-		meta = EventPage(event.route).as_context()["meta"]
-		self.assertEqual(meta["image_size"], (800, 400))
+		with patch("buzz.events.og_image.uploaded_image") as read_image:
+			meta = EventPage(event.route).as_context()["meta"]
+		self.assertIsNone(meta["image_size"])
+		read_image.assert_not_called()
 
 	def test_event_without_an_image_gets_the_shipped_buzz_image(self):
 		event = self.create_event(meta_image="", banner_image="", card_image="")

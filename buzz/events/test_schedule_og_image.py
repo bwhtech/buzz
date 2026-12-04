@@ -122,6 +122,16 @@ class TestScheduleOgImage(IntegrationTestCase):
 		]
 		self.assertEqual([call.kwargs["schedule_name"] for call in schedule_calls], [self.schedule.name])
 
+	def test_unpublishing_the_event_clears_the_schedule_image(self):
+		generate(self.schedule.name)
+		frappe.db.set_value("Buzz Event", self.event.name, "is_published", 0)
+		with patch("frappe.in_test", False), patch("frappe.enqueue") as enqueue:
+			generate_event_og(str(self.event.name))
+		self.assertEqual(enqueue.call_args.kwargs["schedule_name"], self.schedule.name)
+
+		generate(self.schedule.name)
+		self.assertIsNone(self.og_image())
+
 	def test_schedule_page_without_an_image_gets_the_shipped_buzz_image(self):
 		frappe.db.set_value(
 			"Buzz Event", self.event.name, {"meta_image": "", "banner_image": "", "card_image": ""}
@@ -146,6 +156,7 @@ class TestScheduleOgImage(IntegrationTestCase):
 				frappe.db.set_value("Buzz Event", self.event.name, "banner_image", "/files/event-banner.png")
 				event_tags = self.render_schedule_tags()
 				self.assertTrue(event_tags["og:image"].endswith("/files/event-banner.png"))
+				self.assertEqual(event_tags["og:image:alt"], f"Schedule · {self.event.title}")
 
 				generate(self.schedule.name)
 				dynamic_tags = self.render_schedule_tags()

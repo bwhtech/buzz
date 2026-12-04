@@ -44,6 +44,7 @@ def generate(event_name: str):
 	# Not `event`: frappe.enqueue takes that keyword for itself
 	doc = frappe.get_doc("Buzz Event", event_name)
 	if not doc.is_published:
+		schedule_og_image.enqueue_for_event(str(doc.name))
 		return
 	render_if_stale(EventOgImage(doc))
 	# Form images show the event's banner, title and theme, so they follow it

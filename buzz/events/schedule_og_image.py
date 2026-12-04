@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 
-from buzz.events.og_image import EventOgImage, clear, render_if_stale
+from buzz.events.og_image import EventOgImage, render_if_stale
 from buzz.www.event.index import EventPage
 
 
@@ -36,11 +36,7 @@ class ScheduleOgImage(EventOgImage):
 def generate(schedule_name: str):
 	if not frappe.db.exists("Buzz Schedule", schedule_name):
 		return
-	schedule = frappe.get_doc("Buzz Schedule", schedule_name)
-	if not (schedule.is_published and schedule.items):
-		clear(schedule)
-		return
-	render_if_stale(ScheduleOgImage(schedule))
+	render_if_stale(ScheduleOgImage(frappe.get_doc("Buzz Schedule", schedule_name)))
 
 
 def enqueue_generate(schedule_name: str):
@@ -56,7 +52,7 @@ def enqueue_generate(schedule_name: str):
 
 
 def enqueue_for_event(event_name: str):
-	if frappe.in_test or not event_name:
+	if not event_name:
 		return
 	row = frappe.db.get_value(
 		"Buzz Schedule", {"event": event_name}, ["name", "is_published", "og_image"], as_dict=True

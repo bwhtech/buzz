@@ -22,6 +22,7 @@ from buzz.events.city_og_image import (
 	fitted_city_font,
 	generate,
 	get_city_og_url,
+	is_drawable_in_joan,
 )
 from buzz.events.doctype.event_venue.city_page import CityPage, city_routes
 from buzz.events.og_image import delete_files
@@ -172,6 +173,48 @@ class TestCityOgImage(IntegrationTestCase):
 		self.assertEqual(get_city_og_url(self.city), url)
 		os.remove(frappe.get_site_path("public", url.lstrip("/")))
 		self.assertIsNone(get_city_og_url(self.city))
+
+	def test_city_name_prefix_does_not_match_a_longer_city(self):
+		for city in ("New", "New York"):
+			self.addCleanup(delete_files, existing_city_files(city_slug(city)))
+			self.addCleanup(frappe.cache.delete_value, cache_key(city))
+			frappe.cache.delete_value(cache_key(city))
+		longer_url = generate("New York")
+
+		self.assertIsNone(get_city_og_url("New"))
+		shorter_url = generate("New")
+		frappe.cache.delete_value(cache_key("New York"))
+
+		self.assertNotEqual(shorter_url, longer_url)
+		self.assertEqual(get_city_og_url("New"), shorter_url)
+		self.assertEqual(get_city_og_url("New York"), longer_url)
+		self.assertEqual(len(existing_city_files("new")), 1)
+		self.assertEqual(len(existing_city_files("new-york")), 1)
+
+	def test_failed_tile_fetch_is_retried_on_the_next_run(self):
+		self.set_venue_coordinates(12.9716, 77.5946)
+		without_map = generate(self.city)
+		self.assertTrue(without_map.endswith("-nomap.png"))
+
+		backdrop = Image.new("RGB", (1200, 630), "#ececec")
+		with patch("buzz.events.city_og_image.fetch_map_backdrop", return_value=backdrop):
+			with_map = generate(self.city)
+
+		self.assertFalse(with_map.endswith("-nomap.png"))
+		self.assertEqual(self.city_files(), [with_map])
+
+	def test_city_without_coordinates_is_not_marked_for_retry(self):
+		self.assertFalse(generate(self.city).endswith("-nomap.png"))
+
+	def test_joan_glyph_coverage_decides_whether_a_city_renders(self):
+		for city in ("Київ", "Αθήνα"):
+			with self.subTest(city):
+				self.assertFalse(is_drawable_in_joan(city))
+				self.assertFalse(CityOgImage(city).can_render())
+		for city in ("Waitākere Ranges", "São Paulo", "Zürich", "Łódź", "İstanbul"):
+			with self.subTest(city):
+				self.assertTrue(is_drawable_in_joan(city))
+		self.assertTrue(CityOgImage("São Paulo").can_render())
 
 	def test_venue_and_event_updates_enqueue_city_generation(self):
 		other_city = f"OtherCity {frappe.generate_hash(length=6)}"

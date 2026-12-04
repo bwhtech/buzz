@@ -95,6 +95,14 @@ class TestEventRouteMetaRender(RouteMetaRenderTestCase):
 		self.assertIn('content="&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;"', html)
 		self.assert_single_tags(html, {"og:title": payload})
 
+	def test_open_graph_namespaces_render_as_property_attributes(self):
+		self.add_route_meta(self.path.strip("/"), {"article:author": "Buzz", "robots": "noindex"})
+
+		html = self.render(self.path)
+
+		self.assertIn('<meta property="article:author" content="Buzz">', html)
+		self.assertIn('<meta name="robots" content="noindex">', html)
+
 	def test_deleting_the_record_restores_the_page(self):
 		before = head_tags(self.render(self.path))
 		record = self.add_route_meta(self.path.strip("/"), {"og:title": "Temporary", "robots": "noindex"})

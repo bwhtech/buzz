@@ -1,3 +1,4 @@
+import glob
 import os
 import re
 import tempfile
@@ -9,7 +10,12 @@ from frappe.utils import get_url, set_request
 from frappe.website.serve import get_response_content
 from PIL import Image
 
-from buzz.events.default_og_image import STATIC_OG_SLOTS, static_og_image
+from buzz.events.default_og_image import (
+	STATIC_OG_SIZE,
+	STATIC_OG_SLOTS,
+	og_images_root,
+	static_og_image,
+)
 from buzz.events.doctype.buzz_team.buzz_team import create_personal_team_for
 from buzz.events.doctype.buzz_team.team_page import TeamPage
 from buzz.events.doctype.event_topic.topic_page import TopicPage
@@ -37,6 +43,13 @@ class TestShippedOgImages(StaticImageAssertions):
 		for key in SHIPPED_SLOTS:
 			with self.subTest(key):
 				self.assert_static_image(static_og_image(key), key)
+
+	def test_every_shipped_image_is_share_sized(self):
+		paths = glob.glob(os.path.join(og_images_root(), "**", "*.png"), recursive=True)
+		self.assertGreaterEqual(len(paths), len(SHIPPED_SLOTS))
+		for path in paths:
+			with self.subTest(path), Image.open(path) as image:
+				self.assertEqual(image.size, STATIC_OG_SIZE)
 
 	def test_pages_without_their_own_artwork_get_the_buzz_image(self):
 		topic = EventTopicFactory.build(route="unlisted-topic")
@@ -69,6 +82,14 @@ class TestStaticOgImage(OgImageTestCase):
 		self.add_image("discover")
 
 		self.assert_static_image(static_og_image("discover"), "discover")
+
+	def test_alt_text_is_added_only_when_an_image_is_found(self):
+		self.assertEqual(static_og_image("discover", alt="Alt"), {})
+
+		self.add_image("discover")
+
+		self.assertEqual(static_og_image("discover", alt="Alt")["image_alt"], "Alt")
+		self.assertNotIn("image_alt", static_og_image("discover"))
 
 	def test_first_existing_key_wins(self):
 		self.add_image("topic")

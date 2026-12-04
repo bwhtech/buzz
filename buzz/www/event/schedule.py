@@ -44,15 +44,10 @@ def schedule_image_meta(page: EventPage, title: str) -> dict:
 			"card": "summary_large_image",
 		}
 	if EventMeta(page.event, {}).raw_image():
-		return {}
-	fallback = static_og_image("schedule", "buzz")
-	image = fallback.get("image", "")
-	return {
-		"image": image,
-		"image_size": fallback.get("image_size"),
-		"image_alt": title if image else "",
-		"card": fallback.get("card", "summary"),
-	}
+		return {"image_alt": title}
+	return {"image": "", "image_size": None, "card": "summary"} | static_og_image(
+		"schedule", "buzz", alt=title
+	)
 
 
 def public_schedule_og_image(event_name) -> str | None:

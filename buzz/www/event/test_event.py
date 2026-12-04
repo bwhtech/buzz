@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
@@ -211,9 +213,14 @@ class TestEventPage(IntegrationTestCase):
 		self.assertTrue(meta["image"].endswith("/files/banner.png"))
 		self.assertEqual(meta["card"], "summary_large_image")
 
-	def test_no_image_uses_summary_card(self):
-		self.set_event({"meta_image": "", "banner_image": "", "card_image": ""})
+	def test_no_image_uses_buzz_fallback_and_summary_when_missing(self):
+		self.set_event({"meta_image": "", "og_image": "", "banner_image": "", "card_image": ""})
 		meta = self.context()["meta"]
+		self.assertTrue(meta["image"].endswith("/assets/buzz/images/og/buzz.png"))
+		self.assertEqual(meta["card"], "summary_large_image")
+
+		with patch("buzz.events.default_og_image.resolve_static_path", return_value=None):
+			meta = self.context()["meta"]
 		self.assertEqual((meta["image"], meta["card"]), ("", "summary"))
 
 	def test_online_event_links_the_page_not_the_join_link(self):

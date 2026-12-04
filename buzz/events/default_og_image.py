@@ -1,13 +1,12 @@
 """Share images shipped with the app, for pages without a generated or uploaded one."""
 
 import os
-from functools import lru_cache
 
 import frappe
 from frappe.utils import get_url
-from PIL import Image
 
 OG_ASSETS_URL_PREFIX = "/assets/buzz/images/og"
+STATIC_OG_SIZE = (1200, 630)
 STATIC_OG_SLOTS = {
 	"discover": "Discover page",
 	"events": "All events page",
@@ -31,15 +30,16 @@ STATIC_OG_SLOTS = {
 }
 
 
-def static_og_image(*keys: str) -> dict:
+def static_og_image(*keys: str, alt: str | None = None) -> dict:
 	"""Meta for the first key with a PNG on disk, empty when none has one."""
 	for key in (clean_key(candidate) for candidate in keys):
-		if path := resolve_static_path(key):
-			return {
+		if resolve_static_path(key):
+			meta = {
 				"image": get_url(f"{OG_ASSETS_URL_PREFIX}/{key}.png"),
-				"image_size": read_image_size(path, os.stat(path).st_mtime_ns),
+				"image_size": STATIC_OG_SIZE,
 				"card": "summary_large_image",
 			}
+			return meta | {"image_alt": alt} if alt else meta
 	return {}
 
 
@@ -52,20 +52,9 @@ def og_images_root() -> str:
 
 
 def resolve_static_path(key: str) -> str | None:
-	key = clean_key(key)
 	if not key or ".." in key:
 		return None
 	root = og_images_root()
 	candidate = os.path.realpath(os.path.join(root, f"{key}.png"))
 	inside_root = os.path.commonpath((root, candidate)) == root
 	return candidate if inside_root and os.path.isfile(candidate) else None
-
-
-@lru_cache(maxsize=64)
-def read_image_size(path: str, mtime_ns: int) -> tuple[int, int] | None:
-	"""`mtime_ns` is part of the cache key, so a replaced file is read again."""
-	try:
-		with Image.open(path) as image:
-			return image.size
-	except (OSError, Image.DecompressionBombError):
-		return None
