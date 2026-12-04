@@ -6,6 +6,7 @@ import { useRouter } from "vue-router"
 import { userResource } from "@/data/user"
 
 import CommunityStep from "./CommunityStep.vue"
+import DoneStep from "./DoneStep.vue"
 import OnboardingLayout from "./OnboardingLayout.vue"
 import PreviewPane from "./PreviewPane.vue"
 import { createCommunity, flow, startNewCommunity } from "./useOnboarding"
@@ -29,9 +30,8 @@ const address = computed(() => `${window.location.host}/community/${flow.communi
 async function submit() {
 	if (saving.value || !form.value?.canContinue()) return
 	saving.value = true
-	const created = await createCommunity()
+	await createCommunity()
 	saving.value = false
-	if (created) router.replace(`/manage/communities/${created.team}`)
 }
 
 // Back returns to wherever "Create a community" was clicked, even a page outside the
@@ -44,32 +44,37 @@ function goBack() {
 
 <template>
 	<OnboardingLayout>
-		<form class="flex flex-col gap-6" @submit.prevent="submit">
-			<header class="flex flex-col gap-1">
-				<h1 class="text-xl-semibold text-ink-gray-9">{{ __("Set up your community") }}</h1>
-				<p class="text-base text-ink-gray-5">
-					{{ __("A home page for your events and members.") }}
-				</p>
-			</header>
-			<CommunityStep ref="form" />
-			<div class="flex items-center gap-2 border-t border-outline-gray-1 pt-4">
-				<Button
-					variant="ghost"
-					icon-left="lucide-arrow-left"
-					:label="__('Back')"
-					:disabled="saving"
-					@click="goBack"
-				/>
-				<Button
-					class="ml-auto"
-					type="submit"
-					variant="solid"
-					:label="__('Create community')"
-					:loading="saving"
-					:disabled="!form?.canContinue()"
-				/>
-			</div>
-		</form>
-		<template #preview><PreviewPane scene="community" :address="address" /></template>
+		<Transition name="step-slide" mode="out-in">
+			<DoneStep v-if="flow.completed" />
+			<form v-else class="flex flex-col gap-6" @submit.prevent="submit">
+				<header class="flex flex-col gap-1">
+					<h1 class="text-xl-semibold text-ink-gray-9">{{ __("Set up your community") }}</h1>
+					<p class="text-base text-ink-gray-5">
+						{{ __("A home page for your events and members.") }}
+					</p>
+				</header>
+				<CommunityStep ref="form" />
+				<div class="flex items-center gap-2 border-t border-outline-gray-1 pt-4">
+					<Button
+						variant="ghost"
+						icon-left="lucide-arrow-left"
+						:label="__('Back')"
+						:disabled="saving"
+						@click="goBack"
+					/>
+					<Button
+						class="ml-auto"
+						type="submit"
+						variant="solid"
+						:label="__('Create community')"
+						:loading="saving"
+						:disabled="!form?.canContinue()"
+					/>
+				</div>
+			</form>
+		</Transition>
+		<template #preview>
+			<PreviewPane :scene="flow.completed ? 'done' : 'community'" :address="address" />
+		</template>
 	</OnboardingLayout>
 </template>

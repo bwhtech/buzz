@@ -47,3 +47,31 @@ const user = computed(() => userResource.data)
 		</aside>
 	</div>
 </template>
+
+<style>
+/* Onboarding and community creation slide between steps with this transition. */
+.step-slide-enter-active {
+	transition:
+		opacity 220ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.step-slide-leave-active {
+	transition:
+		opacity 120ms ease-out,
+		transform 120ms ease-out;
+}
+.step-slide-enter-from {
+	opacity: 0;
+	transform: translateX(calc(var(--direction, 1) * 16px));
+}
+.step-slide-leave-to {
+	opacity: 0;
+	transform: translateX(calc(var(--direction, 1) * -8px));
+}
+@media (prefers-reduced-motion: reduce) {
+	.step-slide-enter-from,
+	.step-slide-leave-to {
+		transform: none;
+	}
+}
+</style>

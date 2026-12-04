@@ -239,6 +239,8 @@ export async function saveCommunity() {
 
 // Outside onboarding the community step always makes a new community, never the saved draft.
 export function startNewCommunity() {
+	loadProfile(userResource.data)
+	Object.assign(flow, { choice: "community", completed: false })
 	Object.assign(flow.community, {
 		name: "",
 		team_name: "",
@@ -252,6 +254,9 @@ export function startNewCommunity() {
 
 export async function createCommunity() {
 	const { team_name, slug, logo, short_description } = flow.community
-	const created = await attempt(createCall.submit({ team_name, slug, logo, short_description }))
-	return created ? createCall.data : null
+	if (!(await attempt(createCall.submit({ team_name, slug, logo, short_description }))))
+		return false
+	Object.assign(flow.community, { name: createCall.data?.team ?? "", savedSlug: slug })
+	flow.completed = true
+	return true
 }

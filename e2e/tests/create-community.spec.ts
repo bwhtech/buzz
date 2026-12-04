@@ -13,6 +13,8 @@ test("an onboarded host creates another community from an old create link", asyn
 	await expect(create).toBeEnabled()
 	await create.click()
 
+	await expect(page.getByRole("heading", { name: /You're all set/ })).toBeVisible()
+	await page.getByRole("button", { name: /Go to dashboard/ }).click()
 	await expect(page).toHaveURL(/\/b\/manage\/communities\/[^/]+\/calendar$/)
 })
 

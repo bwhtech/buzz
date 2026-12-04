@@ -73,6 +73,12 @@ const actions = computed<Action[]>(() => {
 		return [
 			createEvent.value,
 			{
+				label: __("Go to dashboard"),
+				description: __("Manage your community's events and members."),
+				icon: "lucide-layout-dashboard",
+				run: () => open(`/b/manage/communities/${encodeURIComponent(hostTeam.value)}`),
+			},
+			{
 				label: __("View community page"),
 				description: __("See the page your members visit."),
 				icon: "lucide-globe",
@@ -162,6 +168,7 @@ onBeforeUnmount(() => clearInterval(timer))
 				type="button"
 				class="action group flex items-center gap-3 px-4 py-3 text-left hover:bg-surface-gray-1 focus-visible:bg-surface-gray-1 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
 				:class="index > 0 && 'border-t border-outline-gray-1'"
+				:style="{ '--index': index }"
 				:disabled="!flow.completed"
 				@click="action.run"
 			>
@@ -182,6 +189,14 @@ onBeforeUnmount(() => clearInterval(timer))
 <style scoped>
 .action {
 	transition: background-color 150ms ease;
+	animation: action-in 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+	animation-delay: calc(120ms + var(--index) * 60ms);
+}
+@keyframes action-in {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
+	}
 }
 .action:not(:disabled):active {
 	background-color: var(--surface-gray-2);
@@ -204,6 +219,14 @@ onBeforeUnmount(() => clearInterval(timer))
 	.action,
 	.chevron {
 		transition: none;
+	}
+	.action {
+		animation-name: action-fade;
+	}
+}
+@keyframes action-fade {
+	from {
+		opacity: 0;
 	}
 }
 .countdown {
