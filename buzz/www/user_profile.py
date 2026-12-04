@@ -51,7 +51,8 @@ class ProfilePage:
 	def as_context(self) -> dict:
 		return {
 			"title": self.user.full_name,
-			"meta": self.team_page.meta(),
+			"meta": self.team_page.meta(fallback_key="profile")
+			| {"type": "profile", "title": self.user.full_name},
 			"profile": self.user,
 			"links": public_links(self.team_page.team.links),
 			"upcoming_days": self.days(self.team_page.upcoming_events),

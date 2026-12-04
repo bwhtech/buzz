@@ -103,6 +103,8 @@ website_redirects = [
 	},
 ]
 
+update_website_context = ["buzz.www.route_meta.apply_route_meta"]
+
 # Scheduled Tasks
 # ---------------
 
@@ -116,6 +118,7 @@ scheduler_events = {
 		"buzz.telemetry_scan.send_site_profile",
 		# Teams' share images count their upcoming events, which drift as days pass
 		"buzz.events.community_og_image.enqueue_all_published",
+		"buzz.events.city_og_image.enqueue_all_cities",
 	],
 }
 
@@ -141,6 +144,11 @@ doc_events = {
 		"on_update": "buzz.api.payments.currencies.clear_currency_cache",
 		"on_trash": "buzz.api.payments.currencies.clear_currency_cache",
 	},
+	"Website Route Meta": {
+		"on_update": "buzz.www.route_meta.clear_route_meta_cache",
+		"on_trash": "buzz.www.route_meta.clear_route_meta_cache",
+		"after_rename": "buzz.www.route_meta.clear_route_meta_cache",
+	},
 	# Team-direct doctypes. Descendants derive their team through their event link.
 	**{
 		doctype: {"validate": "buzz.events.doctype.buzz_team.buzz_team.set_team_from_sole_membership"}
@@ -153,12 +161,21 @@ doc_events["Buzz Event"].update(
 		"on_update": [
 			"buzz.events.buzz_events_listing.enqueue_push",
 			"buzz.api.booking.cache.invalidate_for_event",
+			"buzz.events.city_og_image.enqueue_for_event",
 		],
 		"on_trash": [
 			"buzz.events.buzz_events_listing.enqueue_remove",
 			"buzz.api.booking.cache.invalidate_for_event",
+			"buzz.events.city_og_image.enqueue_for_event",
 		],
 		"after_rename": ["buzz.api.booking.cache.invalidate_for_event"],
+	}
+)
+
+doc_events["Event Venue"].update(
+	{
+		"on_update": ["buzz.events.city_og_image.enqueue_for_venue"],
+		"on_trash": ["buzz.events.city_og_image.enqueue_for_venue"],
 	}
 )
 

@@ -10,6 +10,7 @@ from frappe.utils import date_diff, flt, format_date, get_datetime, get_time, ge
 from buzz.api.communities.queries import time_of_day
 from buzz.api.events.co_hosts import co_host_rows, co_hosted_events
 from buzz.api.maps.services import place_search_enabled
+from buzz.events.default_og_image import static_og_image
 from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE, is_registration_closed
 from buzz.events.doctype.buzz_team.team_map import TeamMap
 from buzz.events.doctype.community_event_request.community_event_request import approved_external_requests
@@ -276,17 +277,24 @@ class TeamPage(EventTimeline):
 		own = frappe.db.count("Buzz Event", {"team": self.team.name, "is_published": 1})
 		return own + len(self.external_events)
 
-	def meta(self) -> dict:
-		image = self.share_image()
-		size = self.image_size(image) if image else None
+	def meta(self, fallback_key: str = "community-page") -> dict:
 		return {
 			"url": get_url(f"/{self.team.route}"),
 			"title": self.share_title(),
 			"description": self.share_description(),
-			"image": get_url(image) if image else "",
-			"card": "summary_large_image" if size and size[0] >= LARGE_CARD_ASPECT * size[1] else "summary",
-			"image_size": size,
+			**self.image_meta(fallback_key),
 		}
+
+	def image_meta(self, fallback_key: str) -> dict:
+		image = self.share_image()
+		if not image:
+			return {"image": "", "image_size": None, "card": "summary"} | static_og_image(
+				fallback_key, "buzz"
+			)
+		size = self.image_size(image)
+		is_large = size and size[0] >= LARGE_CARD_ASPECT * size[1]
+		card = "summary_large_image" if is_large else "summary"
+		return {"image": get_url(image), "image_size": size, "card": card}
 
 	def share_title(self) -> str:
 		return _("{0} · Events Calendar").format(self.team.team_name)

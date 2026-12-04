@@ -7,6 +7,7 @@ from frappe import _
 from frappe.query_builder.functions import Count
 from frappe.utils import add_days, format_date, get_url, getdate, today
 
+from buzz.events.default_og_image import static_og_image
 from buzz.events.doctype.buzz_team.team_page import EVENT_FIELDS, EventTimeline, external_event
 from buzz.events.doctype.community_event_request.community_event_request import EXTERNAL_FIELDS
 from buzz.events.doctype.event_venue.city_page import city_routes
@@ -97,6 +98,7 @@ class DiscoverPage(EventTimeline):
 			"meta": {
 				"url": get_url("/discover"),
 				"description": _("Popular events, the communities behind them, and what's on in your city."),
+				**static_og_image("discover"),
 			},
 		}
 

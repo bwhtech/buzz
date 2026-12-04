@@ -13,6 +13,7 @@ from frappe.utils import (
 	today,
 )
 
+from buzz.events.default_og_image import static_og_image
 from buzz.playground import listing_filters
 from buzz.www.event.date_range import format_day
 from buzz.www.event.index import not_found
@@ -163,7 +164,11 @@ class EventListing:
 			"listing": self.listing,
 			"tabs": self.tabs(),
 			"events": [event_card(event) for event in self.events()],
-			"meta": {"url": get_url(self.url()), "description": self.listing.get("description") or ""},
+			"meta": {
+				"url": get_url(self.url()),
+				"description": self.listing.get("description") or "",
+				**static_og_image("events"),
+			},
 		}
 
 	def events(self) -> list:

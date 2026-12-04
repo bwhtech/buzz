@@ -2,11 +2,6 @@
 
 {% block title %}{% autoescape true %}{{ _("Schedule") }} · {{ event.title }}{% endautoescape %}{% endblock %}
 
-{% block meta_block %}{% autoescape true %}
-	<meta name="description" content="{{ _("Schedule of {0}").format(event.title) }}">
-	<link rel="canonical" href="{{ meta.url }}/schedule">
-{% endautoescape %}{% endblock %}
-
 {% block content %}{% autoescape true %}
 	<main class="event-content schedule-page">
 		<a class="schedule-back" href="/events/{{ event.route }}"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>{{ _("Go to event page") }}</a>

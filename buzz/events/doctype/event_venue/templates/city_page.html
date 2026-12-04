@@ -3,14 +3,7 @@
 {% block title %}{% autoescape true %}{{ _("Events in {0}").format(title) }}{% endautoescape %}{% endblock %}
 
 {% block meta_block %}{% autoescape true %}
-	<meta name="description" content="{{ one_liner }}">
-	<meta property="og:type" content="website">
-	<meta property="og:site_name" content="{{ brand.name }}">
-	<meta property="og:title" content="{{ _('Events in {0}').format(title) }}">
-	<meta property="og:description" content="{{ one_liner }}">
-	<meta property="og:url" content="{{ meta.url }}">
-	<meta name="twitter:card" content="summary">
-	<link rel="canonical" href="{{ meta.url }}">
+	{{ super() }}
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Joan&display=swap">
 	<link rel="stylesheet" href="/assets/buzz/themes/team.css">
 	<link rel="stylesheet" href="/assets/buzz/themes/event_card.css">
