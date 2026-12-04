@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.utils import get_url
 
+from buzz.events.default_og_image import static_og_image
 from buzz.events.doctype.buzz_team.team_page import EVENT_FIELDS, EventTimeline, group_by_day, starts_at
 from buzz.www.discover import card_dates, community_events
 from buzz.www.events import LISTING_LIMIT, exclude_ended_events, upcoming_filters
@@ -74,5 +75,6 @@ class AllEvents(EventTimeline):
 			"meta": {
 				"url": get_url(self.paging.url(self.paging.page)),
 				"description": _("Live now and coming up across every community."),
+				**static_og_image("events"),
 			},
 		}

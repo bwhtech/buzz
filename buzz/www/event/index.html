@@ -23,16 +23,7 @@
 {% endblock %}
 
 {% block meta_block %}{% autoescape true %}
-	<meta name="description" content="{{ meta.description }}">
-	<meta property="og:type" content="website">
-	<meta property="og:site_name" content="{{ brand.name }}">
-	<meta property="og:title" content="{{ meta.title }}">
-	<meta property="og:description" content="{{ meta.description }}">
-	<meta property="og:url" content="{{ meta.url }}">
-	{% if meta.image %}<meta property="og:image" content="{{ meta.image }}">
-	<meta property="og:image:alt" content="{{ event.title }}">{% endif %}
-	<meta name="twitter:card" content="{{ meta.card }}">
-	<link rel="canonical" href="{{ meta.url }}">
+	{{ super() }}
 	{% if structured_data %}<script type="application/ld+json">{{ structured_data | tojson }}</script>{% endif %}
 	{% if venue and venue.locations %}<link rel="stylesheet" href="/assets/buzz/themes/venue_map.css?v={{ build_version }}">{% endif %}
 {% endautoescape %}{% endblock %}

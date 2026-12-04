@@ -74,18 +74,29 @@ class CityPage(EventTimeline):
 	def as_context(self) -> dict:
 		upcoming = [self.card(event) | self.end(event) for event in self.upcoming_events]
 		time_zone = get_system_timezone()
+		one_liner = _("Meetups, talks and workshops across {0}, from communities that host on Buzz.").format(
+			self.city
+		)
 		return {
 			"title": self.city,
-			"one_liner": _(
-				"Meetups, talks and workshops across {0}, from communities that host on Buzz."
-			).format(self.city),
+			"one_liner": one_liner,
 			"time_zone": time_zone,
 			"local_time": get_datetime_in_timezone(time_zone).strftime("%H:%M"),
 			"center": self.center(),
 			"upcoming_days": group_by_day(upcoming),
-			"meta": {"url": get_url(f"/{cleanup_page_name(self.city)}")},
+			"meta": self.meta(one_liner),
 			"no_cache": 1,
 			**TeamMap(upcoming, []).as_context(),
+		}
+
+	def meta(self, description: str) -> dict:
+		from buzz.events.city_og_image import city_og_image_meta
+
+		return {
+			"url": get_url(f"/{cleanup_page_name(self.city)}"),
+			"title": _("Events in {0}").format(self.city),
+			"description": description,
+			**city_og_image_meta(self.city),
 		}
 
 	def end(self, event) -> dict:

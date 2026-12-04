@@ -22,6 +22,7 @@ class BuzzSchedule(Document):
 		event: DF.Link
 		is_published: DF.Check
 		items: DF.Table[BuzzScheduleItem]
+		og_image: DF.AttachImage | None
 	# end: auto-generated types
 
 	def before_insert(self):
@@ -33,6 +34,11 @@ class BuzzSchedule(Document):
 		self.normalize_days()
 		for item in self.items:
 			item.validate_for(self)
+
+	def on_update(self):
+		from buzz.events.schedule_og_image import enqueue_generate
+
+		enqueue_generate(str(self.name))
 
 	def validate_event_unchanged(self):
 		# Tracks keep the event they fetched, so moving a schedule would leave them behind.
