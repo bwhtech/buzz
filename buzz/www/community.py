@@ -115,8 +115,7 @@ class CommunityLanding:
 				(
 					_("Can I host paid events?"),
 					_(
-						"Yes. On the free plan, Buzz takes a small cut of each ticket sold. "
-						"On {pro}, there's no cut when you bring your own payment provider."
+						"Yes. On the free plan, Buzz takes a small cut of each ticket sold. On {pro}, there's no cut when you bring your own payment provider."
 					),
 					PRICING_URL,
 				),
@@ -131,8 +130,7 @@ class CommunityLanding:
 				(
 					_("Can I use my own domain?"),
 					_(
-						"Yes, on {pro}. Your community can live at a domain like events.yourgroup.com, "
-						"with your own logo and colours."
+						"Yes, on {pro}. Your community can live at a domain like events.yourgroup.com, with your own logo and colours."
 					),
 				),
 				(

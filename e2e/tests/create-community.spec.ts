@@ -1,6 +1,11 @@
 import { expect, test } from "@playwright/test"
 
 import { SETTINGS_EMAIL, SETTINGS_PASSWORD } from "../data/user-settings"
+import { updateDoc } from "../helpers/frappe"
+
+test.beforeAll(async ({ request }) => {
+	await updateDoc(request, "Buzz Settings", "Buzz Settings", { enable_communities: 1 })
+})
 
 test("an onboarded host creates another community from an old create link", async ({ page }) => {
 	await page.goto("/community?create")
