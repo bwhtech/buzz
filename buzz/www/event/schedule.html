@@ -3,7 +3,10 @@
 {% block title %}{% autoescape true %}{{ _("Schedule") }} · {{ event.title }}{% endautoescape %}{% endblock %}
 
 {% block meta_block %}{% autoescape true %}
-	<meta name="description" content="{{ _("Schedule of {0}").format(event.title) }}">
+	{% from "buzz/templates/event_page/meta_tags.html" import meta_tags %}
+	{{ meta_tags({
+		"description": _("Schedule of {0}").format(event.title),
+	}) }}
 	<link rel="canonical" href="{{ meta.url }}/schedule">
 {% endautoescape %}{% endblock %}
 

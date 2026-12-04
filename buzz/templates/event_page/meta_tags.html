@@ -1,0 +1,5 @@
+{# Share tags: the page's own, laid over by any Website Route Meta for its path. See buzz/www/route_meta.py. #}
+{% macro meta_tags(tags) %}{% autoescape true %}
+	{% for tag in page_meta_tags(tags) %}<meta {{ tag.attribute }}="{{ tag.key }}" content="{{ tag.content }}">
+	{% endfor %}
+{% endautoescape %}{% endmacro %}

@@ -3,13 +3,16 @@
 {% block title %}{% autoescape true %}{{ _("Events in {0}").format(title) }}{% endautoescape %}{% endblock %}
 
 {% block meta_block %}{% autoescape true %}
-	<meta name="description" content="{{ one_liner }}">
-	<meta property="og:type" content="website">
-	<meta property="og:site_name" content="{{ brand.name }}">
-	<meta property="og:title" content="{{ _('Events in {0}').format(title) }}">
-	<meta property="og:description" content="{{ one_liner }}">
-	<meta property="og:url" content="{{ meta.url }}">
-	<meta name="twitter:card" content="summary">
+	{% from "buzz/templates/event_page/meta_tags.html" import meta_tags %}
+	{{ meta_tags({
+		"description": one_liner,
+		"og:type": "website",
+		"og:site_name": brand.name,
+		"og:title": _('Events in {0}').format(title),
+		"og:description": one_liner,
+		"og:url": meta.url,
+		"og:image": meta.image,
+	}) }}
 	<link rel="canonical" href="{{ meta.url }}">
 	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Joan&display=swap">
 	<link rel="stylesheet" href="/assets/buzz/themes/team.css">

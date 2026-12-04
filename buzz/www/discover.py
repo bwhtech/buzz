@@ -22,6 +22,7 @@ from buzz.www.events import (
 	topic_page_url,
 	upcoming_filters,
 )
+from buzz.www.route_meta import static_image
 from buzz.www.site_header import apply_site_context
 
 no_cache = 1
@@ -96,6 +97,7 @@ class DiscoverPage(EventTimeline):
 			"cities": self.cities(),
 			"meta": {
 				"url": get_url("/discover"),
+				"image": static_image("discover"),
 				"description": _("Popular events, the communities behind them, and what's on in your city."),
 			},
 		}

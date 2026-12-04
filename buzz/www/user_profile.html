@@ -3,14 +3,17 @@
 {% block title %}{% autoescape true %}{{ title }}{% endautoescape %}{% endblock %}
 
 {% block meta_block %}{% autoescape true %}
-	<meta name="description" content="{{ meta.description }}">
-	<meta property="og:type" content="profile">
-	<meta property="og:site_name" content="{{ brand.name }}">
-	<meta property="og:title" content="{{ title }}">
-	<meta property="og:description" content="{{ meta.description }}">
-	<meta property="og:url" content="{{ meta.url }}">
-	{% if meta.image %}<meta property="og:image" content="{{ meta.image }}">{% endif %}
-	<meta name="twitter:card" content="{{ meta.card }}">
+	{% from "buzz/templates/event_page/meta_tags.html" import meta_tags %}
+	{{ meta_tags({
+		"description": meta.description,
+		"og:type": "profile",
+		"og:site_name": brand.name,
+		"og:title": title,
+		"og:description": meta.description,
+		"og:url": meta.url,
+		"og:image": meta.image,
+		"twitter:card": meta.card,
+	}) }}
 	<link rel="canonical" href="{{ meta.url }}">
 	<link rel="stylesheet" href="/assets/buzz/themes/team.css?v={{ build_version }}">
 	<link rel="stylesheet" href="/assets/buzz/themes/event_card.css?v={{ build_version }}">

@@ -47,6 +47,7 @@ from buzz.tests.factories.ticket_cancellation_request_factory import (
 from buzz.tests.factories.ticket_hold_factory import TicketHoldFactory
 from buzz.tests.factories.user_factory import UserFactory
 from buzz.tests.factories.user_invitation_factory import UserInvitationFactory
+from buzz.tests.factories.website_route_meta_factory import WebsiteRouteMetaFactory
 
 __all__ = [
 	"AdditionalEventPageFactory",
@@ -96,4 +97,5 @@ __all__ = [
 	"TicketHoldFactory",
 	"UserFactory",
 	"UserInvitationFactory",
+	"WebsiteRouteMetaFactory",
 ]

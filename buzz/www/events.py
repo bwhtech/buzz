@@ -16,6 +16,7 @@ from frappe.utils import (
 from buzz.playground import listing_filters
 from buzz.www.event.date_range import format_day
 from buzz.www.event.index import not_found
+from buzz.www.route_meta import static_image
 from buzz.www.site_header import apply_site_context
 
 no_cache = 1
@@ -163,7 +164,11 @@ class EventListing:
 			"listing": self.listing,
 			"tabs": self.tabs(),
 			"events": [event_card(event) for event in self.events()],
-			"meta": {"url": get_url(self.url()), "description": self.listing.get("description") or ""},
+			"meta": {
+				"url": get_url(self.url()),
+				"description": self.listing.get("description") or "",
+				"image": static_image("events"),
+			},
 		}
 
 	def events(self) -> list:

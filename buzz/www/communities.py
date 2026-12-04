@@ -8,6 +8,7 @@ from frappe.utils import get_url
 from buzz.playground import listing_filters
 from buzz.www.events import TIME_FIELDS, exclude_ended_events, upcoming_filters
 from buzz.www.paging import Paging
+from buzz.www.route_meta import static_image
 from buzz.www.site_header import apply_site_context
 
 no_cache = 1
@@ -78,6 +79,7 @@ class CommunityDirectory:
 			**self.paging.links(has_next=len(self.rows) > PAGE_LENGTH),
 			"meta": {
 				"url": get_url(self.paging.url(self.paging.page)),
+				"image": static_image("communities"),
 				"description": _("The groups that host events on Buzz."),
 			},
 		}

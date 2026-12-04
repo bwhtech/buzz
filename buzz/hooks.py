@@ -302,6 +302,7 @@ jinja = {
 		"buzz.islands.island_script",
 		"buzz.playground.playground_boot",
 		"buzz.www.site_header.buzz_navbar",
+		"buzz.www.route_meta.page_meta_tags",
 	],
 }
 
