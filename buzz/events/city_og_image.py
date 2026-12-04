@@ -1,21 +1,20 @@
 import hashlib
+import io
 import math
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 import frappe
+import requests
 from frappe import _
 from frappe.utils import get_url
 from frappe.website.utils import cleanup_page_name
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from buzz.events.banner_pattern import rings_banner
 from buzz.events.default_og_image import static_og_image
 from buzz.events.og_image import (
-	BANNER_HEIGHT,
-	COLOURS,
-	COLUMN_GAP,
 	HEIGHT,
-	PADDING,
 	WIDTH,
 	WORDMARK_SIZE,
 	delete_files,
@@ -24,10 +23,37 @@ from buzz.events.og_image import (
 	site_host,
 	site_language,
 )
-from buzz.events.og_text import OgText, font, is_drawable, tracking
+from buzz.events.og_text import font, is_drawable
 
-RENDER_VERSION = 1
+RENDER_VERSION = 2
 CACHE_PREFIX = "buzz:city_og_image:"
+
+MAP_ZOOM = 13
+TILE_SIZE = 256
+MAP_TILE_URL = "https://tile.openstreetmap.org/{zoom}/{tile_x}/{tile_y}.png"
+MAP_USER_AGENT = "Buzz/1.0 (+https://buzz.events)"
+MAP_REQUEST_TIMEOUT = 3.0
+MAP_WORKERS = 8
+MAP_TONE_WEIGHT = 0.26
+MAX_MERCATOR_LATITUDE = 85.05112878
+
+VIGNETTE_SCALE = 4
+VIGNETTE_RADIUS_X = 550
+VIGNETTE_RADIUS_Y = 285
+VIGNETTE_MAX_ALPHA = 248
+
+CITY_FONT_MAX_SIZE = 112
+CITY_FONT_MIN_SIZE = 56
+CITY_FONT_STEP = 4
+CITY_TEXT_MARGIN = 160
+LABEL_FONT_SIZE = 21
+LABEL_LETTER_SPACING = 4.5
+ATTRIBUTION_FONT_SIZE = 14
+
+INK_TITLE = "#111111"
+INK_MUTED = "#666666"
+FALLBACK_BACKGROUND = "#f7f7f7"
+FALLBACK_RING = "#ebebeb"
 
 
 def city_slug(city: str) -> str:
@@ -38,28 +64,144 @@ def cache_key(city: str) -> str:
 	return f"{CACHE_PREFIX}{city_slug(city)}"
 
 
+def joan_font(size: int) -> ImageFont.FreeTypeFont:
+	path = frappe.get_app_path("buzz", "public", "fonts", "Joan-Regular.ttf")
+	return ImageFont.truetype(path, size)
+
+
+def fitted_city_font(city: str) -> ImageFont.FreeTypeFont:
+	max_width = WIDTH - CITY_TEXT_MARGIN
+	size = CITY_FONT_MAX_SIZE
+	typeface = joan_font(size)
+	while size > CITY_FONT_MIN_SIZE and typeface.getlength(city) > max_width:
+		size -= CITY_FONT_STEP
+		typeface = joan_font(size)
+	return typeface
+
+
+def project_to_tile_pixels(longitude: float, latitude: float, zoom: int) -> tuple[float, float, int]:
+	clamped_latitude = max(-MAX_MERCATOR_LATITUDE, min(MAX_MERCATOR_LATITUDE, latitude))
+	tile_count = 2**zoom
+	tile_x = (longitude + 180.0) / 360.0 * tile_count
+	radians_latitude = math.radians(clamped_latitude)
+	tile_y = (1.0 - math.asinh(math.tan(radians_latitude)) / math.pi) / 2.0 * tile_count
+	return tile_x * TILE_SIZE, tile_y * TILE_SIZE, tile_count
+
+
+def fetch_tile(
+	session: requests.Session, zoom: int, tile_x: int, tile_y: int, tile_count: int
+) -> Image.Image | None:
+	url = MAP_TILE_URL.format(zoom=zoom, tile_x=tile_x % tile_count, tile_y=tile_y)
+	try:
+		response = session.get(url, timeout=MAP_REQUEST_TIMEOUT)
+		response.raise_for_status()
+		return Image.open(io.BytesIO(response.content)).convert("RGB")
+	except (requests.RequestException, OSError):
+		return None
+
+
+def fetch_map_backdrop(center: list[float] | None) -> Image.Image | None:
+	if not center or getattr(frappe, "in_test", False):
+		return None
+	center_x, center_y, tile_count = project_to_tile_pixels(center[0], center[1], MAP_ZOOM)
+	x_start = math.floor((center_x - WIDTH / 2) / TILE_SIZE)
+	x_end = math.floor((center_x + WIDTH / 2 - 1) / TILE_SIZE)
+	y_start = max(0, math.floor((center_y - HEIGHT / 2) / TILE_SIZE))
+	y_end = min(tile_count - 1, math.floor((center_y + HEIGHT / 2 - 1) / TILE_SIZE))
+	coordinates = [
+		(tile_x, tile_y) for tile_y in range(y_start, y_end + 1) for tile_x in range(x_start, x_end + 1)
+	]
+	if not coordinates:
+		return None
+
+	canvas = Image.new(
+		"RGB", ((x_end - x_start + 1) * TILE_SIZE, (y_end - y_start + 1) * TILE_SIZE), FALLBACK_BACKGROUND
+	)
+	fetched = paste_tiles(canvas, coordinates, x_start, y_start, tile_count)
+	if fetched * 2 < len(coordinates):
+		return None
+
+	crop_left = round(center_x - WIDTH / 2) - x_start * TILE_SIZE
+	crop_top = round(center_y - HEIGHT / 2) - y_start * TILE_SIZE
+	cropped = canvas.crop((crop_left, crop_top, crop_left + WIDTH, crop_top + HEIGHT)).convert("L")
+	toned = Image.blend(Image.new("L", cropped.size, 255), cropped, MAP_TONE_WEIGHT)
+	return toned.convert("RGB")
+
+
+def paste_tiles(
+	canvas: Image.Image, coordinates: list[tuple[int, int]], x_start: int, y_start: int, tile_count: int
+) -> int:
+	session = requests.Session()
+	session.headers.update({"User-Agent": MAP_USER_AGENT})
+	fetched = 0
+
+	def load(coordinate: tuple[int, int]):
+		tile_x, tile_y = coordinate
+		return coordinate, fetch_tile(session, MAP_ZOOM, tile_x, tile_y, tile_count)
+
+	with session, ThreadPoolExecutor(max_workers=MAP_WORKERS) as executor:
+		for (tile_x, tile_y), tile_image in executor.map(load, coordinates):
+			if tile_image is not None:
+				canvas.paste(tile_image, ((tile_x - x_start) * TILE_SIZE, (tile_y - y_start) * TILE_SIZE))
+				fetched += 1
+	return fetched
+
+
+def apply_center_vignette(image: Image.Image) -> Image.Image:
+	scaled_width = WIDTH // VIGNETTE_SCALE
+	scaled_height = math.ceil(HEIGHT / VIGNETTE_SCALE)
+	glow = Image.new("RGBA", (scaled_width, scaled_height), (255, 255, 255, 0))
+	radius_x = VIGNETTE_RADIUS_X / VIGNETTE_SCALE
+	radius_y = VIGNETTE_RADIUS_Y / VIGNETTE_SCALE
+	center_x, center_y = scaled_width / 2, scaled_height / 2
+	pixels = glow.load()
+
+	for y in range(scaled_height):
+		delta_y = (y - center_y) / radius_y
+		delta_y_squared = delta_y * delta_y
+		for x in range(scaled_width):
+			delta_x = (x - center_x) / radius_x
+			distance = math.sqrt(delta_x * delta_x + delta_y_squared)
+			if distance < 1.0:
+				falloff = 1.0 - distance
+				alpha = round(VIGNETTE_MAX_ALPHA * (falloff * falloff * (3.0 - 2.0 * falloff)))
+				pixels[x, y] = (255, 255, 255, alpha)
+
+	resized = glow.resize((WIDTH, HEIGHT), Image.BILINEAR)
+	return Image.alpha_composite(image.convert("RGBA"), resized).convert("RGB")
+
+
+def draw_spaced_centered(
+	draw: ImageDraw.ImageDraw,
+	text: str,
+	center_y: int,
+	typeface: ImageFont.FreeTypeFont,
+	spacing: float,
+	fill: str,
+):
+	total_width = typeface.getlength(text) + spacing * max(0, len(text) - 1)
+	start_x = (WIDTH - total_width) / 2
+	for index, character in enumerate(text):
+		offset = typeface.getlength(text[:index]) + spacing * index
+		draw.text((start_x + offset, center_y), character, font=typeface, fill=fill, anchor="lm")
+
+
 class CityOgImage:
-	"""Share image for a city page, keyed by city name and upcoming event count."""
+	"""Share image for a city page, keyed by city name and rounded venue median coordinates."""
 
 	def __init__(self, city: str):
 		from buzz.events.doctype.event_venue.city_page import CityPage
 
 		self.city = city
 		self.slug = city_slug(city)
-		self.upcoming_count = len(CityPage(city).upcoming_events)
-		self.colours = dict(COLOURS["dark"])
+		self.center = CityPage(city).center()
 		with site_language():
-			self.subtitle = self.build_subtitle()
-
-	def build_subtitle(self) -> str:
-		if self.upcoming_count == 1:
-			return _("1 upcoming event")
-		if self.upcoming_count:
-			return _("{0} upcoming events").format(self.upcoming_count)
-		return _("Events on Buzz")
+			self.label = _("EVENTS IN").upper()
+			self.attribution = "© OpenStreetMap"
 
 	def hash_parts(self) -> list:
-		return [self.city, self.upcoming_count]
+		rounded_center = [round(self.center[0], 3), round(self.center[1], 3)] if self.center else None
+		return [self.city, rounded_center]
 
 	def input_hash(self) -> str:
 		parts = [RENDER_VERSION, *self.hash_parts(), site_host()]
@@ -72,39 +214,33 @@ class CityOgImage:
 		return bool(self.city and self.slug and is_drawable(self.city))
 
 	def render(self) -> bytes:
-		# Design TBD — clean Buzz dark placeholder until final city OG artwork/layout is chosen.
-		image = Image.new("RGB", (WIDTH, HEIGHT), self.colours["page-bg"])
-		banner = rings_banner(
-			self.city, (WIDTH, BANNER_HEIGHT), self.colours["border"], self.colours["surface"]
+		backdrop = fetch_map_backdrop(self.center)
+		has_map = backdrop is not None
+		canvas = (
+			backdrop
+			if has_map
+			else rings_banner(self.city, (WIDTH, HEIGHT), FALLBACK_RING, FALLBACK_BACKGROUND)
 		)
-		image.paste(banner, (0, 0))
-		draw = ImageDraw.Draw(image)
-		draw.line([(0, BANNER_HEIGHT), (WIDTH, BANNER_HEIGHT)], fill=self.colours["border"], width=1)
-		brand_width = self.draw_brand(image, draw)
-		self.draw_text(image, WIDTH - 2 * PADDING - brand_width - COLUMN_GAP)
+		image = apply_center_vignette(canvas)
+		self.draw_overlay(image, has_map)
 		return png_bytes(image)
 
-	def draw_text(self, image: Image.Image, max_width: int):
-		top = BANNER_HEIGHT + (HEIGHT - BANNER_HEIGHT - (60 + 10 + 34)) // 2
-		title = OgText(self.city, font("SemiBold", 52), tracking(52)).fit(max_width)
-		title.draw(image, (PADDING, top + 30), self.colours["ink-title"])
-		subtitle = OgText(self.subtitle, font("Medium", 26)).fit(max_width)
-		subtitle.draw(image, (PADDING, top + 60 + 10 + 17), self.colours["ink-muted"])
-
-	def draw_brand(self, image: Image.Image, draw: ImageDraw.ImageDraw) -> int:
-		host_font, host = font("Medium", 20), site_host()
-		top = BANNER_HEIGHT + (HEIGHT - BANNER_HEIGHT - (WORDMARK_SIZE[1] + 10 + 24)) // 2
-		right = WIDTH - PADDING
-		wordmark = recoloured_wordmark(self.colours["ink-title"])
-		image.paste(wordmark, (right - WORDMARK_SIZE[0], top), wordmark)
-		draw.text(
-			(right, top + WORDMARK_SIZE[1] + 10 + 12),
-			host,
-			font=host_font,
-			fill=self.colours["ink-muted"],
-			anchor="rm",
+	def draw_overlay(self, image: Image.Image, has_map: bool):
+		draw = ImageDraw.Draw(image)
+		draw_spaced_centered(
+			draw, self.label, 228, font("SemiBold", LABEL_FONT_SIZE), LABEL_LETTER_SPACING, INK_MUTED
 		)
-		return max(WORDMARK_SIZE[0], math.ceil(host_font.getlength(host)))
+		draw.text((WIDTH // 2, 330), self.city, font=fitted_city_font(self.city), fill=INK_TITLE, anchor="mm")
+		wordmark = recoloured_wordmark(INK_TITLE)
+		image.paste(wordmark, (WIDTH // 2 - WORDMARK_SIZE[0] // 2, 435), wordmark)
+		if has_map:
+			draw.text(
+				(WIDTH - 24, HEIGHT - 20),
+				self.attribution,
+				font=font("Medium", ATTRIBUTION_FONT_SIZE),
+				fill=INK_MUTED,
+				anchor="rb",
+			)
 
 	def save(self) -> str:
 		content = self.render()
@@ -173,7 +309,7 @@ def city_og_image_meta(city: str) -> dict:
 			"image_size": (WIDTH, HEIGHT),
 			"card": "summary_large_image",
 		}
-	return static_og_image("city")
+	return static_og_image("city", "buzz")
 
 
 def generate(city: str) -> str | None:
