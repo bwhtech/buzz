@@ -18,7 +18,9 @@ def slug_availability(slug: str) -> RouteAvailability:
 	return public_page.slug_availability("", slug)
 
 
-def create_community(team_name: str, slug: str) -> CreatedCommunity:
+def create_community(
+	team_name: str, slug: str, logo: str | None = None, short_description: str | None = None
+) -> CreatedCommunity:
 	ensure_communities_enabled()
 	if frappe.session.user == "Guest":
 		LoginRequired.throw()
@@ -28,6 +30,8 @@ def create_community(team_name: str, slug: str) -> CreatedCommunity:
 			"doctype": "Buzz Team",
 			"team_name": team_name,
 			"slug": clean,
+			"logo": logo,
+			"short_description": short_description,
 			"is_published": 1,
 			"accept_community_submissions": 1,
 		}
