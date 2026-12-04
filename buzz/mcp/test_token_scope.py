@@ -45,7 +45,7 @@ class TestDynamicClientRoles(IntegrationTestCase):
 		return [row.role for row in client.allowed_roles]
 
 	def test_any_signed_in_user_can_authorize_an_mcp_client(self):
-		self.assertEqual(self.roles(OAuthClientFactory.create("dynamic")), [ALL_USER_ROLE])
+		self.assertEqual(self.roles(OAuthClientFactory.create_dynamic()), [ALL_USER_ROLE])
 
 	def test_registered_apps_keep_frappe_default(self):
 		self.assertEqual(self.roles(OAuthClientFactory.create()), [SYSTEM_USER_ROLE])

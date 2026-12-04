@@ -1,4 +1,5 @@
 import frappe
+from frappe.utils import add_days, today
 
 from buzz.api.events.exceptions import CannotManageEvent
 from buzz.api.forms.exceptions import FormNotAvailable
@@ -22,12 +23,13 @@ class TestEventWriteTools(McpToolTestCase):
 		return self.call(user, name, **arguments)["result"]
 
 	def test_create_event_for_own_team(self):
+		start_date = str(add_days(today(), 30))
 		created = self.write(
-			self.alice, "create_event", team=self.team_a, title="Launch", start_date="2027-01-10"
+			self.alice, "create_event", team=self.team_a, title="Launch", start_date=start_date
 		)
 		event = frappe.get_doc("Buzz Event", created["name"])
 		self.assertEqual(
-			(event.team, event.title, str(event.start_date)), (self.team_a, "Launch", "2027-01-10")
+			(event.team, event.title, str(event.start_date)), (self.team_a, "Launch", start_date)
 		)
 
 	def test_update_event_keeps_fields_left_out(self):
@@ -141,16 +143,17 @@ class TestFormTools(McpToolTestCase):
 				self.assertFalse(state["closed"])
 
 	def test_update_form_settings(self):
+		auto_close_at = f"{add_days(today(), 30)} 10:00:00"
 		form = self.call(
 			self.alice,
 			"update_form_settings",
 			form=self.form(),
-			auto_close_at="2030-01-01 10:00:00",
+			auto_close_at=auto_close_at,
 			success_title="Thanks",
 			success_message="See you there",
 			closed_message="Registrations are closed",
 		)
-		self.assertEqual(str(form["auto_close_at"]), "2030-01-01 10:00:00")
+		self.assertEqual(str(form["auto_close_at"]), auto_close_at)
 		self.assertEqual(
 			(form["success_title"], form["success_message"], form["closed_message"]),
 			("Thanks", "See you there", "Registrations are closed"),

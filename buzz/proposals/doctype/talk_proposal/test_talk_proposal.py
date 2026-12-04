@@ -5,7 +5,13 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
 
-from buzz.tests.factories import BuzzEventFactory, BuzzTeamFactory, TalkProposalFactory, UserFactory
+from buzz.tests.factories import (
+	BuzzEventFactory,
+	BuzzTeamFactory,
+	SpeakerProfileFactory,
+	TalkProposalFactory,
+	UserFactory,
+)
 
 
 class TalkProposalTestCase(IntegrationTestCase):
@@ -99,9 +105,7 @@ class TestCreateTalk(TalkProposalTestCase):
 	def test_mixed_case_speaker_email_reuses_existing_user_and_profile(self):
 		email = f"mixed-speaker-{frappe.generate_hash(length=6)}@example.com"
 		user = UserFactory.create_once(email).name
-		existing_profile = frappe.get_doc({"doctype": "Speaker Profile", "user": user}).insert(
-			ignore_permissions=True
-		)
+		existing_profile = SpeakerProfileFactory.create(user=user)
 		proposal = frappe.get_doc(
 			"Talk Proposal",
 			TalkProposalFactory.create_as_guest(self.event, email.upper()).name,

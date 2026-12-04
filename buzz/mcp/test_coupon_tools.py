@@ -1,4 +1,5 @@
 import frappe
+from frappe.utils import add_days, today
 
 from buzz.api.events.exceptions import CannotManageEvent
 from buzz.tests.factories import BuzzEventCollaboratorFactory, EventTicketTypeFactory
@@ -19,7 +20,7 @@ class TestCouponTools(McpToolTestCase):
 			discount_percentage=20,
 			usage_limit=50,
 			once_per_buyer=True,
-			expires_on="2027-01-01",
+			expires_on=str(add_days(today(), 30)),
 		)
 		self.assertEqual(created["code"], "EARLY20")
 		self.assertEqual(created["coupon_type"], "Promo Code")

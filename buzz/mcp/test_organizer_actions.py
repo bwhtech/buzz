@@ -1,4 +1,5 @@
 import frappe
+from frappe.utils import add_days, today
 
 from buzz.api.proposals.exceptions import ProposalAlreadyAccepted
 from buzz.tests.factories import BuzzEventCollaboratorFactory, TalkProposalFactory
@@ -122,8 +123,9 @@ class TestAnnouncementTools(McpToolTestCase):
 		before = self.communications()
 		sent = self.announce(self.alice, expected_recipient_count=1)
 		self.assertEqual((sent["recipient_count"], sent["scheduled_at"]), (1, None))
-		later = self.announce(self.alice, expected_recipient_count=1, scheduled_at="2030-01-01 09:00:00")
-		self.assertEqual(str(later["scheduled_at"]), "2030-01-01 09:00:00")
+		scheduled_at = f"{add_days(today(), 30)} 09:00:00"
+		later = self.announce(self.alice, expected_recipient_count=1, scheduled_at=scheduled_at)
+		self.assertEqual(str(later["scheduled_at"]), scheduled_at)
 		self.assertEqual(self.communications(), before + 2)
 
 	def test_only_communications_editors_send(self):

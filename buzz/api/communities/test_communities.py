@@ -317,8 +317,8 @@ class TestReviewing(CommunityTestCase):
 			"event_title": "Rust Meetup",
 			"host": "Rustaceans",
 			"event_location": "WeWork, Bengaluru",
-			"start_datetime": "2026-12-01 18:00:00",
-			"end_datetime": "2026-12-01 20:00:00",
+			"start_datetime": f"{add_days(today(), 30)} 18:00:00",
+			"end_datetime": f"{add_days(today(), 30)} 20:00:00",
 			"event_url": "https://lu.ma/rust",
 		}
 		self.review(add_external_event, self.community, event)

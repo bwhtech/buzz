@@ -174,6 +174,7 @@ class TestFeatureFlags(IntegrationTestCase):
 
 	def setUp(self):
 		self.team = BuzzTeamFactory.create_owned_by(self.owner).name
+		BuzzTeamFactory.set_settings(self.team, {TEST_FLAG: 0})
 		self.addCleanup(frappe.clear_document_cache, "Buzz Team Settings", self.team)
 
 	def test_flag_is_off_until_saved_on(self):
@@ -208,6 +209,7 @@ def create_webinar_template() -> str:
 	# Zoom is an optional app, so Buzz owns no factory for its doctypes.
 	name = "Settings Webinar Template"
 	if not frappe.db.exists("Zoom Webinar Template", name):
+		# nosemgrep: buzz-test-fixture-without-factory
 		frappe.get_doc({"doctype": "Zoom Webinar Template", "id": name, "title": name, "type": 1}).insert(
 			ignore_permissions=True
 		)
