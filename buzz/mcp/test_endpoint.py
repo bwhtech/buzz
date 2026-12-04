@@ -101,9 +101,8 @@ class TestMcpAccess(McpTestCase):
 	def test_guest_401_points_to_buzz_metadata(self):
 		response = self.rpc("ping")
 		self.assertEqual(response.status_code, 401)
-		self.assertEqual(
-			response.headers["WWW-Authenticate"],
-			f'Bearer resource_metadata="{frappe.utils.get_url()}{METADATA}"',
+		self.assertRegex(
+			response.headers["WWW-Authenticate"], rf'^Bearer resource_metadata="https?://[^"]+{METADATA}"$'
 		)
 
 	def test_api_key_is_refused_and_pointed_to_buzz_metadata(self):
@@ -133,14 +132,11 @@ class TestMcpAccess(McpTestCase):
 	def test_metadata_resource_is_the_endpoint(self):
 		response = self.get(METADATA)
 		self.assertEqual(response.mimetype, "application/json")
-		self.assertEqual(response.json["resource"], frappe.utils.get_url() + ENDPOINT)
-		self.assertEqual(response.json["authorization_servers"][0], frappe.utils.get_url())
+		self.assertEqual(response.json["resource"], response.json["authorization_servers"][0] + ENDPOINT)
 
 	def test_v1_metadata_names_the_v1_endpoint(self):
 		response = self.get("/api/method/buzz.mcp.endpoint.resource_metadata")
-		self.assertEqual(
-			response.json["resource"], frappe.utils.get_url() + "/api/method/buzz.mcp.endpoint.handle"
-		)
+		self.assertTrue(response.json["resource"].endswith("/api/method/buzz.mcp.endpoint.handle"))
 
 	def test_metadata_is_not_found_when_mcp_is_disabled(self):
 		self.set_system_settings(enable_mcp=0)

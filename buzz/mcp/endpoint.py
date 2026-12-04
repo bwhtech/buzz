@@ -1,5 +1,9 @@
 import frappe
-from frappe.integrations.oauth2 import _get_protected_resource_metadata, is_oauth_metadata_enabled
+from frappe.integrations.oauth2 import (
+	_get_protected_resource_metadata,
+	get_resource_url,
+	is_oauth_metadata_enabled,
+)
 from frappe.mcp.transport import RequestContext, json_response
 from frappe.rate_limiter import rate_limit
 from werkzeug.exceptions import NotFound
@@ -47,4 +51,4 @@ def point_to_resource_metadata(response: Response, request: Request) -> None:
 def sibling_method_url(method: str) -> str:
 	"""This request's URL with its method swapped, so v1 and v2 requests each name their own path."""
 	module_path = frappe.request.path.rsplit(".", 1)[0]
-	return f"{frappe.utils.get_url()}{module_path}.{method}"
+	return f"{get_resource_url()}{module_path}.{method}"
