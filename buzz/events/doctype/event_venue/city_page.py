@@ -83,7 +83,7 @@ class CityPage(EventTimeline):
 			"local_time": get_datetime_in_timezone(time_zone).strftime("%H:%M"),
 			"center": self.center(),
 			"upcoming_days": group_by_day(upcoming),
-			"meta": {"url": get_url(f"/{cleanup_page_name(self.city)}")},
+			"meta": {"url": get_url(f"/{cleanup_page_name(self.city)}"), "image": self.share_image()},
 			"no_cache": 1,
 			**TeamMap(upcoming, []).as_context(),
 		}
@@ -93,6 +93,18 @@ class CityPage(EventTimeline):
 			"end_date": str(event.end_date or event.start_date),
 			"end_time": format_time(event.end_time) if event.end_time else None,
 		}
+
+	def share_image(self) -> str | None:
+		"""The city's share image, or None while a job draws it for the next visit."""
+		from buzz.share_images.city_image import CityShareImage, enqueue_generate
+
+		centre = self.center()
+		if not centre:
+			return None
+		url = CityShareImage(self.city, centre).saved_url()
+		if not url:
+			enqueue_generate(self.city)
+		return url and get_url(url)
 
 	def center(self) -> list[float] | None:
 		"""Median of the venue coordinates, as MapLibre's longitude, latitude; robust to one far venue."""
