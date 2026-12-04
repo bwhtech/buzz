@@ -711,7 +711,7 @@ class EventBooking(Document):
 
 		return refundable
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def refund(self, amount: float, tickets: list[str] | None = None) -> str:
 		"""Refund `amount` against this booking's payment and return the refund's status."""
 		frappe.only_for("System Manager")
@@ -813,7 +813,7 @@ class EventBooking(Document):
 
 		return payment[0]
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def approve_booking(self):
 		"""Approve the booking and submit it to generate tickets."""
 		frappe.only_for("Event Manager")

@@ -98,7 +98,7 @@ class EventTemplate(Document):
 	pass
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_template_from_event(event_name: str, template_name: str, options: str) -> str:
 	"""
 	Create an Event Template from an existing Buzz Event.

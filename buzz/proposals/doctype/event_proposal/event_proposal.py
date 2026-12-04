@@ -70,7 +70,7 @@ class EventProposal(Document):
 
 		self.create_event()
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def create_host(self):
 		self.check_permission("write")
 

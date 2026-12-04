@@ -351,7 +351,7 @@ class BuzzEvent(Document):
 			form.set_closed(True)
 		self.save()
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	@only_if_app_installed("zoom_integration", raise_exception=True)
 	def create_webinar_on_zoom(self):
 		if not self.has_schedule():
@@ -373,7 +373,7 @@ class BuzzEvent(Document):
 
 		return zoom_webinar
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	@only_if_app_installed("zoom_integration", raise_exception=True)
 	def create_meeting_on_zoom(self):
 		if not self.has_schedule():
@@ -474,7 +474,7 @@ class BuzzEvent(Document):
 			meeting.save()
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_from_template(template_name: str, options: str, additional_fields: str = "{}") -> str:
 	"""
 	Create a new Buzz Event from a template.

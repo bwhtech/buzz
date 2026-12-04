@@ -150,7 +150,7 @@ class TalkProposal(Document):
 	def after_insert(self):
 		telemetry.capture("talk_proposal_submitted", {"speakers": telemetry.count_bucket(len(self.speakers))})
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def create_talk(self):
 		# A listed speaker holds write on their own proposal, so has_permission("write")
 		# would wave them through their own acceptance. Accepting belongs to the event's
