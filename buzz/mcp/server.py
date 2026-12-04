@@ -115,23 +115,9 @@ class McpServer:
 def check_signed_in_with_oauth() -> None:
 	"""OAuth only: API keys and cookie sessions are refused, so MCP never needs a key."""
 	if frappe.session.user == "Guest":
-		point_to_resource_metadata()
 		raise McpError(INVALID_REQUEST, "Authentication required", status=401)
 	if not bearer_client():
-		point_to_resource_metadata()
 		raise McpError(INVALID_REQUEST, "Sign in through OAuth to use the MCP server", status=401)
-
-
-def point_to_resource_metadata() -> None:
-	"""Overrides the site-wide header Frappe adds to every 401, whose resource is not this endpoint."""
-	url = sibling_method_url("resource_metadata")
-	frappe.local.response_headers["WWW-Authenticate"] = f'Bearer resource_metadata="{url}"'
-
-
-def sibling_method_url(method: str) -> str:
-	"""This request's URL with its method swapped, so v1 and v2 requests each name their own path."""
-	module_path = frappe.request.path.rsplit(".", 1)[0]
-	return f"{frappe.utils.get_url()}{module_path}.{method}"
 
 
 def run_read_only(tool: Tool, arguments: ToolArguments) -> dict:

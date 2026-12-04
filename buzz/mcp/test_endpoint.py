@@ -115,6 +115,21 @@ class TestMcpAccess(McpTestCase):
 		self.assertEqual(response.status_code, 401)
 		self.assertIn(METADATA, response.headers["WWW-Authenticate"])
 
+	def test_expired_token_401_points_to_buzz_metadata(self):
+		response = self.rpc("ping", authorization="Bearer not-a-real-token")
+		self.assertEqual(response.status_code, 401)
+		self.assertIn(METADATA, response.headers["WWW-Authenticate"])
+
+	def test_v1_401_points_to_v1_metadata(self):
+		response = self.rpc("ping", path="/api/method/buzz.mcp.endpoint.handle")
+		self.assertIn(
+			'/api/method/buzz.mcp.endpoint.resource_metadata"', response.headers["WWW-Authenticate"]
+		)
+
+	def test_success_carries_no_authenticate_header(self):
+		response = self.rpc("ping", authorization=self.bearer_for(self.attendee))
+		self.assertNotIn("WWW-Authenticate", response.headers)
+
 	def test_metadata_resource_is_the_endpoint(self):
 		response = self.get(METADATA)
 		self.assertEqual(response.mimetype, "application/json")
