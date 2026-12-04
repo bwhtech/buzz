@@ -76,7 +76,6 @@ DECLINE_REGISTRATION_REQUEST = write_tool(
 	),
 	arguments=DeclineArguments,
 	handler=decline_registration_request,
-	destructive=True,
 	open_world=True,
 )
 

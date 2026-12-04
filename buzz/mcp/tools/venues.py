@@ -58,6 +58,7 @@ CREATE_VENUE = write_tool(
 	),
 	arguments=CreateVenueArguments,
 	handler=create_venue,
+	destructive=False,
 	open_world=True,
 )
 

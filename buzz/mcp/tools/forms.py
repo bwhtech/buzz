@@ -144,6 +144,7 @@ ADD_FORM_FIELD = write_tool(
 	description="Add a custom question to a form, last unless position is given. Returns the updated form.",
 	arguments=AddFieldArguments,
 	handler=add_form_field,
+	destructive=False,
 )
 
 UPDATE_FORM_FIELD = write_tool(
@@ -165,7 +166,6 @@ REMOVE_FORM_FIELD = write_tool(
 	),
 	arguments=FieldArguments,
 	handler=remove_form_field,
-	destructive=True,
 )
 
 FORM_READ_TOOLS = (LIST_EVENT_FORMS, GET_FORM)

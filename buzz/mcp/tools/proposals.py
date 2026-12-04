@@ -21,7 +21,6 @@ REJECT_PROPOSAL = write_tool(
 	description="Reject a talk proposal. An accepted proposal cannot be rejected.",
 	arguments=ProposalArguments,
 	handler=reject_proposal,
-	destructive=True,
 	idempotent=True,
 )
 

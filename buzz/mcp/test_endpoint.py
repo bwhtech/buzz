@@ -8,6 +8,7 @@ from buzz.mcp.tools.events import EVENT_WRITE_TOOLS
 from buzz.tests.mcp_test_case import ENDPOINT, McpTestCase
 
 METADATA = "/api/v2/method/buzz.mcp.endpoint.resource_metadata"
+ADDITIVE_TOOLS = {"create_event", "create_ticket_type", "create_coupon", "create_venue", "add_form_field"}
 NOTE = "written by a write tool"
 INITIALIZE = {
 	"protocolVersion": "2025-11-25",
@@ -51,7 +52,7 @@ class TestMcpEndpoint(McpTestCase):
 			{
 				"title": "Update event",
 				"readOnlyHint": False,
-				"destructiveHint": False,
+				"destructiveHint": True,
 				"idempotentHint": True,
 				"openWorldHint": False,
 			},
@@ -65,6 +66,12 @@ class TestMcpEndpoint(McpTestCase):
 			self.assertIn("openWorldHint", annotations, tool.name)
 			if not annotations["readOnlyHint"]:
 				self.assertIn("destructiveHint", annotations, tool.name)
+
+	def test_only_tools_that_add_a_record_are_non_destructive(self):
+		for tool in registry.all_tools():
+			hints = tool.definition()["annotations"]
+			if not hints["readOnlyHint"]:
+				self.assertEqual(hints["destructiveHint"], tool.name not in ADDITIVE_TOOLS, tool.name)
 
 	def test_a_tool_that_searches_google_places_is_open_world(self):
 		tools = {tool.name: tool.definition()["annotations"] for tool in registry.all_tools()}

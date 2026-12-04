@@ -82,6 +82,7 @@ CREATE_EVENT = write_tool(
 	),
 	arguments=CreateEventArguments,
 	handler=create_event_from,
+	destructive=False,
 )
 
 UPDATE_EVENT = write_tool(
@@ -100,6 +101,7 @@ CREATE_TICKET_TYPE = write_tool(
 	description="Add a ticket tier to an event. event: the event name from list_my_events.",
 	arguments=CreateTicketTypeArguments,
 	handler=create_ticket_type,
+	destructive=False,
 )
 
 UPDATE_TICKET_TYPE = write_tool(

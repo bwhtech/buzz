@@ -37,7 +37,7 @@ def write_tool(
 	arguments: type[ToolArguments],
 	handler: Callable[..., Any],
 	*,
-	destructive: bool = False,
+	destructive: bool = True,
 	idempotent: bool = False,
 	open_world: bool = False,
 ) -> Tool:

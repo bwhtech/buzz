@@ -93,6 +93,7 @@ CREATE_COUPON = write_tool(
 	),
 	arguments=CreateCouponArguments,
 	handler=create_coupon,
+	destructive=False,
 )
 
 UPDATE_COUPON = write_tool(
@@ -114,7 +115,6 @@ DELETE_COUPON = write_tool(
 	),
 	arguments=CouponArguments,
 	handler=delete_coupon,
-	destructive=True,
 )
 
 COUPON_READ_TOOLS = (LIST_EVENT_COUPONS,)
