@@ -3,8 +3,29 @@ import { expect, test } from "@playwright/test"
 import { SETTINGS_EMAIL, SETTINGS_PASSWORD } from "../data/user-settings"
 import { updateDoc } from "../helpers/frappe"
 
-test.beforeAll(async ({ request }) => {
-	await updateDoc(request, "Buzz Settings", "Buzz Settings", { enable_communities: 1 })
+// Runs as the admin even in the guest block, whose own storage state is empty.
+test.beforeAll(async ({ playwright, baseURL }) => {
+	const admin = await playwright.request.newContext({
+		baseURL,
+		storageState: "e2e/.auth/user.json",
+	})
+	await updateDoc(admin, "Buzz Settings", "Buzz Settings", { enable_communities: 1 })
+	await admin.dispose()
+})
+
+// CI renders WebGL in software, so the hero globe starves the page. Without WebGL the
+// page hides the globe, as it would for any browser that lacks it.
+test.beforeEach(async ({ page }) => {
+	await page.addInitScript(() => {
+		const getContext = HTMLCanvasElement.prototype.getContext
+		HTMLCanvasElement.prototype.getContext = function (
+			this: HTMLCanvasElement,
+			type: string,
+			...rest: unknown[]
+		) {
+			return type.startsWith("webgl") ? null : getContext.call(this, type, ...rest)
+		} as typeof getContext
+	})
 })
 
 test("an onboarded host creates another community from an old create link", async ({ page }) => {
