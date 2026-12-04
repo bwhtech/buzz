@@ -34,9 +34,9 @@
 
 	{% macro followers() %}<span data-unfollowed>1,248</span><span data-followed>1,249</span>{% endmacro %}
 
-	{# One island for every button, so the dialog keeps a single draft. #}
-	{% macro create_button(is_island) %}
-	<button type="button" class="es-button" data-variant="solid" data-size="lg" {% if is_island %}data-island="create-community"{% else %}data-create-community{% endif %}>{{ _("Create a community") }}{{ icon(arrow_right) }}</button>
+	{# A guest signs in or up in a dialog here first, then lands on the create page. #}
+	{% macro create_button() %}
+	<a class="es-button" data-variant="solid" data-size="lg" href="/b/communities/new"{% if frappe.session.user == "Guest" %} data-island="login" data-props='{"next": "/b/communities/new"}'{% endif %}>{{ _("Create a community") }}{{ icon(arrow_right) }}</a>
 	{% endmacro %}
 
 	<main class="community-landing" data-following="false">
@@ -44,7 +44,7 @@
 			<span class="hero-pill"><span class="hero-pill-tag">{{ _("New") }}</span>{{ _("Communities are here") }}</span>
 			<h1 class="hero-title">{{ _("Communities") }}</h1>
 			<p class="hero-subtitle">{{ meta.description }}</p>
-			<div class="hero-actions">{{ create_button(true) }}</div>
+			<div class="hero-actions">{{ create_button() }}</div>
 			<div class="hero-globe"><canvas data-globe aria-label="{{ _('A globe of communities around the world') }}" role="img"></canvas></div>
 		</section>
 
@@ -146,7 +146,7 @@
 			<div class="landing-cta">
 				<h2 class="section-title">{{ _("Your people are out there. Give them a place to meet.") }}</h2>
 				<p class="section-text">{{ _("Create your community on Buzz. It's free.") }}</p>
-				{{ create_button(false) }}
+				{{ create_button() }}
 			</div>
 		</section>
 	</main>

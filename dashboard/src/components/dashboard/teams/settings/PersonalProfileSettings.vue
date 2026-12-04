@@ -61,7 +61,7 @@ const pageUrl = computed(() => {
 					)
 				"
 			>
-				<Button :label="__('Create a community')" href="/community?create" />
+				<Button :label="__('Create a community')" :route="{ name: 'new-community' }" />
 			</SettingsRow>
 		</div>
 	</section>

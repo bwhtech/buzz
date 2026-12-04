@@ -24,6 +24,10 @@ PREVIEW_EVENTS = [
 def get_context(context):
 	if not frappe.db.get_single_value("Buzz Settings", "enable_communities"):
 		raise frappe.PageDoesNotExistError
+	# Old "create a community" links, from before it moved into the dashboard.
+	if "create" in frappe.form_dict:
+		frappe.local.flags.redirect_location = "/b/communities/new"
+		raise frappe.Redirect(302)
 	apply_site_context(context)
 	context.update(CommunityLanding().as_context())
 

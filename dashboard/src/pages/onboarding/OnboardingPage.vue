@@ -3,8 +3,6 @@ import { Button, ErrorMessage } from "frappe-ui"
 import { computed, onBeforeUnmount, onMounted, ref } from "vue"
 import { useRoute } from "vue-router"
 
-import BuzzLogo from "@/components/common/BuzzLogo.vue"
-import LoginRequired from "@/components/LoginRequired.vue"
 import { session } from "@/data/session"
 import { loadUser, userResource } from "@/data/user"
 import { resolveLoginRedirect } from "@/utils/loginRedirect"
@@ -13,6 +11,7 @@ import CommunityStep from "./CommunityStep.vue"
 import DoneStep from "./DoneStep.vue"
 import ForkStep from "./ForkStep.vue"
 import InviteStep from "./InviteStep.vue"
+import OnboardingLayout from "./OnboardingLayout.vue"
 import OnboardingSkeleton from "./OnboardingSkeleton.vue"
 import PreviewPane from "./PreviewPane.vue"
 import ProfileStep from "./ProfileStep.vue"
@@ -21,6 +20,7 @@ import {
 	back,
 	currentStep,
 	flow,
+	forkOptions,
 	invitedTeam,
 	loadError,
 	loadOnboarding,
@@ -67,6 +67,9 @@ onMounted(async () => {
 			resolveLoginRedirect(route.query["redirect-to"], window.location.origin),
 		)
 	await onboarding
+	// "Create a community" from elsewhere sends a new user here with that path picked.
+	if (route.query.choice === "community" && forkOptions.value.includes("community"))
+		flow.choice = "community"
 	ready.value = true
 })
 
@@ -97,89 +100,59 @@ const stageStyle = computed(() => ({
 </script>
 
 <template>
-	<LoginRequired v-if="!session.isLoggedIn" />
-	<div v-else class="grid min-h-dvh bg-surface-white lg:grid-cols-2">
-		<div class="flex min-w-0 flex-col">
-			<header class="flex items-center justify-between px-4 py-5 sm:px-6">
-				<!-- Waits for the user so a custom brand logo doesn't replace the Buzz one mid-load. -->
-				<span v-if="!user" class="h-7" />
-				<BuzzLogo
-					v-else-if="!user.brand || user.brand.is_default"
-					class="h-7 w-9 text-ink-gray-9"
-				/>
-				<img v-else class="h-6 w-auto" :src="user.brand.logo" alt="" />
-				<span class="text-sm text-ink-gray-5">
-					<span class="hidden sm:inline">{{ user?.email }} · </span>
-					<button
-						type="button"
-						class="-my-2 rounded px-1 py-2 hover:text-ink-gray-8 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-8"
-						@click="session.logout.submit()"
-					>
-						{{ __("Log out") }}
-					</button>
-				</span>
-			</header>
-
-			<main class="mx-auto w-full max-w-md px-4 sm:px-6 pb-32 pt-[6vh] sm:pt-[10vh]">
-				<OnboardingSkeleton v-if="!ready" />
-				<div v-else-if="loadError" class="flex flex-col items-start gap-3">
-					<ErrorMessage :message="loadError" />
-					<Button variant="subtle" :label="__('Try again')" @click="loadOnboarding()" />
-				</div>
-				<form v-else class="flex flex-col gap-6" @submit.prevent="submit">
-					<ProgressDots v-if="!isDone" />
-					<div class="step-stage -m-2" :style="stageStyle">
-						<div ref="stageInner" class="p-2">
-							<Transition name="step-slide" mode="out-in">
-								<div :key="currentStep" class="flex flex-col gap-6">
-									<header v-if="!isDone" class="flex flex-col gap-1">
-										<h1 class="text-xl-semibold text-ink-gray-9">{{ headings[currentStep][0] }}</h1>
-										<p v-if="headings[currentStep][1]" class="text-base text-ink-gray-5">
-											{{ headings[currentStep][1] }}
-										</p>
-									</header>
-									<component :is="views[currentStep]" ref="step" />
-								</div>
-							</Transition>
-						</div>
-					</div>
-
-					<div v-if="!isDone" class="flex items-center gap-2 border-t border-outline-gray-1 pt-4">
-						<Button
-							v-if="flow.stepIndex > 0"
-							variant="ghost"
-							icon-left="lucide-arrow-left"
-							:label="__('Back')"
-							:disabled="saving"
-							@click="back"
-						/>
-						<div class="ml-auto flex items-center gap-2">
-							<Button
-								v-if="canSkip"
-								variant="ghost"
-								:label="__('Skip')"
-								:disabled="saving"
-								@click="skip"
-							/>
-							<Button
-								type="submit"
-								variant="solid"
-								:label="__('Continue')"
-								:loading="saving"
-								:disabled="!step?.canContinue()"
-							/>
-						</div>
-					</div>
-				</form>
-			</main>
+	<OnboardingLayout>
+		<OnboardingSkeleton v-if="!ready" />
+		<div v-else-if="loadError" class="flex flex-col items-start gap-3">
+			<ErrorMessage :message="loadError" />
+			<Button variant="subtle" :label="__('Try again')" @click="loadOnboarding()" />
 		</div>
-		<aside
-			class="sticky top-0 hidden h-dvh overflow-hidden border-l border-outline-gray-1 bg-surface-gray-1 lg:block"
-			:aria-label="__('Live preview')"
-		>
-			<PreviewPane v-if="ready" />
-		</aside>
-	</div>
+		<form v-else class="flex flex-col gap-6" @submit.prevent="submit">
+			<ProgressDots v-if="!isDone" />
+			<div class="step-stage -m-2" :style="stageStyle">
+				<div ref="stageInner" class="p-2">
+					<Transition name="step-slide" mode="out-in">
+						<div :key="currentStep" class="flex flex-col gap-6">
+							<header v-if="!isDone" class="flex flex-col gap-1">
+								<h1 class="text-xl-semibold text-ink-gray-9">{{ headings[currentStep][0] }}</h1>
+								<p v-if="headings[currentStep][1]" class="text-base text-ink-gray-5">
+									{{ headings[currentStep][1] }}
+								</p>
+							</header>
+							<component :is="views[currentStep]" ref="step" />
+						</div>
+					</Transition>
+				</div>
+			</div>
+
+			<div v-if="!isDone" class="flex items-center gap-2 border-t border-outline-gray-1 pt-4">
+				<Button
+					v-if="flow.stepIndex > 0"
+					variant="ghost"
+					icon-left="lucide-arrow-left"
+					:label="__('Back')"
+					:disabled="saving"
+					@click="back"
+				/>
+				<div class="ml-auto flex items-center gap-2">
+					<Button
+						v-if="canSkip"
+						variant="ghost"
+						:label="__('Skip')"
+						:disabled="saving"
+						@click="skip"
+					/>
+					<Button
+						type="submit"
+						variant="solid"
+						:label="__('Continue')"
+						:loading="saving"
+						:disabled="!step?.canContinue()"
+					/>
+				</div>
+			</div>
+		</form>
+		<template #preview><PreviewPane v-if="ready" /></template>
+	</OnboardingLayout>
 </template>
 
 <style scoped>

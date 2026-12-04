@@ -9,7 +9,6 @@ type Loader = () => Promise<{ default: Component }>
 // Each island's name, as a page's data-island names it, to its component.
 const ISLANDS: Record<string, Loader> = {
 	"add-event": () => import("@/components/dashboard/teams/AddEventMenu.vue"),
-	"create-community": () => import("./create-community/CreateCommunityIsland.vue"),
 	login: () => import("./LoginIsland.vue"),
 	playground: () => import("@/components/playground/PlaygroundBar.vue"),
 }

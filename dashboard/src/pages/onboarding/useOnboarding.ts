@@ -51,6 +51,11 @@ export const completeCall = useCall<null>({
 	method: "POST",
 	immediate: false,
 })
+const createCall = useCall<{ team: string; route: string }, Record<string, unknown>>({
+	url: "/api/v2/method/buzz.api.communities.create_community",
+	method: "POST",
+	immediate: false,
+})
 const slugCall = useCall<Availability, { slug: string }>({
 	url: "/api/v2/method/buzz.api.communities.check_community_slug",
 	immediate: false,
@@ -58,7 +63,7 @@ const slugCall = useCall<Availability, { slug: string }>({
 
 export const checkCommunitySlug = (slug: string) => slugCall.submit({ slug })
 export const personalTeamError = computed(() => personalTeamCall.error?.message)
-export const communityError = computed(() => communityCall.error?.message)
+export const communityError = computed(() => (communityCall.error ?? createCall.error)?.message)
 export const loadError = computed(() => stateCall.error?.message)
 
 export type Profile = {
@@ -230,4 +235,23 @@ export async function saveCommunity() {
 	if (!saved) return false
 	Object.assign(flow.community, { name: communityCall.data, savedSlug: slug })
 	return true
+}
+
+// Outside onboarding the community step always makes a new community, never the saved draft.
+export function startNewCommunity() {
+	Object.assign(flow.community, {
+		name: "",
+		team_name: "",
+		slug: "",
+		savedSlug: "",
+		slugEdited: false,
+		logo: null,
+		short_description: "",
+	})
+}
+
+export async function createCommunity() {
+	const { team_name, slug, logo, short_description } = flow.community
+	const created = await attempt(createCall.submit({ team_name, slug, logo, short_description }))
+	return created ? createCall.data : null
 }

@@ -10,7 +10,10 @@
 			<template v-if="!routerReady">
 				<ManagerShellPlaceholder v-if="fullBleed" />
 			</template>
-			<LoginRequired v-else-if="requires_auth && !session.isLoggedIn" />
+			<LoginRequired
+				v-else-if="requires_auth && !session.isLoggedIn"
+				:message="meta.loginMessage as string | undefined"
+			/>
 			<slot v-else></slot>
 		</div>
 	</div>
