@@ -18,7 +18,7 @@ Tickets, add-ons, sponsorships, check-ins, and attendee self-service — all dri
 [![GitHub commit activity](https://img.shields.io/github/commit-activity/m/BuildWithHussain/buzz)](https://github.com/BuildWithHussain/buzz/commits/main)
 [![GitHub stars](https://img.shields.io/github/stars/BuildWithHussain/buzz?style=social)](https://github.com/BuildWithHussain/buzz/stargazers)
 
-<a href="#installation">Installation</a> · <a href="./ARCHITECTURE.md">Architecture</a> · <a href="https://t.me/bwh_buzz">Telegram Group</a>
+<a href="#installation">Installation</a> · <a href="https://t.me/bwh_buzz">Telegram Group</a>
 
 </div>
 
