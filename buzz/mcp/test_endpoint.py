@@ -5,8 +5,10 @@ import frappe
 from buzz.mcp import registry
 from buzz.mcp.tools import NoArguments, read_only_tool, write_tool
 from buzz.mcp.tools.events import EVENT_WRITE_TOOLS
-from buzz.tests.mcp_test_case import McpTestCase
+from buzz.tests.mcp_test_case import ENDPOINT, McpTestCase
 
+METADATA = "/api/v2/method/buzz.mcp.endpoint.resource_metadata"
+ADDITIVE_TOOLS = {"create_event", "create_ticket_type", "create_coupon", "create_venue", "add_form_field"}
 NOTE = "written by a write tool"
 INITIALIZE = {
 	"protocolVersion": "2025-11-25",
@@ -50,7 +52,7 @@ class TestMcpEndpoint(McpTestCase):
 			{
 				"title": "Update event",
 				"readOnlyHint": False,
-				"destructiveHint": False,
+				"destructiveHint": True,
 				"idempotentHint": True,
 				"openWorldHint": False,
 			},
@@ -64,6 +66,12 @@ class TestMcpEndpoint(McpTestCase):
 			self.assertIn("openWorldHint", annotations, tool.name)
 			if not annotations["readOnlyHint"]:
 				self.assertIn("destructiveHint", annotations, tool.name)
+
+	def test_only_tools_that_add_a_record_are_non_destructive(self):
+		for tool in registry.all_tools():
+			hints = tool.definition()["annotations"]
+			if not hints["readOnlyHint"]:
+				self.assertEqual(hints["destructiveHint"], tool.name not in ADDITIVE_TOOLS, tool.name)
 
 	def test_a_tool_that_searches_google_places_is_open_world(self):
 		tools = {tool.name: tool.definition()["annotations"] for tool in registry.all_tools()}
@@ -88,18 +96,58 @@ class TestMcpAccess(McpTestCase):
 	def setUp(self):
 		super().setUp()
 		self.attendee = self.website_user("mcp-attendee@example.com")
+		self.set_single_settings("OAuth Settings", show_protected_resource_metadata=1)
 
-	def test_guest_gets_401_with_oauth_metadata(self):
+	def test_guest_401_points_to_buzz_metadata(self):
 		response = self.rpc("ping")
 		self.assertEqual(response.status_code, 401)
+		self.assertRegex(
+			response.headers["WWW-Authenticate"], rf'^Bearer resource_metadata="https?://[^"]+{METADATA}"$'
+		)
 
-	def test_api_key_is_refused(self):
+	def test_api_key_is_refused_and_pointed_to_buzz_metadata(self):
 		user = frappe.get_doc("User", self.attendee)
 		user.api_key = frappe.generate_hash(length=15)
 		user.api_secret = "secret-for-test"
 		user.save(ignore_permissions=True)
 		response = self.rpc("ping", authorization=f"token {user.api_key}:secret-for-test")
 		self.assertEqual(response.status_code, 401)
+		self.assertIn(METADATA, response.headers["WWW-Authenticate"])
+
+	def test_expired_token_401_points_to_buzz_metadata(self):
+		response = self.rpc("ping", authorization="Bearer not-a-real-token")
+		self.assertEqual(response.status_code, 401)
+		self.assertIn(METADATA, response.headers["WWW-Authenticate"])
+
+	def test_v1_401_points_to_v1_metadata(self):
+		response = self.rpc("ping", path="/api/method/buzz.mcp.endpoint.handle")
+		self.assertIn(
+			'/api/method/buzz.mcp.endpoint.resource_metadata"', response.headers["WWW-Authenticate"]
+		)
+
+	def test_success_carries_no_authenticate_header(self):
+		response = self.rpc("ping", authorization=self.bearer_for(self.attendee))
+		self.assertNotIn("WWW-Authenticate", response.headers)
+
+	def test_metadata_resource_is_the_endpoint(self):
+		response = self.get(METADATA)
+		self.assertEqual(response.mimetype, "application/json")
+		self.assertEqual(response.json["resource"], response.json["authorization_servers"][0] + ENDPOINT)
+
+	def test_v1_metadata_names_the_v1_endpoint(self):
+		response = self.get("/api/method/buzz.mcp.endpoint.resource_metadata")
+		self.assertTrue(response.json["resource"].endswith("/api/method/buzz.mcp.endpoint.handle"))
+
+	def test_metadata_is_not_found_when_mcp_is_disabled(self):
+		self.set_system_settings(enable_mcp=0)
+		self.assertEqual(self.get(METADATA).status_code, 404)
+
+	def test_metadata_is_not_found_when_oauth_settings_hide_it(self):
+		self.set_single_settings("OAuth Settings", show_protected_resource_metadata=0)
+		self.assertEqual(self.get(METADATA).status_code, 404)
+
+	def get(self, path: str):
+		return self.post(method="GET", path=path, body="")
 
 	def test_disabled_endpoint_is_not_found(self):
 		self.set_system_settings(enable_mcp=0)

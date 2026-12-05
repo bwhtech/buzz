@@ -73,7 +73,6 @@ SEND_EVENT_ANNOUNCEMENT = write_tool(
 	),
 	arguments=AnnouncementArguments,
 	handler=send_event_announcement,
-	destructive=True,
 	open_world=True,
 )
 
