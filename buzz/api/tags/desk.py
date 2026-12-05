@@ -8,8 +8,8 @@ from buzz.events.doctype.buzz_tag.buzz_tag import document_team
 # Desk's tag editor, routed to Buzz Tags on taggable records and to Frappe's tags everywhere else.
 
 
-@frappe.whitelist()
-def add_tag(tag: str, dt: str, dn: str, color: str | None = None):
+@frappe.whitelist(methods=["POST"])
+def add_tag(tag: str, dt: str, dn: str, color: str | None = None) -> str:
 	if not is_taggable(dt):
 		return frappe_tags.add_tag(tag, dt, dn, color)
 	tags = DocumentTags(dt, dn)
@@ -19,8 +19,8 @@ def add_tag(tag: str, dt: str, dn: str, color: str | None = None):
 	return added.label
 
 
-@frappe.whitelist()
-def add_tags(tags: str | list[str], dt: str, docs: str | list[str], color: str | None = None):
+@frappe.whitelist(methods=["POST"])
+def add_tags(tags: str | list[str], dt: str, docs: str | list[str], color: str | None = None) -> None:
 	if not is_taggable(dt):
 		return frappe_tags.add_tags(tags, dt, docs, color)
 	if not frappe.get_cached_value("User", frappe.session.user, "bulk_actions"):
@@ -54,8 +54,8 @@ def add_tags(tags: str | list[str], dt: str, docs: str | list[str], color: str |
 	refresh_user_tags(dt, doc_list)
 
 
-@frappe.whitelist()
-def remove_tag(tag: str, dt: str, dn: str):
+@frappe.whitelist(methods=["POST"])
+def remove_tag(tag: str, dt: str, dn: str) -> None:
 	if not is_taggable(dt):
 		return frappe_tags.remove_tag(tag, dt, dn)
 	tags = DocumentTags(dt, dn)
@@ -67,7 +67,7 @@ def remove_tag(tag: str, dt: str, dn: str):
 
 
 @frappe.whitelist()
-def get_tags(doctype: str, txt: str):
+def get_tags(doctype: str, txt: str) -> list[str]:
 	if not is_taggable(doctype):
 		return frappe_tags.get_tags(doctype, txt)
 	filters = {"document_type": doctype, "label": ["like", f"%{txt}%"]}

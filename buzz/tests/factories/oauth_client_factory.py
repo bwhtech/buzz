@@ -15,15 +15,17 @@ class OAuthClientFactory(BaseFactory[OAuthClient]):
 			"redirect_uris": "http://localhost:33418/callback",
 		}
 
-	@property
-	def dynamic(self) -> dict[str, Any]:
-		# Frappe 16 has no is_dynamic_client; there a Guest owner marks a registered client.
-		return {"is_dynamic_client": 1, "owner": "Guest", "token_endpoint_auth_method": "None"}
-
 	@classmethod
-	def create(cls, *factory_traits: str, **overrides: Any) -> OAuthClient:
-		client = super().create(*factory_traits, **overrides)
+	def create_dynamic(cls, **overrides: Any) -> OAuthClient:
+		# Frappe 16 has no is_dynamic_client; there a Guest owner marks a registered client.
+		attrs = {
+			"is_dynamic_client": 1,
+			"owner": "Guest",
+			"token_endpoint_auth_method": "None",
+			**overrides,
+		}
+		client = cls.create(**attrs)
 		# Frappe 16 replaces owner with the session user on insert; registration runs as Guest.
-		if "dynamic" in factory_traits and client.owner != "Guest":
+		if client.owner != "Guest":
 			client.db_set("owner", "Guest", update_modified=False)
 		return client

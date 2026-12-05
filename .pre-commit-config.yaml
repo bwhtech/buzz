@@ -44,6 +44,7 @@ repos:
               buzz/public/dashboard/.*|
               .*node_modules.*|
               .*boilerplate.*|
+              \.semgrep/.*|
               buzz/templates/includes/.*|
               buzz/public/js/lib/.*
           )$

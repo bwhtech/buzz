@@ -4,6 +4,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.website.serve import get_response, get_response_content
 
+from buzz.tests.factories import EventTopicFactory
 from buzz.www.community import CommunityLanding
 
 
@@ -52,7 +53,6 @@ class TestCommunityLanding(IntegrationTestCase):
 		self.assertTrue(context["has_pins"])
 
 	def test_a_topic_named_community_moves_aside(self):
-		topic = frappe.new_doc("Event Topic")
-		topic.name = "Community"
+		topic = EventTopicFactory.build(name="Community")
 
 		self.assertEqual(topic.make_route(), "community-events")

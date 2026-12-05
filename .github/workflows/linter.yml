@@ -42,6 +42,9 @@ jobs:
       - name: Download Semgrep rules
         run: git clone --depth 1 https://github.com/frappe/semgrep-rules.git frappe-semgrep-rules
 
+      - name: Test the custom Semgrep rules
+        run: .github/scripts/test-semgrep-rules.sh "uvx --python 3.12 semgrep"
+
       - name: Run Semgrep rules
         run: uvx --python 3.12 semgrep ci --config ./frappe-semgrep-rules/rules --config ./.semgrep --config r/python.lang.correctness
 

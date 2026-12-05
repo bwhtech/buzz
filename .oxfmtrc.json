@@ -6,6 +6,7 @@
 	"semi": false,
 	"sortImports": true,
 	"ignorePatterns": [
+		".semgrep/**",
 		"buzz/public/dist/**",
 		"buzz/public/dashboard/**",
 		"buzz/public/js/lib/**",

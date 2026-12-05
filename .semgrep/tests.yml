@@ -1,0 +1,54 @@
+rules:
+  - id: buzz-test-fixture-without-factory
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Build test fixtures with the factories in buzz.tests.factories. If the doctype has no
+      factory, add one (buzz/tests/factories/<doctype>_factory.py, exported from __init__.py).
+    paths:
+      include: ["**/test_*.py", "buzz/tests/**"]
+      exclude: ["buzz/tests/factories/**"]
+    pattern-either:
+      - pattern: frappe.get_doc({...}).insert(...)
+      - pattern: frappe.new_doc(...)
+      - pattern: |
+          $DOC = frappe.get_doc({...})
+          ...
+          $DOC.insert(...)
+
+  - id: buzz-factory-overrides-create
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Do not override create() or __del_override__ on a factory. It breaks create_list/build_list,
+      and a delete on garbage collection can remove a doc another fixture links to. Add a named
+      classmethod instead (see UserFactory.create_once).
+    paths:
+      include: ["buzz/tests/factories/**"]
+    patterns:
+      - pattern-inside: |
+          class $F(...):
+            ...
+      - pattern-either:
+          - pattern: |
+              def create(...):
+                ...
+          - pattern: |
+              def __del_override__(...):
+                ...
+
+  - id: buzz-test-assert-reads-fixture-back
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Pass the value you assert on to the factory and compare against that literal. Reading it back
+      from the fixture turns the assertion into a tautology when a default changes.
+    paths:
+      include: ["**/test_*.py"]
+    patterns:
+      - pattern-either:
+          - pattern: self.assertEqual($A, self.$FIX.$ATTR)
+          - pattern: self.assertEqual(self.$FIX.$ATTR, $A)
+      - metavariable-regex:
+          metavariable: $ATTR
+          regex: ^(price|amount|discount_percentage|total|net_amount|discount_amount)$

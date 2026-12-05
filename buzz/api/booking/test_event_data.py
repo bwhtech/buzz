@@ -12,6 +12,7 @@ from buzz.api.booking.event_data import (
 from buzz.api.events.ticket_types import TicketTypeAccess
 from buzz.tasks import unpublish_ticket_types_after_last_date
 from buzz.tests.factories import (
+	BuzzCustomFieldFactory,
 	BuzzEventFactory,
 	BuzzFormFactory,
 	EventTicketCategoryFactory,
@@ -53,18 +54,14 @@ class TestTicketTypeRow(IntegrationTestCase):
 	def test_offline_payment_method_returns_its_custom_fields(self):
 		event = BuzzEventFactory.create(is_published=1)
 		method = OfflinePaymentMethodFactory.create(event=event.name, enabled=1)
-		custom_field = frappe.get_doc(
-			{
-				"doctype": "Buzz Custom Field",
-				"event": event.name,
-				"applied_to": "Offline Payment Form",
-				"offline_payment_method": str(method.name),
-				"label": "UTR Number",
-				"fieldname": "utr_number",
-				"fieldtype": "Data",
-				"enabled": 1,
-			}
-		).insert(ignore_permissions=True)
+		custom_field = BuzzCustomFieldFactory.create(
+			event=event.name,
+			offline_payment_method=str(method.name),
+			label="UTR Number",
+			fieldname="utr_number",
+			fieldtype="Data",
+			enabled=1,
+		)
 
 		methods = get_offline_methods(event.name)
 
@@ -154,18 +151,14 @@ class TestEventBookingCacheInvalidation(IntegrationTestCase):
 		self.assertEqual(build_event_booking_data(event.route).offline_methods[0]["title"], "NEFT Transfer")
 
 		self._warm_cache(event)
-		custom_field = frappe.get_doc(
-			{
-				"doctype": "Buzz Custom Field",
-				"event": event.name,
-				"applied_to": "Offline Payment Form",
-				"offline_payment_method": str(method.name),
-				"label": "Reference ID",
-				"fieldname": "reference_id",
-				"fieldtype": "Data",
-				"enabled": 1,
-			}
-		).insert(ignore_permissions=True)
+		custom_field = BuzzCustomFieldFactory.create(
+			event=event.name,
+			offline_payment_method=str(method.name),
+			label="Reference ID",
+			fieldname="reference_id",
+			fieldtype="Data",
+			enabled=1,
+		)
 		self.assertIsNone(frappe.cache.get_value(EventBookingCache.metadata_key(event.name)))
 		self.assertEqual(
 			build_event_booking_data(event.route).offline_methods[0]["custom_fields"][0].name,

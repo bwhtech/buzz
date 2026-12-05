@@ -1,0 +1,22 @@
+rules:
+  - id: buzz-dashboard-legacy-resource
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Use frappe-ui's useCall / useList / useDoc / useDoctype / useNewDoc instead of
+      createResource / createListResource / createDocumentResource. Only session login and logout
+      stay on createResource.
+    paths:
+      include: ["dashboard/src/**/*.vue", "dashboard/src/**/*.ts"]
+      exclude: ["dashboard/src/data/session.ts"]
+    pattern-regex: import\s*\{[^}]*\bcreate(List|Document)?Resource\b[^}]*\}\s*from\s*["']frappe-ui["']
+
+  - id: buzz-dashboard-v1-method-url
+    languages: [generic]
+    severity: ERROR
+    message: >-
+      Composables read the payload from `data` and never unwrap `message`, so a /api/method/ URL
+      leaves `data` null with no error. Call /api/v2/method/<dotted.path>.
+    paths:
+      include: ["dashboard/src/**/*.vue", "dashboard/src/**/*.ts"]
+    pattern-regex: \burl:\s*["'`]/api/method/
