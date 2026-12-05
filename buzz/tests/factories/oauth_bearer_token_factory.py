@@ -15,7 +15,7 @@ class OAuthBearerTokenFactory(BaseFactory[OAuthBearerToken]):
 		from buzz.tests.factories.oauth_client_factory import OAuthClientFactory
 
 		return {
-			"client": self.overrides.get("client") or OAuthClientFactory.create("dynamic").name,
+			"client": self.overrides.get("client") or OAuthClientFactory.create_dynamic().name,
 			"access_token": frappe.generate_hash(),
 			"expires_in": 3600,
 			"scopes": "all openid",
