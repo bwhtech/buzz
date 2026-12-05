@@ -65,7 +65,15 @@ test("an empty queue shows no count or dot", () => {
 
 test("a team offers its sections with settings last, scoped to its id", () => {
 	const items = managerNavigation({ teamId: "T-1", creatingEvent: false, hasSponsorships: true })
-	assert.deepEqual(labels(items), ["Calendar", "Members", "Payments", "Co-hosting", "Settings"])
+	assert.deepEqual(labels(items), [
+		"Calendar",
+		"Members",
+		"Payments",
+		"Co-hosting",
+		"Followers",
+		"Announcements",
+		"Settings",
+	])
 	assert.ok(items.every((item) => item.to.startsWith("/manage/communities/T-1/")))
 })
 

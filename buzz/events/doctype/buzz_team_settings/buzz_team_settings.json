@@ -34,6 +34,12 @@
   "default_sponsor_deck_reply_to",
   "column_break_sponsor",
   "default_sponsor_deck_cc",
+  "follower_emails_section",
+  "auto_notify_new_event",
+  "auto_notify_approved_events",
+  "auto_remind_before_days",
+  "column_break_follower_emails",
+  "event_digest_frequency",
   "section_break_custom_fields",
   "custom_fields_go_after_this"
  ],
@@ -208,6 +214,42 @@
    "label": "Default CC"
   },
   {
+   "fieldname": "follower_emails_section",
+   "fieldtype": "Section Break",
+   "label": "Community & Follower Emails"
+  },
+  {
+   "default": "0",
+   "fieldname": "auto_notify_new_event",
+   "fieldtype": "Check",
+   "label": "Notify Followers on New Event"
+  },
+  {
+   "default": "0",
+   "fieldname": "auto_notify_approved_events",
+   "fieldtype": "Check",
+   "label": "Notify Followers on Approved Community Event"
+  },
+  {
+   "default": "0",
+   "description": "0 disables automated event reminders.",
+   "fieldname": "auto_remind_before_days",
+   "fieldtype": "Int",
+   "label": "Remind Non-Registered Followers Before Event (Days)",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "column_break_follower_emails",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "Off",
+   "fieldname": "event_digest_frequency",
+   "fieldtype": "Select",
+   "label": "Upcoming Events Digest",
+   "options": "Off\nWeekly\nMonthly"
+  },
+  {
    "fieldname": "section_break_custom_fields",
    "fieldtype": "Section Break"
   },
@@ -220,7 +262,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 18:58:31.956455",
+ "modified": "2026-12-05 12:30:00",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Team Settings",

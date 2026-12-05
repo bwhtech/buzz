@@ -34,5 +34,5 @@ watch(is_open, (value) => {
 </script>
 
 <template>
-	<LoginDialog />
+	<LoginDialog v-if="props.open" />
 </template>

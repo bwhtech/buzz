@@ -1,0 +1,125 @@
+{
+ "actions": [],
+ "allow_rename": 0,
+ "autoname": "hash",
+ "creation": "2026-12-05 12:00:00",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "team",
+  "user",
+  "column_break_status",
+  "is_muted",
+  "notification_preferences_section",
+  "notify_announcements",
+  "notify_new_events",
+  "column_break_prefs",
+  "notify_event_reminders",
+  "notify_event_digests"
+ ],
+ "fields": [
+  {
+   "fieldname": "team",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Team",
+   "options": "Buzz Team",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "User",
+   "options": "User",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "column_break_status",
+   "fieldtype": "Column Break"
+  },
+  {
+   "default": "0",
+   "fieldname": "is_muted",
+   "fieldtype": "Check",
+   "in_list_view": 1,
+   "label": "Muted"
+  },
+  {
+   "fieldname": "notification_preferences_section",
+   "fieldtype": "Section Break",
+   "label": "Notification Preferences"
+  },
+  {
+   "fieldname": "notify_announcements",
+   "fieldtype": "Select",
+   "label": "Announcements",
+   "options": "\nEnabled\nDisabled",
+   "default": ""
+  },
+  {
+   "fieldname": "notify_new_events",
+   "fieldtype": "Select",
+   "label": "New Events",
+   "options": "\nEnabled\nDisabled",
+   "default": ""
+  },
+  {
+   "fieldname": "column_break_prefs",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "notify_event_reminders",
+   "fieldtype": "Select",
+   "label": "Event Reminders",
+   "options": "\nEnabled\nDisabled",
+   "default": ""
+  },
+  {
+   "fieldname": "notify_event_digests",
+   "fieldtype": "Select",
+   "label": "Event Digests",
+   "options": "\nEnabled\nDisabled",
+   "default": ""
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-05 12:00:00",
+ "modified_by": "Administrator",
+ "module": "Events",
+ "name": "Community Follower",
+ "naming_rule": "Random",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Event Manager",
+   "select": 1
+  }
+ ],
+ "row_format": "Dynamic",
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "track_changes": 0
+}

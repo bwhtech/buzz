@@ -1,4 +1,4 @@
-{# A community tile on /discover and /communities: logo, name, one-liner and upcoming count.
+{# A community tile on /discover and /communities: logo, name, one-liner, upcoming count and followers.
    Import `with context` so it sees `_`; themes/discover.css styles it inside .discover-page. #}
 {% macro community_card(community) %}{% autoescape true %}
 <a class="community-card" href="{{ community.url }}">
@@ -6,7 +6,7 @@
 	<span class="community-card-body">
 		<span class="community-card-name" dir="auto">{{ community.name }}</span>
 		{% if community.description %}<span class="community-card-description" dir="auto">{{ community.description }}</span>{% endif %}
-		<span class="community-card-meta">{% if community.event_count %}{% if community.event_count == 1 %}{{ _("1 upcoming event") }}{% else %}{{ _("{0} upcoming events").format(community.event_count) }}{% endif %}{% else %}{{ _("No upcoming events") }}{% endif %}</span>
+		<span class="community-card-meta">{% if community.event_count %}{% if community.event_count == 1 %}{{ _("1 upcoming event") }}{% else %}{{ _("{0} upcoming events").format(community.event_count) }}{% endif %}{% else %}{{ _("No upcoming events") }}{% endif %}{% if community.follower_count %} · {% if community.follower_count == 1 %}{{ _("1 follower") }}{% else %}{{ _("{0} followers").format(community.follower_count) }}{% endif %}{% endif %}</span>
 	</span>
 </a>
 {% endautoescape %}{% endmacro %}

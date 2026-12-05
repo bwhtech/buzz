@@ -119,7 +119,12 @@ scheduler_events = {
 		# Teams' share images count their upcoming events, which drift as days pass
 		"buzz.events.community_og_image.enqueue_all_published",
 		"buzz.events.city_og_image.enqueue_all_cities",
+		"buzz.api.community_communications.automations.schedule_event_reminders",
+		"buzz.api.community_communications.automations.schedule_event_digests",
 	],
+	"cron": {
+		"*/5 * * * *": ["buzz.api.community_communications.dispatcher.dispatch_due_communications"],
+	},
 }
 
 # Testing
@@ -162,6 +167,7 @@ doc_events["Buzz Event"].update(
 			"buzz.events.buzz_events_listing.enqueue_push",
 			"buzz.api.booking.cache.invalidate_for_event",
 			"buzz.events.city_og_image.enqueue_for_event",
+			"buzz.api.community_communications.automations.on_event_published",
 		],
 		"on_trash": [
 			"buzz.events.buzz_events_listing.enqueue_remove",
@@ -209,6 +215,12 @@ doc_events["Communication"] = {"after_insert": "buzz.comments.notify_team_of_ema
 doc_events["OAuth Client"] = {"before_validate": "buzz.mcp.token_scope.open_to_every_user"}
 doc_events["Email Queue"] = {"after_insert": "buzz.playground.inbox.capture_email"}
 doc_events.setdefault("Buzz Team", {})["after_insert"] = "buzz.playground.demo_data.seed_community_requests"
+doc_events["Buzz Team"]["on_trash"] = (
+	"buzz.events.doctype.community_follower.community_follower.delete_team_followers"
+)
+doc_events["User"]["on_trash"] = (
+	"buzz.events.doctype.community_follower.community_follower.delete_user_follows"
+)
 for _event in ("on_update", "on_trash"):
 	doc_events.setdefault("Language", {}).setdefault(_event, []).append(
 		"buzz.api.account.clear_enabled_languages_cache"
@@ -241,6 +253,7 @@ ignore_links_on_delete = [
 	"Ticket Cancellation Request",
 	"Ticket Add-on Value",
 	"Buzz Notification Subscription",
+	"Community Follower",
 ]
 
 after_app_install = "buzz.install.after_app_install"
@@ -371,6 +384,8 @@ permission_query_conditions = {
 	"Event Venue": "buzz.permissions.team_query_conditions",
 	"Buzz Tag": "buzz.permissions.team_query_conditions",
 	"Buzz Team Settings": "buzz.permissions.team_query_conditions",
+	"Community Follower": "buzz.permissions.team_query_conditions",
+	"Community Communication": "buzz.permissions.team_query_conditions",
 	"Additional Event Page": "buzz.permissions.derived_query_conditions",
 	"Buzz Coupon Code": "buzz.permissions.derived_query_conditions",
 	"Buzz Custom Field": "buzz.permissions.derived_query_conditions",
@@ -416,6 +431,8 @@ has_permission = {
 	"Event Template": "buzz.permissions.team_has_permission",
 	"Event Venue": "buzz.permissions.team_has_permission",
 	"Buzz Tag": "buzz.permissions.team_has_permission",
+	"Community Follower": "buzz.permissions.team_has_permission",
+	"Community Communication": "buzz.permissions.team_has_permission",
 	"Buzz Team Settings": "buzz.permissions.team_admin_has_permission",
 	"Additional Event Page": "buzz.permissions.derived_has_permission",
 	"Buzz Coupon Code": "buzz.permissions.derived_has_permission",
