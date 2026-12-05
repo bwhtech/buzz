@@ -36,6 +36,16 @@ class TestCreateCommunity(IntegrationTestCase):
 		)
 		self.assertEqual(role, "Owner")
 
+	def test_a_community_keeps_its_logo_and_description(self):
+		with self.set_user(self.founder):
+			created = create_community(
+				"Weekend Builders", "weekend-builders", "/files/builders.png", "Saturday hack nights"
+			)
+
+		logo, description = frappe.db.get_value("Buzz Team", created.team, ["logo", "short_description"])
+		self.assertEqual(logo, "/files/builders.png")
+		self.assertEqual(description, "Saturday hack nights")
+
 	def test_a_taken_slug_is_refused(self):
 		with self.set_user(self.founder), self.assertRaises(TeamSlugTaken):
 			create_community("Copycats", self.taken)

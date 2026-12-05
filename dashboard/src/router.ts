@@ -283,6 +283,23 @@ const routes: RouteRecordRaw[] = [
 		component: () => import("@/pages/Playground.vue"),
 	},
 	{
+		path: "/communities/new",
+		name: "new-community",
+		meta: {
+			fullBleed: true,
+			title: "New community",
+			loginMessage: "Sign in or sign up to create your community.",
+		},
+		// A new user makes their community in onboarding, with that path already picked.
+		beforeEnter: async () => {
+			await loadUser()
+			if (userResource.data?.needs_onboarding)
+				return { name: "onboarding", query: { choice: "community" } }
+			return undefined
+		},
+		component: () => import("@/pages/onboarding/NewCommunityPage.vue"),
+	},
+	{
 		path: "/onboarding",
 		name: "onboarding",
 		meta: { fullBleed: true, title: "Welcome" },

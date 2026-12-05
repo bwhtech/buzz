@@ -15,3 +15,9 @@ test("sends other signups through onboarding and back", () => {
 		redirect_to: "/b/onboarding?redirect-to=%2Fevents%2Fdevconf",
 	})
 })
+
+test("creates a new community in onboarding instead of returning to the create page", () => {
+	assert.deepEqual(signupRedirect({ pathname: "/b/communities/new", search: "" }), {
+		redirect_to: "/b/onboarding?choice=community",
+	})
+})

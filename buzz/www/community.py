@@ -9,6 +9,8 @@ from buzz.www.site_header import apply_site_context
 
 no_cache = 1
 
+PRICING_URL = "https://buzz.events/pricing"
+
 # Day offset from today, time, title, venue, city, country, latitude, longitude.
 PREVIEW_EVENTS = [
 	(-13, "18:30", "Zine Swap", "Stardio Studio", "Berlin", "Germany", 52.5, 13.4),
@@ -22,6 +24,10 @@ PREVIEW_EVENTS = [
 def get_context(context):
 	if not frappe.db.get_single_value("Buzz Settings", "enable_communities"):
 		raise frappe.PageDoesNotExistError
+	# Old "create a community" links, from before it moved into the dashboard.
+	if "create" in frappe.form_dict:
+		frappe.local.flags.redirect_location = "/b/communities/new"
+		raise frappe.Redirect(302)
 	apply_site_context(context)
 	context.update(CommunityLanding().as_context())
 
@@ -42,6 +48,8 @@ class CommunityLanding:
 			"meta": frappe._dict(
 				description=description, url=get_url("/community"), **static_og_image("community")
 			),
+			"features": self.features(),
+			"faq_groups": self.faq(),
 			"upcoming_days": group_by_day(upcoming),
 			"past_days": group_by_day(past),
 			**team_map,
@@ -61,4 +69,80 @@ class CommunityLanding:
 			"country": country,
 			"latitude": latitude,
 			"longitude": longitude,
+		}
+
+	def features(self) -> list[dict]:
+		"""The "Built on Buzz" cards. Each key picks its little screen in community_why_buzz.html."""
+		features = [
+			(
+				"tickets",
+				_("Tickets and sponsors"),
+				_("Free passes, paid tickets, coupons and sponsor tiers."),
+			),
+			("checkin", _("QR check-in"), _("Scan QR tickets at the door with any phone.")),
+			("payments", _("Payments"), _("Accept UPI, cards and international payments.")),
+			(
+				"forms",
+				_("Forms and feedback"),
+				_("Ask questions at sign-up and collect feedback afterwards."),
+			),
+			("mail", _("Announcements"), _("Email everyone on the guest list at once.")),
+			("assistant", _("AI assistant"), _("Create and run events from your AI tool over MCP.")),
+			("talks", _("Talk proposals"), _("Collect speaker pitches and choose your line-up.")),
+			("reports", _("Reports"), _("Watch ticket sales, sign-ups and check-ins live.")),
+			("code", _("Open source"), _("Host Buzz on your own server with the same code we run.")),
+		]
+		return [{"key": key, "title": title, "hint": hint} for key, title, hint in features]
+
+	def faq(self) -> list[dict]:
+		"""Grouped questions. {pro} in an answer renders as the Pro badge."""
+		return [
+			self.faq_group(
+				_("Getting started"),
+				(
+					_("Is it free to start?"),
+					_("Yes. Creating a community, listing events and free tickets cost nothing."),
+				),
+				(
+					_("Can I list events hosted on other sites?"),
+					_(
+						"Yes. Anyone can submit a Buzz event or a link from another site. You decide what appears on your page."
+					),
+				),
+			),
+			self.faq_group(
+				_("Payments"),
+				(
+					_("Can I host paid events?"),
+					_(
+						"Yes. On the free plan, Buzz takes a small cut of each ticket sold. On {pro}, there's no cut when you bring your own payment provider."
+					),
+					PRICING_URL,
+				),
+				(
+					_("Can Buzz collect sponsor payments for me?"),
+					_("Yes. Sponsors pay through Buzz on your behalf, at the same rates as tickets."),
+					PRICING_URL,
+				),
+			),
+			self.faq_group(
+				_("Your brand and hosting"),
+				(
+					_("Can I use my own domain?"),
+					_(
+						"Yes, on {pro}. Your community can live at a domain like events.yourgroup.com, with your own logo and colours."
+					),
+				),
+				(
+					_("Can I host it myself?"),
+					_("Yes. Buzz is open source, so you can run the same code on your own server."),
+				),
+			),
+		]
+
+	def faq_group(self, label: str, *questions: tuple) -> dict:
+		keys = ("question", "answer", "link")
+		return {
+			"label": label,
+			"questions": [dict(zip(keys, question, strict=False)) for question in questions],
 		}
