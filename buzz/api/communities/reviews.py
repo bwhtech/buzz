@@ -56,3 +56,8 @@ class CommunityReview:
 	def set_status(self, request, status: str, note: str | None = None) -> None:
 		request.update({"status": status, "reviewed_by": frappe.session.user, "review_note": note})
 		request.save(ignore_permissions=True)
+		if status == "Approved":
+			# Imported here: community_communications reaches back into this package.
+			from buzz.api.community_communications.automations import on_community_event_approved
+
+			on_community_event_approved(request)

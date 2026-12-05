@@ -188,9 +188,14 @@
    "group": "Settings",
    "link_doctype": "Buzz Team Settings",
    "link_fieldname": "team"
+  },
+  {
+   "group": "Followers",
+   "link_doctype": "Community Follower",
+   "link_fieldname": "team"
   }
  ],
- "modified": "2026-11-30 12:00:00.000000",
+ "modified": "2026-12-05 12:00:00",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Team",

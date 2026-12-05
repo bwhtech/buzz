@@ -31,6 +31,18 @@
 	justify-content: center;
 }
 
+.team-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+/* Wide enough for "Following", so the label swaps without the button changing size. */
+.team-follow-action {
+	min-width: 8rem;
+	justify-content: center;
+}
+
 .team-identity-text {
 	flex: 1;
 	min-width: 240px;
