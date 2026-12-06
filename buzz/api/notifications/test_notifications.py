@@ -28,6 +28,7 @@ class TestNotifications(TeamPermissionTestCase):
 	def setUp(self):
 		super().setUp()
 		mute_outgoing_email(self)
+		self.started = frappe.utils.now_datetime()
 		self.first = self.proposal("Scaling Postgres")
 		self.second = self.proposal("Offline-first apps")
 		for proposal in (self.first, self.second):
@@ -107,3 +108,16 @@ class TestNotifications(TeamPermissionTestCase):
 				get_url("/b/manage"),
 			),
 		)
+
+	def test_a_mention_shows_as_a_mention_and_is_emailed_once(self):
+		mention = f'<span class="mention" data-type="mention" data-id="{self.alice}">@alice</span>'
+		Subscriptions("Talk Proposal", self.first).unsubscribe(self.alice)
+		self.comment_as(self.manager, self.first, f"<p>{mention} can you chair this?</p>")
+
+		(entry,) = self.notifications_as(self.alice)
+		self.assertEqual((entry.kind, entry.title), ("mention", "Scaling Postgres"))
+		self.assertIn("can you chair this?", entry.snippet)
+		emails = frappe.get_all(
+			"Email Queue Recipient", filters={"recipient": self.alice, "creation": (">=", self.started)}
+		)
+		self.assertEqual(len(emails), 1)

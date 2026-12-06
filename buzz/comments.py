@@ -4,7 +4,7 @@ from frappe.desk.notifications import extract_mentions
 from frappe.utils import get_fullname, get_url, strip_html
 
 from buzz.permissions import HUMAN_MEMBER_FILTERS, has_team_access
-from buzz.subscriptions import Subscriptions
+from buzz.subscriptions import MENTION_TYPE, Subscriptions, notify_users
 
 DASHBOARD_ROUTES = {
 	"Talk Proposal": "/b/manage/events/{event}/talks?proposal={name}",
@@ -142,21 +142,29 @@ def notify_mentioned_members(comment, members: list[str] | None = None) -> set[s
 	if not mentioned:
 		return mentioned
 	args = note_email_args(comment.reference_doctype, comment.reference_name, comment.owner, comment.content)
+	subject = _("{0} mentioned you on {1}").format(args["author"], args["record_title"])
+	link = dashboard_url(comment.reference_doctype, comment.reference_name, activity=comment.name)
 	frappe.sendmail(
 		recipients=sorted(mentioned),
-		subject=_("{0} mentioned you on {1}").format(args["author"], args["record_title"]),
+		subject=subject,
 		template="comment_mention",
-		args={
-			**args,
-			"button_url": dashboard_url(
-				comment.reference_doctype, comment.reference_name, activity=comment.name
-			),
-			"button_label": _("Open in Buzz"),
-		},
+		args={**args, "button_url": link, "button_label": _("Open in Buzz")},
 		raw_html=True,
 		add_css=False,
 		reference_doctype=comment.reference_doctype,
 		reference_name=comment.reference_name,
+	)
+	notify_users(
+		list(mentioned),
+		subject,
+		comment.reference_doctype,
+		comment.reference_name,
+		link,
+		type=MENTION_TYPE,
+		from_user=comment.owner,
+		source_doctype=comment.doctype,
+		source_name=comment.name,
+		email_content=snippet_of(comment),
 	)
 	return mentioned
 
