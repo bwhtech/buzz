@@ -4,6 +4,7 @@ from frappe.utils import format_datetime, get_url
 
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings
 from buzz.permissions import WRITE_ROLES
+from buzz.subscriptions import notify_team
 
 
 def community_managers(community: str) -> list[str]:
@@ -94,17 +95,21 @@ def notify_submitted(request) -> None:
 			event_doc=event_doc,
 		)
 	submitter_team = submitting_team(request)
+	subject = _("{0} submitted {1}").format(submitter_team, request.event_title)
+	review_url = get_url(f"/b/manage/communities/{request.community}/calendar")
 	send_email(
 		request,
 		community_managers(request.community),
-		_("{0} submitted {1}").format(submitter_team, request.event_title),
+		subject,
 		"community_event_submitted",
 		reply_to=request.submitted_by,
 		community_name=comm_name,
 		event_doc=event_doc,
 		team_name=submitter_team,
-		review_url=get_url(f"/b/manage/communities/{request.community}/calendar"),
+		review_url=review_url,
 	)
+	# The email above is their copy, so the inbox row sends none.
+	notify_team(request.community, subject, request.doctype, request.name, review_url, email=False)
 
 
 def notify_reviewed(request) -> None:
