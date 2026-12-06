@@ -98,7 +98,6 @@ def notify_users(
 ) -> None:
 	"""Puts a notification in each user's Buzz inbox; Frappe also emails it unless they
 	turned this type off."""
-	users = [user for user in users if user not in frappe.STANDARD_USERS]
 	# Frappe looks recipients up by email, which is not always the user's name.
 	emails = frappe.get_all("User", filters={"name": ("in", users)}, pluck="email") if users else []
 	if not emails:
