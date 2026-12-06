@@ -1,3 +1,5 @@
+import frappe
+
 from buzz.api.comments import add_comment
 from buzz.api.notifications import get_notifications, mark_all_as_read, mark_as_read
 from buzz.subscriptions import Subscriptions
@@ -5,6 +7,7 @@ from buzz.tests.base_test_cases import TeamPermissionTestCase
 from buzz.tests.factories import (
 	BuzzTeamMembershipFactory,
 	CommunicationFactory,
+	EventBookingFactory,
 	TalkProposalFactory,
 	UserFactory,
 )
@@ -19,6 +22,7 @@ class TestNotifications(TeamPermissionTestCase):
 		super().setUpClass()
 		cls.manager = UserFactory.create_once("notifications-manager@example.com").name
 		BuzzTeamMembershipFactory.create(team=cls.team_a, user=cls.manager, team_role="Manager")
+		cls.event_title = frappe.db.get_value("Buzz Event", cls.event_a, "title")
 
 	def setUp(self):
 		super().setUp()
@@ -76,3 +80,13 @@ class TestNotifications(TeamPermissionTestCase):
 			mark_all_as_read()
 		self.assertTrue(all(entry.read for entry in self.notifications_as(self.alice)))
 		self.assertEqual([entry.read for entry in self.notifications_as(self.bob)], [False])
+
+	def test_lists_a_note_on_a_booking(self):
+		booking = EventBookingFactory.create(event=self.event_a).name
+		Subscriptions("Event Booking", booking).subscribe(self.alice)
+		with self.set_user(self.manager):
+			add_comment("Event Booking", booking, "<p>Paid at the door</p>")
+
+		with self.set_user(self.alice):
+			(note,) = [entry for entry in get_notifications() if entry.reference_name == booking]
+		self.assertEqual((note.kind, note.title), ("comment", f"Booking {booking} · {self.event_title}"))

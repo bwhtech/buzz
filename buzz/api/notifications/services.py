@@ -1,6 +1,7 @@
 import frappe
 
 from buzz.api.notifications.schemas import Notification
+from buzz.comments import record_title
 from buzz.subscriptions import NOTIFICATION_TYPE
 
 LIMIT = 50
@@ -76,20 +77,26 @@ class Records:
 	"""The title and event of each record the notifications are about."""
 
 	def __init__(self, logs: list):
-		by_doctype: dict[str, set] = {}
-		for log in logs:
-			by_doctype.setdefault(log.document_type, set()).add(log.document_name)
-		self.rows = {
-			doctype: rows_by_name(doctype, list(names), ["title", "event"])
-			for doctype, names in by_doctype.items()
-		}
-		events = {row.event for rows in self.rows.values() for row in rows.values() if row.event}
-		self.events = rows_by_name("Buzz Event", list(events), ["title"])
+		self.cache = {}
 
 	def of(self, log) -> dict:
-		record = self.rows.get(log.document_type, {}).get(log.document_name)
-		event = record and self.events.get(record.event)
-		return {"title": record and record.title, "event_title": event and event.title}
+		key = (log.document_type, log.document_name)
+		if key not in self.cache:
+			self.cache[key] = describe(*key)
+		return self.cache[key]
+
+
+def describe(doctype: str, name: str) -> dict:
+	# ponytail: two queries per distinct record, at most LIMIT of them; batch if the inbox grows.
+	if not (doctype and name and frappe.db.exists(doctype, name)):
+		return {"title": None, "event_title": None}
+	event = name if doctype == "Buzz Event" else None
+	if frappe.get_meta(doctype).has_field("event"):
+		event = frappe.db.get_value(doctype, name, "event")
+	return {
+		"title": record_title(doctype, name),
+		"event_title": event and frappe.get_cached_value("Buzz Event", str(event), "title"),
+	}
 
 
 def rows_by_name(doctype: str, names: list[str], fields: list[str]) -> dict:
