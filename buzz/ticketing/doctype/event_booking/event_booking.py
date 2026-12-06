@@ -18,6 +18,7 @@ from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_
 from buzz.events.online_meeting import OnlineMeeting
 from buzz.payments import mark_payment_as_received
 from buzz.permissions import has_section_permission, is_unrestricted
+from buzz.subscriptions import notify_event_team
 from buzz.ticketing.doctype.buzz_coupon_code.buzz_coupon_code import BuzzCouponCode
 from buzz.ticketing.doctype.event_booking.booking_invoice import BookingInvoice
 from buzz.ticketing.doctype.event_booking.registration_request import (
@@ -388,6 +389,7 @@ class EventBooking(Document):
 		self.generate_tickets()
 		release_hold(self.hold_token)
 		self.capture_confirmed()
+		self.notify_team(_("New booking for {0}: booking {1}"))
 		if frappe.in_test:
 			self.send_confirmation_email_safely()
 			return
@@ -627,6 +629,18 @@ class EventBooking(Document):
 		except Exception:
 			frappe.log_error(frappe.get_traceback(), _("Booking Failed"))
 			frappe.throw(frappe._("Booking Failed! Please contact support."))
+
+	def notify_team(self, subject: str) -> None:
+		"""`subject` takes the event's title, then the booking's name."""
+		from buzz.comments import dashboard_url  # buzz.comments imports buzz.api, which imports this
+
+		notify_event_team(
+			self.event,
+			subject.format(frappe.get_cached_value("Buzz Event", self.event, "title"), self.name),
+			self.doctype,
+			self.name,
+			dashboard_url(self.doctype, self.name),
+		)
 
 	def on_cancel(self):
 		self.ignore_linked_doctypes = ["Ticket Cancellation Request"]

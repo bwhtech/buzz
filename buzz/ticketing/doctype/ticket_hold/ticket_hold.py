@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
+from frappe import _
 from frappe.model.document import Document
 from frappe.query_builder.functions import Max, Sum
 from frappe.utils import add_to_date, now_datetime
@@ -65,7 +66,18 @@ def held_from_ip(ip_address: str, exclude_token: str | None = None) -> int:
 
 
 def delete_expired_holds() -> None:
-	frappe.db.delete("Ticket Hold", {"expires_at": ("<=", now_datetime())})
+	expired = {"expires_at": ("<=", now_datetime())}
+	notify_lapsed_offers(frappe.get_all("Ticket Hold", filters=expired, pluck="hold_token", distinct=True))
+	frappe.db.delete("Ticket Hold", expired)
+
+
+def notify_lapsed_offers(hold_tokens: list[str]) -> None:
+	"""An approved request held seats while the guest paid; the organizer decides what now."""
+	if not hold_tokens:
+		return
+	filters = {"hold_token": ("in", hold_tokens), "status": "Payment Pending", "docstatus": 0}
+	for name in frappe.get_all("Event Booking", filters=filters, pluck="name"):
+		frappe.get_doc("Event Booking", name).notify_team(_("Payment window lapsed for {0}: booking {1}"))
 
 
 def live_hold_expiry(hold_token: str | None):
