@@ -1,15 +1,18 @@
 // Opens a venue's locations in a sheet beside an interactive map. The map's bundle loads on
-// the first open, so pages that never open it never pay for it.
+// the first open, so pages that never open it never pay for it. A single venue's small map
+// loads the same bundle once it nears the viewport.
 
 export interface LocationsMapView {
 	resize(): void
 }
 
 type MountLocationsMap = (dialog: HTMLDialogElement) => LocationsMapView
+type MountVenuePinMap = (element: HTMLElement) => void
 
 declare global {
 	interface Window {
 		mountLocationsMap?: MountLocationsMap
+		mountVenuePinMap?: MountVenuePinMap
 	}
 }
 
@@ -21,16 +24,21 @@ function load(element: HTMLScriptElement | HTMLLinkElement): Promise<void> {
 	})
 }
 
-function loadMapBundle(dialog: HTMLElement): Promise<MountLocationsMap> {
-	if (window.mountLocationsMap) return Promise.resolve(window.mountLocationsMap)
-	const script = Object.assign(document.createElement("script"), { src: dialog.dataset.mapScript })
+let mapBundle: Promise<void> | null = null
+
+// The script and style URLs ride on the element as data-map-script and data-map-style.
+function loadMapBundle(element: HTMLElement): Promise<void> {
+	if (mapBundle) return mapBundle
+	const script = Object.assign(document.createElement("script"), { src: element.dataset.mapScript })
 	const style = Object.assign(document.createElement("link"), {
 		rel: "stylesheet",
-		href: dialog.dataset.mapStyle,
+		href: element.dataset.mapStyle,
 	})
-	return Promise.all([load(script), load(style)]).then(
-		() => window.mountLocationsMap as MountLocationsMap,
-	)
+	mapBundle = Promise.all([load(script), load(style)]).then(() => undefined)
+	mapBundle.catch(() => {
+		mapBundle = null
+	})
+	return mapBundle
 }
 
 // Emails and the dashboard link here to open the locations straight away.
@@ -66,8 +74,8 @@ class VenueMapDialog {
 		if (!this.dialog.dataset.mapScript) return
 		// Without the map (offline, or no WebGL) the list of locations still stands on its own.
 		loadMapBundle(this.dialog)
-			.then((mount) => {
-				this.view = mount(this.dialog)
+			.then(() => {
+				this.view = (window.mountLocationsMap as MountLocationsMap)(this.dialog)
 			})
 			.catch(() =>
 				this.dialog.querySelector("[data-venue-map-canvas]")?.toggleAttribute("data-failed", true),
@@ -79,4 +87,23 @@ export function mountVenueMaps(): VenueMapDialog | null {
 	const dialog = document.querySelector<HTMLDialogElement>("#venue-locations")
 	if (!dialog) return null
 	return new VenueMapDialog(dialog, [...document.querySelectorAll<HTMLElement>("[data-venue-map]")])
+}
+
+// Like the iframe it stands in for, the map waits until it is about to scroll into view.
+export function mountVenuePinMap(): IntersectionObserver | null {
+	const element = document.querySelector<HTMLElement>("[data-venue-pin]")
+	if (!element) return null
+	const observer = new IntersectionObserver(
+		(entries) => {
+			if (!entries.some((entry) => entry.isIntersecting)) return
+			observer.disconnect()
+			// Without the map (offline, or no WebGL) the venue's name and address still stand.
+			loadMapBundle(element)
+				.then(() => window.mountVenuePinMap?.(element))
+				.catch(() => element.toggleAttribute("data-failed", true))
+		},
+		{ rootMargin: "200px" },
+	)
+	observer.observe(element)
+	return observer
 }

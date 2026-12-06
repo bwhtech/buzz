@@ -2,7 +2,7 @@ import { bannerPattern } from "./event_banner"
 import { EventCountdown } from "./event_countdown"
 import { mountEventMobile } from "./event_mobile"
 import { EventSchedule } from "./event_schedule"
-import { mountVenueMaps } from "./venue_map"
+import { mountVenueMaps, mountVenuePinMap } from "./venue_map"
 
 // The public page's theme tokens, so each theme colours the same rings its own way.
 const PAGE_COLOURS = { line: "var(--border)", surface: "var(--surface)" }
@@ -31,4 +31,5 @@ if (!customElements.get("event-countdown")) customElements.define("event-countdo
 if (!customElements.get("event-schedule")) customElements.define("event-schedule", EventSchedule)
 
 mountVenueMaps()
+mountVenuePinMap()
 mountEventMobile()
