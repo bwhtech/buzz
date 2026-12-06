@@ -34,6 +34,8 @@ class TestNotificationSubscriptions(TeamPermissionTestCase):
 			event=self.event_a, speakers=[{"first_name": "Speaker", "email": SPEAKER}]
 		).name
 		self.subscriptions = Subscriptions("Talk Proposal", self.proposal)
+		# The new proposal told its team about itself; these tests are about what follows.
+		frappe.db.delete("Notification Log", {"document_name": self.proposal})
 
 	def comment_as(self, user: str, content: str = "<p>Looks good</p>", **kwargs) -> str:
 		with self.set_user(user):
