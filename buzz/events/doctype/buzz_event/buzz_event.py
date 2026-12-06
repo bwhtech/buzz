@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.model.naming import append_number_if_name_exists
-from frappe.utils.data import get_datetime, time_diff_in_seconds
+from frappe.utils.data import get_datetime, getdate, time_diff_in_seconds, today
 from frappe.website.utils import cleanup_page_name
 
 from buzz import telemetry
@@ -44,6 +44,9 @@ RESERVED_EVENT_ROUTES = {
 
 MAX_TOPICS = 5
 MANUAL_CO_HOSTS_FLAG = "feature_manual_co_hosts"
+
+
+GUEST_FACING_FIELDS = ("start_date", "end_date", "start_time", "end_time", "time_zone", "venue", "medium")
 
 
 class BuzzEvent(Document):
@@ -400,6 +403,24 @@ class BuzzEvent(Document):
 		self.capture_published_change()
 		self.enqueue_og_image()
 		self.enqueue_team_share_images()
+		self.tell_guests_of_changes()
+
+	def tell_guests_of_changes(self):
+		"""Guests booked an event at a time and place; a new one is news for them."""
+		if self.flags.in_insert or not any(self.has_value_changed(field) for field in GUEST_FACING_FIELDS):
+			return
+		if getdate(self.end_date or self.start_date) < getdate(today()):
+			return
+		frappe.enqueue(
+			"buzz.tasks.email_ticket_holders",
+			event_name=self.name,
+			subject=_("{0} has changed"),
+			message=_(
+				"The organizers changed the date, time or place of {0}. The details below are the new ones."
+			),
+			enqueue_after_commit=True,
+			now=frappe.in_test,
+		)
 
 	def enqueue_team_share_images(self):
 		"""A team's share image counts its events."""

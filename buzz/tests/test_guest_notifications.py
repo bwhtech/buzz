@@ -1,8 +1,16 @@
 import frappe
+from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, today
 
 from buzz.api.proposals.services import accept_proposal, reject_proposal
+from buzz.tasks import send_event_reminders, send_feedback_requests
 from buzz.tests.base_test_cases import TeamPermissionTestCase
-from buzz.tests.factories import SponsorshipEnquiryFactory, TalkProposalFactory
+from buzz.tests.factories import (
+	BuzzEventFactory,
+	EventTicketFactory,
+	SponsorshipEnquiryFactory,
+	TalkProposalFactory,
+)
 from buzz.tests.utils import mute_outgoing_email, subjects_sent_to
 
 
@@ -45,3 +53,52 @@ class TestSpeakersAndSponsorsHearBack(TeamPermissionTestCase):
 			f"Update on your sponsorship enquiry for {self.title}",
 			subjects_sent_to("cancelled-sponsor@example.com"),
 		)
+
+
+class TestTicketHoldersHearAboutTheirEvent(IntegrationTestCase):
+	def setUp(self):
+		self.enterContext(self.set_user("Administrator"))
+		mute_outgoing_email(self)
+
+	def event_with_guest(self, start_date: str, guest: str, **overrides):
+		event = BuzzEventFactory.create(start_date=start_date, end_date=start_date, **overrides)
+		EventTicketFactory.create("submitted", event=event.name, attendee_email=guest)
+		EventTicketFactory.create("submitted", event=event.name, attendee_email=guest)
+		return event
+
+	def test_a_reminder_the_day_before_reaches_each_guest_once(self):
+		event = self.event_with_guest(add_days(today(), 1), "reminded-guest@example.com")
+		later = self.event_with_guest(add_days(today(), 3), "not-yet-reminded@example.com")
+
+		send_event_reminders()
+
+		self.assertEqual(
+			subjects_sent_to("reminded-guest@example.com").count(f"Reminder: {event.title} is tomorrow"), 1
+		)
+		self.assertNotIn(
+			f"Reminder: {later.title} is tomorrow", subjects_sent_to("not-yet-reminded@example.com")
+		)
+
+	def test_a_feedback_request_the_day_after_only_while_the_form_is_open(self):
+		event = self.event_with_guest(add_days(today(), -1), "feedback-guest@example.com")
+		closed = self.event_with_guest(add_days(today(), -1), "closed-feedback-guest@example.com")
+		for e, publish in ((event, 1), (closed, 0)):
+			form = frappe.get_doc("Buzz Form", {"event": e.name, "form_doctype": "Event Feedback"})
+			form.set_closed(not publish)
+
+		send_feedback_requests()
+
+		self.assertIn(f"How was {event.title}?", subjects_sent_to("feedback-guest@example.com"))
+		self.assertNotIn(f"How was {closed.title}?", subjects_sent_to("closed-feedback-guest@example.com"))
+
+	def test_guests_hear_when_the_date_moves_but_not_when_the_description_changes(self):
+		event = self.event_with_guest(add_days(today(), 10), "moved-guest@example.com")
+		event.reload()
+
+		event.short_description = "Now with snacks"
+		event.save()
+		self.assertNotIn(f"{event.title} has changed", subjects_sent_to("moved-guest@example.com"))
+
+		event.start_date = event.end_date = add_days(today(), 12)
+		event.save()
+		self.assertIn(f"{event.title} has changed", subjects_sent_to("moved-guest@example.com"))
