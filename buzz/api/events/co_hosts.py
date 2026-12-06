@@ -34,7 +34,7 @@ from buzz.permissions import (
 	my_teams,
 	section_levels,
 )
-from buzz.subscriptions import notify_users
+from buzz.subscriptions import notify_team
 
 CO_HOST = "Event CoHost"
 ACCEPTED, PENDING, DECLINED = "Accepted", "Pending", "Declined"
@@ -200,7 +200,14 @@ def update_access(event: str, team: str, sections: dict) -> None:
 		subject = _("{0} gave {1} more access to {2}").format(
 			team_label(doc.team), team_label(team), doc.title
 		)
-		notify_team_admins(team, str(doc.name), subject, f"/b/manage/communities/{team}/co-hosting")
+		notify_team(
+			team,
+			subject,
+			"Buzz Event",
+			str(doc.name),
+			f"/b/manage/communities/{team}/co-hosting",
+			roles=ADMIN_ROLES,
+		)
 
 
 def validated_access(sections: dict) -> dict:
@@ -313,22 +320,25 @@ def contains(txt: str) -> str:
 def notify_invited_team(doc, team: str) -> None:
 	host = primary_host_of(doc.team)
 	subject = _("{0} invited {1} to co-host {2}").format(host.label, team_label(team), doc.title)
-	notify_team_admins(team, str(doc.name), subject, f"/b/manage/communities/{team}/co-hosting")
+	notify_team(
+		team,
+		subject,
+		"Buzz Event",
+		str(doc.name),
+		f"/b/manage/communities/{team}/co-hosting",
+		roles=ADMIN_ROLES,
+	)
 
 
 def notify_host_team(event: str, team: str, status: str) -> None:
 	doc = frappe.get_cached_doc("Buzz Event", event)
 	verb = _("accepted") if status == ACCEPTED else _("declined")
 	subject = _("{0} {1} co-hosting {2}").format(team_label(team), verb, doc.title)
-	notify_team_admins(doc.team, str(doc.name), subject, f"/b/manage/events/{doc.name}")
+	notify_team(
+		doc.team, subject, "Buzz Event", str(doc.name), f"/b/manage/events/{doc.name}", roles=ADMIN_ROLES
+	)
 
 
 def team_label(team: str) -> str:
 	host = primary_host_of(team)
 	return host.label if host else team
-
-
-def notify_team_admins(team: str, event: str, subject: str, link: str) -> None:
-	filters = {**HUMAN_MEMBER_FILTERS, "team": team, "team_role": ["in", list(ADMIN_ROLES)]}
-	users = frappe.get_all("Buzz Team Membership", filters=filters, pluck="user")
-	notify_users(users, subject, "Buzz Event", event, link)

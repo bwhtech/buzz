@@ -1,3 +1,5 @@
+from functools import cache
+
 import frappe
 
 from buzz.api.notifications.schemas import Notification
@@ -32,8 +34,13 @@ class NotificationInbox:
 		logs = frappe.get_all(
 			"Notification Log", filters=self.filters, fields=LOG_FIELDS, order_by="creation desc", limit=LIMIT
 		)
-		actors, records = Actors(logs), Records(logs)
-		return [Notification(**actors.of(log), **records.of(log), **self.basics(log)) for log in logs]
+		actors, describe_once = Actors(logs), cache(describe)
+		return [
+			Notification(
+				**actors.of(log), **describe_once(log.document_type, log.document_name), **self.basics(log)
+			)
+			for log in logs
+		]
 
 	@staticmethod
 	def basics(log) -> dict:
@@ -76,20 +83,8 @@ class Actors:
 		}
 
 
-class Records:
-	"""The title and event of each record the notifications are about."""
-
-	def __init__(self, logs: list):
-		self.cache = {}
-
-	def of(self, log) -> dict:
-		key = (log.document_type, log.document_name)
-		if key not in self.cache:
-			self.cache[key] = describe(*key)
-		return self.cache[key]
-
-
 def describe(doctype: str, name: str) -> dict:
+	"""The title and event of the record a notification is about."""
 	# ponytail: two queries per distinct record, at most LIMIT of them; batch if the inbox grows.
 	if not (doctype and name and frappe.db.exists(doctype, name)):
 		return {"title": None, "event_title": None}

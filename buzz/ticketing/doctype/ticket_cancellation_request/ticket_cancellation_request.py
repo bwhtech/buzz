@@ -5,8 +5,6 @@ import frappe
 from frappe.model.document import Document
 
 from buzz import telemetry
-from buzz.comments import dashboard_url
-from buzz.subscriptions import notify_event_team
 
 
 class TicketCancellationRequest(Document):
@@ -30,15 +28,8 @@ class TicketCancellationRequest(Document):
 	# end: auto-generated types
 
 	def after_insert(self):
-		event = frappe.db.get_value("Event Booking", self.booking, "event")
-		notify_event_team(
-			event,
-			frappe._("Cancellation requested for booking {0} of {1}").format(
-				self.booking, frappe.get_cached_value("Buzz Event", event, "title")
-			),
-			self.doctype,
-			self.name,
-			dashboard_url("Event Booking", self.booking),
+		frappe.get_doc("Event Booking", self.booking).notify_team(
+			frappe._("Cancellation requested for {0}: booking {1}")
 		)
 
 	def on_update(self):

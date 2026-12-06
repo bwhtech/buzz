@@ -53,7 +53,7 @@ class TestOrganizerNotifications(TeamPermissionTestCase):
 	def test_a_new_cancellation_request(self):
 		booking = EventBookingFactory.create(event=self.event_a).name
 		TicketCancellationRequestFactory.create(booking=booking)
-		self.assertTeamHears(f"Cancellation requested for booking {booking} of {self.event_title}")
+		self.assertTeamHears(f"Cancellation requested for {self.event_title}: booking {booking}")
 
 
 class TestMembersHearAboutTheirAccess(TeamPermissionTestCase):
