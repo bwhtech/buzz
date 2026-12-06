@@ -98,3 +98,20 @@ def inbox(user: str) -> list[tuple[str, str | None]]:
 	from buzz.api.notifications.services import NotificationInbox
 
 	return [(entry.kind, entry.snippet) for entry in NotificationInbox(user).notifications()]
+
+
+def subjects_sent_to(recipient: str) -> list[str]:
+	"""Subjects of the emails queued for `recipient`, oldest first."""
+	from email.header import decode_header, make_header
+
+	queue = frappe.qb.DocType("Email Queue")
+	to = frappe.qb.DocType("Email Queue Recipient")
+	messages = (
+		frappe.qb.from_(to)
+		.join(queue)
+		.on(queue.name == to.parent)
+		.select(queue.message)
+		.where(to.recipient == recipient)
+		.orderby(queue.creation)
+	).run(pluck=True)
+	return [str(make_header(decode_header(message_from_string(m)["Subject"]))) for m in messages]

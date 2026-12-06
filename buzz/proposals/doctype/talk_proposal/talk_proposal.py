@@ -6,10 +6,11 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.model.mapper import get_mapped_doc
 from frappe.query_builder import Criterion
-from frappe.utils import cstr, getdate
+from frappe.utils import cstr, escape_html, getdate
 
 from buzz import telemetry
 from buzz.comments import dashboard_url
+from buzz.emails import notify_by_email
 from buzz.permissions import as_sql, derived_criterion, derived_has_permission
 from buzz.proposals.description import DescriptionFormatter
 from buzz.subscriptions import notify_event_team
@@ -148,6 +149,40 @@ class TalkProposal(Document):
 		# Dropping your own row would take away your access to the proposal.
 		if user.lower() in before.speaker_emails and user.lower() not in self.speaker_emails:
 			frappe.throw(_("You cannot remove yourself from a proposal."), frappe.PermissionError)
+
+	def on_update(self):
+		# Not on insert: a proposal imported as decided was never waiting on an answer.
+		if (
+			not self.flags.in_insert
+			and self.has_value_changed("status")
+			and self.status in ("Accepted", "Rejected")
+		):
+			self.email_decision()
+
+	def email_decision(self) -> None:
+		if not self.speaker_emails:
+			return
+		event = frappe.get_cached_doc("Buzz Event", self.event)
+		accepted = self.status == "Accepted"
+		subject = (
+			_("Your talk {0} was accepted for {1}") if accepted else _("Update on your talk {0} for {1}")
+		).format(self.title, event.title)
+		message = (
+			_("Good news: {0} is on the programme for {1}. The organizers will be in touch with the details.")
+			if accepted
+			else _(
+				"Thank you for proposing {0} for {1}. The organizers could not fit it into the programme this time."
+			)
+		).format(frappe.bold(escape_html(self.title)), frappe.bold(escape_html(event.title)))
+		notify_by_email(
+			title=subject,
+			message=f"<p>{message}</p>",
+			event=event,
+			recipients=sorted(self.speaker_emails),
+			subject=subject,
+			reference_doctype=self.doctype,
+			reference_name=self.name,
+		)
 
 	def after_insert(self):
 		telemetry.capture("talk_proposal_submitted", {"speakers": telemetry.count_bucket(len(self.speakers))})

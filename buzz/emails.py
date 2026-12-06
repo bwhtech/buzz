@@ -62,3 +62,11 @@ def send_message_email(title: str, message: str, event=None, **sendmail_kwargs) 
 		add_css=False,
 		**sendmail_kwargs,
 	)
+
+
+def notify_by_email(title: str, message: str, event=None, **sendmail_kwargs) -> None:
+	"""For news sent as a side effect: a site with no outgoing email must not undo the action."""
+	try:
+		send_message_email(title, message, event, **sendmail_kwargs)
+	except frappe.OutgoingEmailError:
+		frappe.log_error(title=f"Could not email: {title}")

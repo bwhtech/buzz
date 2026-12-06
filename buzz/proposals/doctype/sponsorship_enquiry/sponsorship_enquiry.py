@@ -7,7 +7,7 @@ from frappe.model.document import Document
 from frappe.utils import escape_html, get_url, validate_email_address
 
 from buzz import telemetry
-from buzz.emails import is_full_document, send_message_email
+from buzz.emails import is_full_document, notify_by_email, send_message_email
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
 from buzz.payments import mark_payment_as_received
 from buzz.subscriptions import notify_event_team
@@ -64,6 +64,27 @@ class SponsorshipEnquiry(Document):
 				self.send_approval_notification()
 			except Exception:
 				frappe.log_error("Error sending Sponsorship Approval Notification")
+		if self.has_value_changed("status") and self.status == "Cancelled":
+			self.send_cancellation_notification()
+
+	def send_cancellation_notification(self):
+		if not self.contact_recipient:
+			return
+		event = frappe.get_cached_doc("Buzz Event", self.event)
+		subject = _("Update on your sponsorship enquiry for {0}").format(event.title)
+		notify_by_email(
+			title=subject,
+			message="<p>{0}</p>".format(
+				_("Your sponsorship enquiry for {0} was cancelled by the organizers.").format(
+					frappe.bold(escape_html(event.title))
+				)
+			),
+			event=event,
+			recipients=[self.contact_recipient],
+			subject=subject,
+			reference_doctype=self.doctype,
+			reference_name=self.name,
+		)
 
 	def on_payment_authorized(self, payment_status: str):
 		if payment_status in ("Authorized", "Completed"):
