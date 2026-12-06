@@ -2,7 +2,7 @@ import frappe
 
 from buzz.api.comments import add_comment
 from buzz.api.notifications import get_notifications, mark_all_as_read, mark_as_read
-from buzz.subscriptions import Subscriptions
+from buzz.subscriptions import Subscriptions, notify_users
 from buzz.tests.base_test_cases import TeamPermissionTestCase
 from buzz.tests.factories import (
 	BuzzTeamMembershipFactory,
@@ -90,3 +90,12 @@ class TestNotifications(TeamPermissionTestCase):
 		with self.set_user(self.alice):
 			(note,) = [entry for entry in get_notifications() if entry.reference_name == booking]
 		self.assertEqual((note.kind, note.title), ("comment", f"Booking {booking} · {self.event_title}"))
+
+	def test_lists_an_update_with_its_subject(self):
+		notify_users([self.alice], "New talk proposal: Scaling Postgres", "Talk Proposal", self.first)
+
+		(update,) = [entry for entry in self.notifications_as(self.alice) if entry.kind == "update"]
+		self.assertEqual(
+			(update.snippet, update.title, update.event_title),
+			("New talk proposal: Scaling Postgres", "Scaling Postgres", self.event_title),
+		)

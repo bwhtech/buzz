@@ -169,7 +169,7 @@ export interface ActivityEntry {
 // buzz.api.notifications.get_notifications: newest first.
 export interface NotificationItem {
 	name: string
-	kind: "comment" | "reply"
+	kind: "comment" | "reply" | "mention" | "update"
 	actor: string
 	actor_image: string | null
 	snippet: string | null

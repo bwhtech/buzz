@@ -10,6 +10,8 @@ const emit = defineEmits<{ open: [] }>()
 const KIND = {
 	comment: { icon: "lucide-message-square", verb: "commented" },
 	reply: { icon: "lucide-reply", verb: "replied" },
+	mention: { icon: "lucide-at-sign", verb: "mentioned you" },
+	update: { icon: "lucide-bell", verb: "updated" },
 }
 
 const kind = computed(() => KIND[props.notification.kind])

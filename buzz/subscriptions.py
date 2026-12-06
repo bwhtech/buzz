@@ -4,6 +4,10 @@ from frappe.model.document import Document
 
 DOCTYPE = "Buzz Notification Subscription"
 NOTIFICATION_TYPE = "Buzz Activity"
+# Mentions arrive by their own email, so Frappe sends none for them (`notification_skip_email_types`).
+MENTION_TYPE = "Buzz Mention"
+UPDATE_TYPE = "Buzz Update"
+INBOX_TYPES = (NOTIFICATION_TYPE, MENTION_TYPE, UPDATE_TYPE)
 
 
 class Subscriptions:
@@ -57,11 +61,6 @@ class Subscriptions:
 	def users(self) -> list[str]:
 		return frappe.get_all(DOCTYPE, filters={**self.reference, "subscribed": 1}, pluck="user")
 
-	def emails(self, skip: set[str]) -> list[str]:
-		"""Frappe looks notification recipients up by email, which is not always the user's name."""
-		users = [user for user in self.users() if user not in skip]
-		return frappe.get_all("User", filters={"name": ("in", users)}, pluck="email") if users else []
-
 	def notify(
 		self,
 		source: Document,
@@ -73,23 +72,48 @@ class Subscriptions:
 	) -> None:
 		"""`source` is the note or email that caused it. Frappe drops `from_user` itself and
 		emails each user unless they turned this type off."""
-		emails = self.emails(skip)
-		if not emails:
-			return
-		enqueue_create_notification(
-			emails,
-			{
-				"type": NOTIFICATION_TYPE,
-				"subject": subject,
-				"from_user": from_user,
-				"document_type": self.reference["reference_doctype"],
-				"document_name": self.reference["reference_name"],
-				"link": link,
-				"source_doctype": source.doctype,
-				"source_name": source.name,
-				"email_content": content,
-			},
+		notify_users(
+			[user for user in self.users() if user not in skip],
+			subject,
+			self.reference["reference_doctype"],
+			self.reference["reference_name"],
+			link,
+			type=NOTIFICATION_TYPE,
+			from_user=from_user,
+			source_doctype=source.doctype,
+			source_name=source.name,
+			email_content=content,
 		)
+
+
+def notify_users(
+	users: list[str],
+	subject: str,
+	doctype: str,
+	name: str,
+	link: str | None = None,
+	type: str = UPDATE_TYPE,
+	**fields,
+) -> None:
+	"""Puts a notification in each user's Buzz inbox; Frappe also emails it unless they
+	turned this type off."""
+	users = [user for user in users if user not in frappe.STANDARD_USERS]
+	# Frappe looks recipients up by email, which is not always the user's name.
+	emails = frappe.get_all("User", filters={"name": ("in", users)}, pluck="email") if users else []
+	if not emails:
+		return
+	enqueue_create_notification(
+		emails,
+		{
+			"type": type,
+			"subject": subject,
+			"document_type": doctype,
+			"document_name": name,
+			"link": link,
+			"from_user": frappe.session.user,
+			**fields,
+		},
+	)
 
 
 def delete_record_subscriptions(doc, method=None):

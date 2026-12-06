@@ -2,7 +2,7 @@ import frappe
 
 from buzz.api.notifications.schemas import Notification
 from buzz.comments import record_title
-from buzz.subscriptions import NOTIFICATION_TYPE
+from buzz.subscriptions import INBOX_TYPES, MENTION_TYPE, UPDATE_TYPE
 
 LIMIT = 50
 LOG_FIELDS = [
@@ -16,6 +16,8 @@ LOG_FIELDS = [
 	"source_doctype",
 	"source_name",
 	"email_content",
+	"subject",
+	"type",
 ]
 
 
@@ -24,7 +26,7 @@ class NotificationInbox:
 
 	def __init__(self, user: str):
 		self.user = user
-		self.filters = {"for_user": user, "type": NOTIFICATION_TYPE}
+		self.filters = {"for_user": user, "type": ("in", INBOX_TYPES)}
 
 	def notifications(self) -> list[Notification]:
 		logs = frappe.get_all(
@@ -37,7 +39,7 @@ class NotificationInbox:
 	def basics(log) -> dict:
 		return {
 			"name": log.name,
-			"snippet": log.email_content,
+			"snippet": log.subject if log.type == UPDATE_TYPE else log.email_content,
 			"creation": log.creation,
 			"read": bool(log.read),
 			"reference_doctype": log.document_type,
@@ -48,6 +50,9 @@ class NotificationInbox:
 	def mark_as_read(self, filters: dict | None = None) -> None:
 		filters = {**self.filters, **(filters or {}), "read": 0}
 		frappe.db.set_value("Notification Log", filters, "read", 1, update_modified=False)
+
+
+KINDS = {MENTION_TYPE: "mention", UPDATE_TYPE: "update"}
 
 
 class Actors:
@@ -67,7 +72,7 @@ class Actors:
 			return {"kind": "reply", "actor": email.sender_full_name or email.sender}
 		user = self.users.get(log.from_user)
 		return {
-			"kind": "comment",
+			"kind": KINDS.get(log.type, "comment"),
 			"actor": (user and user.full_name) or log.from_user or "",
 			"actor_image": user and user.user_image,
 		}
