@@ -1,4 +1,5 @@
 import frappe
+from frappe.utils import get_url
 
 from buzz.api.comments import add_comment
 from buzz.api.notifications import get_notifications, mark_all_as_read, mark_as_read
@@ -92,10 +93,17 @@ class TestNotifications(TeamPermissionTestCase):
 		self.assertEqual((note.kind, note.title), ("comment", f"Booking {booking} · {self.event_title}"))
 
 	def test_lists_an_update_with_its_subject(self):
-		notify_users([self.alice], "New talk proposal: Scaling Postgres", "Talk Proposal", self.first)
+		notify_users(
+			[self.alice], "New talk proposal: Scaling Postgres", "Talk Proposal", self.first, "/b/manage"
+		)
 
 		(update,) = [entry for entry in self.notifications_as(self.alice) if entry.kind == "update"]
 		self.assertEqual(
-			(update.snippet, update.title, update.event_title),
-			("New talk proposal: Scaling Postgres", "Scaling Postgres", self.event_title),
+			(update.snippet, update.title, update.event_title, update.link),
+			(
+				"New talk proposal: Scaling Postgres",
+				"Scaling Postgres",
+				self.event_title,
+				get_url("/b/manage"),
+			),
 		)

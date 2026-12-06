@@ -1,6 +1,7 @@
 import frappe
 from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
 from frappe.model.document import Document
+from frappe.utils import get_url
 
 DOCTYPE = "Buzz Notification Subscription"
 NOTIFICATION_TYPE = "Buzz Activity"
@@ -109,7 +110,8 @@ def notify_users(
 			"subject": subject,
 			"document_type": doctype,
 			"document_name": name,
-			"link": link,
+			# Frappe's email links to it as is, so it must carry the host.
+			"link": link and get_url(link),
 			"from_user": frappe.session.user,
 			**fields,
 		},
