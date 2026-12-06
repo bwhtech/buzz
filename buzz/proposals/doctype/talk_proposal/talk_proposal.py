@@ -9,8 +9,10 @@ from frappe.query_builder import Criterion
 from frappe.utils import cstr, getdate
 
 from buzz import telemetry
+from buzz.comments import dashboard_url
 from buzz.permissions import as_sql, derived_criterion, derived_has_permission
 from buzz.proposals.description import DescriptionFormatter
+from buzz.subscriptions import notify_event_team
 
 
 def get_speaker_query_conditions(user: str) -> Criterion:
@@ -149,6 +151,14 @@ class TalkProposal(Document):
 
 	def after_insert(self):
 		telemetry.capture("talk_proposal_submitted", {"speakers": telemetry.count_bucket(len(self.speakers))})
+		event_title = frappe.get_cached_value("Buzz Event", self.event, "title")
+		notify_event_team(
+			self.event,
+			_("New talk proposal for {0}: {1}").format(event_title, self.title),
+			self.doctype,
+			self.name,
+			dashboard_url(self.doctype, self.name),
+		)
 
 	@frappe.whitelist(methods=["POST"])
 	def create_talk(self):

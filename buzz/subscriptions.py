@@ -3,6 +3,8 @@ from frappe.desk.doctype.notification_log.notification_log import enqueue_create
 from frappe.model.document import Document
 from frappe.utils import get_url
 
+from buzz.permissions import HUMAN_MEMBER_FILTERS, WRITE_ROLES
+
 DOCTYPE = "Buzz Notification Subscription"
 NOTIFICATION_TYPE = "Buzz Activity"
 UPDATE_TYPE = "Buzz Update"
@@ -115,6 +117,27 @@ def notify_users(
 			**fields,
 		},
 	)
+
+
+def notify_team(
+	team: str | None,
+	subject: str,
+	doctype: str,
+	name: str,
+	link: str | None = None,
+	roles=WRITE_ROLES,
+	email: bool = True,
+) -> None:
+	"""Tells the members of `team` who can act on it, Managers and up by default."""
+	if not team:
+		return
+	filters = {**HUMAN_MEMBER_FILTERS, "team": team, "team_role": ("in", list(roles))}
+	users = frappe.get_all("Buzz Team Membership", filters=filters, pluck="user")
+	notify_users(users, subject, doctype, name, link, email=email)
+
+
+def notify_event_team(event: str, subject: str, doctype: str, name: str, link: str | None = None) -> None:
+	notify_team(frappe.db.get_value("Buzz Event", event, "team"), subject, doctype, name, link)
 
 
 def delete_record_subscriptions(doc, method=None):

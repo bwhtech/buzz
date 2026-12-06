@@ -2,6 +2,7 @@
 # For license information, please see license.txt
 
 import frappe
+from frappe import _
 from frappe.model.document import Document
 from frappe.utils import escape_html, get_url, validate_email_address
 
@@ -9,6 +10,7 @@ from buzz import telemetry
 from buzz.emails import is_full_document, send_message_email
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
 from buzz.payments import mark_payment_as_received
+from buzz.subscriptions import notify_event_team
 from buzz.utils import make_file_public, render_email_template
 
 
@@ -99,6 +101,15 @@ class SponsorshipEnquiry(Document):
 		).insert(ignore_permissions=True)
 
 	def after_insert(self):
+		notify_event_team(
+			self.event,
+			_("{0} enquired about sponsoring {1}").format(
+				self.company_name, frappe.get_cached_value("Buzz Event", self.event, "title")
+			),
+			self.doctype,
+			self.name,
+			f"/b/manage/events/{self.event}/sponsorships",
+		)
 		try:
 			self.send_pitch_deck()
 		except Exception:

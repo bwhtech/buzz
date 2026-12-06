@@ -357,7 +357,11 @@ class TestCustomFormRateLimit(FormsTestCase):
 	def setUp(self):
 		super().setUp()
 		# One fixed IP per test so every call lands in the same limiter bucket.
-		self.enterContext(patch.object(frappe.local, "request", SimpleNamespace(method="POST"), create=True))
+		self.enterContext(
+			patch.object(
+				frappe.local, "request", SimpleNamespace(method="POST", host=None, headers={}), create=True
+			)
+		)
 		self.enterContext(
 			patch.object(frappe.local, "request_ip", frappe.generate_hash(length=12), create=True)
 		)
