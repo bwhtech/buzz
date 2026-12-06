@@ -41,6 +41,15 @@ class TicketCancellationRequest(Document):
 			dashboard_url("Event Booking", self.booking),
 		)
 
+	def on_update(self):
+		if self.has_value_changed("status") and self.status == "Rejected":
+			frappe.get_doc("Event Booking", self.booking).email_booker(
+				frappe._("Your cancellation request for {0} was declined"),
+				frappe._(
+					"The organizers declined your request to cancel your booking for {0}. Your tickets stay valid."
+				),
+			)
+
 	def on_submit(self):
 		if self.status != "Accepted":
 			frappe.throw(frappe._("You must accept the request in order to submit it!"))

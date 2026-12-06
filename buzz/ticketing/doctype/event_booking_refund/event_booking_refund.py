@@ -89,6 +89,13 @@ class EventBookingRefund(Document):
 		booking = frappe.get_doc("Event Booking", self.booking)
 		booking.set_refund_status()
 		self.capture_processed(booking)
+		if self.has_value_changed("status") and self.status == "Processed":
+			booking.email_booker(
+				frappe._("Your refund for {0} was processed"),
+				frappe._(
+					"Your refund of {0} for {{0}} was processed. It can take a few days to reach your account."
+				).format(frappe.utils.fmt_money(self.amount, currency=self.currency)),
+			)
 		if self.has_value_changed("status") and self.status in ("Processed", "Failed"):
 			booking.notify_team(
 				frappe._("Refund processed for {0}: booking {1}")

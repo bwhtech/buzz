@@ -6,13 +6,13 @@ import frappe
 from bwh_payments import api as payments
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import add_to_date, cstr, flt, now_datetime
+from frappe.utils import add_to_date, cstr, escape_html, flt, now_datetime
 
 from buzz import telemetry
 from buzz.api.booking.exceptions import HiddenTicketType, RegistrationsClosed
 from buzz.api.booking.services import OFFLINE_PAYMENT_METHOD, are_registrations_closed
 from buzz.api.filters.conditions import form_questions
-from buzz.emails import is_full_document
+from buzz.emails import is_full_document, notify_by_email
 from buzz.events.doctype.buzz_form.form_types import ATTENDEE_FORM_DOCTYPE
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
 from buzz.events.online_meeting import OnlineMeeting
@@ -640,6 +640,23 @@ class EventBooking(Document):
 			self.doctype,
 			self.name,
 			dashboard_url(self.doctype, self.name),
+		)
+
+	def email_booker(self, subject: str, message: str) -> None:
+		"""`subject` and `message` take the event's title."""
+		recipient = self.get_booking_email_recipient(always=True)
+		if not recipient:
+			return
+		event = frappe.get_cached_doc("Buzz Event", str(self.event))
+		subject = subject.format(event.title)
+		notify_by_email(
+			title=subject,
+			message="<p>{0}</p>".format(message.format(frappe.bold(escape_html(event.title)))),
+			event=event,
+			recipients=[recipient],
+			subject=subject,
+			reference_doctype=self.doctype,
+			reference_name=self.name,
 		)
 
 	def on_cancel(self):

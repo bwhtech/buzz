@@ -1,10 +1,14 @@
 import frappe
 from frappe.utils import add_to_date, now_datetime
 
-from buzz.api.booking.requests import approve_request
+from buzz.api.booking.requests import approve_request, decline_request, reopen_request, revoke_request
 from buzz.api.booking.test_requests import RequestTestCase
-from buzz.tests.factories import EventBookingRefundFactory, OfflinePaymentMethodFactory
-from buzz.tests.utils import inbox
+from buzz.tests.factories import (
+	EventBookingRefundFactory,
+	OfflinePaymentMethodFactory,
+	TicketCancellationRequestFactory,
+)
+from buzz.tests.utils import inbox, subjects_sent_to
 from buzz.ticketing.doctype.ticket_hold.ticket_hold import delete_expired_holds
 
 
@@ -53,3 +57,35 @@ class TestOrganizerHearsAboutBookings(RequestTestCase):
 			refund.status = status
 			refund.save()
 			self.assertOrganizerHears(f"Refund {status.lower()} for {self.event.title}: booking {name}")
+
+
+class TestBookerHearsBack(RequestTestCase):
+	def assertBookerHears(self, subject: str):
+		self.assertIn(subject, subjects_sent_to(self.booker))
+
+	def free_booking(self) -> str:
+		return self.process_as_booker(self.booking_request()).booking_name
+
+	def test_a_declined_cancellation_request(self):
+		request = TicketCancellationRequestFactory.create(booking=self.free_booking())
+		request.status = "Rejected"
+		request.save()
+		self.assertBookerHears(f"Your cancellation request for {self.event.title} was declined")
+
+	def test_a_processed_refund(self):
+		refund = EventBookingRefundFactory.create(booking=self.free_booking())
+		refund.status = "Processed"
+		refund.save()
+		self.assertBookerHears(f"Your refund for {self.event.title} was processed")
+
+	def test_a_revoked_approval(self):
+		name = self.request_to_join(self.paid_ticket_type().name)
+		approve_request(name)
+		revoke_request(name)
+		self.assertBookerHears(f"Your approval for {self.event.title} was withdrawn")
+
+	def test_a_reopened_request(self):
+		name = self.request_to_join()
+		decline_request(name)
+		reopen_request(name)
+		self.assertBookerHears(f"Your request to join {self.event.title} is back under review")
