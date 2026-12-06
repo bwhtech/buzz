@@ -91,3 +91,10 @@ def linked_to(doctype: str) -> set[str]:
 		pluck="parent",
 	)
 	return {parent for parent in parents if not frappe.get_meta(parent).istable}
+
+
+def inbox(user: str) -> list[tuple[str, str | None]]:
+	"""What the user's Buzz inbox shows, as (kind, snippet), newest first."""
+	from buzz.api.notifications.services import NotificationInbox
+
+	return [(entry.kind, entry.snippet) for entry in NotificationInbox(user).notifications()]

@@ -7,7 +7,6 @@ from collections import defaultdict
 
 import frappe
 from frappe import _
-from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
 
 from buzz.api.events.event_admin import managed_team, section_values
 from buzz.api.events.exceptions import (
@@ -35,6 +34,7 @@ from buzz.permissions import (
 	my_teams,
 	section_levels,
 )
+from buzz.subscriptions import notify_users
 
 CO_HOST = "Event CoHost"
 ACCEPTED, PENDING, DECLINED = "Accepted", "Pending", "Declined"
@@ -329,18 +329,6 @@ def team_label(team: str) -> str:
 
 
 def notify_team_admins(team: str, event: str, subject: str, link: str) -> None:
-	"""Frappe emails each recipient unless they turned these notifications off."""
 	filters = {**HUMAN_MEMBER_FILTERS, "team": team, "team_role": ["in", list(ADMIN_ROLES)]}
 	users = frappe.get_all("Buzz Team Membership", filters=filters, pluck="user")
-	emails = frappe.get_all("User", filters={"name": ["in", users]}, pluck="email") if users else []
-	if not emails:
-		return
-	notification = {
-		"type": "Alert",
-		"subject": subject,
-		"from_user": frappe.session.user,
-		"document_type": "Buzz Event",
-		"document_name": event,
-		"link": link,
-	}
-	enqueue_create_notification(emails, notification)
+	notify_users(users, subject, "Buzz Event", event, link)
