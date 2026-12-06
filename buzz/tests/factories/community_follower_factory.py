@@ -6,13 +6,15 @@ from buzz.events.doctype.community_follower.community_follower import CommunityF
 
 
 class CommunityFollowerFactory(BaseFactory[CommunityFollower]):
-	"""A follower of a new published community unless told otherwise. Pass `user`."""
+	"""A follower of a new published community unless told otherwise."""
 
 	doctype = "Community Follower"
 
 	@property
 	def default_attributes(self) -> dict[str, Any]:
-		from buzz.tests.factories import BuzzTeamFactory
+		from buzz.tests.factories import BuzzTeamFactory, UserFactory
 
-		team = self.overrides.get("team") or BuzzTeamFactory.create_owned_by(None, "community").name
-		return {"team": team}
+		return {
+			"team": self.overrides.get("team") or BuzzTeamFactory.create_owned_by(None, "community").name,
+			"user": self.overrides.get("user") or UserFactory.create().name,
+		}
