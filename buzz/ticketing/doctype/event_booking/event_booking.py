@@ -17,7 +17,7 @@ from buzz.events.doctype.buzz_form.form_types import ATTENDEE_FORM_DOCTYPE
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
 from buzz.events.online_meeting import OnlineMeeting
 from buzz.payments import mark_payment_as_received
-from buzz.permissions import has_section_permission, is_unrestricted
+from buzz.permissions import has_section_permission, has_team_access, is_unrestricted
 from buzz.subscriptions import notify_event_team
 from buzz.ticketing.doctype.buzz_coupon_code.buzz_coupon_code import BuzzCouponCode
 from buzz.ticketing.doctype.event_booking.booking_invoice import BookingInvoice
@@ -389,7 +389,10 @@ class EventBooking(Document):
 		self.generate_tickets()
 		release_hold(self.hold_token)
 		self.capture_confirmed()
-		self.notify_team(_("New booking for {0}: booking {1}"))
+		# An invite or an approval is the team's own doing, so it is no news to the team.
+		team = frappe.get_cached_value("Buzz Event", self.event, "team")
+		if not has_team_access(team, "write", frappe.session.user):
+			self.notify_team(_("New booking for {0}: booking {1}"))
 		if frappe.in_test:
 			self.send_confirmation_email_safely()
 			return

@@ -4,9 +4,11 @@ from frappe.utils import add_to_date, now_datetime
 from buzz.api.booking.requests import approve_request, decline_request, reopen_request, revoke_request
 from buzz.api.booking.test_requests import RequestTestCase
 from buzz.tests.factories import (
+	BuzzTeamMembershipFactory,
 	EventBookingRefundFactory,
 	OfflinePaymentMethodFactory,
 	TicketCancellationRequestFactory,
+	UserFactory,
 )
 from buzz.tests.utils import inbox, subjects_sent_to
 from buzz.ticketing.doctype.ticket_hold.ticket_hold import delete_expired_holds
@@ -29,6 +31,15 @@ class TestOrganizerHearsAboutBookings(RequestTestCase):
 	def test_a_confirmed_booking(self):
 		name = self.process_as_booker(self.booking_request()).booking_name
 		self.assertOrganizerHears(f"New booking for {self.event.title}: booking {name}")
+
+	def test_a_booking_the_team_made_itself_is_not_announced(self):
+		colleague = UserFactory.create_once("booking-colleague@example.com").name
+		BuzzTeamMembershipFactory.create(team=self.event.team, user=colleague, team_role="Manager")
+		name = self.request_to_join()
+		with self.set_user(self.organizer):
+			approve_request(name)
+		self.assertEqual(frappe.db.get_value("Event Booking", name, "docstatus"), 1)
+		self.assertNotIn(("update", f"New booking for {self.event.title}: booking {name}"), inbox(colleague))
 
 	def test_an_offline_payment_to_verify(self):
 		OfflinePaymentMethodFactory.create(event=self.event.name)
