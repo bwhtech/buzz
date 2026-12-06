@@ -28,11 +28,13 @@ class TestNotifications(TeamPermissionTestCase):
 	def setUp(self):
 		super().setUp()
 		mute_outgoing_email(self)
-		self.started = frappe.utils.now_datetime()
 		self.first = self.proposal("Scaling Postgres")
 		self.second = self.proposal("Offline-first apps")
 		for proposal in (self.first, self.second):
 			Subscriptions("Talk Proposal", proposal).subscribe(self.alice)
+		# Each new proposal told Alice's team about itself; the tests start from an empty inbox.
+		frappe.db.delete("Notification Log", {"for_user": self.alice})
+		self.started = frappe.utils.now_datetime()
 
 	def proposal(self, title: str) -> str:
 		return TalkProposalFactory.create(
@@ -121,3 +123,20 @@ class TestNotifications(TeamPermissionTestCase):
 			"Email Queue Recipient", filters={"recipient": self.alice, "creation": (">=", self.started)}
 		)
 		self.assertEqual(len(emails), 1)
+
+	def test_an_update_is_emailed_unless_the_user_turned_updates_off(self):
+		def emails_after_an_update() -> int:
+			notify_users([self.alice], "Refund failed", "Talk Proposal", self.first)
+			return frappe.db.count(
+				"Email Queue Recipient", {"recipient": self.alice, "creation": (">=", self.started)}
+			)
+
+		self.assertEqual(emails_after_an_update(), 1)
+
+		settings = frappe.get_doc("Notification Settings", self.alice)
+		settings.set(
+			"email_notification_types",
+			[row for row in settings.email_notification_types if row.notification_type != "Buzz Update"],
+		)
+		settings.save(ignore_permissions=True)
+		self.assertEqual(emails_after_an_update(), 1)
