@@ -2,7 +2,7 @@ import frappe
 
 from buzz.api.notifications.schemas import Notification
 from buzz.comments import record_title
-from buzz.subscriptions import INBOX_TYPES, MENTION_TYPE, UPDATE_TYPE
+from buzz.subscriptions import INBOX_ONLY_TYPE, INBOX_TYPES
 
 LIMIT = 50
 LOG_FIELDS = [
@@ -39,7 +39,8 @@ class NotificationInbox:
 	def basics(log) -> dict:
 		return {
 			"name": log.name,
-			"snippet": log.subject if log.type == UPDATE_TYPE else log.email_content,
+			# An update was caused by no note or email, so its subject is all there is to show.
+			"snippet": log.email_content if log.source_doctype else log.subject,
 			"creation": log.creation,
 			"read": bool(log.read),
 			"reference_doctype": log.document_type,
@@ -50,9 +51,6 @@ class NotificationInbox:
 	def mark_as_read(self, filters: dict | None = None) -> None:
 		filters = {**self.filters, **(filters or {}), "read": 0}
 		frappe.db.set_value("Notification Log", filters, "read", 1, update_modified=False)
-
-
-KINDS = {MENTION_TYPE: "mention", UPDATE_TYPE: "update"}
 
 
 class Actors:
@@ -72,7 +70,7 @@ class Actors:
 			return {"kind": "reply", "actor": email.sender_full_name or email.sender}
 		user = self.users.get(log.from_user)
 		return {
-			"kind": KINDS.get(log.type, "comment"),
+			"kind": kind_of(log),
 			"actor": (user and user.full_name) or log.from_user or "",
 			"actor_image": user and user.user_image,
 		}
@@ -102,6 +100,12 @@ def describe(doctype: str, name: str) -> dict:
 		"title": record_title(doctype, name),
 		"event_title": event and frappe.get_cached_value("Buzz Event", str(event), "title"),
 	}
+
+
+def kind_of(log) -> str:
+	if not log.source_doctype:
+		return "update"
+	return "mention" if log.type == INBOX_ONLY_TYPE else "comment"
 
 
 def rows_by_name(doctype: str, names: list[str], fields: list[str]) -> dict:

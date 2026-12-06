@@ -5,10 +5,10 @@ from frappe.utils import get_url
 
 DOCTYPE = "Buzz Notification Subscription"
 NOTIFICATION_TYPE = "Buzz Activity"
-# Mentions arrive by their own email, so Frappe sends none for them (`notification_skip_email_types`).
-MENTION_TYPE = "Buzz Mention"
 UPDATE_TYPE = "Buzz Update"
-INBOX_TYPES = (NOTIFICATION_TYPE, MENTION_TYPE, UPDATE_TYPE)
+# For news Buzz already emails in its own words, so Frappe sends none (`notification_skip_email_types`).
+INBOX_ONLY_TYPE = "Buzz Inbox"
+INBOX_TYPES = (NOTIFICATION_TYPE, UPDATE_TYPE, INBOX_ONLY_TYPE)
 
 
 class Subscriptions:
@@ -93,11 +93,11 @@ def notify_users(
 	doctype: str,
 	name: str,
 	link: str | None = None,
-	type: str = UPDATE_TYPE,
+	email: bool = True,
 	**fields,
 ) -> None:
-	"""Puts a notification in each user's Buzz inbox; Frappe also emails it unless they
-	turned this type off."""
+	"""Puts a notification in each user's Buzz inbox. With `email`, Frappe also emails it
+	unless they turned this type off; leave it off when Buzz already emailed them."""
 	# Frappe looks recipients up by email, which is not always the user's name.
 	emails = frappe.get_all("User", filters={"name": ("in", users)}, pluck="email") if users else []
 	if not emails:
@@ -105,7 +105,7 @@ def notify_users(
 	enqueue_create_notification(
 		emails,
 		{
-			"type": type,
+			"type": UPDATE_TYPE if email else INBOX_ONLY_TYPE,
 			"subject": subject,
 			"document_type": doctype,
 			"document_name": name,

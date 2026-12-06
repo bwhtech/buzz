@@ -219,8 +219,8 @@ for _event in ("on_update", "on_trash"):
 	doc_events.setdefault("Payment Gateway Profile", {}).setdefault(_event, []).append(
 		"buzz.payments.clear_payment_gateway_caches"
 	)
-# A mention sends its own email, so its inbox row must not send a second one.
-notification_skip_email_types = ["Buzz Mention"]
+# Inbox rows for news Buzz already emails, such as mentions, must not send a second email.
+notification_skip_email_types = ["Buzz Inbox"]
 extend_doctype_class = {"Comment": ["buzz.comments.TeamComment"]}
 
 fixtures = [
@@ -231,7 +231,7 @@ fixtures = [
 	{"dt": "Buzz Schedule Track", "filters": {"is_standard": 1}},
 	{
 		"dt": "Notification Type",
-		"filters": {"name": ["in", ["Buzz Activity", "Buzz Mention", "Buzz Update"]]},
+		"filters": {"name": ["in", ["Buzz Activity", "Buzz Update", "Buzz Inbox"]]},
 	},
 ]
 

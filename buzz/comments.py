@@ -4,7 +4,7 @@ from frappe.desk.notifications import extract_mentions
 from frappe.utils import get_fullname, get_url, strip_html
 
 from buzz.permissions import HUMAN_MEMBER_FILTERS, has_team_access
-from buzz.subscriptions import MENTION_TYPE, Subscriptions, notify_users
+from buzz.subscriptions import Subscriptions, notify_users
 
 DASHBOARD_ROUTES = {
 	"Talk Proposal": "/b/manage/events/{event}/talks?proposal={name}",
@@ -160,7 +160,7 @@ def notify_mentioned_members(comment, members: list[str] | None = None) -> set[s
 		comment.reference_doctype,
 		comment.reference_name,
 		link,
-		type=MENTION_TYPE,
+		email=False,
 		from_user=comment.owner,
 		source_doctype=comment.doctype,
 		source_name=comment.name,

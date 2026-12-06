@@ -80,7 +80,7 @@ class TestNotificationSubscriptions(TeamPermissionTestCase):
 		self.comment_as(self.manager, f"<p>{mention(self.alice)} can you check?</p>")
 
 		self.assertTrue(self.subscriptions.is_subscribed(self.alice))
-		self.assertEqual([row.type for row in self.notifications_for(self.alice)], ["Buzz Mention"])
+		self.assertEqual([row.type for row in self.notifications_for(self.alice)], ["Buzz Inbox"])
 
 	def test_emailing_the_speaker_subscribes_and_their_reply_notifies(self):
 		self.comment_as(self.alice, email_recipients=True)
