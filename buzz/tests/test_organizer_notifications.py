@@ -10,7 +10,7 @@ from buzz.tests.factories import (
 	TicketCancellationRequestFactory,
 	UserFactory,
 )
-from buzz.tests.utils import inbox, mute_outgoing_email
+from buzz.tests.utils import inbox, mute_outgoing_email, subjects_sent_to
 
 
 class TestOrganizerNotifications(TeamPermissionTestCase):
@@ -54,3 +54,24 @@ class TestOrganizerNotifications(TeamPermissionTestCase):
 		booking = EventBookingFactory.create(event=self.event_a).name
 		TicketCancellationRequestFactory.create(booking=booking)
 		self.assertTeamHears(f"Cancellation requested for booking {booking} of {self.event_title}")
+
+
+class TestMembersHearAboutTheirAccess(TeamPermissionTestCase):
+	def setUp(self):
+		super().setUp()
+		mute_outgoing_email(self)
+
+	def test_a_member_hears_when_their_role_changes_and_when_they_are_removed(self):
+		member = UserFactory.create_once("role-change-member@example.com").name
+		membership = BuzzTeamMembershipFactory.create(team=self.team_a, user=member, team_role="Viewer")
+		before = len(subjects_sent_to(member))
+
+		membership.team_role = "Manager"
+		membership.save()
+		membership.enabled = 0  # How the dashboard removes a member.
+		membership.save()
+
+		self.assertEqual(
+			subjects_sent_to(member)[before:],
+			["Your role on Perm Team A is now Manager", "You were removed from Perm Team A"],
+		)
