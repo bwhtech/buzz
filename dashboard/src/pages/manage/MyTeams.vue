@@ -3,6 +3,7 @@ import { Icon, Skeleton } from "frappe-ui"
 import { computed } from "vue"
 
 import CreateEventHeader from "@/components/dashboard/CreateEventHeader.vue"
+import FollowedCommunitiesSection from "@/components/dashboard/teams/FollowedCommunitiesSection.vue"
 import PersonalTeamCard from "@/components/dashboard/teams/PersonalTeamCard.vue"
 import TeamCard from "@/components/dashboard/teams/TeamCard.vue"
 import { personalTeamsEnabled, teams, teamsLoaded } from "@/data/teams"
@@ -46,5 +47,7 @@ const otherTeams = computed(() => teams.value.filter((team) => !team.is_personal
 				:style="{ animationDelay: `${(index + 1) * 40}ms` }"
 			/>
 		</div>
+
+		<FollowedCommunitiesSection />
 	</div>
 </template>

@@ -31,6 +31,50 @@
 	justify-content: center;
 }
 
+.team-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+/* Text only, and wide enough for "Following" with a little room, so Follow, Following and
+   Muted share one width from the server's button through the mounted island. */
+.team-follow-action {
+	min-width: 6.5rem;
+	justify-content: center;
+}
+
+/* The Following menu grows from the trigger's corner, not its own middle. */
+.buzz-island .menu-content[data-motion][data-state="open"] {
+	transform-origin: var(--reka-dropdown-menu-content-transform-origin);
+	animation: team-menu-in 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.buzz-island .menu-content[data-motion][data-state="closed"] {
+	transform-origin: var(--reka-dropdown-menu-content-transform-origin);
+	animation: team-menu-out 100ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes team-menu-in {
+	from {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+
+@keyframes team-menu-out {
+	to {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.buzz-island .menu-content[data-motion][data-state] {
+		animation-name: none;
+	}
+}
+
 .team-identity-text {
 	flex: 1;
 	min-width: 240px;

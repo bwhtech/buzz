@@ -76,6 +76,7 @@ class TestSandbox(PlaygroundTestCase):
 	def test_seeding_leaves_the_inbox_empty(self):
 		sandbox = self.create_small_sandbox()
 		self.assertEqual(self.emails_of(sandbox), [])
+		self.assertFalse(frappe.db.exists("Notification Log", {"for_user": sandbox.organizer}))
 
 	def test_start_is_not_found_without_the_flag(self):
 		frappe.conf.buzz_playground = 0
@@ -195,6 +196,8 @@ class TestInbox(PlaygroundTestCase):
 	def setUp(self):
 		super().setUp()
 		frappe.db.delete("Playground Email")
+		# CI never builds assets; a booking's team alert email inlines email.bundle.css through this.
+		self.enterContext(patch("frappe.utils.get_assets_json", return_value={}))
 
 	def test_email_sent_by_a_sandbox_user_is_captured_and_never_sent(self):
 		queue = self.send(self.sandbox.organizer)
@@ -267,5 +270,7 @@ class TestInbox(PlaygroundTestCase):
 			booking.submit()
 
 		subjects = self.emails_of(self.sandbox)
-		self.assertEqual(len(subjects), 2)
+		# The attendee's confirmation and ticket, and the organizer's new-booking alert.
+		self.assertEqual(len(subjects), 3)
 		self.assertTrue(any("ticket" in subject.lower() for subject in subjects))
+		self.assertIn(f"New booking for Frontend Meetup: booking {booking.name}", subjects)

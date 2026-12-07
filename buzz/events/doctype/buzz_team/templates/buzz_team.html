@@ -25,8 +25,10 @@
 			{% if doc.logo %}<img class="team-logo" src="{{ doc.logo }}" alt="">{% else %}<span class="team-logo" aria-hidden="true">{{ doc.team_name[:1] | upper }}</span>{% endif %}
 			<div class="team-identity-text">
 				<h1 class="event-title">{{ doc.team_name }}</h1>
-				<p class="team-stats">{% if events_hosted == 1 %}{{ _("1 event hosted") }}{% else %}{{ _("{0} events hosted").format(events_hosted) }}{% endif %}</p>
+				<p class="team-stats">{% if events_hosted == 1 %}{{ _("1 event hosted") }}{% else %}{{ _("{0} events hosted").format(events_hosted) }}{% endif %}{% if can_follow %} · <span data-follower-count>{% if follower_count == 1 %}{{ _("1 follower") }}{% else %}{{ _("{0} followers").format(follower_count) }}{% endif %}</span>{% endif %}</p>
 			</div>
+			{% if can_follow or doc.accept_community_submissions %}
+			<div class="team-actions">
 			{% if doc.accept_community_submissions %}
 			{% set event_action = _("Add Event") if is_organizer else _("Submit Event") %}
 			{% if is_guest %}
@@ -34,6 +36,18 @@
 			{% else %}
 			<button type="button" class="es-button team-event-action" data-variant="subtle" data-size="md" data-island="add-event" data-island-inline data-props='{{ {"community": doc.name, "canReview": is_organizer, "isPublicPage": true} | tojson }}'><span class="icon lucide-plus" aria-hidden="true"></span>{{ event_action }}</button>
 			{% endif %}
+			{% endif %}
+			{% if can_follow %}
+			{% if is_guest %}
+			{# Signing in returns here with ?follow=1, and the island below follows on load. #}
+			{% set follow_next = "/" ~ doc.route ~ "?follow=1" %}
+			<a class="es-button team-follow-action" data-variant="solid" data-size="md" href="/b/login?redirect-to={{ follow_next | urlencode }}" data-island="login" data-props='{{ {"next": follow_next} | tojson }}'>{{ _("Follow") }}</a>
+			{% else %}
+			{# The server's label matches the island's, so nothing moves when it mounts. #}
+			<button type="button" class="es-button team-follow-action" data-variant="{{ 'subtle' if is_following else 'solid' }}" data-size="md" data-island="follow-community" data-island-inline{% if auto_follow %} data-island-auto{% endif %} data-props='{{ {"team": doc.name, "teamName": doc.team_name, "isFollowing": is_following, "isMuted": is_muted, "followerCount": follower_count, "preferences": follow_preferences, "autoFollow": auto_follow} | tojson }}'>{% if not is_following %}{{ _("Follow") }}{% elif is_muted %}{{ _("Muted") }}{% else %}{{ _("Following") }}{% endif %}</button>
+			{% endif %}
+			{% endif %}
+			</div>
 			{% endif %}
 		</header>
 

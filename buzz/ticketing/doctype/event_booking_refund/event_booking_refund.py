@@ -73,6 +73,7 @@ class EventBookingRefund(Document):
 			}
 		)
 		request.flags.ignore_permissions = True
+		request.flags.from_refund = True
 		request.insert()
 		self.db_set("cancellation_request", request.name)
 
@@ -89,6 +90,23 @@ class EventBookingRefund(Document):
 		booking = frappe.get_doc("Event Booking", self.booking)
 		booking.set_refund_status()
 		self.capture_processed(booking)
+		if not self.has_value_changed("status"):
+			return
+		if self.status == "Processed":
+			booking.email_booker(
+				frappe._("Your refund for {0} was processed"),
+				frappe._(
+					"Your refund of {1} for {0} was processed. It can take a few days to reach your account."
+				),
+				frappe.utils.fmt_money(self.amount, currency=self.currency),
+			)
+		if self.status in ("Processed", "Failed"):
+			booking.notify_team(
+				frappe._("Refund processed for {0}: booking {1}")
+				if self.status == "Processed"
+				else frappe._("Refund failed for {0}: booking {1}"),
+				section="payments",
+			)
 
 	def capture_processed(self, booking):
 		if self.status != "Processed" or not self.has_value_changed("status"):

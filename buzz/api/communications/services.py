@@ -210,6 +210,10 @@ def update_support_email(event: str, support_email: str) -> None:
 	team = doc.team or ""
 	if not can_manage_members(team):
 		CannotEditTeam.throw()
+	update_team_support_email(team, support_email)
+
+
+def update_team_support_email(team: str, support_email: str) -> None:
 	support_email = support_email.strip()
 	if support_email:
 		validate_email_address(support_email, throw=True)

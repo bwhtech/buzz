@@ -1,7 +1,8 @@
 import frappe
 
 from buzz.api.notifications.schemas import Notification
-from buzz.subscriptions import NOTIFICATION_TYPE
+from buzz.comments import RECORD_PREFIXES
+from buzz.subscriptions import INBOX_ONLY_TYPE, INBOX_TYPES
 
 LIMIT = 50
 LOG_FIELDS = [
@@ -15,6 +16,8 @@ LOG_FIELDS = [
 	"source_doctype",
 	"source_name",
 	"email_content",
+	"subject",
+	"type",
 ]
 
 
@@ -23,7 +26,7 @@ class NotificationInbox:
 
 	def __init__(self, user: str):
 		self.user = user
-		self.filters = {"for_user": user, "type": NOTIFICATION_TYPE}
+		self.filters = {"for_user": user, "type": ("in", INBOX_TYPES)}
 
 	def notifications(self) -> list[Notification]:
 		logs = frappe.get_all(
@@ -36,7 +39,8 @@ class NotificationInbox:
 	def basics(log) -> dict:
 		return {
 			"name": log.name,
-			"snippet": log.email_content,
+			# An update was caused by no note or email, so its subject is all there is to show.
+			"snippet": log.email_content if log.source_doctype else log.subject,
 			"creation": log.creation,
 			"read": bool(log.read),
 			"reference_doctype": log.document_type,
@@ -66,34 +70,71 @@ class Actors:
 			return {"kind": "reply", "actor": email.sender_full_name or email.sender}
 		user = self.users.get(log.from_user)
 		return {
-			"kind": "comment",
+			"kind": kind_of(log),
 			"actor": (user and user.full_name) or log.from_user or "",
 			"actor_image": user and user.user_image,
 		}
 
 
 class Records:
-	"""The title and event of each record the notifications are about."""
+	"""The title and event of each record the notifications are about, one query per doctype.
+	Names are keyed as strings: some doctypes name rows with integers."""
 
 	def __init__(self, logs: list):
 		by_doctype: dict[str, set] = {}
 		for log in logs:
-			by_doctype.setdefault(log.document_type, set()).add(log.document_name)
-		self.rows = {
-			doctype: rows_by_name(doctype, list(names), ["title", "event"])
-			for doctype, names in by_doctype.items()
+			if log.document_type and log.document_name:
+				by_doctype.setdefault(log.document_type, set()).add(str(log.document_name))
+		self.rows, self.title_fields = {}, {}
+		for doctype, names in by_doctype.items():
+			self.load(doctype, names)
+		self.events = self.event_titles()
+
+	def load(self, doctype: str, names: set) -> None:
+		try:
+			meta = frappe.get_meta(doctype)
+		except frappe.DoesNotExistError:  # A doctype since removed still has old notifications.
+			frappe.clear_last_message()
+			return
+		title_field = None if doctype in RECORD_PREFIXES else meta.get_title_field()
+		fields = [title_field] if title_field and title_field != "name" else []
+		if meta.has_field("event"):
+			fields.append("event")
+		self.title_fields[doctype] = title_field
+		self.rows[doctype] = rows_by_name(doctype, list(names), fields)
+
+	def event_titles(self) -> dict[str, str]:
+		events = self.rows.get("Buzz Event", {})
+		titles = {name: row.get(self.title_fields["Buzz Event"]) for name, row in events.items()}
+		referenced = {
+			str(row.event) for rows in self.rows.values() for row in rows.values() if row.get("event")
 		}
-		events = {row.event for rows in self.rows.values() for row in rows.values() if row.event}
-		self.events = rows_by_name("Buzz Event", list(events), ["title"])
+		missing = list(referenced - titles.keys())
+		titles |= {name: row.title for name, row in rows_by_name("Buzz Event", missing, ["title"]).items()}
+		return titles
 
 	def of(self, log) -> dict:
-		record = self.rows.get(log.document_type, {}).get(log.document_name)
-		event = record and self.events.get(record.event)
-		return {"title": record and record.title, "event_title": event and event.title}
+		doctype, name = log.document_type, str(log.document_name)
+		row = self.rows.get(doctype, {}).get(name)
+		if not row:  # The record was deleted.
+			return {"title": None, "event_title": None}
+		event_id = name if doctype == "Buzz Event" else (str(row.event) if row.get("event") else None)
+		event_title = self.events.get(event_id)
+		if prefix := RECORD_PREFIXES.get(doctype):
+			title = f"{prefix} {name} · {event_title}" if event_title else f"{prefix} {name}"
+		else:
+			title = row.get(self.title_fields[doctype])
+		return {"title": title, "event_title": event_title}
+
+
+def kind_of(log) -> str:
+	if not log.source_doctype:
+		return "update"
+	return "mention" if log.type == INBOX_ONLY_TYPE else "comment"
 
 
 def rows_by_name(doctype: str, names: list[str], fields: list[str]) -> dict:
 	if not names:
 		return {}
 	rows = frappe.get_all(doctype, filters={"name": ("in", names)}, fields=["name", *fields])
-	return {row.name: row for row in rows}
+	return {str(row.name): row for row in rows}

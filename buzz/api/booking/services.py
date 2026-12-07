@@ -322,6 +322,11 @@ class BookingService:
 		"""A request holds no tickets until an organizer approves it."""
 		release_hold(booking.hold_token)
 		RegistrationRequest(booking).send_received_email()
+		booking.notify_team(
+			_("New waitlist entry for {0}: booking {1}")
+			if booking.status == "Waitlisted"
+			else _("New request to join {0}: booking {1}")
+		)
 		return RequestResponse(
 			booking_name=booking.name, redirect_to=success_path(booking.name), request_status=booking.status
 		)
@@ -337,6 +342,7 @@ class BookingService:
 		booking.hold_until_approval()
 		self.attach_payment_proof(booking)
 		self.acknowledge_offline_booking(booking)
+		booking.notify_team(_("Payment to verify for {0}: booking {1}"), section="payments")
 		return OfflineBookingResponse(booking_name=booking.name, offline_payment=True)
 
 	def acknowledge_offline_booking(self, booking: "EventBooking") -> None:

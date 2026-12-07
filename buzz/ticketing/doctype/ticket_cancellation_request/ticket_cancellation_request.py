@@ -27,6 +27,22 @@ class TicketCancellationRequest(Document):
 		tickets: DF.Table[TicketCancellationItem]
 	# end: auto-generated types
 
+	def after_insert(self):
+		# A refund the gateway settled cancels its tickets itself; nobody asked the team.
+		if not self.flags.from_refund:
+			frappe.get_doc("Event Booking", self.booking).notify_team(
+				frappe._("Cancellation requested for {0}: booking {1}")
+			)
+
+	def on_update(self):
+		if self.has_value_changed("status") and self.status == "Rejected":
+			frappe.get_doc("Event Booking", self.booking).email_booker(
+				frappe._("Your cancellation request for {0} was declined"),
+				frappe._(
+					"The organizers declined your request to cancel your booking for {0}. Your tickets stay valid."
+				),
+			)
+
 	def on_submit(self):
 		if self.status != "Accepted":
 			frappe.throw(frappe._("You must accept the request in order to submit it!"))

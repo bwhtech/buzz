@@ -29,6 +29,7 @@ from buzz.api.communities.exceptions import (
 from buzz.api.teams import get_team_events
 from buzz.events.doctype.buzz_team.team_page import TeamPage
 from buzz.tests.factories import BuzzEventFactory, BuzzTeamFactory, BuzzTeamMembershipFactory, UserFactory
+from buzz.tests.utils import inbox, mute_outgoing_email
 
 SENDMAIL = "buzz.api.communities.notifications.frappe.sendmail"
 
@@ -122,6 +123,13 @@ class TestSubmitting(CommunityTestCase):
 			self.emails(),
 			[([self.organiser], "community_event_received"), ([self.curator], "community_event_submitted")],
 		)
+
+	def test_the_community_managers_also_see_it_in_their_inbox_without_a_second_email(self):
+		mute_outgoing_email(self)  # Frappe emails a notification only through an outgoing account.
+		self.submit()
+
+		self.assertIn(("update", f"Chapter Builders submitted {self.event_title}"), inbox(self.curator))
+		self.assertEqual(len(self.emails()), 2)
 
 	def test_replies_reach_the_other_side(self):
 		self.submit()

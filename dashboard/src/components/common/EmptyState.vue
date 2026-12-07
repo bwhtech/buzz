@@ -7,7 +7,7 @@ defineProps<{
 	// A lucide-* name; the illustration slot stays for anything richer.
 	icon?: string
 	// A solid button under the text; the default slot takes anything else.
-	action?: (ButtonProps & { onClick: () => void }) | null
+	action?: (ButtonProps & { onClick?: () => void }) | null
 }>()
 </script>
 
