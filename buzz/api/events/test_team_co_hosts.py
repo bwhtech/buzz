@@ -20,6 +20,7 @@ from buzz.api.events.exceptions import (
 from buzz.events.doctype.buzz_team.buzz_team import create_personal_team_for
 from buzz.events.doctype.buzz_team.team_page import TeamPage
 from buzz.tests.factories import BuzzEventFactory, BuzzTeamFactory, BuzzTeamMembershipFactory, UserFactory
+from buzz.tests.utils import inbox
 
 
 class TestTeamCoHosts(IntegrationTestCase):
@@ -151,3 +152,12 @@ class TestTeamCoHosts(IntegrationTestCase):
 
 	def listed_on(self, team: str) -> list:
 		return TeamPage(frappe.get_doc("Buzz Team", team)).event_filters()["name"][1]
+
+	def test_the_invited_team_and_then_the_host_team_hear_about_a_request_in_their_inbox(self):
+		add_team_co_host(self.event, self.other_team)
+		title = frappe.db.get_value("Buzz Event", self.event, "title")
+		self.assertIn(("update", f"Host Team invited Stranger Team to co-host {title}"), inbox(self.stranger))
+
+		with self.set_user(self.stranger):
+			respond_to_co_host_request(self.event, self.other_team, accept=True)
+		self.assertIn(("update", f"Stranger Team accepted co-hosting {title}"), inbox(self.organiser))

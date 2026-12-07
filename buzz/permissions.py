@@ -312,6 +312,64 @@ def event_team_of(event: str | int | None) -> str | None:
 	return frappe.get_cached_value("Buzz Event", str(event), "team")
 
 
+def team_members(team: str | None, roles: frozenset[str] | tuple[str, ...] | None = None) -> list[str]:
+	"""Enabled human users on `team`, optionally narrowed to `roles`."""
+	if not team:
+		return []
+	filters = {**HUMAN_MEMBER_FILTERS, "team": team}
+	if roles is not None:
+		filters["team_role"] = ("in", list(roles))
+	return frappe.get_all("Buzz Team Membership", filters=filters, pluck="user")
+
+
+def event_users(event: str | int | None, section: str | None = None, level: str = EDIT) -> list[str]:
+	"""Everyone on `event` holding at least `level` on `section`, or Edit on any section when
+	`section` is None: its team, accepted collaborators and accepted co-host teams."""
+	if not event:
+		return []
+	event = str(event)
+	levels = [EDIT] if level == EDIT else [VIEW, EDIT]
+	roles = WRITE_ROLES if level == EDIT or section == PAYMENTS else TEAM_ROLES
+
+	def granted(row) -> Criterion:
+		if section:
+			return row[f"{section}_access"].isin(levels)
+		if level == EDIT:
+			return Criterion.any([row[f"{name}_access"] == EDIT for name in SECTIONS])
+		return Criterion.all([])
+
+	collaborator = frappe.qb.DocType("Buzz Event Collaborator")
+	collaborators = (
+		frappe.qb.from_(collaborator)
+		.select(collaborator.user)
+		.where(
+			(collaborator.event == event)
+			& (collaborator.status == "Accepted")
+			& collaborator.user.isnotnull()
+			& (collaborator.user != "")
+			& granted(collaborator)
+		)
+	)
+	co_host, membership = frappe.qb.DocType("Event CoHost"), frappe.qb.DocType("Buzz Team Membership")
+	co_hosts = (
+		frappe.qb.from_(co_host)
+		.join(membership)
+		.on(membership.team == co_host.team)
+		.select(membership.user)
+		.where(
+			(co_host.parenttype == "Buzz Event")
+			& (co_host.parent == event)
+			& (co_host.status == "Accepted")
+			& (membership.enabled == 1)
+			& membership.team_role.isin(list(roles))
+			& granted(co_host)
+		)
+	)
+	users = set(team_members(event_team_of(event), roles))
+	users.update(collaborators.run(pluck=True), co_hosts.run(pluck=True))
+	return sorted(users)
+
+
 def get_section_access(user: str, event: str, team: str | None = None) -> dict[str, str | None]:
 	"""Section -> "View" | "Edit" | None, for a team member, collaborator or co-host alike."""
 	if is_unrestricted(user):

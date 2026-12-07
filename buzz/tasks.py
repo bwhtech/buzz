@@ -1,8 +1,10 @@
 import frappe
 from frappe import _
-from frappe.utils import formatdate, today
+from frappe.query_builder.functions import Coalesce
+from frappe.utils import add_days, escape_html, formatdate, get_url, today
 
 from buzz.api.booking.cache import invalidate_event_booking_cache
+from buzz.emails import notify_by_email
 
 
 def unpublish_ticket_types_after_last_date():
@@ -36,3 +38,63 @@ def note_sales_closed(row) -> None:
 		formatdate(row.auto_unpublish_after)
 	)
 	frappe.get_doc("Event Ticket Type", row.name).add_comment("Info", message)
+
+
+def send_event_reminders():
+	"""Daily: tells each guest of a published event that starts tomorrow."""
+	# ponytail: relies on the daily job running once a day; a manual rerun reminds again.
+	tomorrow = add_days(today(), 1)
+	for event in frappe.get_all(
+		"Buzz Event", filters={"is_published": 1, "start_date": tomorrow}, pluck="name"
+	):
+		email_ticket_holders(
+			event,
+			_("Reminder: {0} is tomorrow"),
+			_("See you tomorrow at {0}. Keep your ticket handy for check-in."),
+		)
+
+
+def send_feedback_requests():
+	"""Daily: asks the guests of an event that ended yesterday for feedback, while its form is open."""
+	yesterday = add_days(today(), -1)
+	event = frappe.qb.DocType("Buzz Event")
+	events = (
+		frappe.qb.from_(event)
+		.select(event.name, event.route)
+		.where(event.is_published == 1)
+		.where(Coalesce(event.end_date, event.start_date) == yesterday)
+	).run(as_dict=True)
+	for row in events:
+		form_name = frappe.db.get_value("Buzz Form", {"event": row.name, "form_doctype": "Event Feedback"})
+		if not (row.route and form_name):
+			continue
+		form = frappe.get_doc("Buzz Form", form_name)
+		if form.is_closed:
+			continue
+		link = get_url(f"/b/{row.route}/{form.route}")
+		email_ticket_holders(
+			row.name,
+			_("How was {0}?"),
+			_(
+				'Thanks for coming to {0}. Tell the organizers how it went: <a href="{1}">share your feedback</a>.'
+			),
+			link,
+		)
+
+
+def email_ticket_holders(event_name: str, subject: str, message: str, *message_args) -> None:
+	"""`subject` and `message` take the event's title first. One queued email for every guest:
+	Frappe sends each recipient their own copy, so no guest sees another's address."""
+	filters = {"event": event_name, "docstatus": 1, "attendee_email": ("is", "set")}
+	guests = frappe.get_all("Event Ticket", filters=filters, pluck="attendee_email", distinct=True)
+	if not guests:
+		return
+	doc = frappe.get_doc("Buzz Event", event_name)
+	notify_by_email(
+		title=subject.format(doc.title),
+		message=message.format(frappe.bold(escape_html(doc.title)), *message_args),
+		event=doc,
+		recipients=guests,
+		reference_doctype="Buzz Event",
+		reference_name=doc.name,
+	)

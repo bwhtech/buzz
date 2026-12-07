@@ -133,6 +133,12 @@ class RegistrationRequest:
 		self.validate_is_payment_pending()
 		release_hold(self.booking.hold_token)
 		self.set_status(STATUS_OF_TYPE[self.booking.request_type or "Approval"])
+		self.booking.email_booker(
+			_("Your approval for {0} was withdrawn"),
+			_(
+				"The organizers withdrew your approval for {0}, so the seats held for you are free again. Your request is back in their queue."
+			),
+		)
 
 	def reopen(self) -> None:
 		"""Put a declined request back in the queue."""
@@ -144,6 +150,10 @@ class RegistrationRequest:
 			RequestNotOpen.throw()
 		self.validate_no_open_request()
 		self.set_status(STATUS_OF_TYPE[self.booking.request_type])
+		self.booking.email_booker(
+			_("Your request to join {0} is back under review"),
+			_("The organizers reopened your request to join {0}. We will email you once they decide."),
+		)
 
 	def set_status(self, status: str) -> None:
 		"""Saved rather than set, so the change shows in the booking's activity."""

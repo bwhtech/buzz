@@ -34,6 +34,8 @@ class TestNotificationSubscriptions(TeamPermissionTestCase):
 			event=self.event_a, speakers=[{"first_name": "Speaker", "email": SPEAKER}]
 		).name
 		self.subscriptions = Subscriptions("Talk Proposal", self.proposal)
+		# The new proposal told its team about itself; these tests are about what follows.
+		frappe.db.delete("Notification Log", {"document_name": self.proposal})
 
 	def comment_as(self, user: str, content: str = "<p>Looks good</p>", **kwargs) -> str:
 		with self.set_user(user):
@@ -76,11 +78,11 @@ class TestNotificationSubscriptions(TeamPermissionTestCase):
 		# Bob is outside the team, so a mention does not reach him.
 		self.assertFalse(self.subscriptions.is_subscribed(self.bob))
 
-	def test_mentioned_member_follows_without_a_second_notification(self):
+	def test_mentioned_member_follows_with_only_the_mention_notification(self):
 		self.comment_as(self.manager, f"<p>{mention(self.alice)} can you check?</p>")
 
 		self.assertTrue(self.subscriptions.is_subscribed(self.alice))
-		self.assertEqual(self.notifications_for(self.alice), [])
+		self.assertEqual([row.type for row in self.notifications_for(self.alice)], ["Buzz Inbox"])
 
 	def test_emailing_the_speaker_subscribes_and_their_reply_notifies(self):
 		self.comment_as(self.alice, email_recipients=True)

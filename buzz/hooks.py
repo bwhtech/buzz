@@ -115,6 +115,8 @@ scheduler_events = {
 	],
 	"daily": [
 		"buzz.tasks.unpublish_ticket_types_after_last_date",
+		"buzz.tasks.send_event_reminders",
+		"buzz.tasks.send_feedback_requests",
 		"buzz.telemetry_scan.send_site_profile",
 		# Teams' share images count their upcoming events, which drift as days pass
 		"buzz.events.community_og_image.enqueue_all_published",
@@ -231,6 +233,8 @@ for _event in ("on_update", "on_trash"):
 	doc_events.setdefault("Payment Gateway Profile", {}).setdefault(_event, []).append(
 		"buzz.payments.clear_payment_gateway_caches"
 	)
+# Inbox rows for news Buzz already emails, such as mentions, must not send a second email.
+notification_skip_email_types = ["Buzz Inbox"]
 extend_doctype_class = {"Comment": ["buzz.comments.TeamComment"]}
 
 fixtures = [
@@ -239,7 +243,10 @@ fixtures = [
 	{"dt": "Event Topic", "filters": {"is_standard": 1}},
 	{"dt": "Buzz Schedule Item Type", "filters": {"is_standard": 1}},
 	{"dt": "Buzz Schedule Track", "filters": {"is_standard": 1}},
-	{"dt": "Notification Type", "filters": {"name": "Buzz Activity"}},
+	{
+		"dt": "Notification Type",
+		"filters": {"name": ["in", ["Buzz Activity", "Buzz Update", "Buzz Inbox"]]},
+	},
 ]
 
 user_invitation = {

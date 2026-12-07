@@ -6,7 +6,7 @@ from buzz.api.schemas import APIResponse
 
 class Notification(APIResponse):
 	name: str
-	kind: Literal["comment", "reply"]
+	kind: Literal["comment", "reply", "mention", "update"]
 	actor: str
 	actor_image: str | None = None
 	snippet: str | None = None

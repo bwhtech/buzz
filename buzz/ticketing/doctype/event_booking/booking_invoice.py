@@ -47,7 +47,7 @@ class BookingInvoice:
 			"tax_note": self.tax_note(),
 			"support_email": self.settings.support_email,
 			"brand": self.brand(),
-			"booking_url": get_url(f"/b/account/bookings/{self.booking.name}"),
+			"booking_url": get_url(f"/b/manage/events?booking={self.booking.name}"),
 		}
 
 	def brand(self) -> dict:

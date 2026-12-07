@@ -3,12 +3,8 @@ from frappe import _
 from frappe.utils import format_datetime, get_url
 
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings
-from buzz.permissions import WRITE_ROLES
-
-
-def community_managers(community: str) -> list[str]:
-	filters = {"team": community, "enabled": 1, "team_role": ["in", list(WRITE_ROLES)]}
-	return frappe.get_all("Buzz Team Membership", filters=filters, pluck="user")
+from buzz.permissions import WRITE_ROLES, team_members
+from buzz.subscriptions import notify_team
 
 
 def community_contact(community: str) -> str | None:
@@ -94,17 +90,21 @@ def notify_submitted(request) -> None:
 			event_doc=event_doc,
 		)
 	submitter_team = submitting_team(request)
+	subject = _("{0} submitted {1}").format(submitter_team, request.event_title)
+	review_url = get_url(f"/b/manage/communities/{request.community}/calendar")
 	send_email(
 		request,
-		community_managers(request.community),
-		_("{0} submitted {1}").format(submitter_team, request.event_title),
+		team_members(request.community, WRITE_ROLES),
+		subject,
 		"community_event_submitted",
 		reply_to=request.submitted_by,
 		community_name=comm_name,
 		event_doc=event_doc,
 		team_name=submitter_team,
-		review_url=get_url(f"/b/manage/communities/{request.community}/calendar"),
+		review_url=review_url,
 	)
+	# The email above is their copy, so the inbox row sends none.
+	notify_team(request.community, subject, request.doctype, request.name, review_url, email=False)
 
 
 def notify_reviewed(request) -> None:
@@ -120,6 +120,6 @@ def notify_reviewed(request) -> None:
 		"community_event_approved" if approved else "community_event_rejected",
 		reply_to=community_contact(request.community),
 		community_name=comm.get("team_name"),
-		community_url=get_url(f"/{comm.get('route')}"),
+		community_url=get_url(f"/{comm['route']}") if comm.get("route") else None,
 		review_note=request.review_note,
 	)
