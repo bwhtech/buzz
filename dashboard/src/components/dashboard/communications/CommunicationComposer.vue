@@ -6,7 +6,11 @@ import { computed, ref } from "vue"
 import { hasText } from "@/utils/communicationText"
 import { richTextExtensions, richTextToolbar } from "@/utils/richTextEditor"
 
-const props = defineProps<{ canWrite: boolean; sending: boolean; ready?: boolean }>()
+// ready defaults to true: an absent Boolean prop would otherwise be cast to false.
+const props = withDefaults(
+	defineProps<{ canWrite: boolean; sending: boolean; ready?: boolean }>(),
+	{ ready: true },
+)
 // The lead line ("Send an announcement to your …") comes from the page, so events and
 // communities share the box while naming their own recipients.
 const message = defineModel<string>({ required: true })
@@ -17,7 +21,7 @@ const emit = defineEmits<{ advanced: []; send: [] }>()
 const touched = ref(false)
 const showActions = computed(() => touched.value || hasText(message.value))
 const canSend = computed(
-	() => props.canWrite && hasText(message.value) && !props.sending && props.ready !== false,
+	() => props.canWrite && hasText(message.value) && !props.sending && props.ready,
 )
 </script>
 
