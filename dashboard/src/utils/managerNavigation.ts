@@ -194,6 +194,8 @@ function teamItems(teamId: string): ManagerNavItem[] {
 		{ label: "Members", icon: "lucide-users-round", to: `${team}/members` },
 		{ label: "Payments", icon: "lucide-credit-card", to: `${team}/payments` },
 		{ label: "Co-hosting", icon: "lucide-handshake", to: `${team}/co-hosting` },
+		{ label: "Followers", icon: "lucide-heart", to: `${team}/followers` },
+		{ label: "Announcements", icon: "lucide-megaphone", to: `${team}/announcements` },
 		// Settings stays the last item, whatever is added above it.
 		{ label: "Settings", icon: "lucide-settings", to: `${team}/settings` },
 	]

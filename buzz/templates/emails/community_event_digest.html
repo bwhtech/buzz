@@ -1,0 +1,14 @@
+{#- Body of the digest email; community_communication.html wraps it at send time. -#}
+<p style="margin:0 0 16px;font-size:20px;font-weight:600;color:#171717">Upcoming at {{ team_name | e }}</p>
+<p style="margin:0">Here is what is coming up {{ "this week" if frequency == "Weekly" else "this month" }}.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:20px">
+  {% for event in events %}
+  <tr>
+    <td style="padding:12px 0;border-top:1px solid #ededed">
+      <a href="{{ event.url | e }}" style="font-size:15px;font-weight:600;color:#171717;text-decoration:none">{{ event.title | e }}</a>
+      <div style="font-size:13px;line-height:20px;color:#7c7c7c;margin-top:2px">{{ event.when }}{% if event.place %} · {{ event.place | e }}{% endif %}</div>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% if team_url %}{% with button_url=team_url, button_label="See all events" %}{% include "buzz/templates/emails/_button.html" %}{% endwith %}{% endif %}

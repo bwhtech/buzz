@@ -6,6 +6,7 @@ from frappe import _
 from frappe.utils import get_url
 
 from buzz.events.default_og_image import static_og_image
+from buzz.events.doctype.community_follower.community_follower import follower_counts
 from buzz.playground import listing_filters
 from buzz.www.events import TIME_FIELDS, exclude_ended_events, upcoming_filters
 from buzz.www.paging import Paging
@@ -39,7 +40,9 @@ def upcoming_counts(teams: list[str]) -> Counter:
 
 
 def community_cards(teams: list) -> list[dict]:
-	counts = upcoming_counts([team.name for team in teams])
+	names = [team.name for team in teams]
+	counts = upcoming_counts(names)
+	followers = follower_counts(names)
 	return [
 		{
 			"name": team.team_name,
@@ -47,6 +50,7 @@ def community_cards(teams: list) -> list[dict]:
 			"logo": team.logo,
 			"description": team.short_description,
 			"event_count": counts.get(team.name, 0),
+			"follower_count": followers.get(team.name, 0),
 		}
 		for team in teams
 	]

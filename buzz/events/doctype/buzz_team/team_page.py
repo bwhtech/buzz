@@ -9,11 +9,13 @@ from frappe.utils import date_diff, flt, format_date, get_datetime, get_time, ge
 
 from buzz.api.communities.queries import time_of_day
 from buzz.api.events.co_hosts import co_host_rows, co_hosted_events
+from buzz.api.followers.services import follow_status
 from buzz.api.maps.services import place_search_enabled
 from buzz.events.default_og_image import static_og_image
 from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE, is_registration_closed
 from buzz.events.doctype.buzz_team.team_map import TeamMap
 from buzz.events.doctype.community_event_request.community_event_request import approved_external_requests
+from buzz.events.doctype.community_follower.community_follower import is_followable_team
 from buzz.events.og_image import HEIGHT, WIDTH, uploaded_image
 from buzz.permissions import role_allows, team_role_of
 from buzz.www.event.date_range import format_time
@@ -231,6 +233,19 @@ class TeamPage(EventTimeline):
 			"manage_url": self.manage_url(),
 			"place_search_enabled": place_search_enabled(),
 			**TeamMap(upcoming, past).as_context(),
+			**self.follow_context(),
+		}
+
+	def follow_context(self) -> dict:
+		status = follow_status(self.team.name, frappe.session.user)
+		return {
+			"follower_count": status.follower_count,
+			"can_follow": is_followable_team(self.team),
+			"is_following": status.is_following,
+			"is_muted": status.is_muted,
+			"follow_preferences": status.preferences.__json__() if status.preferences else None,
+			# A signed-out visitor who clicked Follow comes back here with ?follow=1 after signing in.
+			"auto_follow": bool(frappe.form_dict.get("follow")),
 		}
 
 	@cached_property
