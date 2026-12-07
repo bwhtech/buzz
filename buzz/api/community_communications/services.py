@@ -130,7 +130,8 @@ def send_communication(
 			"doctype": DOCTYPE,
 			"team": team,
 			"trigger_type": "Manual",
-			"subject": subject,
+			# No subject: the team's name, as an event announcement falls back to the event title.
+			"subject": subject.strip() or frappe.db.get_value("Buzz Team", team, "team_name"),
 			"message": message,
 			"scheduled_at": scheduled_at,
 			"event": event,

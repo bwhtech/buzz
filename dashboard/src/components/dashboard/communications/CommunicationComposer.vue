@@ -1,21 +1,24 @@
 <script setup lang="ts">
-import { Button, Select } from "frappe-ui"
+import { Button } from "frappe-ui"
 import { Editor, EditorContent, EditorFixedMenu } from "frappe-ui/editor"
 import { computed, ref } from "vue"
 
-import type { CommunicationDraft } from "@/types"
-import { audienceOptions, hasText } from "@/utils/communicationText"
+import { hasText } from "@/utils/communicationText"
 import { richTextExtensions, richTextToolbar } from "@/utils/richTextEditor"
 
-const props = defineProps<{ canWrite: boolean; sending: boolean }>()
-const draft = defineModel<CommunicationDraft>({ required: true })
+const props = defineProps<{ canWrite: boolean; sending: boolean; ready?: boolean }>()
+// The lead line ("Send an announcement to your …") comes from the page, so events and
+// communities share the box while naming their own recipients.
+const message = defineModel<string>({ required: true })
 const emit = defineEmits<{ advanced: []; send: [] }>()
 
 // Once the box has been touched the actions stay: a blur to reach the Advanced button
 // must not fold them away under the pointer.
 const touched = ref(false)
-const showActions = computed(() => touched.value || hasText(draft.value.message))
-const canSend = computed(() => props.canWrite && hasText(draft.value.message) && !props.sending)
+const showActions = computed(() => touched.value || hasText(message.value))
+const canSend = computed(
+	() => props.canWrite && hasText(message.value) && !props.sending && props.ready !== false,
+)
 </script>
 
 <template>
@@ -23,29 +26,11 @@ const canSend = computed(() => props.canWrite && hasText(draft.value.message) &&
 		class="composer rounded-8 border border-outline-gray-2 bg-surface-white focus-within:border-outline-gray-4"
 	>
 		<p class="flex flex-wrap items-center gap-2 px-4 pt-4 text-base text-ink-gray-7">
-			Send an announcement to your
-			<Select
-				v-model="draft.audience"
-				size="sm"
-				class="w-fit"
-				aria-label="Recipients"
-				:options="audienceOptions"
-				:disabled="!canWrite"
-			/>
-			<!-- Filters picked in the drawer still apply here, so the box says so. -->
-			<button
-				v-if="draft.conditions.length"
-				type="button"
-				class="text-ink-gray-5 underline-offset-2 hover:underline"
-				@click="emit('advanced')"
-			>
-				matching {{ draft.conditions.length }}
-				{{ draft.conditions.length === 1 ? "filter" : "filters" }}
-			</button>
+			<slot name="lead" />
 		</p>
 
 		<Editor
-			v-model="draft.message"
+			v-model="message"
 			:extensions="richTextExtensions"
 			:editable="canWrite"
 			placeholder="Write your message…"
