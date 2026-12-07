@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useLocalStorage } from "@vueuse/core"
-import { ErrorMessage, Skeleton, dayjsLocal, toast } from "frappe-ui"
+import { ErrorMessage, Select, Skeleton, dayjsLocal, toast } from "frappe-ui"
 import { computed, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 
@@ -16,6 +16,7 @@ import { useEventCommunications, useSendCommunication } from "@/data/communicati
 import { session } from "@/data/session"
 import PageWithSidebar from "@/layouts/PageWithSidebar.vue"
 import type { CommunicationDraft, CommunicationItem, FrappeError } from "@/types"
+import { audienceOptions } from "@/utils/communicationText"
 
 const route = useRoute()
 const eventId = route.params.eventId as string
@@ -113,12 +114,34 @@ const canWrite = computed(() => !!page.data?.can_write)
 			<Skeleton v-if="page.loading && !page.data" class="h-40 w-full rounded-8" />
 			<CommunicationComposer
 				v-else
-				v-model="draft"
+				v-model="draft.message"
 				:can-write="canWrite"
 				:sending="sender.loading"
 				@advanced="openAdvanced"
 				@send="send"
-			/>
+			>
+				<template #lead>
+					Send an announcement to your
+					<Select
+						v-model="draft.audience"
+						size="sm"
+						class="w-fit"
+						aria-label="Recipients"
+						:options="audienceOptions"
+						:disabled="!canWrite"
+					/>
+					<!-- Filters picked in the drawer still apply here, so the box says so. -->
+					<button
+						v-if="draft.conditions.length"
+						type="button"
+						class="text-ink-gray-5 underline-offset-2 hover:underline"
+						@click="openAdvanced"
+					>
+						matching {{ draft.conditions.length }}
+						{{ draft.conditions.length === 1 ? "filter" : "filters" }}
+					</button>
+				</template>
+			</CommunicationComposer>
 			<ErrorMessage :message="message(page.error)" />
 		</section>
 

@@ -304,6 +304,7 @@
 	margin-top: 6px;
 	color: var(--ink-muted);
 	font-size: 13px;
+	font-variant-numeric: tabular-nums;
 }
 
 /* City index: name, a leader, the upcoming count, in up to three columns */
