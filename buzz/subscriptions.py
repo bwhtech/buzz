@@ -116,9 +116,12 @@ def notify_users(
 	link = dashboard_link(link)
 	if frappe.flags.seeding_playground or not users:  # Demo data is nobody's news.
 		return
-	# Frappe matches recipients by name or email and skips disabled users and Guest.
+	# Frappe v16 looks recipients up by email only, which is not always the user's name (e.g. Administrator).
+	emails = frappe.get_all("User", filters={"name": ("in", users)}, pluck="email")
+	if not emails:
+		return
 	enqueue_create_notification(
-		users,
+		emails,
 		{
 			"type": UPDATE_TYPE if email else INBOX_ONLY_TYPE,
 			"subject": subject,
