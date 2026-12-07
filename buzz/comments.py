@@ -1,14 +1,13 @@
 import frappe
 from frappe import _
 from frappe.desk.notifications import extract_mentions
-from frappe.utils import get_fullname, get_url, strip_html
+from frappe.utils import flt, get_fullname, get_url, strip_html
 
-from buzz.permissions import HUMAN_MEMBER_FILTERS, has_team_access
+from buzz.permissions import has_team_access, team_members
 from buzz.subscriptions import Subscriptions, notify_users
 
 DASHBOARD_ROUTES = {
 	"Talk Proposal": "/b/manage/events/{event}/talks?proposal={name}",
-	"Event Booking": "/b/manage/events/{event}/transactions?booking={name}",
 	"Event Ticket": "/b/manage/events/{event}/guests?guest={name}",
 }
 
@@ -39,14 +38,6 @@ def team_note_has_permission(doc, ptype: str | None = None, user: str | None = N
 		return True
 	team = team_of(doc.reference_doctype, doc.reference_name)
 	return can_read_team_notes(team, user or frappe.session.user)
-
-
-def team_members(team: str | None) -> list[str]:
-	if not team:
-		return []
-	return frappe.get_all(
-		"Buzz Team Membership", filters={**HUMAN_MEMBER_FILTERS, "team": team}, pluck="user"
-	)
 
 
 def publish_to_team(doctype: str, name: str, members: list[str] | None = None) -> None:
@@ -193,10 +184,32 @@ def note_email_args(doctype: str, name: str, author: str, note: str) -> dict:
 	}
 
 
+BOOKING_FIELDS = ("name", "event", "docstatus", "request_type", "total_amount", "payment_status")
+
+
+def booking_dashboard_path(booking) -> str:
+	"""The dashboard page that shows `booking`: the transactions page shows only paid bookings
+	and offline payments still to verify."""
+	event_url = f"/b/manage/events/{booking.event}"
+	if booking.docstatus == 0 and booking.request_type == "Waitlist":
+		return f"{event_url}/waitlist"
+	if booking.docstatus == 0 and booking.request_type == "Approval":
+		return f"{event_url}/approvals"
+	if flt(booking.total_amount) > 0 and (
+		booking.docstatus == 1 or booking.payment_status == "Verification Pending"
+	):
+		return f"{event_url}/transactions?booking={booking.name}"
+	return f"{event_url}/guests"
+
+
 def dashboard_url(doctype: str, name: str, activity: str | None = None) -> str | None:
 	"""`activity` is the note or email the link scrolls the record's activity to."""
-	route = DASHBOARD_ROUTES.get(doctype)
-	if not route:
+	if doctype == "Event Booking":
+		url = booking_dashboard_path(frappe.db.get_value(doctype, name, BOOKING_FIELDS, as_dict=True))
+	elif route := DASHBOARD_ROUTES.get(doctype):
+		url = route.format(event=frappe.db.get_value(doctype, name, "event"), name=name)
+	else:
 		return None
-	url = route.format(event=frappe.db.get_value(doctype, name, "event"), name=name)
-	return get_url(f"{url}&activity={activity}" if activity else url)
+	if activity:
+		url += f"{'&' if '?' in url else '?'}activity={activity}"
+	return get_url(url)

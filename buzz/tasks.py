@@ -61,13 +61,17 @@ def send_feedback_requests():
 	events = (
 		frappe.qb.from_(event)
 		.select(event.name, event.route)
+		.where(event.is_published == 1)
 		.where(Coalesce(event.end_date, event.start_date) == yesterday)
 	).run(as_dict=True)
 	for row in events:
-		form = frappe.db.get_value("Buzz Form", {"event": row.name, "form_doctype": "Event Feedback"})
-		if not (row.route and form) or frappe.get_doc("Buzz Form", form).is_closed:
+		form_name = frappe.db.get_value("Buzz Form", {"event": row.name, "form_doctype": "Event Feedback"})
+		if not (row.route and form_name):
 			continue
-		link = get_url(f"/b/{row.route}/{frappe.db.get_value('Buzz Form', form, 'route')}")
+		form = frappe.get_doc("Buzz Form", form_name)
+		if form.is_closed:
+			continue
+		link = get_url(f"/b/{row.route}/{form.route}")
 		email_ticket_holders(
 			row.name,
 			_("How was {0}?"),
@@ -79,11 +83,18 @@ def send_feedback_requests():
 
 
 def email_ticket_holders(event_name: str, subject: str, message: str, *message_args) -> None:
-	"""`subject` and `message` take the event's title first. One email per guest, so no
-	guest sees another's address."""
-	doc = frappe.get_doc("Buzz Event", event_name)
-	subject = subject.format(doc.title)
-	message = "<p>{0}</p>".format(message.format(frappe.bold(escape_html(doc.title)), *message_args))
+	"""`subject` and `message` take the event's title first. One queued email for every guest:
+	Frappe sends each recipient their own copy, so no guest sees another's address."""
 	filters = {"event": event_name, "docstatus": 1, "attendee_email": ("is", "set")}
-	for guest in frappe.get_all("Event Ticket", filters=filters, pluck="attendee_email", distinct=True):
-		notify_by_email(title=subject, message=message, event=doc, recipients=[guest], subject=subject)
+	guests = frappe.get_all("Event Ticket", filters=filters, pluck="attendee_email", distinct=True)
+	if not guests:
+		return
+	doc = frappe.get_doc("Buzz Event", event_name)
+	notify_by_email(
+		title=subject.format(doc.title),
+		message=message.format(frappe.bold(escape_html(doc.title)), *message_args),
+		event=doc,
+		recipients=guests,
+		reference_doctype="Buzz Event",
+		reference_name=doc.name,
+	)

@@ -161,14 +161,13 @@ class BuzzTeamMembership(Document):
 		return frappe.db.get_value("Buzz Team", self.team, "team_name") or self.team
 
 	def email_member(self, subject: str) -> None:
-		# A bot holds the Integration role; it has no inbox to read this.
-		if self.team_role == INTEGRATION_ROLE:
+		# A bot holds the Integration role; it, Administrator and Guest have no inbox to read this.
+		if self.team_role == INTEGRATION_ROLE or self.user in frappe.STANDARD_USERS:
 			return
 		notify_by_email(
 			title=subject,
-			message=f"<p>{escape_html(subject)}.</p>",
+			message=f"{escape_html(subject)}.",
 			recipients=[frappe.db.get_value("User", self.user, "email") or self.user],
-			subject=subject,
 		)
 
 	def drop_subscriptions(self):

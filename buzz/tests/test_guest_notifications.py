@@ -3,7 +3,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
 
 from buzz.api.proposals.services import accept_proposal, reject_proposal
-from buzz.tasks import send_event_reminders, send_feedback_requests
+from buzz.tasks import email_ticket_holders, send_event_reminders, send_feedback_requests
 from buzz.tests.base_test_cases import TeamPermissionTestCase
 from buzz.tests.factories import (
 	BuzzEventFactory,
@@ -102,3 +102,43 @@ class TestTicketHoldersHearAboutTheirEvent(IntegrationTestCase):
 		event.start_date = event.end_date = add_days(today(), 12)
 		event.save()
 		self.assertIn(f"{event.title} has changed", subjects_sent_to("moved-guest@example.com"))
+
+	def test_no_feedback_request_for_an_unpublished_event(self):
+		event = self.event_with_guest(add_days(today(), -1), "hidden-feedback-guest@example.com")
+		form = frappe.get_doc("Buzz Form", {"event": event.name, "form_doctype": "Event Feedback"})
+		form.set_closed(False)
+		frappe.db.set_value("Buzz Event", event.name, "is_published", 0)
+
+		send_feedback_requests()
+
+		self.assertNotIn(f"How was {event.title}?", subjects_sent_to("hidden-feedback-guest@example.com"))
+
+	def test_no_change_email_from_a_patch_or_for_an_unpublished_event(self):
+		event = self.event_with_guest(add_days(today(), 10), "patched-guest@example.com")
+		hidden = self.event_with_guest(add_days(today(), 10), "hidden-guest@example.com", is_published=0)
+
+		frappe.flags.in_patch = True
+		try:
+			self.move(event)
+		finally:
+			frappe.flags.in_patch = False
+		self.move(hidden)
+
+		self.assertNotIn(f"{event.title} has changed", subjects_sent_to("patched-guest@example.com"))
+		self.assertNotIn(f"{hidden.title} has changed", subjects_sent_to("hidden-guest@example.com"))
+
+	def move(self, event) -> None:
+		event.reload()
+		event.start_date = event.end_date = add_days(today(), 12)
+		event.save()
+
+	def test_one_queued_email_reaches_every_guest_once(self):
+		event = self.event_with_guest(add_days(today(), 5), "first-guest@example.com")
+		EventTicketFactory.create("submitted", event=event.name, attendee_email="second-guest@example.com")
+
+		email_ticket_holders(event.name, "News about {0}", "Something changed at {0}.")
+
+		filters = {"reference_doctype": "Buzz Event", "reference_name": str(event.name)}
+		(queued,) = frappe.get_all("Email Queue", filters=filters, pluck="name")
+		recipients = frappe.get_all("Email Queue Recipient", filters={"parent": queued}, pluck="recipient")
+		self.assertCountEqual(recipients, ["first-guest@example.com", "second-guest@example.com"])

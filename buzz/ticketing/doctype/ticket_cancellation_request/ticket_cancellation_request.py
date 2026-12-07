@@ -28,9 +28,11 @@ class TicketCancellationRequest(Document):
 	# end: auto-generated types
 
 	def after_insert(self):
-		frappe.get_doc("Event Booking", self.booking).notify_team(
-			frappe._("Cancellation requested for {0}: booking {1}")
-		)
+		# A refund the gateway settled cancels its tickets itself; nobody asked the team.
+		if not self.flags.from_refund:
+			frappe.get_doc("Event Booking", self.booking).notify_team(
+				frappe._("Cancellation requested for {0}: booking {1}")
+			)
 
 	def on_update(self):
 		if self.has_value_changed("status") and self.status == "Rejected":

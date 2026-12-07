@@ -49,7 +49,8 @@ class EventProposal(Document):
 		telemetry.capture(
 			"event_proposal_submitted", {"medium": self.medium, "free_event": bool(self.free_event)}
 		)
-		# No team owns a proposal for a new event; the site's System Managers review it in Desk.
+		# No team owns a proposal for a new event, so the site's System Managers hear of it. The
+		# dashboard has no page for proposals yet, and Buzz never links people to Desk.
 		notify_users(
 			frappe.get_all(
 				"Has Role", filters={"role": "System Manager", "parenttype": "User"}, pluck="parent"
@@ -57,7 +58,6 @@ class EventProposal(Document):
 			_("New event proposal: {0}").format(self.title),
 			self.doctype,
 			self.name,
-			f"/app/event-proposal/{self.name}",
 		)
 
 	def validate_dates(self):

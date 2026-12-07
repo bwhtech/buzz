@@ -12,12 +12,13 @@ from buzz import telemetry
 from buzz.api.booking.exceptions import HiddenTicketType, RegistrationsClosed
 from buzz.api.booking.services import OFFLINE_PAYMENT_METHOD, are_registrations_closed
 from buzz.api.filters.conditions import form_questions
+from buzz.comments import booking_dashboard_path
 from buzz.emails import is_full_document, notify_by_email
 from buzz.events.doctype.buzz_form.form_types import ATTENDEE_FORM_DOCTYPE
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
 from buzz.events.online_meeting import OnlineMeeting
 from buzz.payments import mark_payment_as_received
-from buzz.permissions import has_section_permission, has_team_access, is_unrestricted
+from buzz.permissions import has_section_permission, is_unrestricted
 from buzz.subscriptions import notify_event_team
 from buzz.ticketing.doctype.buzz_coupon_code.buzz_coupon_code import BuzzCouponCode
 from buzz.ticketing.doctype.event_booking.booking_invoice import BookingInvoice
@@ -389,9 +390,7 @@ class EventBooking(Document):
 		self.generate_tickets()
 		release_hold(self.hold_token)
 		self.capture_confirmed()
-		# An invite or an approval is the team's own doing, so it is no news to the team.
-		team = frappe.get_cached_value("Buzz Event", self.event, "team")
-		if not has_team_access(team, "write", frappe.session.user):
+		if self.is_self_service_booking():
 			self.notify_team(_("New booking for {0}: booking {1}"))
 		if frappe.in_test:
 			self.send_confirmation_email_safely()
@@ -633,31 +632,38 @@ class EventBooking(Document):
 			frappe.log_error(frappe.get_traceback(), _("Booking Failed"))
 			frappe.throw(frappe._("Booking Failed! Please contact support."))
 
-	def notify_team(self, subject: str) -> None:
-		"""`subject` takes the event's title, then the booking's name."""
-		from buzz.comments import dashboard_url  # buzz.comments imports buzz.api, which imports this
+	def is_self_service_booking(self) -> bool:
+		"""True when the guest completed the booking (checkout or online payment), not when the
+		team invited, approved, or submitted it themselves."""
+		if self.is_invite or self.flags.organizer_override or self.status == "Approved":
+			return False
+		# The gateway's webhook runs as Administrator, who has every team's access.
+		if self.flags.payment_received:
+			return True
+		return not has_section_permission(self.event, "guests", "write", frappe.session.user)
 
+	def notify_team(self, subject: str, section: str | None = None) -> None:
+		"""`subject` takes the event's title, then the booking's name. `section` defaults to guests."""
 		notify_event_team(
 			self.event,
 			subject.format(frappe.get_cached_value("Buzz Event", self.event, "title"), self.name),
 			self.doctype,
 			self.name,
-			dashboard_url(self.doctype, self.name),
+			booking_dashboard_path(self),
+			section=section,
 		)
 
-	def email_booker(self, subject: str, message: str) -> None:
-		"""`subject` and `message` take the event's title."""
+	def email_booker(self, subject: str, message: str, *message_args) -> None:
+		"""`subject` and `message` take the event's title first, then `message_args`."""
 		recipient = self.get_booking_email_recipient(always=True)
 		if not recipient:
 			return
 		event = frappe.get_cached_doc("Buzz Event", str(self.event))
-		subject = subject.format(event.title)
 		notify_by_email(
-			title=subject,
-			message="<p>{0}</p>".format(message.format(frappe.bold(escape_html(event.title)))),
+			title=subject.format(event.title),
+			message=message.format(frappe.bold(escape_html(event.title)), *message_args),
 			event=event,
 			recipients=[recipient],
-			subject=subject,
 			reference_doctype=self.doctype,
 			reference_name=self.name,
 		)

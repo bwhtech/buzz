@@ -27,8 +27,9 @@ const age = computed(() => {
 })
 
 const summary = computed(() => {
-	const { actor, snippet, event_title } = props.notification
-	if (snippet) return `${actor}: ${snippet}`
+	const { actor, snippet, event_title, kind: k } = props.notification
+	// An update is the system's own news, so it has no speaker to name.
+	if (snippet) return k === "update" || !actor ? snippet : `${actor}: ${snippet}`
 	return [`${actor} ${kind.value.verb}`, event_title].filter(Boolean).join(" · ")
 })
 </script>
@@ -42,7 +43,7 @@ const summary = computed(() => {
 		<span class="relative size-8 shrink-0">
 			<Avatar
 				:image="notification.actor_image ?? undefined"
-				:label="notification.actor"
+				:label="notification.actor || notification.title || 'Buzz'"
 				size="xl"
 			/>
 			<span

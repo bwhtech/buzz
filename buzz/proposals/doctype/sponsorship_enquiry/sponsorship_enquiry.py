@@ -74,14 +74,11 @@ class SponsorshipEnquiry(Document):
 		subject = _("Update on your sponsorship enquiry for {0}").format(event.title)
 		notify_by_email(
 			title=subject,
-			message="<p>{0}</p>".format(
-				_("Your sponsorship enquiry for {0} was cancelled by the organizers.").format(
-					frappe.bold(escape_html(event.title))
-				)
+			message=_("Your sponsorship enquiry for {0} was cancelled by the organizers.").format(
+				frappe.bold(escape_html(event.title))
 			),
 			event=event,
 			recipients=[self.contact_recipient],
-			subject=subject,
 			reference_doctype=self.doctype,
 			reference_name=self.name,
 		)

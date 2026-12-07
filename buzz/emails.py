@@ -66,7 +66,11 @@ def send_message_email(title: str, message: str, event=None, **sendmail_kwargs) 
 
 def notify_by_email(title: str, message: str, event=None, **sendmail_kwargs) -> None:
 	"""For news sent as a side effect: an email that fails must not undo the action, such as
-	a refund the gateway already made."""
+	a refund the gateway already made. A plain-text `message` becomes one paragraph, and the
+	subject defaults to `title`."""
+	if not message.lstrip().startswith("<"):
+		message = f"<p>{message}</p>"
+	sendmail_kwargs.setdefault("subject", title)
 	try:
 		send_message_email(title, message, event, **sendmail_kwargs)
 	except Exception:

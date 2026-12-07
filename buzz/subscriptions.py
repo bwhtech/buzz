@@ -1,9 +1,11 @@
+from urllib.parse import urlparse
+
 import frappe
 from frappe.desk.doctype.notification_log.notification_log import enqueue_create_notification
 from frappe.model.document import Document
 from frappe.utils import get_url
 
-from buzz.permissions import HUMAN_MEMBER_FILTERS, WRITE_ROLES
+from buzz.permissions import DOCTYPE_SECTION, WRITE_ROLES, event_users, team_members
 
 DOCTYPE = "Buzz Notification Subscription"
 NOTIFICATION_TYPE = "Buzz Activity"
@@ -11,6 +13,17 @@ UPDATE_TYPE = "Buzz Update"
 # For news Buzz already emails in its own words, so Frappe sends none (`notification_skip_email_types`).
 INBOX_ONLY_TYPE = "Buzz Inbox"
 INBOX_TYPES = (NOTIFICATION_TYPE, UPDATE_TYPE, INBOX_ONLY_TYPE)
+DEFAULT_LINK = "/b/manage"
+
+
+def dashboard_link(link: str | None) -> str:
+	"""`link` with the host, never a Desk page. Frappe's email links a notification without one to
+	the record's Desk form, so a missing link opens the dashboard instead."""
+	link = link or DEFAULT_LINK
+	path = urlparse(link).path
+	if path == "/app" or path.startswith("/app/"):
+		raise ValueError(f"Notification link must not point to Desk: {link}")
+	return get_url(link)
 
 
 class Subscriptions:
@@ -100,22 +113,21 @@ def notify_users(
 ) -> None:
 	"""Puts a notification in each user's Buzz inbox. With `email`, Frappe also emails it
 	unless they turned this type off; leave it off when Buzz already emailed them."""
-	if frappe.flags.seeding_playground:  # Demo data is nobody's news.
+	link = dashboard_link(link)
+	if frappe.flags.seeding_playground or not users:  # Demo data is nobody's news.
 		return
-	# Frappe looks recipients up by email, which is not always the user's name.
-	emails = frappe.get_all("User", filters={"name": ("in", users)}, pluck="email") if users else []
-	if not emails:
-		return
+	# Frappe matches recipients by name or email and skips disabled users and Guest.
 	enqueue_create_notification(
-		emails,
+		users,
 		{
 			"type": UPDATE_TYPE if email else INBOX_ONLY_TYPE,
 			"subject": subject,
 			"document_type": doctype,
 			"document_name": name,
 			# Frappe's email links to it as is, so it must carry the host.
-			"link": link and get_url(link),
-			"from_user": frappe.session.user,
+			"link": link,
+			# Frappe skips the sender, so a job or webhook run as Administrator must not be one.
+			"from_user": None if frappe.session.user in frappe.STANDARD_USERS else frappe.session.user,
 			**fields,
 		},
 	)
@@ -131,15 +143,25 @@ def notify_team(
 	email: bool = True,
 ) -> None:
 	"""Tells the members of `team` who can act on it, Managers and up by default."""
-	if not team:
-		return
-	filters = {**HUMAN_MEMBER_FILTERS, "team": team, "team_role": ("in", list(roles))}
-	users = frappe.get_all("Buzz Team Membership", filters=filters, pluck="user")
-	notify_users(users, subject, doctype, name, link, email=email)
+	notify_users(team_members(team, roles), subject, doctype, name, link, email=email)
 
 
-def notify_event_team(event: str, subject: str, doctype: str, name: str, link: str | None = None) -> None:
-	notify_team(frappe.db.get_value("Buzz Event", event, "team"), subject, doctype, name, link)
+def notify_event_team(
+	event: str,
+	subject: str,
+	doctype: str,
+	name: str,
+	link: str | None = None,
+	section: str | None = None,
+) -> None:
+	"""Tells everyone on `event` who can act on `section`: its team, co-hosts and collaborators."""
+	notify_users(
+		event_users(event, section=section or DOCTYPE_SECTION.get(doctype)),
+		subject,
+		doctype,
+		name,
+		link,
+	)
 
 
 def delete_record_subscriptions(doc, method=None):

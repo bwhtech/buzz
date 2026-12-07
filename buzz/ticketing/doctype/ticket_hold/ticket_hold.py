@@ -66,13 +66,11 @@ def held_from_ip(ip_address: str, exclude_token: str | None = None) -> int:
 
 
 def delete_expired_holds() -> None:
+	"""An approved request held seats while the guest paid; when that lapses, the organizer
+	decides what now. The holds go first, so a failed alert is not sent again next run."""
 	expired = {"expires_at": ("<=", now_datetime())}
-	notify_lapsed_offers(frappe.get_all("Ticket Hold", filters=expired, pluck="hold_token", distinct=True))
+	hold_tokens = frappe.get_all("Ticket Hold", filters=expired, pluck="hold_token", distinct=True)
 	frappe.db.delete("Ticket Hold", expired)
-
-
-def notify_lapsed_offers(hold_tokens: list[str]) -> None:
-	"""An approved request held seats while the guest paid; the organizer decides what now."""
 	if not hold_tokens:
 		return
 	filters = {"hold_token": ("in", hold_tokens), "status": "Payment Pending", "docstatus": 0}

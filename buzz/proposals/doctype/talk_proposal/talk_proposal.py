@@ -176,10 +176,9 @@ class TalkProposal(Document):
 		).format(frappe.bold(escape_html(self.title)), frappe.bold(escape_html(event.title)))
 		notify_by_email(
 			title=subject,
-			message=f"<p>{message}</p>",
+			message=message,
 			event=event,
 			recipients=sorted(self.speaker_emails),
-			subject=subject,
 			reference_doctype=self.doctype,
 			reference_name=self.name,
 		)

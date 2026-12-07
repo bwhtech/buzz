@@ -140,3 +140,39 @@ class TestNotifications(TeamPermissionTestCase):
 		)
 		settings.save(ignore_permissions=True)
 		self.assertEqual(emails_after_an_update(), 1)
+
+	def test_titles_updates_on_events_bookings_talks_and_deleted_records(self):
+		booking = EventBookingFactory.create(event=self.event_a).name
+		# Frappe deletes a record's own logs with it; one about a record already gone remains.
+		gone = "deleted-talk-proposal"
+		records = (
+			("Buzz Event", str(self.event_a)),
+			("Event Booking", booking),
+			("Talk Proposal", self.first),
+			("Talk Proposal", gone),
+		)
+		for doctype, name in records:
+			notify_users([self.alice], f"Update on {name}", doctype, name)
+
+		with self.set_user(self.alice):
+			titles = {
+				entry.reference_name: (entry.title, entry.event_title)
+				for entry in get_notifications()
+				if entry.snippet and entry.snippet.startswith("Update on ")
+			}
+		self.assertEqual(
+			titles,
+			{
+				str(self.event_a): (self.event_title, self.event_title),
+				booking: (f"Booking {booking} · {self.event_title}", self.event_title),
+				self.first: ("Scaling Postgres", self.event_title),
+				gone: (None, None),
+			},
+		)
+
+	def test_an_update_sent_as_administrator_still_reaches_administrator(self):
+		with self.set_user("Administrator"):
+			notify_users(["Administrator"], "Refund failed", "Talk Proposal", self.first)
+		log = {"for_user": "Administrator", "subject": "Refund failed", "document_name": self.first}
+		self.assertIsNone(frappe.db.get_value("Notification Log", log, "from_user"))
+		self.assertTrue(frappe.db.exists("Notification Log", log))

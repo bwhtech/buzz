@@ -407,16 +407,26 @@ class BuzzEvent(Document):
 
 	def tell_guests_of_changes(self):
 		"""Guests booked an event at a time and place; a new one is news for them."""
-		if self.flags.in_insert or not any(self.has_value_changed(field) for field in GUEST_FACING_FIELDS):
+		if (
+			self.flags.in_insert
+			or frappe.flags.in_patch
+			or frappe.flags.in_import
+			or frappe.flags.in_migrate
+			or frappe.flags.seeding_playground
+			or not self.is_published
+		):
 			return
-		if getdate(self.end_date or self.start_date) < getdate(today()):
+		if not any(self.has_value_changed(field) for field in GUEST_FACING_FIELDS):
+			return
+		last_day = self.end_date or self.start_date
+		if not last_day or getdate(last_day) < getdate(today()):
 			return
 		frappe.enqueue(
 			"buzz.tasks.email_ticket_holders",
 			event_name=self.name,
 			subject=_("{0} has changed"),
 			message=_(
-				"The organizers changed the date, time or place of {0}. The details below are the new ones."
+				"The organizers changed the date, time or place of {0}. The updated details are shown above."
 			),
 			enqueue_after_commit=True,
 			now=frappe.in_test,

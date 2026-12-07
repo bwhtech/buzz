@@ -3,13 +3,8 @@ from frappe import _
 from frappe.utils import format_datetime, get_url
 
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings
-from buzz.permissions import WRITE_ROLES
+from buzz.permissions import WRITE_ROLES, team_members
 from buzz.subscriptions import notify_team
-
-
-def community_managers(community: str) -> list[str]:
-	filters = {"team": community, "enabled": 1, "team_role": ["in", list(WRITE_ROLES)]}
-	return frappe.get_all("Buzz Team Membership", filters=filters, pluck="user")
 
 
 def community_contact(community: str) -> str | None:
@@ -99,7 +94,7 @@ def notify_submitted(request) -> None:
 	review_url = get_url(f"/b/manage/communities/{request.community}/calendar")
 	send_email(
 		request,
-		community_managers(request.community),
+		team_members(request.community, WRITE_ROLES),
 		subject,
 		"community_event_submitted",
 		reply_to=request.submitted_by,
@@ -125,6 +120,6 @@ def notify_reviewed(request) -> None:
 		"community_event_approved" if approved else "community_event_rejected",
 		reply_to=community_contact(request.community),
 		community_name=comm.get("team_name"),
-		community_url=get_url(f"/{comm.get('route')}"),
+		community_url=get_url(f"/{comm['route']}") if comm.get("route") else None,
 		review_note=request.review_note,
 	)
