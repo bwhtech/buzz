@@ -30,6 +30,7 @@ import {
 	useSendCommunityCommunication,
 } from "@/data/communityCommunications"
 import { useTeamEvents } from "@/data/events"
+import { followerCountLabel } from "@/data/followers"
 import { session } from "@/data/session"
 import PageWithSidebar from "@/layouts/PageWithSidebar.vue"
 import { excerpt, hasText } from "@/utils/communicationText"
@@ -114,11 +115,9 @@ async function send() {
 	}
 }
 
-const followerLabel = (n: number) => `${n} follower${n === 1 ? "" : "s"}`
-
 // Nothing has left yet: the queue sends on the scheduler's next pass, so the toast says "queued".
 function announce(sent: CommunityCommunicationItem, expectedReach: number) {
-	const who = followerLabel(sent.recipient_count || expectedReach)
+	const who = followerCountLabel(sent.recipient_count || expectedReach)
 	const scheduled = sent.scheduled_at ? dayjsLocal(sent.scheduled_at) : null
 	toast.success(
 		scheduled ? `Scheduled for ${scheduled.format("D MMM, h:mm A")}` : `Queued for ${who}`,
@@ -192,18 +191,18 @@ const automationsRoute = { name: "team-settings", params: { teamId, section: "au
 	<PageWithSidebar>
 		<section class="space-y-3">
 			<h1 class="text-xl font-semibold text-ink-gray-9">Send an Announcement</h1>
-			<Skeleton v-if="!page.data && !page.error" class="h-64 w-full rounded-8" />
+			<Skeleton v-if="!page.data && !page.error" class="h-64 w-full rounded-5" />
 			<ErrorMessage v-else-if="page.error" :message="serverErrorMessage(page.error)" />
 			<p
 				v-else-if="!canWrite"
-				class="rounded-8 border border-outline-gray-2 p-4 text-base text-ink-gray-6"
+				class="rounded-5 border border-outline-gray-2 p-4 text-base text-ink-gray-6"
 			>
 				Only team members who can edit events can send announcements. You can still read what was
 				sent below.
 			</p>
 			<form
 				v-else
-				class="space-y-4 rounded-8 border border-outline-gray-2 bg-surface-white p-4"
+				class="space-y-4 rounded-5 border border-outline-gray-2 bg-surface-white p-4"
 				@submit.prevent="send"
 			>
 				<FormControl v-model="draft.subject" type="text" label="Subject" required />
@@ -247,8 +246,9 @@ const automationsRoute = { name: "team-settings", params: { teamId, section: "au
 						:class="count.loading && 'opacity-50'"
 					>
 						Will send to
-						<span class="font-medium text-ink-gray-8">{{ reach }}</span>
-						follower{{ reach === 1 ? "" : "s" }}
+						<span class="font-medium tabular-nums text-ink-gray-8">{{
+							followerCountLabel(reach)
+						}}</span>
 					</p>
 					<Button
 						:label="scheduling ? 'Send now instead' : 'Schedule'"
@@ -270,7 +270,7 @@ const automationsRoute = { name: "team-settings", params: { teamId, section: "au
 		<section class="space-y-3">
 			<h2 class="text-xl font-semibold text-ink-gray-9">Sent and scheduled</h2>
 			<div v-if="!page.data && !page.error" class="space-y-3">
-				<Skeleton v-for="row in 3" :key="row" class="h-14 w-full rounded-8" />
+				<Skeleton v-for="row in 3" :key="row" class="h-14 w-full rounded-5" />
 			</div>
 			<ul v-else-if="page.data?.communications.length" class="divide-y divide-outline-gray-1">
 				<li v-for="row in page.data.communications" :key="row.name" class="flex items-center gap-2">
@@ -303,7 +303,7 @@ const automationsRoute = { name: "team-settings", params: { teamId, section: "au
 							<Badge
 								v-if="row.status === 'Sent'"
 								variant="subtle"
-								:label="followerLabel(row.recipient_count)"
+								:label="followerCountLabel(row.recipient_count)"
 							/>
 							<Badge variant="subtle" :theme="STATUS_THEME[row.status]" :label="row.status" />
 						</span>
@@ -375,7 +375,9 @@ const automationsRoute = { name: "team-settings", params: { teamId, section: "au
 					<p class="text-ink-gray-5">{{ viewing.status === "Sent" ? "Reached" : "Sent by" }}</p>
 					<p class="text-ink-gray-8">
 						{{
-							viewing.status === "Sent" ? followerLabel(viewing.recipient_count) : viewing.sent_by
+							viewing.status === "Sent"
+								? followerCountLabel(viewing.recipient_count)
+								: viewing.sent_by
 						}}
 					</p>
 				</div>

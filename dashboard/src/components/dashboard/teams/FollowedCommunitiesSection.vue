@@ -7,28 +7,26 @@ import NotificationPreferencesDialog from "@/components/dashboard/teams/Notifica
 import {
 	type FollowAction,
 	type FollowedCommunity,
-	useFollowActions,
+	runFollowAction,
 	useFollowedCommunities,
 } from "@/data/followers"
 import { upcomingEventsLabel } from "@/data/teams"
 
 // The communities the user follows, with their email settings.
 const followed = useFollowedCommunities()
-const { run } = useFollowActions()
-const busyTeam = ref<string | null>(null)
+// The row and action in flight, so the spinner lands on the button that was pressed.
+const busy = ref<{ team: string; action: FollowAction } | null>(null)
 const editing = ref<FollowedCommunity | null>(null)
 const showEditing = ref(false)
 const showGlobal = ref(false)
 
-const reload = () => followed.reload()
-
 async function act(community: FollowedCommunity, action: FollowAction, message: string) {
-	busyTeam.value = community.team
-	const status = await run(action, { team: community.team })
-	busyTeam.value = null
+	busy.value = { team: community.team, action }
+	const status = await runFollowAction(action, { team: community.team })
+	busy.value = null
 	if (!status) return
 	toast.success(message)
-	reload()
+	followed.reload()
 }
 
 function openPreferences(community: FollowedCommunity) {
@@ -101,7 +99,8 @@ function openPreferences(community: FollowedCommunity) {
 						:icon="community.is_muted ? 'lucide-bell' : 'lucide-bell-off'"
 						:tooltip="community.is_muted ? __('Unmute emails') : __('Mute emails')"
 						:aria-label="community.is_muted ? __('Unmute emails') : __('Mute emails')"
-						:loading="busyTeam === community.team"
+						:loading="busy?.team === community.team && busy.action !== 'unfollow'"
+						:disabled="busy?.team === community.team"
 						@click="
 							community.is_muted
 								? act(community, 'unmute', __('Emails from {0} unmuted', [community.team_name]))
@@ -118,7 +117,8 @@ function openPreferences(community: FollowedCommunity) {
 					<Button
 						variant="ghost"
 						:label="__('Unfollow')"
-						:disabled="busyTeam === community.team"
+						:loading="busy?.team === community.team && busy.action === 'unfollow'"
+						:disabled="busy?.team === community.team"
 						@click="act(community, 'unfollow', __('Unfollowed {0}', [community.team_name]))"
 					/>
 				</div>
@@ -133,7 +133,7 @@ function openPreferences(community: FollowedCommunity) {
 		:team-name="editing.team_name"
 		:is-muted="editing.is_muted"
 		:preferences="editing.preferences"
-		@saved="reload"
+		@saved="followed.reload()"
 	/>
-	<NotificationPreferencesDialog v-model="showGlobal" @saved="reload" />
+	<NotificationPreferencesDialog v-model="showGlobal" @saved="followed.reload()" />
 </template>

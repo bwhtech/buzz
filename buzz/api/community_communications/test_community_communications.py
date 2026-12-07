@@ -25,7 +25,6 @@ from buzz.api.community_communications.automations import (
 from buzz.api.community_communications.dispatcher import dispatch_due_communications
 from buzz.api.community_communications.exceptions import (
 	CannotSendCommunityCommunication,
-	InvalidDigestFrequency,
 	NotCancellable,
 )
 from buzz.api.followers import email_unsubscribe
@@ -193,8 +192,8 @@ class TestManualSend(CommunityCommunicationsTestCase):
 	def test_blank_dedupe_keys_do_not_collide(self):
 		first = CommunityCommunicationFactory.create(team=self.team, dedupe_key=" ")
 		second = CommunityCommunicationFactory.create(team=self.team, dedupe_key="")
-		self.assertIsNone(first.dedupe_key)
-		self.assertIsNone(second.dedupe_key)
+		self.assertIsNone(first.reload().dedupe_key)
+		self.assertIsNone(second.reload().dedupe_key)
 
 
 class TestPermissions(CommunityCommunicationsTestCase):
@@ -238,7 +237,7 @@ class TestPermissions(CommunityCommunicationsTestCase):
 		settings = update_automation_settings(self.team, auto_remind_before_days=0)
 		self.assertEqual(settings.auto_remind_before_days, 0)
 
-		with self.assertRaises(InvalidDigestFrequency):
+		with self.assertRaises(frappe.ValidationError):
 			update_automation_settings(self.team, event_digest_frequency="Daily")
 
 

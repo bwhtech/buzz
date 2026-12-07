@@ -9,8 +9,7 @@ from buzz.api.exceptions import ResourceNotFound
 from buzz.api.followers.exceptions import (
 	CannotViewFollowers,
 	FollowLoginRequired,
-	InvalidFollowerStatus,
-	InvalidPreference,
+	InvalidFollowerSort,
 	NotFollowable,
 	NotFollowing,
 )
@@ -22,7 +21,7 @@ from buzz.api.followers.schemas import (
 	FollowStatus,
 	NotificationPreferences,
 )
-from buzz.events.doctype.community_follower.community_follower import follower_counts, is_followable_team
+from buzz.events.doctype.community_follower.community_follower import is_followable_team
 from buzz.permissions import has_team_access
 from buzz.www.communities import upcoming_counts
 
@@ -40,8 +39,7 @@ FOLLOWER_PREF_FIELDS = list(CATEGORY_FIELDS.values())
 GLOBAL_PREF_FIELDS = ["mute_all_community_emails", *FOLLOWER_PREF_FIELDS]
 # A user without an Event User Preferences row gets every community email.
 GLOBAL_DEFAULTS = {"mute_all_community_emails": False} | dict.fromkeys(FOLLOWER_PREF_FIELDS, True)
-OVERRIDE_VALUES = ("", "Enabled", "Disabled")
-FOLLOWER_STATUSES = {None: None, "": None, "all": None, "active": 0, "muted": 1}
+FOLLOWER_SORTS = ("recent", "name", "oldest")
 MAX_PAGE_LENGTH = 200
 
 
@@ -93,7 +91,7 @@ def follow(team: str) -> FollowStatus:
 	if not follower_name(team, user):
 		try:
 			frappe.get_doc({"doctype": FOLLOWER, "team": team, "user": user}).insert(ignore_permissions=True)
-		except frappe.DuplicateEntryError:
+		except (frappe.DuplicateEntryError, frappe.UniqueValidationError):
 			# A double click raced this request; either way the user follows the team.
 			frappe.clear_last_message()
 	return follow_status(team, user)
@@ -117,11 +115,8 @@ def update_community_preferences(
 	user = session_user()
 	doc = frappe.get_doc(FOLLOWER, require_follower(team, user))
 	for field, value in overrides.items():
-		if value is None:
-			continue
-		if value not in OVERRIDE_VALUES:
-			InvalidPreference.throw(value=value)
-		doc.set(field, value)
+		if value is not None:
+			doc.set(field, value)
 	if is_muted is not None:
 		doc.is_muted = int(is_muted)
 	doc.save(ignore_permissions=True)
@@ -186,22 +181,20 @@ def my_followed_communities() -> list[FollowedCommunity]:
 
 
 def community_followers(
-	team: str, search: str | None, filter_status: str | None, page: int, page_length: int
+	team: str, search: str | None, sort: str, page: int, page_length: int
 ) -> CommunityFollowersResponse:
 	if not frappe.db.exists("Buzz Team", team):
 		ResourceNotFound.throw()
 	if not has_team_access(team, "read", frappe.session.user):
 		CannotViewFollowers.throw()
-	if filter_status not in FOLLOWER_STATUSES:
-		InvalidFollowerStatus.throw(value=filter_status)
+	if sort not in FOLLOWER_SORTS:
+		InvalidFollowerSort.throw(value=sort)
 
 	page = max(int(page), 1)
 	page_length = min(max(int(page_length), 1), MAX_PAGE_LENGTH)
 	follower = frappe.qb.DocType(FOLLOWER)
 	user = frappe.qb.DocType("User")
 	criteria = [follower.team == team]
-	if (muted := FOLLOWER_STATUSES[filter_status]) is not None:
-		criteria.append(follower.is_muted == muted)
 	if search:
 		pattern = f"%{search}%"
 		criteria.append(user.full_name.like(pattern) | user.email.like(pattern))
@@ -210,36 +203,18 @@ def community_followers(
 		frappe.qb.from_(follower).join(user).on(user.name == follower.user).where(Criterion.all(criteria))
 	)
 	filtered_total = matching.select(Count("*")).run()[0][0]
-	rows = (
-		matching.select(
-			follower.name,
-			follower.user,
-			user.full_name,
-			user.email,
-			user.user_image,
-			follower.is_muted,
-			follower.creation,
-		)
-		.orderby(follower.creation, order=Order.desc)
-		.limit(page_length)
-		.offset((page - 1) * page_length)
-		.run(as_dict=True)
+	query = matching.select(
+		follower.name, follower.user, user.full_name, user.email, user.user_image, follower.creation
 	)
+	if sort == "name":
+		query = query.orderby(user.full_name).orderby(user.email)
+	else:
+		query = query.orderby(follower.creation, order=Order.asc if sort == "oldest" else Order.desc)
+	rows = query.limit(page_length).offset((page - 1) * page_length).run(as_dict=True)
 	return CommunityFollowersResponse(
 		total=follower_count(team),
 		filtered_total=filtered_total,
-		emailable=count_emailable_followers(team, "announcements"),
-		muted=frappe.db.count(FOLLOWER, {"team": team, "is_muted": 1}),
-		followers=[
-			FollowerRow(
-				**{
-					field: row[field]
-					for field in ("name", "user", "full_name", "email", "user_image", "creation")
-				},
-				is_muted=bool(row.is_muted),
-			)
-			for row in rows
-		],
+		followers=[FollowerRow(**row) for row in rows],
 	)
 
 

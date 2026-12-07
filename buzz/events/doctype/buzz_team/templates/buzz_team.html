@@ -41,10 +41,10 @@
 			{% if is_guest %}
 			{# Signing in returns here with ?follow=1, and the island below follows on load. #}
 			{% set follow_next = "/" ~ doc.route ~ "?follow=1" %}
-			<a class="es-button team-follow-action" data-variant="solid" data-size="md" href="/b/login?redirect-to={{ follow_next | urlencode }}" data-island="login" data-props='{{ {"next": follow_next} | tojson }}'><span class="icon lucide-user-plus" aria-hidden="true"></span>{{ _("Follow") }}</a>
+			<a class="es-button team-follow-action" data-variant="solid" data-size="md" href="/b/login?redirect-to={{ follow_next | urlencode }}" data-island="login" data-props='{{ {"next": follow_next} | tojson }}'>{{ _("Follow") }}</a>
 			{% else %}
 			{# The server's label matches the island's, so nothing moves when it mounts. #}
-			<button type="button" class="es-button team-follow-action" data-variant="{{ 'subtle' if is_following else 'solid' }}" data-size="md" data-island="follow-community" data-island-inline{% if auto_follow %} data-island-auto{% endif %} data-props='{{ {"team": doc.name, "teamName": doc.team_name, "isFollowing": is_following, "isMuted": is_muted, "followerCount": follower_count, "preferences": follow_preferences, "autoFollow": auto_follow} | tojson }}'>{% if not is_following %}<span class="icon lucide-user-plus" aria-hidden="true"></span>{{ _("Follow") }}{% elif is_muted %}<span class="icon lucide-bell-off" aria-hidden="true"></span>{{ _("Muted") }}{% else %}<span class="icon lucide-check" aria-hidden="true"></span>{{ _("Following") }}{% endif %}</button>
+			<button type="button" class="es-button team-follow-action" data-variant="{{ 'subtle' if is_following else 'solid' }}" data-size="md" data-island="follow-community" data-island-inline{% if auto_follow %} data-island-auto{% endif %} data-props='{{ {"team": doc.name, "teamName": doc.team_name, "isFollowing": is_following, "isMuted": is_muted, "followerCount": follower_count, "preferences": follow_preferences, "autoFollow": auto_follow} | tojson }}'>{% if not is_following %}{{ _("Follow") }}{% elif is_muted %}{{ _("Muted") }}{% else %}{{ _("Following") }}{% endif %}</button>
 			{% endif %}
 			{% endif %}
 			</div>

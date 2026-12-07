@@ -8,7 +8,7 @@ import {
 	type FollowPreferences,
 	type FollowStatus,
 	followerCountLabel,
-	useFollowActions,
+	runFollowAction,
 } from "@/data/followers"
 
 // The Follow button on a public community page. It mounts on its first click, or with the page
@@ -33,7 +33,6 @@ const state = reactive({
 })
 const busy = ref(false)
 const showPreferences = ref(false)
-const { run } = useFollowActions()
 
 function apply(status: FollowStatus) {
 	state.isFollowing = status.is_following
@@ -48,7 +47,7 @@ function apply(status: FollowStatus) {
 async function act(action: FollowAction, message: string) {
 	if (busy.value) return
 	busy.value = true
-	const status = await run(action, { team: props.team })
+	const status = await runFollowAction(action, { team: props.team })
 	busy.value = false
 	if (!status) return
 	apply(status)
@@ -57,27 +56,41 @@ async function act(action: FollowAction, message: string) {
 
 const follow = () => act("follow", __("Following {0}", [props.teamName]))
 
+// Unfollow sits in a group of its own, below a divider, as the one destructive item.
 const options = computed(() => [
-	state.isMuted
-		? {
-				label: __("Unmute emails"),
-				icon: "lucide-bell",
-				onClick: () => act("unmute", __("Emails from {0} unmuted", [props.teamName])),
-			}
-		: {
-				label: __("Mute emails"),
-				icon: "lucide-bell-off",
-				onClick: () => act("mute", __("Emails from {0} muted", [props.teamName])),
-			},
 	{
-		label: __("Notification preferences…"),
-		icon: "lucide-settings-2",
-		onClick: () => (showPreferences.value = true),
+		group: "settings",
+		hideLabel: true,
+		options: [
+			state.isMuted
+				? {
+						label: __("Unmute emails"),
+						icon: "lucide-bell",
+						onClick: () => act("unmute", __("Emails from {0} unmuted", [props.teamName])),
+					}
+				: {
+						label: __("Mute emails"),
+						icon: "lucide-bell-off",
+						onClick: () => act("mute", __("Emails from {0} muted", [props.teamName])),
+					},
+			{
+				label: __("Notification preferences…"),
+				icon: "lucide-settings-2",
+				onClick: () => (showPreferences.value = true),
+			},
+		],
 	},
 	{
-		label: __("Unfollow"),
-		icon: "lucide-user-minus",
-		onClick: () => act("unfollow", __("Unfollowed {0}", [props.teamName])),
+		group: "unfollow",
+		hideLabel: true,
+		options: [
+			{
+				label: __("Unfollow"),
+				icon: "lucide-user-minus",
+				theme: "red" as const,
+				onClick: () => act("unfollow", __("Unfollowed {0}", [props.teamName])),
+			},
+		],
 	},
 ])
 
@@ -96,7 +109,8 @@ onMounted(() => {
 </script>
 
 <template>
-	<!-- The page's espresso buttons, so the island swaps in for the server's button unnoticed. -->
+	<!-- The page's espresso buttons and labels, so the island swaps in for the server's button
+	     unnoticed. -->
 	<button
 		v-if="!state.isFollowing"
 		type="button"
@@ -106,7 +120,7 @@ onMounted(() => {
 		:disabled="busy"
 		@click="follow"
 	>
-		<span class="icon lucide-user-plus" aria-hidden="true" />{{ __("Follow") }}
+		{{ __("Follow") }}
 	</button>
 	<Dropdown v-else v-model:open="isMenuOpen" :options="options" align="end">
 		<button
@@ -116,11 +130,7 @@ onMounted(() => {
 			data-size="md"
 			:disabled="busy"
 		>
-			<span
-				class="icon"
-				:class="state.isMuted ? 'lucide-bell-off' : 'lucide-check'"
-				aria-hidden="true"
-			/>{{ state.isMuted ? __("Muted") : __("Following") }}
+			{{ state.isMuted ? __("Muted") : __("Following") }}
 		</button>
 	</Dropdown>
 	<CommunityPreferencesDialog

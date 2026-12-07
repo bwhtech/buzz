@@ -163,7 +163,7 @@ def digest_events(team: str, start: date, end: date) -> list[dict]:
 	own = frappe.get_all(
 		"Buzz Event",
 		filters={"team": team, "is_published": 1, "start_date": ["between", [start, end]]},
-		fields=["name"],
+		pluck="name",
 	)
 	listed = frappe.get_all(
 		"Community Event Request",
@@ -180,7 +180,7 @@ def digest_events(team: str, start: date, end: date) -> list[dict]:
 	)
 	events = []
 	seen = set()
-	for name in [row.name for row in own] + [row.event for row in listed if row.event]:
+	for name in own + [row.event for row in listed if row.event]:
 		if name in seen:
 			continue
 		seen.add(name)

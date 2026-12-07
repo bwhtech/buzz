@@ -1,5 +1,6 @@
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, now_datetime
 
 from buzz.api.followers import (
 	follow,
@@ -15,8 +16,7 @@ from buzz.api.followers import (
 from buzz.api.followers.exceptions import (
 	CannotViewFollowers,
 	FollowLoginRequired,
-	InvalidFollowerStatus,
-	InvalidPreference,
+	InvalidFollowerSort,
 	NotFollowable,
 	NotFollowing,
 )
@@ -124,7 +124,7 @@ class TestFollow(FollowersTestCase):
 
 	def test_doctype_rejects_duplicates_and_disabled_users(self):
 		CommunityFollowerFactory.create(team=self.team, user=self.fan)
-		with self.assertRaises(frappe.DuplicateEntryError):
+		with self.assertRaises(frappe.UniqueValidationError):
 			CommunityFollowerFactory.create(team=self.team, user=self.fan)
 
 		disabled = UserFactory.create_once("followers-disabled-joiner@example.com").name
@@ -186,7 +186,7 @@ class TestPreferences(FollowersTestCase):
 	def test_invalid_override_is_rejected(self):
 		self.as_fan()
 		follow(self.team)
-		with self.assertRaises(InvalidPreference):
+		with self.assertRaises(frappe.ValidationError):
 			update_community_preferences(self.team, notify_announcements="Sometimes")
 
 	def test_enabled_override_beats_global_off(self):
@@ -274,19 +274,27 @@ class TestOrganizerFollowers(FollowersTestCase):
 		CommunityFollowerFactory.create(team=self.team, user=self.fan)
 		CommunityFollowerFactory.create(team=self.team, user=self.other_fan, is_muted=1)
 
-	def test_lists_counts_and_filters(self):
+	def test_lists_muted_followers_too(self):
 		frappe.set_user(self.viewer)
-		everyone = get_community_followers(self.team, filter_status="")
-		self.assertEqual((everyone.total, everyone.muted, everyone.emailable), (2, 1, 1))
+		everyone = get_community_followers(self.team)
+		self.assertEqual((everyone.total, everyone.filtered_total), (2, 2))
 		self.assertEqual({row.user for row in everyone.followers}, {self.fan, self.other_fan})
 
-		active = get_community_followers(self.team, filter_status="active")
-		self.assertEqual([row.user for row in active.followers], [self.fan])
-		muted = get_community_followers(self.team, filter_status="muted")
-		self.assertEqual([row.user for row in muted.followers], [self.other_fan])
-		self.assertEqual((everyone.filtered_total, muted.filtered_total, muted.total), (2, 1, 2))
-		with self.assertRaises(InvalidFollowerStatus):
-			get_community_followers(self.team, filter_status="sleeping")
+	def test_sorts(self):
+		frappe.set_user(self.owner)
+		frappe.db.set_value(
+			"Community Follower", {"user": self.fan}, "creation", add_days(now_datetime(), -30)
+		)
+
+		def order(sort):
+			return [row.user for row in get_community_followers(self.team, sort=sort).followers]
+
+		self.assertEqual(order("recent"), [self.other_fan, self.fan])
+		self.assertEqual(order("oldest"), [self.fan, self.other_fan])
+		names = {row.user: row.full_name for row in get_community_followers(self.team).followers}
+		self.assertEqual(order("name"), sorted(names, key=names.get))
+		with self.assertRaises(InvalidFollowerSort):
+			get_community_followers(self.team, sort="loudest")
 
 	def test_search_matches_name_or_email(self):
 		frappe.set_user(self.owner)

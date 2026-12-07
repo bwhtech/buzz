@@ -64,18 +64,10 @@ class CommunityFollower(Document):
 		self.validate_user()
 		if not is_followable_team(self.team):
 			frappe.throw(_("Only published communities can be followed."))
-		self.validate_unique()
 
 	def validate_user(self):
 		if self.user == "Guest" or not frappe.db.get_value("User", self.user, "enabled"):
 			frappe.throw(_("Only an active, signed-in user can follow a community."))
-
-	def validate_unique(self):
-		duplicate = frappe.db.exists(
-			"Community Follower", {"team": self.team, "user": self.user, "name": ("!=", self.name)}
-		)
-		if duplicate:
-			frappe.throw(_("You already follow this community."), frappe.DuplicateEntryError)
 
 
 def on_doctype_update():

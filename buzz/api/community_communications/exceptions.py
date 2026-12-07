@@ -15,8 +15,3 @@ class NotCancellable(BuzzAPIError):
 class DailyLimitReached(BuzzAPIError):
 	title = _lt("Daily Limit Reached")
 	message = _lt("A community can send {limit} messages a day. Try again tomorrow.")
-
-
-class InvalidDigestFrequency(BuzzAPIError):
-	title = _lt("Invalid Frequency")
-	message = _lt("{value} is not a digest frequency. Choose Off, Weekly or Monthly.")

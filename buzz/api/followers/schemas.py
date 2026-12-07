@@ -44,14 +44,11 @@ class FollowerRow(APIResponse):
 	full_name: str | None
 	email: str | None
 	user_image: str | None
-	is_muted: bool
 	creation: datetime
 
 
 class CommunityFollowersResponse(APIResponse):
 	total: int
-	# Followers matching `search` and `filter_status`, for paging.
+	# Followers matching `search`, for paging.
 	filtered_total: int
-	emailable: int
-	muted: int
 	followers: list[FollowerRow]

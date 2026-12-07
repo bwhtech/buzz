@@ -6,7 +6,7 @@ import {
 	EMAIL_KINDS,
 	type FollowPreferences,
 	type FollowStatus,
-	useFollowActions,
+	runFollowAction,
 	useNotificationPreferences,
 } from "@/data/followers"
 
@@ -21,29 +21,21 @@ const isOpen = defineModel<boolean>({ required: true })
 const emit = defineEmits<{ saved: [status: FollowStatus] }>()
 
 const globals = useNotificationPreferences()
-const { run } = useFollowActions()
 const saving = ref<"save" | "unfollow" | null>(null)
 
-const draft = reactive({
-	is_muted: false,
+const BLANK_PREFERENCES: FollowPreferences = {
 	notify_announcements: "",
 	notify_new_events: "",
 	notify_event_reminders: "",
 	notify_event_digests: "",
-} as FollowPreferences & { is_muted: boolean })
+}
+const draft = reactive({ is_muted: false, ...BLANK_PREFERENCES })
 
 watch(
 	isOpen,
 	(open) => {
 		if (!open) return
-		Object.assign(draft, {
-			is_muted: props.isMuted,
-			notify_announcements: "",
-			notify_new_events: "",
-			notify_event_reminders: "",
-			notify_event_digests: "",
-			...props.preferences,
-		})
+		Object.assign(draft, { is_muted: props.isMuted, ...BLANK_PREFERENCES, ...props.preferences })
 		globals.submit().catch(() => null)
 	},
 	{ immediate: true },
@@ -62,8 +54,8 @@ async function act(action: "save" | "unfollow") {
 	saving.value = action
 	const status =
 		action === "save"
-			? await run("update_community_preferences", { team: props.team, ...draft })
-			: await run("unfollow", { team: props.team })
+			? await runFollowAction("update_community_preferences", { team: props.team, ...draft })
+			: await runFollowAction("unfollow", { team: props.team })
 	saving.value = null
 	if (!status) return
 	emit("saved", status)

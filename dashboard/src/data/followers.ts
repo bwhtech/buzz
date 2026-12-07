@@ -77,16 +77,12 @@ export type FollowAction =
 	| "unmute"
 	| "update_community_preferences"
 
-function runFollowAction(action: FollowAction, params: CommunityPreferencesUpdate) {
+/** The follower's own action on one community; resolves to the new status, or null once the failure is toasted. */
+export function runFollowAction(action: FollowAction, params: CommunityPreferencesUpdate) {
 	return call<FollowStatus>(`buzz.api.followers.${action}`, params).catch((error: Error) => {
 		toast.error(error.message)
 		return null
 	})
-}
-
-/** The follower's own actions on one community. `run` resolves to the new status, or null once the failure is toasted. */
-export function useFollowActions() {
-	return { run: runFollowAction }
 }
 
 export function useFollowedCommunities() {

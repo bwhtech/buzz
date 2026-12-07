@@ -9,7 +9,6 @@ from buzz.api.communications.services import update_team_support_email
 from buzz.api.community_communications.exceptions import (
 	CannotSendCommunityCommunication,
 	DailyLimitReached,
-	InvalidDigestFrequency,
 	NotCancellable,
 )
 from buzz.api.community_communications.schemas import (
@@ -26,7 +25,6 @@ from buzz.permissions import can_manage_members, has_team_access
 
 DOCTYPE = "Community Communication"
 DAILY_MANUAL_LIMIT = 5
-DIGEST_FREQUENCIES = ("Off", "Weekly", "Monthly")
 ITEM_FIELDS = [
 	"name",
 	"event",
@@ -48,12 +46,6 @@ def ensure_team_access(team: str, ptype: str) -> None:
 		ResourceNotFound.throw()
 	if not has_team_access(team, ptype, frappe.session.user):
 		(CannotViewFollowers if ptype == "read" else CannotSendCommunityCommunication).throw()
-
-
-def ensure_team_admin(team: str) -> None:
-	ensure_team_access(team, "read")
-	if not can_manage_members(team):
-		CannotEditTeam.throw()
 
 
 def item_of(row) -> CommunityCommunicationItem:
@@ -166,22 +158,13 @@ def cancel_communication(name: str) -> CommunityCommunicationItem:
 def update_automation_settings(
 	team: str, values: dict, support_email: str | None = None
 ) -> AutomationSettings:
-	ensure_team_admin(team)
-	frequency = values.get("event_digest_frequency")
-	if frequency is not None and frequency not in DIGEST_FREQUENCIES:
-		InvalidDigestFrequency.throw(value=frequency)
+	ensure_team_access(team, "read")
+	if not can_manage_members(team):
+		CannotEditTeam.throw()
 	# Validate & update support_email first so an invalid address never leaves a partial save.
 	if support_email is not None:
 		update_team_support_email(team, support_email)
 	doc = frappe.get_doc("Buzz Team Settings", team)
-	for field, value in values.items():
-		if value is None:
-			continue
-		if isinstance(value, bool):
-			doc.set(field, int(value))
-		elif isinstance(value, str):
-			doc.set(field, value or None)
-		else:
-			doc.set(field, value)
+	doc.update({field: value for field, value in values.items() if value is not None})
 	doc.save(ignore_permissions=True)
 	return automation_settings(team)

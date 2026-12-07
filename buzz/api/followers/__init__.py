@@ -102,12 +102,12 @@ def update_notification_preferences(
 def get_community_followers(
 	team: str,
 	search: str | None = None,
-	filter_status: str | None = None,
+	sort: str = "recent",
 	page: int = 1,
 	page_length: int = 50,
 ) -> CommunityFollowersResponse:
-	"""The team's followers for its organizers. `filter_status` is all, active or muted."""
-	return services.community_followers(team, search, filter_status, page, page_length)
+	"""The team's followers for its organizers. `sort` is recent, name or oldest."""
+	return services.community_followers(team, search, sort, page, page_length)
 
 
 @frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method

@@ -15,13 +15,7 @@ const page = useCommunityCommunications(props.team)
 const updateSettings = useUpdateAutomationSettings()
 
 type Form = AutomationSettings & { support_email: string }
-const form = reactive<Form>({
-	auto_notify_new_event: false,
-	auto_notify_approved_events: false,
-	auto_remind_before_days: 0,
-	event_digest_frequency: "Off",
-	support_email: "",
-})
+const form = reactive({} as Form)
 
 const saved = computed<Form | null>(() =>
 	page.data ? { ...page.data.automations, support_email: page.data.support_email || "" } : null,
@@ -33,11 +27,10 @@ const canEdit = computed(() => Boolean(page.data?.can_edit_settings))
 const isDirty = computed(
 	() =>
 		Boolean(saved.value) &&
-		(Object.keys(form) as (keyof Form)[]).some(
+		(Object.keys(saved.value!) as (keyof Form)[]).some(
 			(key) => String(form[key]) !== String(saved.value![key]),
 		),
 )
-const saving = computed(() => updateSettings.loading)
 
 const reminderOptions = [
 	{ label: "Off", value: "0" },
@@ -126,7 +119,13 @@ async function save() {
 			/>
 
 			<div v-if="canEdit" class="flex gap-2">
-				<Button type="submit" variant="solid" label="Save" :disabled="!isDirty" :loading="saving" />
+				<Button
+					type="submit"
+					variant="solid"
+					label="Save"
+					:disabled="!isDirty"
+					:loading="updateSettings.loading"
+				/>
 				<Button v-if="isDirty" label="Discard" @click="reset" />
 			</div>
 		</form>

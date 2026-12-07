@@ -10,22 +10,21 @@ export interface FollowerRow {
 	full_name: string | null
 	email: string | null
 	user_image: string | null
-	is_muted: boolean
 	creation: string
 }
 
 export interface CommunityFollowersResponse {
 	total: number
 	filtered_total: number
-	emailable: number
-	muted: number
 	followers: FollowerRow[]
 }
+
+export type FollowerSort = "recent" | "name" | "oldest"
 
 export type FollowerQuery = {
 	team: string
 	search: string
-	filter_status: "" | "active" | "muted"
+	sort: FollowerSort
 	page: number
 	page_length: number
 }

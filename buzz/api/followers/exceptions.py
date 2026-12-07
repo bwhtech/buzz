@@ -18,14 +18,9 @@ class NotFollowing(ResourceNotFound):
 	message = _lt("You do not follow this community.")
 
 
-class InvalidPreference(BuzzAPIError):
-	title = _lt("Invalid Preference")
-	message = _lt("{value} is not a valid choice. Choose Enabled, Disabled or leave it blank.")
-
-
-class InvalidFollowerStatus(BuzzAPIError):
-	title = _lt("Invalid Filter")
-	message = _lt("{value} is not a follower status. Choose all, active or muted.")
+class InvalidFollowerSort(BuzzAPIError):
+	title = _lt("Invalid Sort")
+	message = _lt("{value} is not a follower sort. Choose recent, name or oldest.")
 
 
 class CannotViewFollowers(NotPermitted):

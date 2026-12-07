@@ -44,8 +44,6 @@ class CommunityCommunication(Document):
 	# end: auto-generated types
 
 	def validate(self):
-		# MariaDB's UNIQUE index allows many NULLs but only one "".
-		self.dedupe_key = (self.dedupe_key or "").strip() or None
 		if self.event and not is_team_event(self.team, str(self.event)):
 			frappe.throw(_("This event is not hosted or listed by this community."))
 
