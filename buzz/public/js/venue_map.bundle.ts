@@ -1,5 +1,6 @@
 // The interactive half of the venue locations sheet, loaded on first open: a MapLibre map
-// with a numbered marker per location, kept in step with the sheet's list.
+// with a numbered marker per location, kept in step with the sheet's list. Also the small
+// map of a single venue, in the same tiles as every other map on the site.
 import maplibregl from "maplibre-gl"
 
 import type { LocationsMapView } from "./venue_map"
@@ -21,6 +22,11 @@ const OSM_ATTRIBUTION =
 const FIT_PADDING = 64
 const MAX_FIT_ZOOM = 13
 const SELECTED_ZOOM = 14
+const PIN_ZOOM = 14
+
+function mode(): "dark" | "light" {
+	return document.documentElement.dataset.mode === "light" ? "light" : "dark"
+}
 
 function rowsOf(dialog: HTMLDialogElement): HTMLElement[] {
 	return [...dialog.querySelectorAll<HTMLElement>("[data-location-index]")]
@@ -37,10 +43,9 @@ class LocationsMap implements LocationsMapView {
 		this.locations = JSON.parse(data)
 		this.rows = rowsOf(dialog)
 		const canvas = dialog.querySelector<HTMLElement>("[data-venue-map-canvas]") as HTMLElement
-		const mode = document.documentElement.dataset.mode === "light" ? "light" : "dark"
 		this.map = new maplibregl.Map({
 			container: canvas,
-			style: MAP_STYLES[mode],
+			style: MAP_STYLES[mode()],
 			bounds: this.bounds(),
 			fitBoundsOptions: { padding: FIT_PADDING, maxZoom: MAX_FIT_ZOOM },
 			// OpenStreetMap's data licence (ODbL) asks for its credit to stay in view.
@@ -132,4 +137,31 @@ class LocationsMap implements LocationsMapView {
 	}
 }
 
+function mountVenuePinMap(element: HTMLElement) {
+	const center = JSON.parse(element.dataset.venuePin || "null") as [number, number]
+	const map = new maplibregl.Map({
+		container: element,
+		style: MAP_STYLES[mode()],
+		center,
+		zoom: PIN_ZOOM,
+		// Scrolling the page should not zoom the map under the pointer.
+		scrollZoom: false,
+		// Too small for the credit on one line; folded to its ⓘ button, as on the city page.
+		attributionControl: { compact: true, customAttribution: OSM_ATTRIBUTION },
+	})
+	map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right")
+	map.once("load", () => {
+		element.toggleAttribute("data-ready", true)
+		element.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show")
+	})
+	const pin = Object.assign(document.createElement("span"), { className: "dot-map-pin" })
+	new maplibregl.Marker({ element: pin }).setLngLat(center).addTo(map)
+	// The header's theme toggle flips data-mode after load; the tiles follow it
+	new MutationObserver(() => map.setStyle(MAP_STYLES[mode()], { diff: false })).observe(
+		document.documentElement,
+		{ attributes: true, attributeFilter: ["data-mode"] },
+	)
+}
+
 window.mountLocationsMap = (dialog: HTMLDialogElement) => new LocationsMap(dialog)
+window.mountVenuePinMap = mountVenuePinMap

@@ -346,13 +346,32 @@
 }
 
 /* The map fades in once its first frame is drawn, instead of tiles popping in. */
-.venue-map-canvas .maplibregl-canvas {
+.venue-map-canvas .maplibregl-canvas,
+.venue-pin-map .maplibregl-canvas {
 	opacity: 0;
 	transition: opacity 300ms ease;
 }
 
-.venue-map-canvas[data-ready] .maplibregl-canvas {
+.venue-map-canvas[data-ready] .maplibregl-canvas,
+.venue-pin-map[data-ready] .maplibregl-canvas {
 	opacity: 1;
+}
+
+/* A single venue's map: the same tiles as the locations sheet, with one plain pin. */
+.venue-pin-map {
+	overflow: hidden;
+	background: color-mix(in srgb, var(--ink-strong) 5%, var(--surface));
+}
+
+.venue-pin-map[data-failed] {
+	display: none;
+}
+
+.venue-pin-map .dot-map-pin {
+	position: static;
+	width: 16px;
+	height: 16px;
+	translate: none;
 }
 
 /* Markers: MapLibre moves the marker with transform, so the dot inside does the scaling. */
@@ -389,13 +408,15 @@
 }
 
 /* MapLibre's own sheet loads after this one, so these out-specify it. */
-.venue-map-canvas .maplibregl-ctrl.maplibregl-ctrl-attrib {
+.venue-map-canvas .maplibregl-ctrl.maplibregl-ctrl-attrib,
+.venue-pin-map .maplibregl-ctrl.maplibregl-ctrl-attrib {
 	background: color-mix(in srgb, var(--surface) 85%, transparent);
 	color: var(--ink-muted);
 	font-size: 11px;
 }
 
-.venue-map-canvas .maplibregl-ctrl-attrib a {
+.venue-map-canvas .maplibregl-ctrl-attrib a,
+.venue-pin-map .maplibregl-ctrl-attrib a {
 	color: inherit;
 }
 

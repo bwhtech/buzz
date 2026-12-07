@@ -25,7 +25,7 @@
 {% block meta_block %}{% autoescape true %}
 	{{ super() }}
 	{% if structured_data %}<script type="application/ld+json">{{ structured_data | tojson }}</script>{% endif %}
-	{% if venue and venue.locations %}<link rel="stylesheet" href="/assets/buzz/themes/venue_map.css?v={{ build_version }}">{% endif %}
+	{% if venue and (venue.locations or venue.map_center) %}<link rel="stylesheet" href="/assets/buzz/themes/venue_map.css?v={{ build_version }}">{% endif %}
 {% endautoescape %}{% endblock %}
 
 {% block content %}{% autoescape true %}
@@ -311,6 +311,8 @@
 				<div class="venue-card">
 					{% if venue.map_url %}
 					<iframe class="venue-map" src="{{ venue.map_url }}" data-fade-in onload="this.dataset.loaded = ''" title="{{ _('Map of {0}').format(venue.name) }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"></iframe>
+					{% elif venue.map_center %}
+					<div class="venue-map venue-pin-map" data-venue-pin="{{ venue.map_center | tojson }}" data-map-script="{{ bundled_asset('venue_map.bundle.ts') }}" data-map-style="{{ bundled_asset('venue_map.bundle.css') }}" role="img" aria-label="{{ _('Map of {0}').format(venue.name) }}"></div>
 					{% endif %}
 					<p class="aside-value">{{ place_link(venue.name, venue.link) }}</p>
 					{% if venue.address %}<p class="aside-note">{{ venue.address }}</p>{% endif %}

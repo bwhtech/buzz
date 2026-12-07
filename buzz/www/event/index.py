@@ -34,7 +34,7 @@ from buzz.www.event.link_icons import LINK_ICON_PATHS
 from buzz.www.event.meta import EventMeta, event_time_zone
 from buzz.www.event.public_schedule import PublicSchedule, speaker_summary
 from buzz.www.event.registration import ProposalCard, RegistrationCard
-from buzz.www.event.venue_map import venue_map_url
+from buzz.www.event.venue_map import venue_map_center, venue_map_url
 from buzz.www.site_header import apply_site_context
 
 no_cache = 1
@@ -253,15 +253,20 @@ class EventPage:
 			"address": details.address,
 			"link": details.map_link,
 			"map_url": None,
+			"map_center": None,
 			"locations": [],
 			"dot_map": None,
 		}
 		if not details.has_multiple_locations:
-			return venue | {"map_url": self.venue_map_url()}
+			return venue | self.venue_map()
 		return venue | LocationsMap(details.locations).as_context()
 
-	def venue_map_url(self) -> str | None:
-		return venue_map_url(frappe.get_cached_doc("Event Venue", self.event.venue))
+	def venue_map(self) -> dict:
+		# A Google embed when the venue has one, else our own map in the site's theme
+		doc = frappe.get_cached_doc("Event Venue", self.event.venue)
+		if map_url := venue_map_url(doc):
+			return {"map_url": map_url}
+		return {"map_center": venue_map_center(doc)}
 
 
 class LocationsMap:

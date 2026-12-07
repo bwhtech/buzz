@@ -137,6 +137,16 @@
 		pointer-events: none;
 	}
 
+	/* Our own map has no embed chrome to crop, and the card's link stands in for its zoom. */
+	.venue-card .venue-pin-map {
+		height: 168px;
+		margin: 0;
+	}
+
+	.venue-card .venue-pin-map .maplibregl-ctrl-group {
+		display: none;
+	}
+
 	.venue-card .aside-value {
 		padding: 12px 14px 0;
 		font-size: 15px;
