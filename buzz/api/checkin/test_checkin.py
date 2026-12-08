@@ -8,6 +8,7 @@ from buzz.api.checkin import (
 	checkin_ticket,
 	get_checkin_events,
 	get_checkin_guests,
+	service_worker,
 	undo_checkin,
 	validate_ticket_for_checkin,
 )
@@ -272,3 +273,14 @@ class TestCheckinAccess(IntegrationTestCase):
 		self.assertIsNotNone(checked_in["guests"][0]["checked_in_at"])
 		self.assertEqual([guest["name"] for guest in not_checked_in["guests"]], [waiting])
 		self.assertEqual(not_checked_in["matched"], 1)
+
+
+class TestServiceWorker(IntegrationTestCase):
+	def test_guest_gets_the_worker_with_the_check_in_scope(self):
+		frappe.set_user("Guest")
+
+		response = service_worker()
+
+		self.assertEqual(response.mimetype, "text/javascript")
+		self.assertEqual(response.headers["Service-Worker-Allowed"], "/b/check-in")
+		self.assertIn(b'addEventListener("fetch"', response.get_data())

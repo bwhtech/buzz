@@ -51,6 +51,7 @@
 </template>
 
 <script setup lang="ts">
+import { useWakeLock } from "@vueuse/core"
 import { Button, Icon, LoadingText, Spinner, TextInput, toast } from "frappe-ui"
 import { Html5Qrcode } from "html5-qrcode"
 import { computed, onMounted, onUnmounted, ref, watch } from "vue"
@@ -62,6 +63,8 @@ import { extractTicketId } from "@/utils/ticketQr"
 const props = defineProps<{ paused?: boolean }>()
 
 const { validateTicket, isProcessingTicket } = useTicketValidation()
+// The screen stays on while the scanner is open, so the next guest finds it ready.
+const wakeLock = useWakeLock()
 
 type CameraStatus = "requesting" | "starting" | "ready" | "blocked"
 
@@ -160,9 +163,13 @@ const handleManualEntry = () => {
 	manualTicketId.value = ""
 }
 
-onMounted(startScanner)
+onMounted(() => {
+	startScanner()
+	wakeLock.request("screen").catch(() => {})
+})
 
 onUnmounted(() => {
+	wakeLock.release()
 	unmounted = true
 	permissionListener.abort()
 	stopScanner()
