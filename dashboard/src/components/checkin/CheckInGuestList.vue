@@ -17,10 +17,18 @@ import CheckInZoneSelect from "@/components/checkin/CheckInZoneSelect.vue"
 import GuestCheckInDialog from "@/components/checkin/GuestCheckInDialog.vue"
 import EmptyState from "@/components/common/EmptyState.vue"
 import QRScanner from "@/components/QRScanner.vue"
+import { useCheckInApp } from "@/composables/useCheckInApp"
 import { useCheckInZone } from "@/composables/useCheckInZone"
 import { useEventGuests } from "@/composables/useEventGuests"
 import { useIsMobile } from "@/composables/useIsMobile"
 import type { ListOrder } from "@/composables/useListQuery"
+import {
+	type OfflineResult,
+	checkInOffline,
+	findGuest,
+	undoOffline,
+	useOfflineCheckIn,
+} from "@/composables/useOfflineCheckIn"
 import {
 	type ValidationResult,
 	playSuccessBeep,
@@ -28,6 +36,7 @@ import {
 } from "@/composables/useTicketValidation"
 import type { EventGuest, GuestZone, ZoneStatus } from "@/types"
 import { formatPriceOrFree } from "@/utils/currency"
+import { isNetworkError } from "@/utils/offlineCheckIn"
 import { serverErrorMessage } from "@/utils/serverError"
 
 const props = defineProps<{ event: string }>()
@@ -47,32 +56,77 @@ const { guests, loadMore, page, loadingFirstPage, loadingMore, searchPending } =
 	ref([]),
 	{ url: "/api/v2/method/buzz.api.checkin.get_checkin_guests", checkedIn: tab, zone },
 )
+const {
+	offline,
+	roster,
+	download,
+	syncing,
+	pending,
+	guests: offlineGuests,
+	sync,
+} = useOfflineCheckIn(props.event, { onSynced: () => page.reload() })
+const { canInstall, install } = useCheckInApp()
+
+// Offline, the event and its guests come from the copy saved on this device.
+const info = computed(() => page.data ?? roster.value?.meta)
+watch(
+	() => info.value?.zones,
+	(value) => value && (zones.value = value),
+)
+const offlineShown = ref(50)
+const rows = computed(() =>
+	offline.value
+		? offlineGuests({ search: search.value, checkedIn: tab.value, zone: zone.value }).slice(
+				0,
+				offlineShown.value,
+			)
+		: guests.value,
+)
+const offlineAll = computed(() =>
+	offline.value ? offlineGuests({ search: "", checkedIn: "all", zone: zone.value }) : [],
+)
+
+const connection = computed(() => {
+	const waiting = pending.value ? `${pending.value} to sync` : ""
+	if (syncing.value) return { label: "Syncing check-ins", ready: false }
+	if (offline.value)
+		return { label: ["Offline", waiting].filter(Boolean).join(" · "), ready: false }
+	if (waiting) return { label: waiting, ready: false }
+	return roster.value ? { label: "Ready to work offline", ready: true } : null
+})
+
 // Where the open guest stands at each zone; the row carries it, a check-in refreshes it.
 const zoneStatuses = ref<ZoneStatus[]>([])
 
 // Check-ins made here since the last fetch. A fetch carries the server's own count, which
 // already includes them, so the tally starts over with every response.
 const localCheckIns = ref(0)
-// The search the shown rows belong to.
+// The search the shown rows belong to; offline, the list filters as you type.
 const loadedSearch = ref("")
+const shownSearch = computed(() => (offline.value ? search.value.trim() : loadedSearch.value))
+// The copy for offline use is refreshed once each time the page opens online.
+let downloaded = false
 watch(
 	() => page.data,
 	(data) => {
-		if (data?.zones) zones.value = data.zones
 		localCheckIns.value = 0
 		loadedSearch.value = search.value.trim()
+		if (data && !downloaded) {
+			downloaded = true
+			download(data)
+		}
 	},
 )
 
-const initialLoading = computed(() => !page.data && !page.error)
+const initialLoading = computed(() => !info.value && !page.error)
 const reloading = computed(
 	() => !initialLoading.value && (searchPending.value || loadingFirstPage.value),
 )
 
 const emptyState = computed(() => {
-	if (loadedSearch.value)
+	if (shownSearch.value)
 		return {
-			title: `No guests match “${loadedSearch.value}”`,
+			title: `No guests match “${shownSearch.value}”`,
 			description:
 				tab.value === "all"
 					? "Check the spelling, or search by email or ticket ID."
@@ -86,8 +140,12 @@ const emptyState = computed(() => {
 	return { title: titles[tab.value] ?? "No guests yet", icon: "lucide-users" }
 })
 
-const total = computed(() => page.data?.total ?? 0)
-const checkedInCount = computed(() => (page.data?.checked_in ?? 0) + localCheckIns.value)
+const total = computed(() => (offline.value ? offlineAll.value.length : (page.data?.total ?? 0)))
+const checkedInCount = computed(() =>
+	offline.value
+		? offlineAll.value.filter((guest) => guest.checked_in_at).length
+		: (page.data?.checked_in ?? 0) + localCheckIns.value,
+)
 
 const tabs = computed(() => [
 	{ label: "All", value: "all", count: total.value },
@@ -99,7 +157,7 @@ const countOf = (value: string | number) =>
 	new Intl.NumberFormat().format(tabs.value.find((option) => option.value === value)?.count ?? 0)
 
 const startsAt = computed(() => {
-	const data = page.data
+	const data = info.value
 	if (!data) return ""
 	if (!data.start_date) return __("Date to be announced")
 	const date = dayjsLocal(`${data.start_date}T${data.start_time || "00:00:00"}`)
@@ -117,6 +175,7 @@ const openGuest = (
 ) => {
 	checkInCall.reset()
 	undoCall.reset()
+	offlineError.value = ""
 	selectedGuest.value = guest
 	zoneStatuses.value = scannedStatuses ?? guest.zones
 	payment.value = paid
@@ -147,21 +206,38 @@ interface CheckInResponse {
 // One check-in at a time: the row or dialog that started it shows the spinner.
 const busyTicket = ref<string | null>(null)
 
+const onCheckedIn = (data: CheckInResponse) => {
+	busyTicket.value = null
+	updateZones(data.ticket.id, data.zones)
+	setCheckedIn(data.ticket.id, data.ticket.check_in_time)
+	playSuccessBeep()
+	toast.success(data.message)
+	// Long enough to see the button turn into "Checked in", then out of the way.
+	// In "Any zone" mode the dialog lists more zones to act on, so it stays.
+	if (guestOpen.value && zone.value) setTimeout(() => (guestOpen.value = false), 600)
+	// Back on a flaky connection: send what was queued while it was down.
+	if (!offline.value) sync()
+}
+
+// An offline refusal is shown where a server one would be.
+const offlineError = ref("")
+const settleOffline = (result: OfflineResult, done: (data: CheckInResponse) => void) => {
+	busyTicket.value = null
+	offlineError.value = result.error ?? ""
+	if (!result.error) done(result as CheckInResponse)
+	else if (!guestOpen.value) toast.error(result.error)
+}
+
 const checkInCall = useCall<CheckInResponse, { ticket_id: string; zone?: string }>({
 	url: "/api/v2/method/buzz.api.checkin.checkin_ticket",
 	method: "POST",
 	immediate: false,
-	onSuccess: (data) => {
-		busyTicket.value = null
-		updateZones(data.ticket.id, data.zones)
-		setCheckedIn(data.ticket.id, data.ticket.check_in_time)
-		playSuccessBeep()
-		toast.success(data.message)
-		// Long enough to see the button turn into "Checked in", then out of the way.
-		// In "Any zone" mode the dialog lists more zones to act on, so it stays.
-		if (guestOpen.value && zone.value) setTimeout(() => (guestOpen.value = false), 600)
-	},
+	onSuccess: onCheckedIn,
 	onError: (error) => {
+		// The browser thinks it is online but the request never landed: queue it instead.
+		const ticket = busyTicket.value
+		if (ticket && isNetworkError(error) && findGuest(ticket))
+			return settleOffline(checkInOffline(ticket, actionZone.value), onCheckedIn)
 		busyTicket.value = null
 		// An open dialog shows the error itself; a row has nowhere else to say it.
 		if (!guestOpen.value) toast.error(serverErrorMessage(error) || "Check-in failed")
@@ -178,8 +254,10 @@ const zoneParams = (ticket: string, rowZone = "") => {
 
 const checkIn = (ticket: string, rowZone?: string) => {
 	if (busyTicket.value) return
+	const params = zoneParams(ticket, rowZone)
+	if (offline.value) return settleOffline(checkInOffline(ticket, actionZone.value), onCheckedIn)
 	busyTicket.value = ticket
-	checkInCall.submit(zoneParams(ticket, rowZone))
+	checkInCall.submit(params)
 }
 
 // Undo lives only in the guest dialog, so its errors show there too.
@@ -187,19 +265,23 @@ const undoCall = useCall<CheckInResponse, { ticket_id: string; zone?: string }>(
 	url: "/api/v2/method/buzz.api.checkin.undo_checkin",
 	method: "POST",
 	immediate: false,
-	onSuccess: (data) => {
-		busyTicket.value = null
-		updateZones(data.ticket.id, data.zones)
-		setCheckedIn(data.ticket.id, null)
-		toast.success(data.message)
-	},
+	onSuccess: onUndone,
 	onError: () => (busyTicket.value = null),
 })
 
+function onUndone(data: CheckInResponse) {
+	busyTicket.value = null
+	updateZones(data.ticket.id, data.zones)
+	setCheckedIn(data.ticket.id, null)
+	toast.success(data.message)
+}
+
 const undoCheckIn = (ticket: string, rowZone?: string) => {
 	if (busyTicket.value) return
+	const params = zoneParams(ticket, rowZone)
+	if (offline.value) return settleOffline(undoOffline(ticket, actionZone.value), onUndone)
 	busyTicket.value = ticket
-	undoCall.submit(zoneParams(ticket, rowZone))
+	undoCall.submit(params)
 }
 
 const stickySentinel = ref<HTMLElement | null>(null)
@@ -207,7 +289,8 @@ const isSticky = ref(false)
 useIntersectionObserver(stickySentinel, ([entry]) => (isSticky.value = !entry?.isIntersecting))
 
 const sentinel = ref<HTMLElement | null>(null)
-useIntersectionObserver(sentinel, ([entry]) => entry?.isIntersecting && loadMore(), {
+const more = () => (offline.value ? (offlineShown.value += 50) : loadMore())
+useIntersectionObserver(sentinel, ([entry]) => entry?.isIntersecting && more(), {
 	rootMargin: "400px",
 })
 
@@ -217,7 +300,8 @@ const { validationResult, scanZone } = useTicketValidation()
 watch(zone, (value) => (scanZone.value = value), { immediate: true })
 
 const guestFromScan = ({ ticket }: Required<Pick<ValidationResult, "ticket">>): EventGuest =>
-	guests.value.find((guest) => guest.name === ticket.id) ?? {
+	guests.value.find((guest) => guest.name === ticket.id) ??
+	findGuest(ticket.id) ?? {
 		name: ticket.id,
 		attendee_name: ticket.attendee_name,
 		attendee_email: ticket.attendee_email,
@@ -247,10 +331,20 @@ watch(validationResult, (result) => {
 <template>
 	<div class="space-y-5 pb-24">
 		<EmptyState
-			v-if="page.error"
-			title="Access denied"
-			:description="serverErrorMessage(page.error)"
-			icon="lucide-shield-x"
+			v-if="page.error && !offline"
+			v-bind="
+				isNetworkError(page.error)
+					? {
+							title: 'You are offline',
+							description: 'Open this page once while online, and it will work offline after.',
+							icon: 'lucide-wifi-off',
+						}
+					: {
+							title: 'Access denied',
+							description: serverErrorMessage(page.error),
+							icon: 'lucide-shield-x',
+						}
+			"
 		/>
 
 		<template v-else>
@@ -262,11 +356,11 @@ watch(validationResult, (result) => {
 					:route="{ name: 'event-guests', params: { eventId: event } }"
 				/>
 				<Button
-					v-if="page.data?.route"
+					v-if="info?.route"
 					variant="ghost"
 					icon-right="lucide-arrow-up-right"
 					label="Event page"
-					:href="`/events/${page.data.route}`"
+					:href="`/events/${info.route}`"
 				/>
 			</nav>
 
@@ -280,15 +374,39 @@ watch(validationResult, (result) => {
 					<div class="min-w-0 flex-1 basis-56 space-y-2">
 						<p class="text-sm font-medium uppercase tracking-wider text-ink-gray-5">Check-in</p>
 						<h1
-							v-if="page.data"
+							v-if="info"
 							class="line-clamp-2 font-display text-[2.75rem] uppercase leading-[0.95] text-ink-gray-9 md:text-[3.5rem]"
 						>
-							{{ page.data.title }}
+							{{ info.title }}
 						</h1>
 						<div v-else class="h-12 w-64 max-w-full animate-pulse rounded-4 bg-surface-gray-2" />
 						<p class="truncate text-base text-ink-gray-5">
-							{{ [startsAt, page.data?.venue].filter(Boolean).join(" · ") }}
+							{{ [startsAt, info?.venue].filter(Boolean).join(" · ") }}
 						</p>
+						<!-- Whether the desk can lose its connection, and the app that keeps working when it does. -->
+						<div v-if="connection || canInstall" class="flex min-h-7 items-center gap-3">
+							<p
+								v-if="connection"
+								class="flex items-center gap-1.5 text-sm text-ink-gray-5"
+								role="status"
+							>
+								<span
+									class="size-1.5 shrink-0 rounded-full transition-colors duration-150 ease-out"
+									:class="connection.ready ? 'bg-surface-green-6' : 'bg-surface-amber-6'"
+									aria-hidden="true"
+								/>
+								{{ connection.label }}
+							</p>
+							<Button
+								v-if="canInstall"
+								variant="subtle"
+								size="sm"
+								icon-left="lucide-download"
+								label="Install app"
+								class="transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none"
+								@click="install"
+							/>
+						</div>
 					</div>
 					<Button
 						v-if="!isMobile"
@@ -360,9 +478,9 @@ watch(validationResult, (result) => {
 				:class="{ 'opacity-50': reloading }"
 				:aria-busy="reloading"
 			>
-				<ul v-if="guests.length" class="flex flex-col gap-2">
+				<ul v-if="rows.length" class="flex flex-col gap-2">
 					<CheckInGuestRow
-						v-for="guest in guests"
+						v-for="guest in rows"
 						:key="guest.name"
 						:guest="guest"
 						:busy="busyTicket === guest.name && !guestOpen"
@@ -373,7 +491,7 @@ watch(validationResult, (result) => {
 				</ul>
 
 				<EmptyState v-else v-bind="emptyState">
-					<template v-if="loadedSearch" #default>
+					<template v-if="shownSearch" #default>
 						<Button label="Clear search" @click="search = ''" />
 					</template>
 				</EmptyState>
@@ -402,7 +520,7 @@ watch(validationResult, (result) => {
 			:guest="selectedGuest"
 			:payment="payment"
 			:busy="busyTicket === selectedGuest?.name"
-			:error="serverErrorMessage(checkInCall.error || undoCall.error)"
+			:error="offlineError || serverErrorMessage(checkInCall.error || undoCall.error)"
 			:zones="zoneStatuses"
 			:zone="zone"
 			@check-in="selectedGuest && checkIn(selectedGuest.name, $event)"
