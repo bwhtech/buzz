@@ -270,7 +270,7 @@ const PRESSABLE =
 						</template>
 						<template v-else>
 							No support email set, so replies go to you at
-							<span class="text-ink-gray-7">{{ session.user }}</span>
+							<span class="text-ink-gray-7">{{ session.email }}</span>
 						</template>
 					</p>
 				</section>

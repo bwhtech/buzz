@@ -122,7 +122,7 @@ const menu = computed<DropdownOptions>(() => [
 				<Avatar :image="session.userImage ?? undefined" :label="session.fullName" size="2xl" />
 				<div class="min-w-0">
 					<p class="truncate text-lg-medium text-ink-gray-9">{{ session.fullName }}</p>
-					<p class="truncate text-base text-ink-gray-6">{{ session.user }}</p>
+					<p class="truncate text-base text-ink-gray-6">{{ session.email }}</p>
 				</div>
 			</div>
 
@@ -191,8 +191,8 @@ const menu = computed<DropdownOptions>(() => [
 					<span :title="session.fullName" class="truncate text-base font-medium text-ink-gray-8">
 						{{ session.fullName }}
 					</span>
-					<span :title="session.user" class="truncate text-sm text-ink-gray-6">
-						{{ session.user }}
+					<span :title="session.email" class="truncate text-sm text-ink-gray-6">
+						{{ session.email }}
 					</span>
 				</span>
 				<!-- Names the control without replacing the name the button already shows. -->

@@ -14,6 +14,7 @@ from buzz.api.events.services import manageable_event
 from buzz.api.imports.sponsors import normalize
 from buzz.api.imports.spreadsheet import Spreadsheet
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
+from buzz.users import users_by_email
 
 if TYPE_CHECKING:
 	from buzz.ticketing.doctype.event_booking.event_booking import EventBooking
@@ -91,22 +92,23 @@ class InviteService:
 			if email
 		}
 		remaining = [email for email in emails if email not in registered]
+		# An invite is a draft booking for the invitee's user, whose ID is not their email.
+		email_by_user = {row.name: email for email, row in users_by_email(remaining).items()}
 		already_invited = (
 			{
-				email.lower()
-				for email in frappe.get_all(
+				email_by_user[user]
+				for user in frappe.get_all(
 					"Event Booking",
 					filters={
 						"event": event,
-						"user": ["in", remaining],
+						"user": ["in", list(email_by_user)],
 						"docstatus": 0,
 						"status": ["in", list(OPEN)],
 					},
 					pluck="user",
 				)
-				if email
 			}
-			if remaining
+			if email_by_user
 			else set()
 		)
 		outcomes = []

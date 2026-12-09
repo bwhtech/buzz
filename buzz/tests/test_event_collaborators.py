@@ -30,6 +30,7 @@ from buzz.tests.factories import (
 	UserFactory,
 )
 from buzz.tests.utils import SELF_SCOPED_DOCTYPES, linked_to
+from buzz.users import email_of
 
 # One real row per section; the other doctypes are covered through their permission hook.
 SAMPLE_DOCTYPE = {
@@ -63,8 +64,9 @@ class CollaboratorTestCase(TeamPermissionTestCase):
 	def collaborator_for(cls, section: str, event: str | None = None, level: str = "Edit") -> str:
 		email = f"collab-{section}-{level.lower()}@example.com"
 		access = {"details_access": level} | ({f"{section}_access": level} if section != "details" else {})
-		BuzzEventCollaboratorFactory.create("accepted", event=event or cls.event_a, email=email, **access)
-		return email
+		return BuzzEventCollaboratorFactory.create(
+			"accepted", event=event or cls.event_a, email=email, **access
+		).user
 
 	def list_names(self, user: str, doctype: str) -> set:
 		return set(self.list_as(user, doctype))
@@ -135,9 +137,10 @@ class TestSectionIsolation(CollaboratorTestCase):
 
 class TestCollaboratorStatus(CollaboratorTestCase):
 	def test_pending_and_revoked_rows_give_no_access(self):
-		user = UserFactory.create_once("pending@example.com").name
+		email = "pending@example.com"
+		user = UserFactory.create_once(email).name
 		row = BuzzEventCollaboratorFactory.create(
-			"pending", event=self.event_a, email=user, user=user, guests_access="View"
+			"pending", event=self.event_a, email=email, user=user, guests_access="View"
 		)
 		self.assertEqual(set(get_section_access(user, self.event_a).values()), {None})
 
@@ -145,16 +148,16 @@ class TestCollaboratorStatus(CollaboratorTestCase):
 		self.assertEqual(set(get_section_access(user, self.event_a).values()), {None})
 
 	def test_revoking_removes_frappe_roles(self):
-		email = self.collaborators["guests"]
-		self.assertIn("Frontdesk Manager", frappe.get_roles(email))
-		self.assertIn("Event Manager", frappe.get_roles(email))
+		user = self.collaborators["guests"]
+		self.assertIn("Frontdesk Manager", frappe.get_roles(user))
+		self.assertIn("Event Manager", frappe.get_roles(user))
 
-		row = frappe.get_doc("Buzz Event Collaborator", {"email": email})
+		row = frappe.get_doc("Buzz Event Collaborator", {"user": user})
 		row.status = "Revoked"
 		row.save()
 
-		self.assertNotIn("Event Manager", frappe.get_roles(email))
-		self.assertNotIn("Frontdesk Manager", frappe.get_roles(email))
+		self.assertNotIn("Event Manager", frappe.get_roles(user))
+		self.assertNotIn("Frontdesk Manager", frappe.get_roles(user))
 
 	def test_revoking_keeps_roles_a_membership_earns(self):
 		email = "collab-and-member@example.com"
@@ -167,13 +170,13 @@ class TestCollaboratorStatus(CollaboratorTestCase):
 		row.status = "Revoked"
 		row.save()
 
-		self.assertIn("Event Manager", frappe.get_roles(email))
+		self.assertIn("Event Manager", frappe.get_roles(user))
 
 	def test_view_only_collaborator_earns_no_managed_role(self):
-		email = self.collaborator_for("guests", level="View")
+		user = self.collaborator_for("guests", level="View")
 
-		self.assertNotIn("Event Manager", frappe.get_roles(email))
-		self.assertNotIn("Frontdesk Manager", frappe.get_roles(email))
+		self.assertNotIn("Event Manager", frappe.get_roles(user))
+		self.assertNotIn("Frontdesk Manager", frappe.get_roles(user))
 
 
 class TestCollaboratorRows(CollaboratorTestCase):
@@ -194,7 +197,7 @@ class TestCollaboratorRows(CollaboratorTestCase):
 		with self.set_user(self.alice):
 			rows = frappe.get_list("Buzz Event Collaborator", pluck="email")
 
-		self.assertIn(self.collaborators["guests"], rows)
+		self.assertIn(email_of(self.collaborators["guests"]), rows)
 		self.assertNotIn("collab-b@example.com", rows)
 
 	def test_collaborator_has_no_team(self):

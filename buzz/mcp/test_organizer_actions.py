@@ -79,7 +79,7 @@ class TestProposalTools(McpToolTestCase):
 			self.call(self.alice, "reject_proposal", proposal=proposal)
 
 	def test_speaker_cannot_reject_own_proposal(self):
-		proposal = self.proposal(self.booker)
+		proposal = self.proposal(self.booker_email)
 		with self.assertRaises(REFUSED_ERRORS):
 			self.call(self.booker, "reject_proposal", proposal=proposal)
 		self.assertNotEqual(frappe.db.get_value("Talk Proposal", proposal, "status"), "Rejected")

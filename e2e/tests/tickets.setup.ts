@@ -134,10 +134,10 @@ function seedTicket(request, seeded: SeededEvent, email: string, name: string) {
 }
 
 // A submitted booking with no price confirms on its own and issues the attendee's ticket.
-function seedBooking(request, seeded: SeededEvent) {
+function seedBooking(request, seeded: SeededEvent, user: string) {
 	return createDoc<NamedDoc>(request, "Event Booking", {
 		event: seeded.event,
-		user: ATTENDEE_EMAIL,
+		user,
 		attendees: [
 			{
 				first_name: "Tickets",
@@ -165,7 +165,7 @@ setup("seed tickets for the attendee", async ({ request, baseURL }) => {
 	const team = await ensureTestTeam(request)
 	const host = await ensureEventHost(request, HOST, team)
 
-	await createUserWithRoles(request, {
+	const attendeeId = await createUserWithRoles(request, {
 		email: ATTENDEE_EMAIL,
 		firstName: "Tickets Attendee",
 		password: ATTENDEE_PASSWORD,
@@ -179,7 +179,7 @@ setup("seed tickets for the attendee", async ({ request, baseURL }) => {
 	const ticket = await seedTicket(request, mainEvent, ATTENDEE_EMAIL, "Tickets Attendee")
 	await seedTicket(request, addOnEvent, ATTENDEE_EMAIL, "Tickets Attendee")
 	await seedTicket(request, transferEvent, ATTENDEE_EMAIL, "Tickets Attendee")
-	await seedBooking(request, cancellationEvent)
+	await seedBooking(request, cancellationEvent, attendeeId)
 
 	await saveLoginState(baseURL!, {
 		email: ATTENDEE_EMAIL,

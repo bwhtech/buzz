@@ -140,7 +140,14 @@ def members_by_team(teams: list[str]) -> dict[str, list[TeamMember]]:
 		frappe.qb.from_(membership)
 		.inner_join(user)
 		.on(user.name == membership.user)
-		.select(membership.team, membership.user, membership.team_role, user.full_name, user.user_image)
+		.select(
+			membership.team,
+			membership.user,
+			membership.team_role,
+			user.full_name,
+			user.email,
+			user.user_image,
+		)
 		.where(
 			membership.team.isin(teams)
 			& (membership.enabled == 1)

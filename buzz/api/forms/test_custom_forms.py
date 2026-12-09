@@ -254,7 +254,7 @@ class TestCustomFormCustomFields(FormsTestCase):
 
 		values = [(row.fieldname, row.value) for row in created.additional_fields]
 		self.assertEqual(values, [("dietary_preference", "Vegetarian")])
-		self.assertEqual(created.owner, SUBMITTER)
+		self.assertEqual(created.owner, UserFactory.create_once(SUBMITTER).name)
 
 	def test_blank_values_are_not_appended(self):
 		created = self.submit_with_question("Blank", {"dietary_preference": ""})
@@ -295,7 +295,7 @@ class TestCustomFormCustomFields(FormsTestCase):
 
 		feedback = frappe.get_last_doc("Event Feedback", filters={"event": event.name})
 		self.assertEqual(feedback.how_can_we_improve, "More coffee")
-		self.assertEqual(feedback.owner, SUBMITTER)
+		self.assertEqual(feedback.owner, UserFactory.create_once(SUBMITTER).name)
 		self.assertEqual(
 			[(row.fieldname, row.value) for row in feedback.additional_fields], [("highlight", "The keynote")]
 		)
@@ -359,7 +359,10 @@ class TestCustomFormRateLimit(FormsTestCase):
 		# One fixed IP per test so every call lands in the same limiter bucket.
 		self.enterContext(
 			patch.object(
-				frappe.local, "request", SimpleNamespace(method="POST", host=None, headers={}), create=True
+				frappe.local,
+				"request",
+				SimpleNamespace(method="POST", host=None, headers={}, path="/"),
+				create=True,
 			)
 		)
 		self.enterContext(

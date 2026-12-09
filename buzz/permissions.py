@@ -5,6 +5,8 @@ import frappe
 from frappe.query_builder import Criterion
 from frappe.query_builder.builder import QueryBuilder
 
+from buzz.users import email_of
+
 WRITE_ROLES = frozenset({"Owner", "Admin", "Manager"})
 ADMIN_ROLES = frozenset({"Owner", "Admin"})
 CHECKIN_ROLES = frozenset({"Owner", "Admin", "Manager", "Frontdesk"})
@@ -59,6 +61,7 @@ OWNER_VISIBLE_DOCTYPES = frozenset({"Event Booking", "Event Ticket", "Sponsorshi
 
 # The column naming who a row belongs to: a booking made on someone else's behalf, or a
 # guest checkout running as Administrator, leaves `owner` naming neither buyer nor attendee.
+# A ticket names its attendee by address, which is not the user ID for users made since Frappe v17.
 IDENTITY_FIELDS = {"Event Booking": "user", "Event Ticket": "attendee_email"}
 
 
@@ -196,7 +199,10 @@ def belongs_to_user(doc, user: str) -> bool:
 	if doc.owner == user:
 		return True
 
-	if (identity_field := IDENTITY_FIELDS.get(doc.doctype)) and doc.get(identity_field) == user:
+	identity_field = IDENTITY_FIELDS.get(doc.doctype)
+	identity = identity_field and (email_of(user) if doc.doctype == "Event Ticket" else user)
+	# Attendee emails keep the casing they were typed in; MariaDB compares them the same way.
+	if identity and (doc.get(identity_field) or "").lower() == identity.lower():
 		return True
 
 	# A ticket also belongs to whoever booked it, who is often not its attendee.
@@ -529,8 +535,9 @@ def derived_criterion(user: str, doctype: str | None) -> Criterion | None:
 	if doctype in OWNER_VISIBLE_DOCTYPES:
 		criterion |= table.owner == user
 
-		if identity_field := IDENTITY_FIELDS.get(doctype):
-			criterion |= table[identity_field] == user
+		identity_field = IDENTITY_FIELDS.get(doctype)
+		if identity_field and (identity := email_of(user) if doctype == "Event Ticket" else user):
+			criterion |= table[identity_field] == identity
 
 		if doctype == "Event Ticket":
 			criterion |= table.booking.isin(my_bookings(user))

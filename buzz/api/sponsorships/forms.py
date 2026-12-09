@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 
 from buzz.api.forms.services import CustomFormService
+from buzz.users import email_of
 
 ENQUIRY_DOCTYPE = "Sponsorship Enquiry"
 SUBMISSION_METHOD = "buzz.api.sponsorships.submit_enquiry_form"
@@ -27,12 +28,12 @@ class SponsorFormService(CustomFormService):
 		for field in fields:
 			if field["fieldname"] == "contact_email":
 				field["reqd"] = 1
-				field["default"] = session_user_email()
+				field["default"] = email_of(frappe.session.user)
 		return fields
 
 	def prepare_submission(self, enquiry):
 		enquiry.enquiry_form = self.form.name
-		enquiry.contact_email = enquiry.contact_email or session_user_email()
+		enquiry.contact_email = enquiry.contact_email or email_of(frappe.session.user)
 		self.validate_tier_belongs_to_event(enquiry.tier)
 
 	def validate_tier_belongs_to_event(self, tier):
@@ -43,10 +44,3 @@ class SponsorFormService(CustomFormService):
 			frappe.throw(_("Select a sponsorship tier from this event."))
 		if not enabled:
 			frappe.throw(_("Select an available sponsorship tier from this event."))
-
-
-def session_user_email() -> str | None:
-	"""The signed-in user's address, to prefill the contact field. Guests have none."""
-	if frappe.session.user == "Guest":
-		return None
-	return frappe.get_cached_value("User", frappe.session.user, "email")

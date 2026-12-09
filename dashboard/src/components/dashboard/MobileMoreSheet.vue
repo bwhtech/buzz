@@ -37,7 +37,7 @@ function afterLeave() {
 						<Avatar :image="session.userImage ?? undefined" :label="session.fullName" size="lg" />
 					</template>
 					<p class="truncate text-base font-medium text-ink-gray-9">{{ session.fullName }}</p>
-					<p class="truncate text-sm text-ink-gray-5">{{ session.user }}</p>
+					<p class="truncate text-sm text-ink-gray-5">{{ session.email }}</p>
 					<template #suffix>
 						<span class="lucide-chevron-right size-4 text-ink-gray-5" aria-hidden="true" />
 					</template>

@@ -202,7 +202,7 @@ class TestToolPayloads(McpToolTestCase):
 
 	def test_one_guest_includes_contact_details(self):
 		guest = self.call(self.alice, "get_guest", event=str(self.event_a), guest=self.ticket)
-		self.assertEqual(guest["attendee_email"], self.booker)
+		self.assertEqual(guest["attendee_email"], self.booker_email)
 
 	def test_paged_tools_default_to_20_and_cap_at_50(self):
 		paged = [tool for tool in all_tools() if "limit" in tool.input_schema["properties"]]

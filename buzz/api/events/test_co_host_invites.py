@@ -2,6 +2,7 @@ import re
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import get_user_by_email
 
 from buzz.api.events import add_co_host, add_team_co_host, search_co_host_candidates
 from buzz.api.events.co_host_invites import (
@@ -76,22 +77,23 @@ class TestCoHostInvites(IntegrationTestCase):
 			self.assertFalse(get_co_host_invite(key).has_account)
 			accept_co_host_invite(key)
 
-		team = personal_team_of("brand-new-host@example.com")
+		team = personal_team_of(get_user_by_email("brand-new-host@example.com"))
 		accepted = self.host(team)
 		self.assertEqual((accepted.kind, accepted.status), ("person", "Accepted"))
 		self.assertEqual(accepted.access["guests"], "Edit")
 
 	def test_an_existing_account_must_log_in_to_accept(self):
-		email = UserFactory.create_once("existing-co-host@example.com").name
+		email = "existing-co-host@example.com"
+		user = UserFactory.create_once(email).name
 		key = self.invite(email)
 
 		with self.set_user("Guest"), self.assertRaises(CollaboratorLoginRequired):
 			accept_co_host_invite(key)
-		with self.set_user(email):
+		with self.set_user(user):
 			result = accept_co_host_invite(key)
 
 		self.assertEqual(result.redirect_to, f"/b/manage/events/{self.event}")
-		self.assertEqual(self.host(personal_team_of(email)).status, "Accepted")
+		self.assertEqual(self.host(personal_team_of(user)).status, "Accepted")
 
 	def test_declining_retires_the_key(self):
 		key = self.invite("decliner@example.com")
@@ -104,11 +106,12 @@ class TestCoHostInvites(IntegrationTestCase):
 		self.assertEqual(self.host("decliner@example.com").status, "Declined")
 
 	def test_the_host_teams_own_person_cannot_be_invited(self):
-		owner = UserFactory.create_once("personal-host@example.com").name
+		email = "personal-host@example.com"
+		owner = UserFactory.create_once(email).name
 		with self.set_user(owner):
 			personal_event = str(BuzzEventFactory.create(team=create_personal_team_for(owner).name).name)
 			with self.assertRaises(CannotCoHostOwnEvent):
-				invite_co_host(personal_event, owner, GUESTS_EDIT)
+				invite_co_host(personal_event, email, GUESTS_EDIT)
 
 	def test_manual_co_hosts_need_the_flag(self):
 		self.addCleanup(BuzzTeamFactory.set_settings, self.host_team, {MANUAL_CO_HOSTS_FLAG: 1})

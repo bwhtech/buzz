@@ -1,6 +1,6 @@
 import frappe
 from frappe import _
-from frappe.utils import flt
+from frappe.utils import flt, get_user_display_id
 
 from buzz.api.booking.event_data import get_registration_success
 from buzz.api.booking.schemas import (
@@ -16,6 +16,7 @@ from buzz.api.booking.services import OFFLINE_PAYMENT_METHOD, verify_booking_acc
 from buzz.api.tickets import windows
 from buzz.events.doctype.event_venue.details import venue_details
 from buzz.ticketing.doctype.ticket_add_on.ticket_add_on import add_on_options
+from buzz.users import email_of
 from buzz.utils import qr_data_uri
 
 TICKET_FIELDS = [
@@ -209,11 +210,10 @@ def build_booking_summary(booking_id: str) -> BookingSummary:
 
 def holds_ticket(booking_id: str) -> bool:
 	"""Whether the session user is an attendee on this booking."""
+	email = email_of(frappe.session.user)
 	return bool(
-		frappe.db.exists(
-			"Event Ticket",
-			{"booking": booking_id, "attendee_email": frappe.session.user, "docstatus": 1},
-		)
+		email
+		and frappe.db.exists("Event Ticket", {"booking": booking_id, "attendee_email": email, "docstatus": 1})
 	)
 
 
@@ -257,7 +257,7 @@ def summarize_booking(booking, titles: dict[str, str], add_ons: dict[str, list])
 	return BookingSummary(
 		name=booking.name,
 		# A guest checkout runs as Administrator, so `user` is the buyer of record.
-		booked_by=booking.user or booking.owner,
+		booked_by=get_user_display_id(booking.user or booking.owner),
 		status=booking.status,
 		payment_status=booking.payment_status,
 		payment_method=booking.offline_payment_method or booking.payment_method,

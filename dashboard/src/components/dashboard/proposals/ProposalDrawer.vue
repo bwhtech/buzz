@@ -29,7 +29,6 @@ import PhoneInput from "@/components/PhoneInput.vue"
 import { useProposalStatuses } from "@/composables/useProposalStatuses"
 import { useProposal } from "@/data/proposals"
 import { session } from "@/data/session"
-import { userResource } from "@/data/user"
 import type { ProposalListItem, ProposalSpeaker, TalkProposal } from "@/types"
 import { proposalActions } from "@/utils/proposalActions"
 import { richTextExtensions, richTextToolbar } from "@/utils/richTextEditor"
@@ -146,7 +145,7 @@ async function removeSpeaker() {
 	if (await write({ speakers: rest }, "Speaker removed")) removing.value = null
 }
 
-const reader = computed(() => userResource.data?.email || session.user)
+const reader = computed(() => session.email)
 
 // One theme per speaker, stable across renders so a face keeps its colour.
 const AVATAR_THEMES = ["blue", "green", "amber", "red", "violet"] as const

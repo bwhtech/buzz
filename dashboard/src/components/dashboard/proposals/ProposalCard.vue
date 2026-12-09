@@ -5,7 +5,6 @@ import { computed } from "vue"
 import EventHoverCard from "@/components/dashboard/events/EventHoverCard.vue"
 import { useProposalStatuses } from "@/composables/useProposalStatuses"
 import { session } from "@/data/session"
-import { userResource } from "@/data/user"
 import type { ProposalWithEvent } from "@/types"
 import { speakerByline } from "@/utils/speakerByline"
 
@@ -18,9 +17,7 @@ const emit = defineEmits<{ open: [] }>()
 
 const { getStatusTheme, getStatusIcon } = useProposalStatuses()
 
-const byline = computed(() =>
-	speakerByline(props.proposal.speakers, userResource.data?.email || session.user),
-)
+const byline = computed(() => speakerByline(props.proposal.speakers, session.email))
 
 // modified is a full timestamp in the site's timezone, so this one does convert.
 const modified = computed(() => dayjsLocal(props.proposal.modified))

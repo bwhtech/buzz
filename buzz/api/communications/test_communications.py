@@ -29,6 +29,7 @@ from buzz.tests.factories import (
 	UserFactory,
 )
 from buzz.tests.utils import html_part, mute_outgoing_email, queued_emails, queued_recipients
+from buzz.users import email_of
 
 
 class CommunicationsTestCase(IntegrationTestCase):
@@ -172,7 +173,7 @@ class TestSendCommunication(CommunicationsTestCase):
 		with self.set_user(self.manager):
 			sent = send_communication(self.event, "Guests", "<p>Hi</p>")
 
-		self.assertIn(f"Reply-To: {self.manager}", queued_emails(sent.name)[0].message)
+		self.assertIn(f"Reply-To: {email_of(self.manager)}", queued_emails(sent.name)[0].message)
 
 	def test_a_schedule_lands_on_the_queue_as_send_after(self):
 		self.issue_ticket("later@example.com")

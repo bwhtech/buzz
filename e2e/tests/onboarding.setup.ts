@@ -12,7 +12,7 @@ setup("seed the onboarding users", async ({ request, baseURL }) => {
 	})
 
 	for (const user of Object.values(ONBOARDING_USERS)) {
-		await createUserWithRoles(request, {
+		const id = await createUserWithRoles(request, {
 			email: user.email,
 			firstName: user.firstName,
 			password: ONBOARDING_PASSWORD,
@@ -20,7 +20,7 @@ setup("seed the onboarding users", async ({ request, baseURL }) => {
 			userType: "Website User",
 			onboarding: "Pending",
 		})
-		await updateDoc(request, "User", user.email, { username: user.username })
+		await updateDoc(request, "User", id, { username: user.username })
 		await saveLoginState(baseURL!, {
 			email: user.email,
 			password: ONBOARDING_PASSWORD,

@@ -8,13 +8,14 @@ from buzz.tests.factories import (
 	EventTicketFactory,
 	UserFactory,
 )
+from buzz.users import email_of
 
 
 class TicketAccessTestCase(TeamPermissionTestCase):
 	def create_ticket(self, owner: str, *traits: str, **overrides) -> str:
 		"""On event B, held by `owner` unless `attendee_email` says otherwise."""
 		ticket = EventTicketFactory.create(
-			*traits, **{"event": self.event_b, "attendee_email": owner, **overrides}
+			*traits, **{"event": self.event_b, "attendee_email": email_of(owner), **overrides}
 		)
 		frappe.db.set_value("Event Ticket", ticket.name, "owner", owner, update_modified=False)
 		return ticket.name
@@ -36,7 +37,7 @@ class TestNonMemberCarveOuts(TicketAccessTestCase):
 		self.assertNotIn(theirs, tickets)
 
 	def test_attendee_lists_a_ticket_someone_else_created(self):
-		mine = self.create_ticket(self.bob, attendee_email=self.outsider)
+		mine = self.create_ticket(self.bob, attendee_email=email_of(self.outsider))
 
 		self.assertIn(mine, self.list_as(self.outsider, "Event Ticket"))
 
@@ -48,8 +49,8 @@ class TestNonMemberCarveOuts(TicketAccessTestCase):
 
 	def test_an_unrelated_user_sees_neither_the_ticket_nor_the_booking(self):
 		booking = self.create_booking(self.bob)
-		by_attendee = self.create_ticket(self.bob, attendee_email=self.alice)
-		by_booking = self.create_ticket(self.bob, attendee_email=self.alice, booking=booking)
+		by_attendee = self.create_ticket(self.bob, attendee_email=email_of(self.alice))
+		by_booking = self.create_ticket(self.bob, attendee_email=email_of(self.alice), booking=booking)
 
 		tickets = self.list_as(self.outsider, "Event Ticket")
 
@@ -58,14 +59,14 @@ class TestNonMemberCarveOuts(TicketAccessTestCase):
 		self.assertNotIn(booking, self.list_as(self.outsider, "Event Booking"))
 
 	def test_an_unrelated_user_cannot_open_someone_elses_ticket(self):
-		theirs = self.create_ticket(self.bob, attendee_email=self.alice)
+		theirs = self.create_ticket(self.bob, attendee_email=email_of(self.alice))
 
 		with self.set_user(self.outsider), self.assertRaises(frappe.PermissionError):
 			frappe.get_doc("Event Ticket", theirs).check_permission("read")
 
 	def test_an_unstamped_event_does_not_open_its_tickets_to_a_stranger(self):
 		orphan = BuzzEventFactory.create("unpublished", team=self.team_b).name
-		theirs = self.create_ticket(self.bob, event=orphan, attendee_email=self.alice)
+		theirs = self.create_ticket(self.bob, event=orphan, attendee_email=email_of(self.alice))
 		frappe.db.set_value("Buzz Event", orphan, "team", None, update_modified=False)
 
 		self.assertNotIn(theirs, self.list_as(self.outsider, "Event Ticket"))
@@ -73,7 +74,7 @@ class TestNonMemberCarveOuts(TicketAccessTestCase):
 			frappe.get_doc("Event Ticket", theirs).check_permission("read")
 
 	def test_attendee_reads_but_cannot_write_their_ticket(self):
-		mine = self.create_ticket(self.bob, attendee_email=self.outsider)
+		mine = self.create_ticket(self.bob, attendee_email=email_of(self.outsider))
 
 		self.assertTrue(self.has_permission_as(self.outsider, "read", "Event Ticket", mine))
 		self.assertFalse(self.has_permission_as(self.outsider, "write", "Event Ticket", mine))
@@ -119,7 +120,7 @@ class TicketHolderTestCase(TicketAccessTestCase):
 		BuzzTeamMembershipFactory.create(team=cls.team_b, user=cls.viewer, team_role="Viewer")
 
 	def create_held_ticket(self, owner: str | None = None) -> str:
-		return self.create_ticket(owner or self.booker, "submitted", attendee_email=self.holder)
+		return self.create_ticket(owner or self.booker, "submitted", attendee_email=email_of(self.holder))
 
 
 class TestTicketHolderVisibility(TicketHolderTestCase):
@@ -154,7 +155,7 @@ class TestTicketImmutability(TicketHolderTestCase):
 		self.assertFalse(self.has_permission_as(self.holder, "delete", "Event Ticket", ticket))
 
 	def test_holder_saving_their_ticket_is_refused(self):
-		ticket = self.create_ticket(self.booker, attendee_email=self.holder)
+		ticket = self.create_ticket(self.booker, attendee_email=email_of(self.holder))
 
 		with self.set_user(self.holder):
 			doc = frappe.get_doc("Event Ticket", ticket)

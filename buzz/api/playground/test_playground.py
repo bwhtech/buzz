@@ -10,6 +10,7 @@ from buzz.api.playground.services import create_sandbox
 from buzz.playground.cleanup import delete_expired_sandboxes, delete_sandbox
 from buzz.playground.demo_data import GUESTS, DemoData
 from buzz.tests.factories import EventBookingFactory
+from buzz.users import email_of
 
 PLAYGROUND_CONF = {"buzz_playground": 1, "mute_emails": 1}
 SMALL_GUEST_LIST = GUESTS[:4]
@@ -37,14 +38,15 @@ class PlaygroundTestCase(IntegrationTestCase):
 	def send(self, sandbox_user: str | None = None, **kwargs) -> "frappe.Document":
 		with self.set_user(sandbox_user or "Administrator"):
 			# add_css needs built assets, which test benches skip.
-			frappe.sendmail(
+			queue = frappe.sendmail(
 				recipients=["alice@example.com"],
 				subject="Hello",
 				message="<p>Hi</p>",
 				add_css=False,
 				**kwargs,
 			)
-		return frappe.get_last_doc("Email Queue")
+		# Not the newest row site-wide: tests under a frozen clock commit rows dated in the future.
+		return queue or frappe.get_last_doc("Email Queue")
 
 	def emails_of(self, sandbox) -> list[str]:
 		return frappe.get_all("Playground Email", {"sandbox": sandbox.name}, pluck="subject")
@@ -258,7 +260,7 @@ class TestInbox(PlaygroundTestCase):
 		)
 		frappe.db.set_value("Buzz Event", event, "attach_email_ticket", 0)
 		ticket_type = frappe.get_value("Event Ticket Type", {"event": event}, "name")
-		attendee = {"ticket_type": ticket_type, "first_name": "Sam", "email": self.sandbox.attendee}
+		attendee = {"ticket_type": ticket_type, "first_name": "Sam", "email": email_of(self.sandbox.attendee)}
 
 		with self.set_user(self.sandbox.attendee):
 			booking = EventBookingFactory.create(

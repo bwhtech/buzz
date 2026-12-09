@@ -21,6 +21,7 @@ from buzz.tests.factories import (
 )
 from buzz.tests.utils import mute_outgoing_email, subjects_sent_to
 from buzz.ticketing.doctype.ticket_hold.ticket_hold import delete_expired_holds
+from buzz.users import email_of
 
 
 def owner_of(event: str) -> str:
@@ -129,7 +130,7 @@ class TestOrganizerHearsAboutGatewayRefunds(BookingRefundTestCase):
 
 class TestBookerHearsBack(RequestTestCase):
 	def assertBookerHears(self, subject: str):
-		self.assertIn(subject, subjects_sent_to(self.booker))
+		self.assertIn(subject, subjects_sent_to(email_of(self.booker)))
 
 	def free_booking(self) -> str:
 		return self.process_as_booker(self.booking_request()).booking_name

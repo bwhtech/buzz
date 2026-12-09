@@ -8,7 +8,7 @@ import {
 	request as playwrightRequest,
 } from "@playwright/test"
 
-import { createDoc, docExists, updateDoc } from "./frappe"
+import { createDoc, updateDoc, userId } from "./frappe"
 
 const STORAGE_STATE_PATH = "e2e/.auth/user.json"
 
@@ -78,7 +78,7 @@ export function getStorageStatePath() {
  * Create a user holding the given roles, or top up the roles if they already exist.
  * The user counts as onboarded unless `onboarding` says otherwise: another project may turn
  * onboarding on mid-run, and a pending user is sent to it instead of the dashboard.
- * Returns the user's name (its email).
+ * Returns the user's ID, which is not their email for users made since Frappe v17.
  */
 export async function createUserWithRoles(
 	request: APIRequestContext,
@@ -101,15 +101,20 @@ export async function createUserWithRoles(
 		roles: roles.map((role) => ({ role })),
 	}
 
-	if (await docExists(request, "User", email)) {
-		await updateDoc(request, "User", email, { ...doc, ...onboarding })
-		return email
+	const existing = await userId(request, email)
+	if (existing) {
+		await updateDoc(request, "User", existing, { ...doc, ...onboarding })
+		return existing
 	}
 
-	await createDoc(request, "User", { email, user_type: userType, ...doc })
+	const { name } = await createDoc<{ name: string }>(request, "User", {
+		email,
+		user_type: userType,
+		...doc,
+	})
 	// Set after the insert: the signup hook marks new users pending while onboarding is on.
-	await updateDoc(request, "User", email, onboarding)
-	return email
+	await updateDoc(request, "User", name, onboarding)
+	return name
 }
 
 /**

@@ -232,8 +232,8 @@
 				{% call side_card(registration, registration.state, "ticket-card") %}
 				{% if registration.state == "open" and not is_guest %}
 				<p class="side-card-identity">
-					{% if user_image %}<img class="user-avatar" src="{{ user_image }}" alt="">{% else %}<span class="user-avatar">{{ (fullname or user)[:1] | upper }}</span>{% endif %}
-					<span class="side-card-identity-text"><span class="side-card-identity-name">{{ fullname }}</span><span class="side-card-identity-email">{{ user }}</span></span>
+					{% if user_image %}<img class="user-avatar" src="{{ user_image }}" alt="">{% else %}<span class="user-avatar">{{ (fullname or user_email)[:1] | upper }}</span>{% endif %}
+					<span class="side-card-identity-text"><span class="side-card-identity-name">{{ fullname }}</span><span class="side-card-identity-email">{{ user_email }}</span></span>
 				</p>
 				{% endif %}
 				{% endcall %}

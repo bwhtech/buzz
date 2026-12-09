@@ -12,7 +12,8 @@ frappe.ui.form.on("Buzz Team", {
 	},
 })
 
-function pick_users(frm, picked = []) {
+// User IDs are random since Frappe v17, so the roles step names people by what search showed.
+function pick_users(frm, picked = [], labels = {}) {
 	const dialog = new frappe.ui.Dialog({
 		title: __("Add Team Members"),
 		fields: [
@@ -28,6 +29,7 @@ function pick_users(frm, picked = []) {
 						// The control means to hide what is already picked but discards its own
 						// filter() result, so clicking such a row does nothing.
 						const chosen = dialog.get_value("users") || []
+						for (const row of message) labels[row.value] = row.description
 						return message.filter((row) => !chosen.includes(row.value))
 					}),
 			},
@@ -36,20 +38,20 @@ function pick_users(frm, picked = []) {
 		primary_action({ users }) {
 			if (!users?.length) return
 			dialog.hide()
-			set_roles(frm, users)
+			set_roles(frm, users, labels)
 		},
 	})
 	dialog.show()
 	if (picked.length) dialog.set_value("users", picked)
 }
 
-function set_roles(frm, users) {
+function set_roles(frm, users, labels) {
 	const dialog = new frappe.ui.Dialog({
 		title: __("Set Team Roles"),
 		// Keyed by position — an email is not a valid fieldname.
 		fields: users.map((user, index) => ({
 			fieldname: `role_${index}`,
-			label: user,
+			label: labels[user] || user,
 			fieldtype: "Select",
 			options: ASSIGNABLE_ROLES.join("\n"),
 			default: "Manager",
@@ -58,7 +60,7 @@ function set_roles(frm, users) {
 		secondary_action_label: __("Back"),
 		secondary_action() {
 			dialog.hide()
-			pick_users(frm, users)
+			pick_users(frm, users, labels)
 		},
 		primary_action_label: __("Add Members"),
 		primary_action(values) {

@@ -18,6 +18,7 @@ from buzz.events.doctype.community_event_request.community_event_request import 
 from buzz.events.doctype.community_follower.community_follower import is_followable_team
 from buzz.events.og_image import HEIGHT, WIDTH, uploaded_image
 from buzz.permissions import role_allows, team_role_of
+from buzz.users import email_of
 from buzz.www.event.date_range import format_time
 from buzz.www.event.index import public_links
 from buzz.www.event.meta import DESCRIPTION_LENGTH, plain_text
@@ -180,9 +181,10 @@ class EventTimeline:
 	def attending_events(self) -> set[str]:
 		"""Events the visitor holds a ticket for: the dashboard's Attending rule."""
 		events = self.buzz_event_names
-		if frappe.session.user == "Guest" or not events:
+		email = email_of(frappe.session.user)
+		if not (email and events):
 			return set()
-		tickets = {"attendee_email": frappe.session.user, "docstatus": 1, "event": ["in", events]}
+		tickets = {"attendee_email": email, "docstatus": 1, "event": ["in", events]}
 		return set(frappe.get_all("Event Ticket", filters=tickets, pluck="event"))
 
 	def card(self, event) -> dict:

@@ -204,6 +204,21 @@ export async function getList<T = Record<string, unknown>>(
 }
 
 /**
+ * The ID of the user with this email, or undefined. Frappe v17 names new users by a random
+ * hash, so an email is never a User docname to pass to getDoc, updateDoc or a User link.
+ */
+export async function userId(
+	request: APIRequestContext,
+	email: string,
+): Promise<string | undefined> {
+	const [user] = await getList<{ name: string }>(request, "User", {
+		filters: { email: ["=", email.toLowerCase()] },
+		limit: 1,
+	})
+	return user?.name
+}
+
+/**
  * Check if a document exists.
  */
 export async function docExists(
