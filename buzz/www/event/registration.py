@@ -23,7 +23,19 @@ class RegistrationCard:
 			"booked": self.booked_tickets(),
 			"request": self.open_request(),
 			"bar": self.bar_summary(card),
+			"ticket_types": self.offered_ticket_types() if card["state"] == "open" else [],
 		}
+
+	def offered_ticket_types(self) -> list[dict]:
+		"""Ticket types on sale, for the page's structured data."""
+		return [
+			{
+				"title": row.title,
+				"price": row.prices[0] if row.prices else None,
+				"waitlisted": str(row.name) in self.waitlisted_types,
+			}
+			for row in self.ticket_types
+		]
 
 	def bar_summary(self, card: dict) -> dict | None:
 		"""The price and spots left, apart, for the page's bottom bar on a phone."""

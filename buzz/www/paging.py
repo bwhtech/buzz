@@ -1,6 +1,6 @@
 from urllib.parse import urlencode
 
-from frappe.utils import cint
+from frappe.utils import cint, get_url
 
 
 class Paging:
@@ -19,6 +19,12 @@ class Paging:
 	def url(self, page: int) -> str:
 		params = {key: value for key, value in (("q", self.query), ("page", page)) if value and value != 1}
 		return f"{self.path}?{urlencode(params)}" if params else self.path
+
+	def meta(self) -> dict:
+		"""A search result is not its own page: canonical to the listing, kept out of the index."""
+		if self.query:
+			return {"url": get_url(self.path), "robots": "noindex, follow"}
+		return {"url": get_url(self.url(self.page))}
 
 	def links(self, has_next: bool) -> dict:
 		return {

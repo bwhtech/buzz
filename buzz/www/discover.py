@@ -26,6 +26,7 @@ from buzz.www.events import (
 from buzz.www.site_header import apply_site_context
 
 no_cache = 1
+sitemap = 1
 FEATURED_LIMIT = 4
 POPULAR_LIMIT = 8
 COMMUNITY_LIMIT = 6

@@ -30,5 +30,11 @@ class TestTopicPage(IntegrationTestCase):
 	def test_upcoming_lists_only_the_topics_events(self):
 		self.assertEqual(event_titles(self.context()["upcoming_days"]), ["Upcoming Topic Meetup"])
 
+	def test_topic_with_events_is_indexed_and_an_empty_one_is_not(self):
+		self.assertNotIn("robots", self.context()["meta"])
+		empty = EventTopicFactory.create(is_published=1)
+		meta = TopicPage(frappe.get_doc("Event Topic", empty.name)).as_context()["meta"]
+		self.assertEqual(meta["robots"], "noindex, follow")
+
 	def test_past_lists_only_the_topics_events(self):
 		self.assertEqual(event_titles(self.context()["past_days"]), ["Past Topic Meetup"])

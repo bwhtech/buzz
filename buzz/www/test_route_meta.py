@@ -41,6 +41,11 @@ class TestMergeMetaTags(IntegrationTestCase):
 			],
 		)
 
+	def test_page_robots_tag_can_be_overridden(self):
+		defaults = default_meta_tags({"meta": {"robots": "noindex, follow"}})
+		self.assertEqual(dict(merge_meta_tags(defaults, []))["robots"], "noindex, follow")
+		self.assertEqual(dict(merge_meta_tags(defaults, [("robots", "index")]))["robots"], "index")
+
 	def test_default_image_carries_size_and_large_card(self):
 		meta = {"image": "https://example.com/a.png", "image_size": (1200, 630), "image_alt": "Banner"}
 
