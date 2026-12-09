@@ -19,7 +19,7 @@ const when = computed(() => {
 	return start_time ? `${date}, ${dayjs(`2000-01-01 ${start_time}`).format("HH:mm")}` : date
 })
 
-const submitter = computed(() => props.request.submitter_name || props.request.submitted_by || "")
+const submitter = computed(() => props.request.submitter_name || "")
 const submittedAgo = computed(() => dayjs(props.request.creation).fromNow())
 
 const details = computed(() => {

@@ -36,7 +36,7 @@ export function matchesQuery(row: RosterRow, loweredQuery: string): boolean {
 function memberRow(member: TeamMember): RosterRow {
 	return {
 		key: member.user,
-		name: member.full_name ?? member.user,
+		name: member.full_name || member.email || member.user,
 		email: member.email ?? member.user,
 		role: member.team_role,
 		image: member.user_image ?? undefined,

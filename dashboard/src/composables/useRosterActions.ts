@@ -23,7 +23,7 @@ export function useRosterActions(team: () => string, onDone: () => void) {
 	// A single row's action is a selection of one, so both paths land here.
 	function confirmRemove(members: TeamMember[]) {
 		const only = members.length === 1 ? members[0] : null
-		const name = only?.full_name || only?.user || ""
+		const name = only?.full_name || only?.email || only?.user || ""
 
 		dialog.confirm({
 			title: only ? __("Remove member") : __("Remove members"),
