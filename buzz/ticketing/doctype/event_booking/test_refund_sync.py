@@ -93,7 +93,12 @@ class TestRefundWebhooks(BookingRefundTestCase):
 		ticket = self.refundable_tickets()[0]
 		self.initiate_refund(CHARGED_PER_TICKET, tickets=[ticket])
 
-		with patch("frappe.sendmail", side_effect=Exception("no outgoing email account")):
+		def sendmail(**kwargs):
+			# The team's notification emails go out inline in tests, and are not under test.
+			if kwargs.get("template") != "new_notification":
+				raise Exception("no outgoing email account")
+
+		with patch("frappe.sendmail", side_effect=sendmail):
 			payment_testing.send_refund_webhook(self.refunds()[0].gateway_refund, "Processed")
 
 		self.booking.reload()

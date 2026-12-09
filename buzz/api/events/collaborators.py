@@ -1,5 +1,6 @@
 import frappe
 from frappe.rate_limiter import rate_limit
+from frappe.utils import get_email_addresses, get_user_by_email
 
 from buzz.api.events.event_admin import managed_team, section_values
 from buzz.api.events.exceptions import (
@@ -46,15 +47,10 @@ def invite_collaborators(event: str, invites: list[dict]) -> list[InviteOutcome]
 	for invite in invites:
 		validate_sections(invite)
 	emails = list({invite["email"].strip().lower() for invite in invites})
-	team_members = {
-		user.lower()
-		for user in frappe.get_all(
-			"Buzz Team Membership",
-			filters={**HUMAN_MEMBER_FILTERS, "team": team, "user": ["in", emails]},
-			pluck="user",
-		)
-		if user
-	}
+	members = frappe.get_all(
+		"Buzz Team Membership", filters={**HUMAN_MEMBER_FILTERS, "team": team}, pluck="user"
+	)
+	team_members = {email.lower() for email in get_email_addresses(members, enabled=None)}
 	existing = {
 		row.email.lower(): row.name
 		for row in frappe.get_all(
@@ -103,13 +99,13 @@ def revoke_collaborators(event: str, emails: list[str]) -> None:
 @rate_limit(limit=20, seconds=60)
 def accept_collaborator_invite(key: str) -> AcceptedInvitation:
 	row = pending_invitation(key)
-	is_new_user = not frappe.db.exists("User", row.email)
-	user = create_user(row.email) if is_new_user else verified_user(row.email)
-	row.accept(user.name if is_new_user else user)
 	redirect_to = f"/b/manage/events/{row.event}"
-	if is_new_user:
-		redirect_to = start_session(user, redirect_to)
-	return AcceptedInvitation(redirect_to=redirect_to)
+	if user := get_user_by_email(row.email):
+		row.accept(verified_user(user, row.email))
+		return AcceptedInvitation(redirect_to=redirect_to)
+	new_user = create_user(row.email)
+	row.accept(new_user.name)
+	return AcceptedInvitation(redirect_to=start_session(new_user, redirect_to))
 
 
 def validate_sections(sections: dict) -> None:
@@ -134,7 +130,11 @@ def invite_one(
 	existing: dict[str, str] | None = None,
 ) -> InviteOutcome:
 	email = invite["email"].strip().lower()
-	is_member = email in team_members if team_members is not None else bool(team_role_of(email, team))
+	is_member = (
+		email in team_members
+		if team_members is not None
+		else bool((user := get_user_by_email(email)) and team_role_of(user, team))
+	)
 	if is_member:
 		AlreadyOnTeam.throw(email=email)
 
@@ -168,13 +168,13 @@ def pending_invitation(key: str):
 	return row
 
 
-def verified_user(email: str) -> str:
+def verified_user(user: str, email: str) -> str:
 	"""The key is not a login for an existing account, which may be privileged."""
 	if frappe.session.user == "Guest":
 		CollaboratorLoginRequired.throw(email=email)
-	if frappe.session.user != email:
+	if frappe.session.user != user:
 		CollaboratorWrongAccount.throw()
-	return email
+	return user
 
 
 def create_user(email: str):

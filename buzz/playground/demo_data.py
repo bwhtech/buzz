@@ -1,5 +1,5 @@
 import frappe
-from frappe.utils import add_days, add_to_date, get_datetime, today
+from frappe.utils import add_days, add_to_date, get_datetime, get_user_by_email, today
 
 from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import feature_flags
@@ -244,16 +244,18 @@ class DemoData:
 def speaker_profile(first_name: str, last_name: str) -> str:
 	"""Speakers are shared by every sandbox, so cleanup leaves them, like the ones accepting a proposal makes."""
 	email = f"{first_name.lower()}.{last_name.lower()}@example.com"
-	if not frappe.db.exists("User", email):
-		insert(
+	user = (
+		get_user_by_email(email)
+		or insert(
 			"User",
 			email=email,
 			first_name=first_name,
 			last_name=last_name,
 			user_type="Website User",
 			send_welcome_email=0,
-		)
-	return frappe.db.exists("Speaker Profile", {"user": email}) or insert("Speaker Profile", user=email).name
+		).name
+	)
+	return frappe.db.exists("Speaker Profile", {"user": user}) or insert("Speaker Profile", user=user).name
 
 
 def seed_community_requests(team, method=None):

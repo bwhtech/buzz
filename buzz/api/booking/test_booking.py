@@ -299,15 +299,18 @@ class TestProcessBooking(BookingTestCase):
 		with patch("frappe.sendmail") as sendmail:
 			booking_name = self.process_as_booker(request).booking_name
 
-			sendmail.assert_called_once()
-			self.assertEqual(sendmail.call_args[1]["template"], "offline_booking_acknowledgement")
-			self.assertIn(self.booker, sendmail.call_args[1]["recipients"])
+			# The team's notification email is not the booker's.
+			sent = [call[1] for call in sendmail.call_args_list if call[1]["template"] != "new_notification"]
+			self.assertEqual(len(sent), 1)
+			self.assertEqual(sent[0]["template"], "offline_booking_acknowledgement")
+			self.assertIn(BOOKER, sent[0]["recipients"])
 			self.assertFalse(frappe.db.exists("Event Ticket", {"booking": booking_name}))
 
 			frappe.set_user("Administrator")
 			frappe.get_doc("Event Booking", booking_name).approve_booking()
 
-			self.assertEqual(sendmail.call_args[1]["template"], "booking_confirmation")
+			sent = [call[1] for call in sendmail.call_args_list if call[1]["template"] != "new_notification"]
+			self.assertEqual(sent[-1]["template"], "booking_confirmation")
 
 		self.assertTrue(frappe.db.exists("Event Ticket", {"booking": booking_name}))
 
@@ -588,7 +591,7 @@ class TestRegistrationAnswers(BookingTestCase):
 		).booking_name
 
 		booking = frappe.get_doc("Event Booking", booking_name)
-		self.assertEqual(booking.user, BOOKER)
+		self.assertEqual(booking.user, self.booker)
 		self.assertEqual(
 			[(row.fieldname, row.value) for row in booking.additional_fields], [("company", "Acme")]
 		)
@@ -743,24 +746,24 @@ class TestGetBookingSummary(BookingSummaryTestCase):
 			frappe.set_user("Administrator")
 
 	def test_the_buyer_reads_their_own_booking(self):
-		booking_name = self.book_as(BOOKER)
+		booking_name = self.book_as(self.booker)
 
-		summary = self.summary_of(booking_name, BOOKER)
+		summary = self.summary_of(booking_name, self.booker)
 
 		self.assertEqual(summary["name"], booking_name)
 		self.assertEqual(set(summary), SUMMARY_FIELDS)
 
 	def test_the_payload_names_no_ticket_and_no_attendee(self):
-		booking_name = self.book_as(BOOKER)
+		booking_name = self.book_as(self.booker)
 
-		summary = self.summary_of(booking_name, BOOKER)
+		summary = self.summary_of(booking_name, self.booker)
 
 		self.assertEqual(set(summary["lines"][0]), LINE_FIELDS)
 
 	def test_two_attendees_on_one_ticket_type_are_one_line(self):
-		booking_name = self.book_as(BOOKER, [self.attendee(), self.attendee("second@example.com")])
+		booking_name = self.book_as(self.booker, [self.attendee(), self.attendee("second@example.com")])
 
-		lines = self.summary_of(booking_name, BOOKER)["lines"]
+		lines = self.summary_of(booking_name, self.booker)["lines"]
 
 		self.assertEqual(len(lines), 1)
 		self.assertEqual(lines[0]["quantity"], 2)
@@ -768,9 +771,9 @@ class TestGetBookingSummary(BookingSummaryTestCase):
 
 	def test_an_add_on_hangs_off_its_ticket_line(self):
 		add_on = TicketAddOnFactory.create(event=self.event.name, price=500)
-		self.book_as(BOOKER, [self.attendee(add_ons=[{"add_on": add_on.name, "value": "Veg"}])])
+		self.book_as(self.booker, [self.attendee(add_ons=[{"add_on": add_on.name, "value": "Veg"}])])
 
-		add_ons = self.summary_of(self.booking_of(BOOKER), BOOKER)["lines"][0]["add_ons"]
+		add_ons = self.summary_of(self.booking_of(self.booker), self.booker)["lines"][0]["add_ons"]
 
 		self.assertEqual(len(add_ons), 1)
 		self.assertEqual(add_ons[0]["label"], add_on.title)
@@ -778,27 +781,27 @@ class TestGetBookingSummary(BookingSummaryTestCase):
 		self.assertEqual(add_ons[0]["amount"], 500)
 
 	def test_an_attendee_reads_the_booking_that_paid_for_their_ticket(self):
-		booking_name = self.book_as(BOOKER, [self.attendee(email=OUTSIDER)])
+		booking_name = self.book_as(self.booker, [self.attendee(email=OUTSIDER)])
 
-		summary = self.summary_of(booking_name, OUTSIDER)
+		summary = self.summary_of(booking_name, self.outsider)
 
 		self.assertEqual(summary["name"], booking_name)
 
 	def test_nobody_else_reads_it(self):
-		booking_name = self.book_as(BOOKER)
+		booking_name = self.book_as(self.booker)
 
 		with self.assertRaises(frappe.PermissionError):
-			self.summary_of(booking_name, OUTSIDER)
+			self.summary_of(booking_name, self.outsider)
 
 	def test_a_cancelled_ticket_stops_being_a_way_in(self):
-		booking_name = self.book_as(BOOKER, [self.attendee(email=OUTSIDER)])
+		booking_name = self.book_as(self.booker, [self.attendee(email=OUTSIDER)])
 		# Cancelling a ticket mails its holder, and a test site configures no email account.
 		with patch("frappe.sendmail"):
 			for ticket in frappe.get_all("Event Ticket", {"booking": booking_name}, pluck="name"):
 				frappe.get_doc("Event Ticket", ticket).cancel()
 
 		with self.assertRaises(frappe.PermissionError):
-			self.summary_of(booking_name, OUTSIDER)
+			self.summary_of(booking_name, self.outsider)
 
 
 class TestBookingBuyerAndInvoice(BookingTestCase):

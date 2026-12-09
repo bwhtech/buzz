@@ -9,6 +9,7 @@ from frappe.utils import (
 	get_datetime,
 	get_fullname,
 	get_url,
+	get_user_by_email,
 	now_datetime,
 	sha256_hash,
 	validate_email_address,
@@ -78,7 +79,8 @@ def invite_by_email(event: str, email: str, sections: dict) -> EventHostRef:
 	email = validate_email_address(email.strip().lower(), throw=True)
 	access = validated_access(sections)
 	doc = frappe.get_doc("Buzz Event", event)
-	ensure_not_hosting(doc, personal_team_of(email))
+	user = get_user_by_email(email)
+	ensure_not_hosting(doc, user and personal_team_of(user))
 	key = frappe.generate_hash()
 	row = next((row for row in doc.co_hosts if row.email == email), None) or doc.append("co_hosts", {})
 	row.update({"email": email, "status": PENDING, **access, **invitation_stamp(key)})
@@ -114,7 +116,7 @@ def send_invitation(doc, email: str, key: str) -> None:
 			"inviter": get_fullname(frappe.session.user),
 			"host_name": host.label if host else "",
 			"event_title": doc.title,
-			"has_account": bool(frappe.db.exists("User", email)),
+			"has_account": bool(get_user_by_email(email)),
 			"invite_link": get_url(f"{INVITE_PAGE_PATH}?key={key}"),
 			"expiry_days": INVITATION_EXPIRY_DAYS,
 			"event_doc": doc,
@@ -133,23 +135,22 @@ def invitation_details(key: str) -> CoHostInvite:
 		host_name=host.label if host else "",
 		inviter=get_fullname(row.invited_by),
 		email=row.email,
-		has_account=bool(frappe.db.exists("User", row.email)),
+		has_account=bool(get_user_by_email(row.email)),
 	)
 
 
 def accept(key: str) -> AcceptedInvitation:
 	"""An existing account must be logged in. A new one is created and logged in by the key."""
 	row = pending_invitation(key)
-	is_new_user = not frappe.db.exists("User", row.email)
-	user = create_user(row.email) if is_new_user else None
-	if not is_new_user:
-		verified_user(row.email)
-	team = create_personal_team_for(row.email).name
+	existing = get_user_by_email(row.email)
+	new_user = None if existing else create_user(row.email)
+	user = verified_user(existing, row.email) if existing else new_user.name
+	team = create_personal_team_for(user).name
 	ensure_not_hosting(frappe.get_doc("Buzz Event", row.parent), team)
 	answer(row, {"team": team, "email": None, "status": ACCEPTED})
 	notify_host_team(row.parent, team, ACCEPTED)
 	redirect_to = landing_page(row)
-	return AcceptedInvitation(redirect_to=start_session(user, redirect_to) if user else redirect_to)
+	return AcceptedInvitation(redirect_to=start_session(new_user, redirect_to) if new_user else redirect_to)
 
 
 def decline(key: str) -> None:

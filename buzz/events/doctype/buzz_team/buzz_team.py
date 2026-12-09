@@ -10,6 +10,7 @@ from frappe.website.website_generator import WebsiteGenerator
 from buzz.events.doctype.buzz_team_membership.buzz_team_membership import upsert_membership
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import create_team_settings
 from buzz.permissions import HUMAN_MEMBER_FILTERS, can_manage_members, my_team_names
+from buzz.users import email_of
 from buzz.www.site_header import apply_site_context
 
 SEARCH_LIMIT = 10
@@ -80,7 +81,8 @@ def fill_blank_username(user: str):
 	# Frappe leaves a Website User's username blank when their first name is taken.
 	if frappe.db.get_value("User", user, "username"):
 		return
-	base = frappe.scrub(frappe.db.get_value("User", user, "first_name") or user.split("@")[0])
+	first_name, email = frappe.db.get_value("User", user, ["first_name", "email"])
+	base = frappe.scrub(first_name or email.split("@")[0])
 	username = append_number_if_name_exists("User", base, fieldname="username")
 	frappe.db.set_value("User", user, "username", username)
 
@@ -193,12 +195,19 @@ class BuzzTeam(WebsiteGenerator):
 				["enabled", "=", 1],
 				["name", "not in", [*STANDARD_USERS, *self.member_users()]],
 			],
-			or_filters=[["name", "like", pattern], ["full_name", "like", pattern]],
-			fields=["name", "full_name"],
+			or_filters=[["email", "like", pattern], ["full_name", "like", pattern]],
+			fields=["name", "full_name", "email"],
 			order_by="full_name asc",
 			limit_page_length=SEARCH_LIMIT,
 		)
-		return [{"value": user.name, "description": user.full_name} for user in users]
+		# Since Frappe v17 the ID is random, so the address is what tells people apart.
+		return [
+			{
+				"value": user.name,
+				"description": " · ".join(part for part in (user.full_name, user.email) if part),
+			}
+			for user in users
+		]
 
 	def member_users(self) -> list[str]:
 		return frappe.get_all(
@@ -226,7 +235,7 @@ class BuzzTeam(WebsiteGenerator):
 
 	def send_added_mail(self, user: str):
 		frappe.sendmail(
-			recipients=[user],
+			recipients=[email_of(user)],
 			subject=_("You have been added to {0}").format(self.team_name),
 			template="team_member_added",
 			raw_html=True,

@@ -8,7 +8,7 @@ from frappe import _
 from frappe.auth import LoginAttemptTracker
 from frappe.core.doctype.sms_settings.sms_settings import send_sms
 from frappe.email.doctype.email_account.email_account import EmailAccount
-from frappe.utils import validate_email_address, validate_phone_number_with_country_code
+from frappe.utils import get_user_by_email, validate_email_address, validate_phone_number_with_country_code
 
 from buzz.api.booking.exceptions import InvalidOTP, OTPExpired, TooManyOTPAttempts
 from buzz.emails import send_message_email
@@ -126,8 +126,8 @@ def get_or_create_guest_user(email: str, full_name: str) -> str:
 	email = email.lower().strip()
 
 	validate_email_address(email, throw=True)
-	if frappe.db.exists("User", email):
-		return email
+	if user := get_user_by_email(email):
+		return user
 
 	name_parts = full_name.strip().split(" ", 1)
 	first_name = name_parts[0] if name_parts else "Guest"
@@ -146,4 +146,4 @@ def get_or_create_guest_user(email: str, full_name: str) -> str:
 	)
 	user.insert(ignore_permissions=True)
 
-	return email
+	return user.name

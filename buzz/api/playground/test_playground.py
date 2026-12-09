@@ -10,6 +10,7 @@ from buzz.api.playground.services import create_sandbox
 from buzz.playground.cleanup import delete_expired_sandboxes, delete_sandbox
 from buzz.playground.demo_data import GUESTS, DemoData
 from buzz.tests.factories import EventBookingFactory
+from buzz.users import email_of
 
 PLAYGROUND_CONF = {"buzz_playground": 1, "mute_emails": 1}
 SMALL_GUEST_LIST = GUESTS[:4]
@@ -258,7 +259,7 @@ class TestInbox(PlaygroundTestCase):
 		)
 		frappe.db.set_value("Buzz Event", event, "attach_email_ticket", 0)
 		ticket_type = frappe.get_value("Event Ticket Type", {"event": event}, "name")
-		attendee = {"ticket_type": ticket_type, "first_name": "Sam", "email": self.sandbox.attendee}
+		attendee = {"ticket_type": ticket_type, "first_name": "Sam", "email": email_of(self.sandbox.attendee)}
 
 		with self.set_user(self.sandbox.attendee):
 			booking = EventBookingFactory.create(
