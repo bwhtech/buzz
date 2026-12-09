@@ -84,8 +84,10 @@ class CommunityCommunicationsTestCase(IntegrationTestCase):
 		cls.outsider = UserFactory.create_once("cc-outsider@example.com").name
 		# A Manager of some other team: Event Manager role, but none of this team's rows.
 		frappe.get_doc("User", cls.outsider).add_roles("Event Manager")
-		cls.fan = UserFactory.create_once("cc-fan@example.com").name
-		cls.other_fan = UserFactory.create_once("cc-other-fan@example.com").name
+		cls.fan_email = "cc-fan@example.com"
+		cls.other_fan_email = "cc-other-fan@example.com"
+		cls.fan = UserFactory.create_once(cls.fan_email).name
+		cls.other_fan = UserFactory.create_once(cls.other_fan_email).name
 
 	def setUp(self):
 		mute_outgoing_email(self)
@@ -120,9 +122,9 @@ class TestManualSend(CommunityCommunicationsTestCase):
 
 		self.assertEqual(item.status, "Sent")
 		self.assertEqual(item.recipient_count, 1)
-		self.assertEqual(queued_recipients(item.name), {self.fan})
+		self.assertEqual(queued_recipients(item.name), {self.fan_email})
 		queue = frappe.get_doc("Email Queue", queued(item.name)[0].name)
-		html = html_part(frappe.safe_decode(SendMailContext(queue).build_message(self.fan)))
+		html = html_part(frappe.safe_decode(SendMailContext(queue).build_message(self.fan_email)))
 		self.assertIn("Meetup news", html)
 		link = html.split("Mute or unfollow")[0].rsplit('href="', 1)[1].split('"')[0].strip()
 		self.assertTrue(link.startswith(get_url(UNSUBSCRIBE_METHOD) + "?"), link)
@@ -144,16 +146,16 @@ class TestManualSend(CommunityCommunicationsTestCase):
 		doc = frappe.get_doc(DOCTYPE, item.name)
 		self.assertEqual(doc.status, "Sent")
 		self.assertEqual(doc.recipient_count, 1)
-		self.assertEqual(queued_recipients(item.name), {self.other_fan})
+		self.assertEqual(queued_recipients(item.name), {self.other_fan_email})
 		self.assertEqual(len(queued(item.name)), 1)
 
 	def test_exclude_registered_skips_ticket_holders(self):
 		event = str(BuzzEventFactory.create(team=self.team).name)
-		EventTicketFactory.create("submitted", event=event, attendee_email=self.fan)
+		EventTicketFactory.create("submitted", event=event, attendee_email=self.fan_email)
 		frappe.set_user(self.manager)
 		self.assertEqual(count_recipients(self.team, event, exclude_registered=True).count, 1)
 		item = send_communication(self.team, "Join", "<p>Come</p>", event=event, exclude_registered=True)
-		self.assertEqual(queued_recipients(item.name), {self.other_fan})
+		self.assertEqual(queued_recipients(item.name), {self.other_fan_email})
 
 	def test_nobody_to_send_to(self):
 		self.mute(self.fan)
@@ -266,7 +268,7 @@ class TestEmailUnsubscribe(CommunityCommunicationsTestCase):
 		return frappe.db.get_value("Community Follower", {"team": self.team, "user": user}, "is_muted")
 
 	def test_link_mutes_then_offers_unfollow(self):
-		self.open_link(self.link(self.fan))
+		self.open_link(self.link(self.fan_email))
 		self.assertEqual(self.follower(self.fan), 1)
 		self.assertEqual(self.follower(self.other_fan), 0)
 
@@ -276,18 +278,18 @@ class TestEmailUnsubscribe(CommunityCommunicationsTestCase):
 		self.assertIn("action=unfollow", unfollow_url)
 		self.open_link(unfollow_url)
 		self.assertIsNone(self.follower(self.fan))
-		self.open_link(self.link(self.fan))  # mute after unfollow is a no-op
+		self.open_link(self.link(self.fan_email))  # mute after unfollow is a no-op
 
 	def test_tampered_link_changes_nothing(self):
-		url = self.link(self.fan).replace("cc-fan%40example.com", "cc-other-fan%40example.com")
+		url = self.link(self.fan_email).replace("cc-fan%40example.com", "cc-other-fan%40example.com")
 		self.open_link(url)
 		self.assertEqual(self.follower(self.other_fan), 0)
-		self.open_link(self.link(self.fan) + "&action=unfollow")
+		self.open_link(self.link(self.fan_email) + "&action=unfollow")
 		self.assertEqual(self.follower(self.fan), 0)
 
 	def test_confirmation_escapes_team_name(self):
 		frappe.db.set_value("Buzz Team", self.team, "team_name", "<script>alert(1)</script>")
-		self.open_link(self.link(self.fan))
+		self.open_link(self.link(self.fan_email))
 		self.assertNotIn("<script>", frappe.local.message)
 		self.assertIn("&lt;script&gt;", frappe.local.message)
 
@@ -315,7 +317,7 @@ class TestAutomations(CommunityCommunicationsTestCase):
 
 		frappe.db.set_value(DOCTYPE, rows[0].name, "scheduled_at", add_to_date(now_datetime(), minutes=-1))
 		dispatch_due_communications()
-		self.assertEqual(queued_recipients(rows[0].name), {self.fan, self.other_fan})
+		self.assertEqual(queued_recipients(rows[0].name), {self.fan_email, self.other_fan_email})
 
 	def test_unpublishing_during_grace_window_cancels_dispatch(self):
 		self.settings(auto_notify_new_event=1)
@@ -367,7 +369,7 @@ class TestAutomations(CommunityCommunicationsTestCase):
 		day = add_days(today(), 1)
 		event = str(BuzzEventFactory.create(team=self.team, start_date=day, end_date=day).name)
 		BuzzEventFactory.create(team=self.team)  # a month out: no reminder yet
-		EventTicketFactory.create("submitted", event=event, attendee_email=self.fan)
+		EventTicketFactory.create("submitted", event=event, attendee_email=self.fan_email)
 
 		schedule_event_reminders()
 		schedule_event_reminders()
@@ -377,7 +379,7 @@ class TestAutomations(CommunityCommunicationsTestCase):
 		self.assertEqual(rows[0].dedupe_key, f"event_reminder:{self.team}:{event}:1d")
 		self.assertTrue(rows[0].subject.endswith("is tomorrow"))
 		self.assertEqual(rows[0].status, "Sent")
-		self.assertEqual(queued_recipients(rows[0].name), {self.other_fan})
+		self.assertEqual(queued_recipients(rows[0].name), {self.other_fan_email})
 
 	def test_weekly_and_monthly_digests(self):
 		self.settings(event_digest_frequency="Weekly")
@@ -401,7 +403,7 @@ class TestAutomations(CommunityCommunicationsTestCase):
 		self.assertEqual(rows[0].dedupe_key, f"digest:{self.team}:{year}-W{week:02d}")
 		self.assertIn("Week Talk", rows[0].message)
 		self.assertIn(listed.event_title, rows[0].message)
-		self.assertEqual(queued_recipients(rows[0].name), {self.fan, self.other_fan})
+		self.assertEqual(queued_recipients(rows[0].name), {self.fan_email, self.other_fan_email})
 
 		self.settings(event_digest_frequency="Monthly")
 		schedule_event_digests(FIRST_OF_MONTH)  # nothing in that month yet

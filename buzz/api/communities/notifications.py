@@ -1,17 +1,18 @@
 import frappe
 from frappe import _
-from frappe.utils import format_datetime, get_url
+from frappe.utils import format_datetime, get_email_addresses, get_url
 
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings
 from buzz.permissions import WRITE_ROLES, team_members
 from buzz.subscriptions import notify_team
+from buzz.users import email_of
 
 
 def community_contact(community: str) -> str | None:
 	"""Where a submitter's reply goes: the community's support email, else its owner."""
 	owner = {"team": community, "enabled": 1, "team_role": "Owner"}
-	return get_team_settings(community).support_email or frappe.db.get_value(
-		"Buzz Team Membership", owner, "user"
+	return get_team_settings(community).support_email or email_of(
+		frappe.db.get_value("Buzz Team Membership", owner, "user")
 	)
 
 
@@ -48,7 +49,9 @@ def send_email(
 	**args,
 ) -> None:
 	# Administrator and Guest have no inbox; mail to them only fails.
-	recipients = [user for user in recipients if user not in frappe.STANDARD_USERS]
+	recipients = sorted(
+		get_email_addresses((user for user in recipients if user not in frappe.STANDARD_USERS), enabled=None)
+	)
 	if not recipients:
 		return
 	resolved_event_doc = (
@@ -58,7 +61,7 @@ def send_email(
 	)
 	frappe.sendmail(
 		recipients=recipients,
-		reply_to=None if reply_to in frappe.STANDARD_USERS else reply_to,
+		reply_to=reply_to,
 		subject=subject,
 		template=template,
 		raw_html=True,
@@ -97,7 +100,7 @@ def notify_submitted(request) -> None:
 		team_members(request.community, WRITE_ROLES),
 		subject,
 		"community_event_submitted",
-		reply_to=request.submitted_by,
+		reply_to=email_of(request.submitted_by),
 		community_name=comm_name,
 		event_doc=event_doc,
 		team_name=submitter_team,

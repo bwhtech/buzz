@@ -1,7 +1,7 @@
 import frappe
 from frappe import _
 from frappe.desk.notifications import extract_mentions
-from frappe.utils import flt, get_fullname, get_url, strip_html
+from frappe.utils import flt, get_email_addresses, get_fullname, get_url, strip_html
 
 from buzz.permissions import has_team_access, team_members
 from buzz.subscriptions import Subscriptions, notify_users
@@ -136,7 +136,7 @@ def notify_mentioned_members(comment, members: list[str] | None = None) -> set[s
 	subject = _("{0} mentioned you on {1}").format(args["author"], args["record_title"])
 	link = dashboard_url(comment.reference_doctype, comment.reference_name, activity=comment.name)
 	frappe.sendmail(
-		recipients=sorted(mentioned),
+		recipients=sorted(get_email_addresses(mentioned)),
 		subject=subject,
 		template="comment_mention",
 		args={**args, "button_url": link, "button_label": _("Open in Buzz")},

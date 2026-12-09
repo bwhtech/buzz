@@ -13,6 +13,7 @@ from buzz.tests.factories import (
 	UserFactory,
 )
 from buzz.tests.utils import mute_outgoing_email
+from buzz.users import email_of
 
 SPEAKER = "notifications-speaker@example.com"
 
@@ -120,7 +121,8 @@ class TestNotifications(TeamPermissionTestCase):
 		self.assertEqual((entry.kind, entry.title), ("mention", "Scaling Postgres"))
 		self.assertIn("can you chair this?", entry.snippet)
 		emails = frappe.get_all(
-			"Email Queue Recipient", filters={"recipient": self.alice, "creation": (">=", self.started)}
+			"Email Queue Recipient",
+			filters={"recipient": email_of(self.alice), "creation": (">=", self.started)},
 		)
 		self.assertEqual(len(emails), 1)
 
@@ -128,7 +130,7 @@ class TestNotifications(TeamPermissionTestCase):
 		def emails_after_an_update() -> int:
 			notify_users([self.alice], "Refund failed", "Talk Proposal", self.first)
 			return frappe.db.count(
-				"Email Queue Recipient", {"recipient": self.alice, "creation": (">=", self.started)}
+				"Email Queue Recipient", {"recipient": email_of(self.alice), "creation": (">=", self.started)}
 			)
 
 		self.assertEqual(emails_after_an_update(), 1)

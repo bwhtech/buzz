@@ -121,7 +121,7 @@ class TestSponsorFormSubmission(SponsorFormTestCase):
 
 		enquiry = frappe.get_doc("Sponsorship Enquiry", name)
 		self.assertEqual(enquiry.contact_email, "team@example.com")
-		self.assertEqual(enquiry.owner, APPLICANT)
+		self.assertEqual(enquiry.owner, UserFactory.create_once(APPLICANT).name)
 
 	def test_generic_submission_delegates_to_dedicated_service(self):
 		self.submit_generic(self.event.route, self.form.route, self.form_values(company_name="Generic"))

@@ -11,6 +11,7 @@ from buzz.emails import is_full_document, notify_by_email, send_message_email
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
 from buzz.payments import mark_payment_as_received
 from buzz.subscriptions import notify_event_team
+from buzz.users import email_of
 from buzz.utils import make_file_public, render_email_template
 
 
@@ -51,7 +52,7 @@ class SponsorshipEnquiry(Document):
 
 	@property
 	def contact_recipient(self):
-		return self.contact_email or (self.owner if self.owner != "Guest" else None)
+		return self.contact_email or email_of(self.owner)
 
 	def is_applicant(self, user=None):
 		# `contact_email` is unverified, so it addresses mail and nothing more.
@@ -113,7 +114,6 @@ class SponsorshipEnquiry(Document):
 				"enquiry": self.name,
 				"website": self.website,
 				"country": self.country,
-				# The owner fallback can be a non-email user such as Administrator.
 				"contact_email": validate_email_address(self.contact_recipient or ""),
 			}
 		).insert(ignore_permissions=True)

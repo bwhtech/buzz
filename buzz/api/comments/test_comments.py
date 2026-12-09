@@ -14,6 +14,7 @@ from buzz.api.comments.exceptions import CannotDeleteComment, NotCommentable, No
 from buzz.tests.base_test_cases import TeamPermissionTestCase
 from buzz.tests.factories import BuzzTeamMembershipFactory, CommentFactory, TalkProposalFactory, UserFactory
 from buzz.tests.utils import mute_outgoing_email
+from buzz.users import email_of
 
 SPEAKER = "comments-speaker@example.com"
 
@@ -81,7 +82,8 @@ class TestDocumentComments(TeamPermissionTestCase):
 		name = self.add_as(self.viewer)
 
 		self.assertEqual(
-			frappe.db.get_value("Comment", name, ["comment_email", "owner"]), (self.viewer, self.viewer)
+			frappe.db.get_value("Comment", name, ["comment_email", "owner"]),
+			(email_of(self.viewer), self.viewer),
 		)
 
 	def test_other_doctypes_are_refused(self):
@@ -115,7 +117,7 @@ class TestDocumentComments(TeamPermissionTestCase):
 	def test_only_mentioned_members_are_emailed(self):
 		self.add_as(self.alice, f"<p>{mention(self.manager)} {mention(self.outsider)} take a look</p>")
 
-		self.assertEqual(emailed_to(self.proposal), {self.manager})
+		self.assertEqual(emailed_to(self.proposal), {email_of(self.manager)})
 
 	def test_mention_email_links_to_the_note(self):
 		with patch("frappe.sendmail") as sendmail:

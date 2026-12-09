@@ -1,6 +1,7 @@
 import frappe
 from bwh_payments import api as payments
 from frappe import _
+from frappe.utils import get_email_address
 from frappe.utils.caching import redis_cache
 
 # Their checkout needs the shopper's phone number.
@@ -146,7 +147,7 @@ def get_customer_details() -> dict:
 		return {}
 	first_name, last_name = frappe.get_cached_value("User", frappe.session.user, ["first_name", "last_name"])
 	return {
-		"customer_email": frappe.session.user,
+		"customer_email": get_email_address(),
 		"customer_forenames": first_name,
 		"customer_surname": last_name,
 	}
@@ -191,25 +192,3 @@ def mark_payment_as_received(reference_doctype: str, reference_docname: str):
 		{"payment_request": payment_request.name},
 		{"payment_received": 1, "payment_id": payment_request.gateway_transaction_ref},
 	)
-
-
-# TODO: use it later!
-def save_address(address):
-	filters = {"email_id": frappe.session.user}
-	exists = frappe.db.exists("Address", filters)
-	if exists:
-		address_doc = frappe.get_last_doc("Address", filters=filters)
-	else:
-		address_doc = frappe.new_doc("Address")
-
-	address_doc.update(address)
-	address_doc.update(
-		{
-			"address_title": frappe.db.get_value("User", frappe.session.user, "full_name"),
-			"address_type": "Billing",
-			"is_primary_address": 1,
-			"email_id": frappe.session.user,
-		}
-	)
-	address_doc.save(ignore_permissions=True)
-	return address_doc.name
