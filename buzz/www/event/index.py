@@ -106,6 +106,7 @@ class EventPage:
 			"calendar_links": CalendarLinks.for_event(self.event),
 			"schedule_summary": self.schedule_summary(),
 			"schedule_url": self.schedule_url,
+			"markdown_url": f"/events/{self.event.route}.md",
 		}
 		meta = EventMeta(self.event, context)
 		return context | {"meta": meta.as_dict(), "structured_data": meta.structured_data()}

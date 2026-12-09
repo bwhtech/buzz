@@ -22,6 +22,7 @@ def get_context(context):
 		schedule=page.schedule,
 		schedule_tracks=page.public_schedule.filter_tracks,
 		event_time_zone=page.time_zone,
+		markdown_url=f"{page.schedule_url}.md",
 	)
 
 

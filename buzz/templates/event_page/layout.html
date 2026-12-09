@@ -7,6 +7,10 @@
 	{%- if meta and meta.url %}
 	<link rel="canonical" href="{{ meta.url }}">
 	{%- endif %}
+	{%- if markdown_url %}
+	<link rel="alternate" type="text/markdown" href="{{ markdown_url }}">
+	{%- endif %}
+	<link rel="alternate" type="application/rss+xml" title="{{ _('{0} Events').format(brand.name) }}" href="/events.xml">
 {% endautoescape %}{% endblock %}
 
 {% block head %}{% autoescape true %}
