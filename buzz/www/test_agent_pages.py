@@ -79,10 +79,17 @@ class TestAgentPages(IntegrationTestCase):
 		self.assertNotIn("<html", body)
 
 	def test_llms_txt_names_the_mcp_server_only_when_enabled(self):
-		with self.change_settings("System Settings", enable_mcp=0):
-			self.assertNotIn("## MCP Server", text(fetch("llms.txt")))
-		with self.change_settings("System Settings", enable_mcp=1):
-			self.assertIn("buzz.mcp.endpoint.handle", text(fetch("llms.txt")))
+		previous = frappe.db.get_single_value("System Settings", "enable_mcp")
+		self.addCleanup(self.set_enable_mcp, previous)
+		self.set_enable_mcp(0)
+		self.assertNotIn("## MCP Server", text(fetch("llms.txt")))
+		self.set_enable_mcp(1)
+		self.assertIn("buzz.mcp.endpoint.handle", text(fetch("llms.txt")))
+
+	def set_enable_mcp(self, value):
+		frappe.db.set_single_value("System Settings", "enable_mcp", value)
+		frappe.clear_document_cache("System Settings", "System Settings")
+		frappe.local.system_settings = None
 
 	def test_event_markdown_has_frontmatter_and_body(self):
 		response = fetch(f"events/{self.event.route}.md")
