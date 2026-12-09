@@ -25,7 +25,8 @@ from buzz.users import email_of
 
 def booking_buyer_emails(booking: str) -> list[str]:
 	buyer_email, user = frappe.db.get_value("Event Booking", booking, ["buyer_email", "user"])
-	return [buyer_email or email_of(user)]
+	email = buyer_email or email_of(user)
+	return [email] if email else []
 
 
 def proposal_speaker_emails(proposal: str) -> list[str]:

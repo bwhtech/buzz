@@ -45,6 +45,7 @@ from buzz.ticketing.doctype.ticket_hold.ticket_hold import (
 	release_hold,
 	set_hold,
 )
+from buzz.users import email_of
 from buzz.utils import build_event_datetimes, render_email_template
 
 
@@ -506,7 +507,7 @@ class EventBooking(Document):
 		):
 			return None
 
-		return frappe.db.get_value("User", self.user, "email") or self.user
+		return email_of(self.user)
 
 	def get_booking_email_args(self) -> dict:
 		event_doc = frappe.get_cached_doc("Buzz Event", str(self.event))

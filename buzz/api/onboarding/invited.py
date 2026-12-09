@@ -37,7 +37,9 @@ def invited_team(user: str) -> InvitedTeam | None:
 
 
 def inviter(user: str, team: str) -> str | None:
+	if not (email := email_of(user)):
+		return None
 	invited_by = frappe.db.get_value(
-		"User Invitation", {"email": email_of(user), "buzz_team": team, "status": "Accepted"}, "invited_by"
+		"User Invitation", {"email": email, "buzz_team": team, "status": "Accepted"}, "invited_by"
 	)
 	return get_fullname(invited_by) if invited_by else None

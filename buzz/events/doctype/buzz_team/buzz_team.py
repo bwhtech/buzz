@@ -4,7 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.naming import append_number_if_name_exists
-from frappe.utils import get_fullname
+from frappe.utils import get_fullname, get_user_display_id
 from frappe.website.website_generator import WebsiteGenerator
 
 from buzz.events.doctype.buzz_team_membership.buzz_team_membership import upsert_membership
@@ -14,7 +14,6 @@ from buzz.users import email_of
 from buzz.www.site_header import apply_site_context
 
 SEARCH_LIMIT = 10
-STANDARD_USERS = ("Administrator", "Guest")
 
 
 def create_default_team_for(user: str) -> "BuzzTeam":
@@ -25,7 +24,7 @@ def create_default_team_for(user: str) -> "BuzzTeam":
 	if owned:
 		return frappe.get_doc("Buzz Team", owned)
 
-	first_name = frappe.db.get_value("User", user, "first_name") or user
+	first_name = frappe.db.get_value("User", user, "first_name") or get_user_display_id(user).split("@")[0]
 	team = frappe.get_doc({"doctype": "Buzz Team", "team_name": f"{first_name}'s Team"})
 	# The patch creates teams for other users, so the owner cannot come from the session.
 	team.flags.owner_user = user
@@ -79,10 +78,10 @@ def host_page_url(team: str | None) -> str | None:
 
 def fill_blank_username(user: str):
 	# Frappe leaves a Website User's username blank when their first name is taken.
-	if frappe.db.get_value("User", user, "username"):
+	username, first_name, email = frappe.db.get_value("User", user, ["username", "first_name", "email"])
+	if username:
 		return
-	first_name, email = frappe.db.get_value("User", user, ["first_name", "email"])
-	base = frappe.scrub(first_name or email.split("@")[0])
+	base = frappe.scrub(first_name or (email or user).split("@")[0])
 	username = append_number_if_name_exists("User", base, fieldname="username")
 	frappe.db.set_value("User", user, "username", username)
 
@@ -193,7 +192,7 @@ class BuzzTeam(WebsiteGenerator):
 			"User",
 			filters=[
 				["enabled", "=", 1],
-				["name", "not in", [*STANDARD_USERS, *self.member_users()]],
+				["name", "not in", [*frappe.STANDARD_USERS, *self.member_users()]],
 			],
 			or_filters=[["email", "like", pattern], ["full_name", "like", pattern]],
 			fields=["name", "full_name", "email"],
@@ -234,8 +233,10 @@ class BuzzTeam(WebsiteGenerator):
 		return len(added)
 
 	def send_added_mail(self, user: str):
+		if not (recipient := email_of(user)):
+			return
 		frappe.sendmail(
-			recipients=[email_of(user)],
+			recipients=[recipient],
 			subject=_("You have been added to {0}").format(self.team_name),
 			template="team_member_added",
 			raw_html=True,

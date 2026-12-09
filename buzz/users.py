@@ -17,3 +17,18 @@ def email_of(user: str | None) -> str | None:
 	if not user or user in frappe.STANDARD_USERS:
 		return None
 	return get_email_address(user)
+
+
+def users_by_email(emails, fields: tuple[str, ...] = ()) -> dict[str, frappe._dict]:
+	"""The users with these addresses, keyed by lowercase email.
+
+	Administrator and Guest never match: their addresses are placeholders anyone can type.
+	"""
+	if not emails:
+		return {}
+	rows = frappe.get_all(
+		"User",
+		filters={"email": ["in", list(emails)], "name": ["not in", frappe.STANDARD_USERS]},
+		fields=["name", "email", *fields],
+	)
+	return {row.email.lower(): row for row in rows}

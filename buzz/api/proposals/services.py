@@ -53,10 +53,13 @@ def my_proposals() -> list[ProposalListItem]:
 	"""
 	user = frappe.session.user
 
-	speaker_proposal_names = frappe.get_all(
-		"Proposal Speaker",
-		filters={"parenttype": "Talk Proposal", "email": email_of(user) or ""},
-		pluck="parent",
+	email = email_of(user)
+	speaker_proposal_names = (
+		frappe.get_all(
+			"Proposal Speaker", filters={"parenttype": "Talk Proposal", "email": email}, pluck="parent"
+		)
+		if email
+		else []
 	)
 
 	rows = frappe.get_all(

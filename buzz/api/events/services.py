@@ -86,14 +86,17 @@ def events_for(user: str, filters: MyEventFilters | None = None) -> list[MyEvent
 
 	hosted = event.name.isin(event_names(events_with_section_access(user, "details")))
 	co_hosted = event.name.isin(event_names(accepted_co_host_events(my_teams(user))))
-	ticketed = event.name.isin(
+	email = email_of(user)
+	held = (
 		event_names(
 			frappe.qb.from_(ticket)
 			.select(ticket.event)
-			.where((ticket.attendee_email == (email_of(user) or "")) & (ticket.docstatus == 1))
+			.where((ticket.attendee_email == email) & (ticket.docstatus == 1))
 		)
-		+ event_names(events_booked_by(user))
+		if email
+		else []
 	)
+	ticketed = event.name.isin(held + event_names(events_booked_by(user)))
 
 	query = (
 		frappe.qb.from_(event)

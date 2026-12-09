@@ -181,13 +181,10 @@ class EventTimeline:
 	def attending_events(self) -> set[str]:
 		"""Events the visitor holds a ticket for: the dashboard's Attending rule."""
 		events = self.buzz_event_names
-		if frappe.session.user == "Guest" or not events:
+		email = email_of(frappe.session.user)
+		if not (email and events):
 			return set()
-		tickets = {
-			"attendee_email": email_of(frappe.session.user) or "",
-			"docstatus": 1,
-			"event": ["in", events],
-		}
+		tickets = {"attendee_email": email, "docstatus": 1, "event": ["in", events]}
 		return set(frappe.get_all("Event Ticket", filters=tickets, pluck="event"))
 
 	def card(self, event) -> dict:

@@ -13,9 +13,7 @@ frappe.ui.form.on("Buzz Team", {
 })
 
 // User IDs are random since Frappe v17, so the roles step names people by what search showed.
-const labels = {}
-
-function pick_users(frm, picked = []) {
+function pick_users(frm, picked = [], labels = {}) {
 	const dialog = new frappe.ui.Dialog({
 		title: __("Add Team Members"),
 		fields: [
@@ -40,14 +38,14 @@ function pick_users(frm, picked = []) {
 		primary_action({ users }) {
 			if (!users?.length) return
 			dialog.hide()
-			set_roles(frm, users)
+			set_roles(frm, users, labels)
 		},
 	})
 	dialog.show()
 	if (picked.length) dialog.set_value("users", picked)
 }
 
-function set_roles(frm, users) {
+function set_roles(frm, users, labels) {
 	const dialog = new frappe.ui.Dialog({
 		title: __("Set Team Roles"),
 		// Keyed by position — an email is not a valid fieldname.
@@ -62,7 +60,7 @@ function set_roles(frm, users) {
 		secondary_action_label: __("Back"),
 		secondary_action() {
 			dialog.hide()
-			pick_users(frm, users)
+			pick_users(frm, users, labels)
 		},
 		primary_action_label: __("Add Members"),
 		primary_action(values) {

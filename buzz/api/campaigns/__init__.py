@@ -1,9 +1,9 @@
 import frappe
 from frappe import _
-from frappe.utils import get_email_address
 
 from buzz.api.campaigns.exceptions import AlreadyRegistered, CampaignNotActive, CRMNotAvailable
 from buzz.api.campaigns.schemas import CampaignResponse
+from buzz.users import email_of
 from buzz.utils import is_app_installed
 
 
@@ -31,7 +31,8 @@ def register_campaign_interest(campaign: str) -> None:
 
 	campaign_doc = get_campaign(campaign)
 
-	if frappe.db.exists("CRM Lead", {"email": get_email_address(), "buzz_campaign": campaign}):
+	email = email_of(frappe.session.user)
+	if email and frappe.db.exists("CRM Lead", {"email": email, "buzz_campaign": campaign}):
 		AlreadyRegistered.throw()
 
 	create_campaign_lead(campaign_doc)
@@ -47,7 +48,7 @@ def get_campaign(campaign: str):
 
 def create_campaign_lead(campaign_doc) -> None:
 	user = frappe.get_cached_doc("User", frappe.session.user)
-	first_name = user.first_name or user.full_name or user.email.split("@")[0]
+	first_name = user.first_name or user.full_name or (user.email or user.name).split("@")[0]
 
 	lead = frappe.get_doc(
 		{
@@ -63,11 +64,12 @@ def create_campaign_lead(campaign_doc) -> None:
 
 
 def get_attendee_ticket(event: str | None) -> str | None:
-	if not event:
+	email = email_of(frappe.session.user)
+	if not (event and email):
 		return None
 
 	return frappe.db.get_value(
 		"Event Ticket",
-		{"attendee_email": get_email_address(), "event": event, "docstatus": 1},
+		{"attendee_email": email, "event": event, "docstatus": 1},
 		"name",
 	)

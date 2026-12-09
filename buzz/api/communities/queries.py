@@ -57,7 +57,8 @@ def request_rows(**conditions) -> list[CommunityRequest]:
 			community.team_name.as_("community_name"),
 			request.status,
 			request.submitted_by,
-			user.full_name.as_("submitter_name"),
+			# Not the user ID: since Frappe v17 it is a random hash.
+			Coalesce(user.full_name, user.email).as_("submitter_name"),
 			request.review_note,
 		)
 		.orderby(Coalesce(event.start_date, request.start_datetime))

@@ -1,6 +1,6 @@
 import frappe
 from frappe.query_builder import Order
-from frappe.utils import flt
+from frappe.utils import flt, get_user_display_id
 
 from buzz.api.booking.details import coupon_code_of
 from buzz.api.events.services import titles_of
@@ -123,7 +123,7 @@ class TransactionDetailBuilder:
 			name=booking.buyer_name,
 			email=booking.buyer_email,
 			phone=booking.buyer_phone,
-			user=booking.user,
+			user=booking.user and get_user_display_id(booking.user),
 			business_name=booking.business_name,
 			tax_id=booking.tax_id,
 			billing_state=booking.billing_state,

@@ -61,14 +61,8 @@ OWNER_VISIBLE_DOCTYPES = frozenset({"Event Booking", "Event Ticket", "Sponsorshi
 
 # The column naming who a row belongs to: a booking made on someone else's behalf, or a
 # guest checkout running as Administrator, leaves `owner` naming neither buyer nor attendee.
+# A ticket names its attendee by address, which is not the user ID for users made since Frappe v17.
 IDENTITY_FIELDS = {"Event Booking": "user", "Event Ticket": "attendee_email"}
-# These name their person by address, which is not the user ID for users made since Frappe v17.
-EMAIL_IDENTITY_FIELDS = frozenset({"attendee_email"})
-
-
-def identity_of(user: str, field: str) -> str | None:
-	"""How `field` names `user`: by address for an email field, else by user ID."""
-	return email_of(user) if field in EMAIL_IDENTITY_FIELDS else user
 
 
 def is_unrestricted(user: str) -> bool:
@@ -206,7 +200,7 @@ def belongs_to_user(doc, user: str) -> bool:
 		return True
 
 	identity_field = IDENTITY_FIELDS.get(doc.doctype)
-	identity = identity_field and identity_of(user, identity_field)
+	identity = identity_field and (email_of(user) if doc.doctype == "Event Ticket" else user)
 	# Attendee emails keep the casing they were typed in; MariaDB compares them the same way.
 	if identity and (doc.get(identity_field) or "").lower() == identity.lower():
 		return True
@@ -542,7 +536,7 @@ def derived_criterion(user: str, doctype: str | None) -> Criterion | None:
 		criterion |= table.owner == user
 
 		identity_field = IDENTITY_FIELDS.get(doctype)
-		if identity_field and (identity := identity_of(user, identity_field)):
+		if identity_field and (identity := email_of(user) if doctype == "Event Ticket" else user):
 			criterion |= table[identity_field] == identity
 
 		if doctype == "Event Ticket":

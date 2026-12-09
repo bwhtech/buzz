@@ -85,7 +85,7 @@ def invite_by_email(event: str, email: str, sections: dict) -> EventHostRef:
 	row = next((row for row in doc.co_hosts if row.email == email), None) or doc.append("co_hosts", {})
 	row.update({"email": email, "status": PENDING, **access, **invitation_stamp(key)})
 	doc.save()
-	send_invitation(doc, email, key)
+	send_invitation(doc, email, key, has_account=bool(user))
 	return next(ref for ref in co_hosts_of(event) if ref.host == email)
 
 
@@ -104,7 +104,7 @@ def ensure_not_hosting(doc, team: str | None) -> None:
 		CoHostAlreadyAdded.throw()
 
 
-def send_invitation(doc, email: str, key: str) -> None:
+def send_invitation(doc, email: str, key: str, has_account: bool) -> None:
 	host = primary_host_of(doc.team)
 	frappe.sendmail(
 		recipients=[email],
@@ -116,7 +116,7 @@ def send_invitation(doc, email: str, key: str) -> None:
 			"inviter": get_fullname(frappe.session.user),
 			"host_name": host.label if host else "",
 			"event_title": doc.title,
-			"has_account": bool(get_user_by_email(email)),
+			"has_account": has_account,
 			"invite_link": get_url(f"{INVITE_PAGE_PATH}?key={key}"),
 			"expiry_days": INVITATION_EXPIRY_DAYS,
 			"event_doc": doc,

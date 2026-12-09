@@ -3,8 +3,9 @@
 
 frappe.ui.form.on("Sponsorship Enquiry", {
 	get_email_recipients(frm, fieldname) {
-		const owner = frm.doc.contact_email || frm.doc.owner || ""
-		return fieldname === "recipients" && owner.includes("@") ? [owner] : []
+		// The owner's user ID is a random hash since Frappe v17; the form's docinfo carries its email.
+		const email = frm.doc.contact_email || frappe.user_info(frm.doc.owner).email || ""
+		return fieldname === "recipients" && email.includes("@") ? [email] : []
 	},
 
 	setup(frm) {

@@ -6,10 +6,11 @@ from typing import TYPE_CHECKING
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import escape_html
+from frappe.utils import escape_html, get_user_display_id
 
 from buzz.emails import notify_by_email
 from buzz.permissions import EDIT, INTEGRATION_ROLE, SECTIONS, can_manage_members, is_unrestricted
+from buzz.users import email_of
 
 if TYPE_CHECKING:
 	from frappe.core.doctype.user.user import User
@@ -43,7 +44,9 @@ def on_invitation_accepted(invitation: "UserInvitation", user: "User", user_inse
 
 	# Same rule as invite time, so a System Manager's invitation can be accepted too.
 	if not can_manage_members(team, invitation.invited_by):
-		frappe.throw(_("{0} cannot invite members to this team.").format(invitation.invited_by))
+		frappe.throw(
+			_("{0} cannot invite members to this team.").format(get_user_display_id(invitation.invited_by))
+		)
 
 	upsert_membership(team, user.name, team_role)
 
@@ -162,13 +165,10 @@ class BuzzTeamMembership(Document):
 
 	def email_member(self, subject: str) -> None:
 		# A bot holds the Integration role; it, Administrator and Guest have no inbox to read this.
-		if self.team_role == INTEGRATION_ROLE or self.user in frappe.STANDARD_USERS:
+		recipient = self.team_role != INTEGRATION_ROLE and email_of(self.user)
+		if not recipient:
 			return
-		notify_by_email(
-			title=subject,
-			message=f"{escape_html(subject)}.",
-			recipients=[frappe.db.get_value("User", self.user, "email") or self.user],
-		)
+		notify_by_email(title=subject, message=f"{escape_html(subject)}.", recipients=[recipient])
 
 	def drop_subscriptions(self):
 		frappe.enqueue(
@@ -180,6 +180,8 @@ class BuzzTeamMembership(Document):
 		)
 
 	def validate(self):
+		if self.user == "Guest":
+			frappe.throw(_("Guest cannot be a member of a team."))
 		self.validate_duplicate()
 		self.validate_owner_is_locked()
 		self.validate_integration_role()
@@ -191,7 +193,7 @@ class BuzzTeamMembership(Document):
 			{"team": self.team, "user": self.user, "name": ("!=", self.name)},
 		)
 		if existing:
-			frappe.throw(_("{0} is already a member of this team.").format(self.user))
+			frappe.throw(_("{0} is already a member of this team.").format(get_user_display_id(self.user)))
 
 	def validate_integration_role(self):
 		"""Only a System Manager creates, changes or toggles a bot membership."""

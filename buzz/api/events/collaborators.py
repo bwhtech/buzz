@@ -23,7 +23,6 @@ from buzz.permissions import (
 	VIEW,
 	can_manage_members,
 	get_section_access,
-	team_role_of,
 )
 
 COLLABORATOR = "Buzz Event Collaborator"
@@ -123,34 +122,20 @@ def existing_row(event: str, email: str):
 
 
 def invite_one(
-	event: str,
-	team: str,
-	invite: dict,
-	team_members: set[str] | None = None,
-	existing: dict[str, str] | None = None,
+	event: str, team: str, invite: dict, team_members: set[str], existing: dict[str, str]
 ) -> InviteOutcome:
 	email = invite["email"].strip().lower()
-	is_member = (
-		email in team_members
-		if team_members is not None
-		else bool((user := get_user_by_email(email)) and team_role_of(user, team))
-	)
-	if is_member:
+	if email in team_members:
 		AlreadyOnTeam.throw(email=email)
 
-	name = (
-		existing.get(email)
-		if existing is not None
-		else frappe.db.exists(COLLABORATOR, {"event": event, "email": email})
-	)
+	name = existing.get(email)
 	row = frappe.get_doc(COLLABORATOR, name) if name else frappe.new_doc(COLLABORATOR)
 	if row.status == "Accepted":
 		AlreadyCollaborator.throw(email=email)
 
 	row.update({"event": event, "email": email} | section_values(invite))
 	row.issue_invitation(frappe.session.user)
-	if existing is not None:
-		existing[email] = row.name
+	existing[email] = row.name
 	return InviteOutcome(email=email, status="invited")
 
 

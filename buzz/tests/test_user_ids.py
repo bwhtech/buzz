@@ -9,16 +9,23 @@ from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 
+from buzz.api.booking.details import summarize_booking
 from buzz.api.booking.downloads import calendar_invite
 from buzz.api.booking.services import get_booking_access_token
+from buzz.api.comments.activity import user_details
+from buzz.api.comments.services import booking_buyer_emails
 from buzz.api.onboarding.invited import inviter
+from buzz.api.teams.invitations import invite_members
+from buzz.api.tickets.services import TicketService
 from buzz.events.doctype.buzz_team.buzz_team import fill_blank_username
 from buzz.mcp.server import instructions
 from buzz.payments import get_customer_details
 from buzz.tests.factories import (
 	BuzzEventFactory,
 	BuzzTeamFactory,
+	BuzzTeamMembershipFactory,
 	EventBookingFactory,
+	EventTicketFactory,
 	SponsorshipEnquiryFactory,
 	UserFactory,
 	UserInvitationFactory,
@@ -102,3 +109,56 @@ class TestUsersFoundByAddress(UserIdTestCase):
 		invitee = UserFactory.create(email=invitation.email).name
 
 		self.assertEqual(inviter(invitee, team), frappe.utils.get_fullname(invitation.invited_by))
+
+
+class TestStandardUsersNeverMatchAnAddress(UserIdTestCase):
+	"""Guest and Administrator have placeholder addresses anyone can type into an invite."""
+
+	@patch("frappe.sendmail")
+	def test_inviting_guests_address_does_not_put_guest_on_the_team(self, sendmail):
+		team = BuzzTeamFactory.create_owned_by().name
+
+		# Not a user match: it falls through to core's invitation, which refuses standard users.
+		with self.assertRaises(frappe.ValidationError):
+			invite_members(team, [{"email": "guest@example.com", "team_role": "Manager"}])
+
+		self.assertFalse(frappe.db.exists("Buzz Team Membership", {"team": team, "user": "Guest"}))
+
+	def test_guest_can_never_join_a_team(self):
+		team = BuzzTeamFactory.create_owned_by().name
+		with self.assertRaises(frappe.ValidationError):
+			BuzzTeamMembershipFactory.create(team=team, user="Guest", team_role="Viewer")
+
+
+class TestOwnershipIsTheAttendeesNotTheCreators(UserIdTestCase):
+	def test_whoever_created_a_ticket_cannot_transfer_it(self):
+		creator = UserFactory.create_once("user-ids-ticket-creator@example.com").name
+		ticket = EventTicketFactory.create(attendee_email="user-ids-attendee@example.com")
+		ticket.db_set("owner", creator)
+
+		with self.set_user(creator):
+			self.assertFalse(TicketService(ticket.name).may_manage(ticket))
+
+	def test_the_attendee_may_manage_their_ticket(self):
+		ticket = EventTicketFactory.create(attendee_email=EMAIL.upper())
+
+		with self.set_user(self.user):
+			self.assertTrue(TicketService(ticket.name).may_manage(ticket))
+
+
+class TestPeopleShownByAddress(UserIdTestCase):
+	def test_a_booking_names_its_booker_by_address(self):
+		booking = EventBookingFactory.create(event=BuzzEventFactory.create().name, user=self.user)
+
+		self.assertEqual(summarize_booking(booking, {}, {}).booked_by, EMAIL)
+
+	def test_a_booking_without_a_buyer_address_has_no_note_recipient(self):
+		booking = EventBookingFactory.create(event=BuzzEventFactory.create().name, user="Administrator")
+		frappe.db.set_value("Event Booking", booking.name, "buyer_email", None)
+
+		self.assertEqual(booking_buyer_emails(booking.name), [])
+
+	def test_an_email_sender_resolves_to_their_user(self):
+		people = user_details({EMAIL})
+
+		self.assertEqual(people[EMAIL].name, self.user)

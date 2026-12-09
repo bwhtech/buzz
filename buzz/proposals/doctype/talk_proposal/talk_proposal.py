@@ -14,7 +14,7 @@ from buzz.emails import notify_by_email
 from buzz.permissions import as_sql, derived_criterion, derived_has_permission
 from buzz.proposals.description import DescriptionFormatter
 from buzz.subscriptions import notify_event_team
-from buzz.users import email_of
+from buzz.users import email_of, users_by_email
 
 
 def get_speaker_query_conditions(user: str) -> Criterion:
@@ -212,14 +212,7 @@ class TalkProposal(Document):
 		talk.proposal = self.name
 
 		emails = list({speaker.email.lower() for speaker in self.speakers if speaker.email})
-		existing_users = (
-			{
-				row.email.lower(): row.name
-				for row in frappe.get_all("User", filters={"email": ["in", emails]}, fields=["name", "email"])
-			}
-			if emails
-			else {}
-		)
+		existing_users = {email: row.name for email, row in users_by_email(emails).items()}
 		profiles_by_user = (
 			{
 				row.user.lower(): row.name

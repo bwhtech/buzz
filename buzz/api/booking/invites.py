@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING
 import frappe
 from frappe import _
 from frappe.rate_limiter import rate_limit
-from frappe.utils import get_email_addresses, get_fullname, get_url, getdate, today
+from frappe.utils import get_fullname, get_url, getdate, today
 
 from buzz.api.booking.exceptions import InviteExpired, InviteNotFound, InviteNotOpen, TooManyInvites
 from buzz.api.booking.guests import get_or_create_guest_user
@@ -14,6 +14,7 @@ from buzz.api.events.services import manageable_event
 from buzz.api.imports.sponsors import normalize
 from buzz.api.imports.spreadsheet import Spreadsheet
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
+from buzz.users import users_by_email
 
 if TYPE_CHECKING:
 	from buzz.ticketing.doctype.event_booking.event_booking import EventBooking
@@ -92,27 +93,22 @@ class InviteService:
 		}
 		remaining = [email for email in emails if email not in registered]
 		# An invite is a draft booking for the invitee's user, whose ID is not their email.
-		invitees = (
-			frappe.get_all("User", filters={"email": ["in", remaining]}, pluck="name") if remaining else []
-		)
+		email_by_user = {row.name: email for email, row in users_by_email(remaining).items()}
 		already_invited = (
 			{
-				email.lower()
-				for email in get_email_addresses(
-					frappe.get_all(
-						"Event Booking",
-						filters={
-							"event": event,
-							"user": ["in", invitees],
-							"docstatus": 0,
-							"status": ["in", list(OPEN)],
-						},
-						pluck="user",
-					),
-					enabled=None,
+				email_by_user[user]
+				for user in frappe.get_all(
+					"Event Booking",
+					filters={
+						"event": event,
+						"user": ["in", list(email_by_user)],
+						"docstatus": 0,
+						"status": ["in", list(OPEN)],
+					},
+					pluck="user",
 				)
 			}
-			if invitees
+			if email_by_user
 			else set()
 		)
 		outcomes = []
