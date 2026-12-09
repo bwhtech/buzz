@@ -185,6 +185,7 @@ export interface NotificationItem {
 export interface TeamMember {
 	user: string
 	full_name: string | null
+	email: string | null
 	user_image: string | null
 	team_role: string
 }

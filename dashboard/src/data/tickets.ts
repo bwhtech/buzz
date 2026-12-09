@@ -1,7 +1,6 @@
 import { useCall, useList } from "frappe-ui"
 
 import { session } from "@/data/session"
-import { userResource } from "@/data/user"
 import type { TicketDetails, TicketStub } from "@/types"
 
 // Everything the printed ticket shows, bar the venue, lives on the ticket or one link hop
@@ -21,10 +20,9 @@ export function useMyTickets(event: () => string) {
 			"event.end_date",
 			"event.start_time",
 		],
-		// Tickets are held by email address, which is the session id for everyone
-		// except Administrator — hence the account email first.
+		// Tickets are held by email address, not user ID. Until it loads, this matches nothing.
 		filters: () => ({
-			attendee_email: userResource.data?.email || session.user,
+			attendee_email: session.email,
 			docstatus: 1,
 			event: event(),
 		}),

@@ -5,6 +5,7 @@ from buzz.api.schemas import APIResponse
 class TeamMember(APIResponse):
 	user: str
 	full_name: str | None
+	email: str | None
 	user_image: str | None
 	team_role: str
 
