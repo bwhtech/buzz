@@ -19,6 +19,7 @@ from buzz.api.tickets.exceptions import (
 	TransferWindowClosed,
 )
 from buzz.api.tickets.schemas import TicketAddOnDetail, TicketDetailsResponse
+from buzz.permissions import belongs_to_user
 from buzz.ticketing.doctype.ticket_add_on.ticket_add_on import add_on_options
 
 if TYPE_CHECKING:
@@ -149,7 +150,7 @@ class TicketService:
 		send_ticket_transfer_emails(ticket.name, old_name, old_email, new_name, new_email)
 
 	def may_manage(self, ticket: "EventTicket") -> bool:
-		if ticket.attendee_email == frappe.session.user:
+		if belongs_to_user(ticket, frappe.session.user):
 			return True
 		if (
 			ticket.booking

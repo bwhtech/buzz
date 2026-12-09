@@ -28,6 +28,7 @@ from buzz.tests.factories import (
 )
 from buzz.tests.utils import html_part, mute_outgoing_email
 from buzz.ticketing.doctype.event_booking.booking_invoice import BookingInvoice
+from buzz.users import email_of
 
 
 def emails_to(user: str) -> list[str]:
@@ -37,7 +38,7 @@ def emails_to(user: str) -> list[str]:
 		.join(queue)
 		.on(queue.name == to.parent)
 		.select(queue.message)
-		.where(to.recipient == user)
+		.where(to.recipient == email_of(user))
 	).run(pluck=True)
 	return [html_part(message) for message in messages]
 

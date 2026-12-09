@@ -43,8 +43,8 @@ class TicketTestCase(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.event = BuzzEventFactory.create()
-		UserFactory.create_once(ATTENDEE)
-		UserFactory.create_once(OTHER_USER)
+		cls.attendee = UserFactory.create_once(ATTENDEE).name
+		cls.other_user = UserFactory.create_once(OTHER_USER).name
 
 	def setUp(self):
 		frappe.clear_messages()
@@ -65,8 +65,8 @@ class TicketTestCase(IntegrationTestCase):
 	def make_ticket(self, attendee_email: str = ATTENDEE, **overrides):
 		return EventTicketFactory.create(event=self.event.name, attendee_email=attendee_email, **overrides)
 
-	def make_booking(self, user: str = ATTENDEE):
-		return EventBookingFactory.create(event=self.event.name, user=user)
+	def make_booking(self, user: str | None = None):
+		return EventBookingFactory.create(event=self.event.name, user=user or self.attendee)
 
 
 class TestGetTicketDetails(TicketTestCase):
@@ -74,7 +74,7 @@ class TestGetTicketDetails(TicketTestCase):
 		self.set_event_start(2)
 		ticket = self.make_ticket()
 
-		with self.set_user(ATTENDEE):
+		with self.set_user(self.attendee):
 			details = get_ticket_details(ticket.name)
 
 		self.assertIs(details.can_transfer_ticket, False)
@@ -84,26 +84,26 @@ class TestGetTicketDetails(TicketTestCase):
 	def test_another_user_cannot_read_the_ticket(self):
 		ticket = self.make_ticket()
 
-		with self.set_user(OTHER_USER), self.assertRaises(TicketNotAccessible):
+		with self.set_user(self.other_user), self.assertRaises(TicketNotAccessible):
 			get_ticket_details(ticket.name)
 
 		self.assertEqual(frappe.local.message_log[-1]["title"], "Not Permitted")
 
 	def test_booker_can_read_a_ticket_held_by_someone_else(self):
-		booking = self.make_booking(user=OTHER_USER)
+		booking = self.make_booking(user=self.other_user)
 		ticket = self.make_ticket(attendee_email="guest@example.com", booking=booking.name)
 
-		with self.set_user(OTHER_USER):
+		with self.set_user(self.other_user):
 			details = get_ticket_details(ticket.name)
 
 		self.assertEqual(details.doc.name, ticket.name)
 		self.assertEqual(details.booking.name, booking.name)
 
 	def test_booking_is_withheld_from_an_attendee_who_did_not_book(self):
-		booking = self.make_booking(user=OTHER_USER)
+		booking = self.make_booking(user=self.other_user)
 		ticket = self.make_ticket(booking=booking.name)
 
-		with self.set_user(ATTENDEE):
+		with self.set_user(self.attendee):
 			self.assertIsNone(get_ticket_details(ticket.name).booking)
 
 
@@ -112,7 +112,7 @@ class TestTransferTicket(TicketTestCase):
 	def test_attendee_transfers_their_own_ticket(self, mock_emails):
 		ticket = self.make_ticket()
 
-		with self.set_user(ATTENDEE):
+		with self.set_user(self.attendee):
 			transfer_ticket(ticket.name, "New", "Owner", "new-owner@example.com")
 
 		ticket.reload()
@@ -122,10 +122,10 @@ class TestTransferTicket(TicketTestCase):
 
 	@patch("buzz.api.tickets.services.send_ticket_transfer_emails")
 	def test_booking_owner_may_transfer(self, mock_emails):
-		booking = self.make_booking(user=OTHER_USER)
+		booking = self.make_booking(user=self.other_user)
 		ticket = self.make_ticket(booking=booking.name)
 
-		with self.set_user(OTHER_USER):
+		with self.set_user(self.other_user):
 			transfer_ticket(ticket.name, "New", "Owner", "new-owner@example.com")
 
 		self.assertEqual(
@@ -135,7 +135,7 @@ class TestTransferTicket(TicketTestCase):
 	def test_malformed_new_email_is_refused(self):
 		ticket = self.make_ticket()
 
-		with self.set_user(ATTENDEE), self.assertRaises(frappe.ValidationError):
+		with self.set_user(self.attendee), self.assertRaises(frappe.ValidationError):
 			transfer_ticket(ticket.name, "New", "Owner", "not-an-email")
 
 		self.assertEqual(frappe.db.get_value("Event Ticket", ticket.name, "attendee_email"), ATTENDEE)
@@ -147,14 +147,14 @@ class TestTransferTicket(TicketTestCase):
 	def test_an_unrelated_user_cannot_transfer(self):
 		ticket = self.make_ticket()
 
-		with self.set_user(OTHER_USER), self.assertRaises(TransferNotPermitted):
+		with self.set_user(self.other_user), self.assertRaises(TransferNotPermitted):
 			transfer_ticket(ticket.name, "New", "Owner", "new-owner@example.com")
 
 	def test_transfer_is_refused_once_the_window_closes(self):
 		ticket = self.make_ticket()
 		self.set_event_start(2)
 
-		with self.set_user(ATTENDEE), self.assertRaises(TransferWindowClosed):
+		with self.set_user(self.attendee), self.assertRaises(TransferWindowClosed):
 			transfer_ticket(ticket.name, "New", "Owner", "new-owner@example.com")
 
 		self.assertEqual(frappe.local.message_log[-1]["title"], "Transfers Closed")
@@ -170,7 +170,7 @@ class TestChangeAddOnPreference(TicketTestCase):
 	def test_changes_the_stored_value(self):
 		add_on_value = self.make_ticket_with_add_on().add_ons[0].name
 
-		with self.set_user(ATTENDEE):
+		with self.set_user(self.attendee):
 			change_add_on_preference(add_on_value, "Non-veg")
 
 		self.assertEqual(frappe.db.get_value("Ticket Add-on Value", add_on_value, "value"), "Non-veg")
@@ -178,7 +178,7 @@ class TestChangeAddOnPreference(TicketTestCase):
 	def test_an_unrelated_user_cannot_change_the_value(self):
 		add_on_value = self.make_ticket_with_add_on().add_ons[0].name
 
-		with self.set_user(OTHER_USER), self.assertRaises(AddOnNotPermitted):
+		with self.set_user(self.other_user), self.assertRaises(AddOnNotPermitted):
 			change_add_on_preference(add_on_value, "Non-veg")
 
 		self.assertEqual(frappe.db.get_value("Ticket Add-on Value", add_on_value, "value"), "Veg")
@@ -186,7 +186,7 @@ class TestChangeAddOnPreference(TicketTestCase):
 	def test_a_value_outside_the_options_is_refused(self):
 		add_on_value = self.make_ticket_with_add_on().add_ons[0].name
 
-		with self.set_user(ATTENDEE), self.assertRaises(InvalidAddOnValue):
+		with self.set_user(self.attendee), self.assertRaises(InvalidAddOnValue):
 			change_add_on_preference(add_on_value, "Pizza")
 
 	def test_unknown_add_on_value(self):
@@ -197,13 +197,13 @@ class TestChangeAddOnPreference(TicketTestCase):
 		add_on_value = self.make_ticket_with_add_on().add_ons[0].name
 		self.set_event_start(2)
 
-		with self.set_user(ATTENDEE), self.assertRaises(AddOnChangeWindowClosed):
+		with self.set_user(self.attendee), self.assertRaises(AddOnChangeWindowClosed):
 			change_add_on_preference(add_on_value, "Non-veg")
 
 	def test_details_carry_the_selectable_options(self):
 		ticket = self.make_ticket_with_add_on()
 
-		with self.set_user(ATTENDEE):
+		with self.set_user(self.attendee):
 			add_ons = get_ticket_details(ticket.name).add_ons
 
 		self.assertEqual(len(add_ons), 1)
@@ -225,7 +225,7 @@ class TestCreateCancellationRequest(TicketTestCase):
 	def test_full_booking_request(self):
 		self.make_ticket(booking=self.booking)
 
-		with self.set_user(ATTENDEE):
+		with self.set_user(self.attendee):
 			create_cancellation_request(self.booking)
 
 		request = self.last_cancellation_request()
@@ -236,7 +236,7 @@ class TestCreateCancellationRequest(TicketTestCase):
 		first = self.make_ticket(booking=self.booking).name
 		self.make_ticket(booking=self.booking)
 
-		with self.set_user(ATTENDEE):
+		with self.set_user(self.attendee):
 			create_cancellation_request(self.booking, [first])
 
 		request = self.last_cancellation_request()
@@ -247,7 +247,7 @@ class TestCreateCancellationRequest(TicketTestCase):
 		first = self.make_ticket(booking=self.booking).name
 		second = self.make_ticket(booking=self.booking).name
 
-		with self.set_user(ATTENDEE):
+		with self.set_user(self.attendee):
 			create_cancellation_request(self.booking, [first, second])
 
 		self.assertTrue(self.last_cancellation_request().cancel_full_booking)
@@ -258,7 +258,7 @@ class TestCreateCancellationRequest(TicketTestCase):
 		self.make_ticket(booking=self.booking)
 		other_booking_ticket = self.make_ticket(booking=self.make_booking().name).name
 
-		with self.set_user(ATTENDEE), self.assertRaises(TicketNotInBooking):
+		with self.set_user(self.attendee), self.assertRaises(TicketNotInBooking):
 			create_cancellation_request(self.booking, [other_booking_ticket])
 
 		self.assertIn(other_booking_ticket, frappe.local.message_log[-1]["message"])
@@ -266,20 +266,20 @@ class TestCreateCancellationRequest(TicketTestCase):
 	def test_another_user_cannot_request(self):
 		self.make_ticket(booking=self.booking)
 
-		with self.set_user(OTHER_USER), self.assertRaises(CancellationNotPermitted):
+		with self.set_user(self.other_user), self.assertRaises(CancellationNotPermitted):
 			create_cancellation_request(self.booking)
 
 	def test_refused_once_the_window_closes(self):
 		self.make_ticket(booking=self.booking)
 		self.set_event_start(2)
 
-		with self.set_user(ATTENDEE), self.assertRaises(CancellationWindowClosed):
+		with self.set_user(self.attendee), self.assertRaises(CancellationWindowClosed):
 			create_cancellation_request(self.booking)
 
 	def test_a_second_open_request_is_refused(self):
 		self.make_ticket(booking=self.booking)
 
-		with self.set_user(ATTENDEE):
+		with self.set_user(self.attendee):
 			create_cancellation_request(self.booking)
 			with self.assertRaises(CancellationAlreadyRequested):
 				create_cancellation_request(self.booking)

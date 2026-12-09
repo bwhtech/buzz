@@ -16,6 +16,7 @@ from buzz.api.booking.services import OFFLINE_PAYMENT_METHOD, verify_booking_acc
 from buzz.api.tickets import windows
 from buzz.events.doctype.event_venue.details import venue_details
 from buzz.ticketing.doctype.ticket_add_on.ticket_add_on import add_on_options
+from buzz.users import email_of
 from buzz.utils import qr_data_uri
 
 TICKET_FIELDS = [
@@ -212,7 +213,7 @@ def holds_ticket(booking_id: str) -> bool:
 	return bool(
 		frappe.db.exists(
 			"Event Ticket",
-			{"booking": booking_id, "attendee_email": frappe.session.user, "docstatus": 1},
+			{"booking": booking_id, "attendee_email": email_of(frappe.session.user) or "", "docstatus": 1},
 		)
 	)
 

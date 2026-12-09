@@ -59,6 +59,7 @@ from buzz.permissions import (
 	has_team_access,
 	my_teams,
 )
+from buzz.users import email_of
 from buzz.utils import is_app_installed
 
 
@@ -89,7 +90,7 @@ def events_for(user: str, filters: MyEventFilters | None = None) -> list[MyEvent
 		event_names(
 			frappe.qb.from_(ticket)
 			.select(ticket.event)
-			.where((ticket.attendee_email == user) & (ticket.docstatus == 1))
+			.where((ticket.attendee_email == (email_of(user) or "")) & (ticket.docstatus == 1))
 		)
 		+ event_names(events_booked_by(user))
 	)

@@ -24,6 +24,7 @@ from buzz.events.doctype.buzz_form.form_types import TALK_PROPOSAL_FORM_DOCTYPE 
 from buzz.events.doctype.buzz_form.form_types import event_form, is_form_closed
 from buzz.events.doctype.event_venue.event_venue import set_venue_names
 from buzz.permissions import derived_has_permission, has_section_permission
+from buzz.users import email_of
 
 # The columns behind one proposal card. The event ones come over a link hop, so a
 # deleted event leaves them empty.
@@ -54,7 +55,7 @@ def my_proposals() -> list[ProposalListItem]:
 
 	speaker_proposal_names = frappe.get_all(
 		"Proposal Speaker",
-		filters={"parenttype": "Talk Proposal", "email": user},
+		filters={"parenttype": "Talk Proposal", "email": email_of(user) or ""},
 		pluck="parent",
 	)
 
