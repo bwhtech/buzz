@@ -33,6 +33,14 @@ class TestFactoryDefaults(IntegrationTestCase):
 
 		self.assertEqual(first.name, second.name)
 
+	def test_create_once_gives_a_random_user_id(self):
+		"""Frappe v17 names new users by hash; tests must exercise that, not mask it."""
+		user = UserFactory.create_once("factory-random-id@example.com")
+
+		self.assertEqual(user.email, "factory-random-id@example.com")
+		if frappe.get_meta("User").autoname == "hash":
+			self.assertNotEqual(user.name, user.email)
+
 	def test_create_once_works_under_a_non_admin_session(self):
 		member = UserFactory.create_once("factory-create-once-member@example.com").name
 
