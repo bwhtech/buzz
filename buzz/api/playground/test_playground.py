@@ -38,14 +38,15 @@ class PlaygroundTestCase(IntegrationTestCase):
 	def send(self, sandbox_user: str | None = None, **kwargs) -> "frappe.Document":
 		with self.set_user(sandbox_user or "Administrator"):
 			# add_css needs built assets, which test benches skip.
-			frappe.sendmail(
+			queue = frappe.sendmail(
 				recipients=["alice@example.com"],
 				subject="Hello",
 				message="<p>Hi</p>",
 				add_css=False,
 				**kwargs,
 			)
-		return frappe.get_last_doc("Email Queue")
+		# Not the newest row site-wide: tests under a frozen clock commit rows dated in the future.
+		return queue or frappe.get_last_doc("Email Queue")
 
 	def emails_of(self, sandbox) -> list[str]:
 		return frappe.get_all("Playground Email", {"sandbox": sandbox.name}, pluck="subject")

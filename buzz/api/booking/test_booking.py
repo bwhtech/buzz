@@ -541,19 +541,19 @@ class TestAttendeeQuestionConditions(BookingTestCase):
 		}
 
 	def test_an_answer_for_another_ticket_type_is_dropped(self):
-		self.process_as_booker(
+		booking = self.process_as_booker(
 			self.booking_request(attendees=[self.attendee(self.other_ticket_type, diet="Veg")])
 		)
 
-		ticket = frappe.get_last_doc("Event Ticket")
+		ticket = frappe.get_last_doc("Event Ticket", filters={"booking": booking.booking_name})
 		self.assertEqual(ticket.additional_fields, [])
 
 	def test_an_answer_for_the_named_ticket_type_reaches_the_ticket(self):
-		self.process_as_booker(
+		booking = self.process_as_booker(
 			self.booking_request(attendees=[self.attendee(self.free_ticket_type, diet="Veg")])
 		)
 
-		ticket = frappe.get_last_doc("Event Ticket")
+		ticket = frappe.get_last_doc("Event Ticket", filters={"booking": booking.booking_name})
 		self.assertEqual([(row.fieldname, row.value) for row in ticket.additional_fields], [("diet", "Veg")])
 
 
