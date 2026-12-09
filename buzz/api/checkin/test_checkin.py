@@ -277,9 +277,8 @@ class TestCheckinAccess(IntegrationTestCase):
 
 class TestServiceWorker(IntegrationTestCase):
 	def test_guest_gets_the_worker_with_the_check_in_scope(self):
-		frappe.set_user("Guest")
-
-		response = service_worker()
+		with self.set_user("Guest"):
+			response = service_worker()
 
 		self.assertEqual(response.mimetype, "text/javascript")
 		self.assertEqual(response.headers["Service-Worker-Allowed"], "/b/check-in")

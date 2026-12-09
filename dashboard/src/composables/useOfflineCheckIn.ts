@@ -2,18 +2,36 @@ import { useLocalStorage, useOnline } from "@vueuse/core"
 import { call, dayjs, toast } from "frappe-ui"
 import { computed, onMounted, ref, watch } from "vue"
 
-import type { EventGuest, EventGuests } from "@/types"
+import { session } from "@/data/session"
+import type { EventGuest, EventGuests, ZoneStatus } from "@/types"
 import { fetchAllPages } from "@/utils/fetchAllPages"
 import {
 	type QueuedCheckIn,
+	applyQueuedCheckIns,
 	checkInError,
-	isNetworkError,
+	isRetryableSyncError,
 	offlineGuests,
+	resolveZone,
+	sameZone,
 	withArrival,
 } from "@/utils/offlineCheckIn"
 import { serverErrorMessage } from "@/utils/serverError"
 
-type Roster = { meta: Omit<EventGuests, "guests">; guests: EventGuest[]; saved_at: string }
+type Roster = {
+	event?: string
+	user?: string
+	meta: Omit<EventGuests, "guests">
+	guests: EventGuest[]
+	saved_at: string
+}
+
+export interface OfflineSavedEvent {
+	name: string
+	title: string
+	start_date: string | null
+	start_time: string | null
+	end_date: string | null
+}
 
 // What a check-in made on the device answers with, shaped like the API's own reply.
 export interface OfflineResult {
@@ -29,12 +47,23 @@ const rosterKey = (event: string) => `/b/check-in/offline/${encodeURIComponent(e
 
 const online = useOnline()
 const roster = ref<Roster | null>(null)
+const rosterReady = ref(false)
 const queue = useLocalStorage<QueuedCheckIn[]>("buzz:checkin-queue", [])
 const syncing = ref(false)
 let rosterEvent = ""
 
 /** Offline with a guest list on the device: the page works from that list. */
 export const offline = computed(() => !online.value && !!roster.value)
+
+export const hasRoster = () => !!roster.value
+
+const matchesUser = (cached: Roster) => !cached.user || cached.user === session.user
+
+const siteNow = () => {
+	// In the site's time zone, as the server writes it and the page reads it.
+	const system = window.timezone?.system
+	return (system ? dayjs().tz(system) : dayjs()).format("YYYY-MM-DD HH:mm:ss")
+}
 
 const saveRoster = () =>
 	roster.value &&
@@ -46,16 +75,44 @@ const saveRoster = () =>
 async function loadRoster(event: string) {
 	rosterEvent = event
 	roster.value = null
+	rosterReady.value = false
 	try {
 		const hit = await (await caches.open(DATA_CACHE)).match(rosterKey(event))
-		if (hit && rosterEvent === event) roster.value = await hit.json()
+		if (hit && rosterEvent === event) {
+			const cached = (await hit.json()) as Roster
+			if (matchesUser(cached)) {
+				roster.value = {
+					...cached,
+					guests: applyQueuedCheckIns(cached.guests, queue.value, event, siteNow()),
+				}
+			}
+		}
 	} catch {
 		// No Cache Storage (an insecure origin): the page works online only.
+	} finally {
+		if (rosterEvent === event) rosterReady.value = true
 	}
 }
 
 export const findGuest = (ticket: string) =>
 	roster.value?.guests.find((guest) => guest.name === ticket)
+
+export function recordRosterZones(ticket: string, zones: ZoneStatus[]) {
+	const guest = findGuest(ticket)
+	if (!guest) return
+	guest.zones = zones
+	saveRoster()
+}
+
+export function isQueued(ticket: string, zone: string): boolean {
+	const guest = findGuest(ticket)
+	return queue.value.some(
+		(item) =>
+			item.event === rosterEvent &&
+			item.ticket === ticket &&
+			(guest ? sameZone(guest, item.zone, zone) : item.zone === zone),
+	)
+}
 
 /** A check-in on the device, queued until the server can take it. */
 export function checkInOffline(ticket: string, zone: string): OfflineResult {
@@ -64,13 +121,20 @@ export function checkInOffline(ticket: string, zone: string): OfflineResult {
 	const error = checkInError(guest, zone)
 	if (error) return { error }
 
+	const canonicalZone = resolveZone(guest, zone)
 	// ponytail: the server stamps its own time when the queue syncs, not the offline arrival.
-	// In the site's time zone, as the server writes it and the page reads it.
-	const system = window.timezone?.system
-	const at = (system ? dayjs().tz(system) : dayjs()).format("YYYY-MM-DD HH:mm:ss")
-	guest.zones = withArrival(guest, zone, at)
+	const at = siteNow()
+	guest.zones = withArrival(guest, canonicalZone, at)
 	const name = guest.attendee_name || guest.attendee_email || ticket
-	queue.value = [...queue.value, { event: rosterEvent, ticket, zone, name }]
+	const alreadyQueued = queue.value.some(
+		(item) =>
+			item.event === rosterEvent &&
+			item.ticket === ticket &&
+			sameZone(guest, item.zone, canonicalZone),
+	)
+	if (!alreadyQueued) {
+		queue.value = [...queue.value, { event: rosterEvent, ticket, zone: canonicalZone, name, at }]
+	}
 	saveRoster()
 	return {
 		message: "Checked in. It will sync when you are back online.",
@@ -81,8 +145,13 @@ export function checkInOffline(ticket: string, zone: string): OfflineResult {
 
 /** Offline, only a check-in still waiting in the queue can be taken back. */
 export function undoOffline(ticket: string, zone: string): OfflineResult {
-	const queued = queue.value.find((item) => item.ticket === ticket && item.zone === zone)
 	const guest = findGuest(ticket)
+	const queued = guest
+		? queue.value.find(
+				(item) =>
+					item.event === rosterEvent && item.ticket === ticket && sameZone(guest, item.zone, zone),
+			)
+		: undefined
 	if (!queued || !guest) return { error: "Undoing a synced check-in needs a connection" }
 	queue.value = queue.value.filter((item) => item !== queued)
 	guest.zones = withArrival(guest, zone, null)
@@ -94,14 +163,16 @@ export function undoOffline(ticket: string, zone: string): OfflineResult {
 	}
 }
 
-/** Send the queued check-ins, oldest first; stop at the first failed connection. */
+/** Send the queued check-ins, oldest first; stop at the first transient failure. */
 async function sync(): Promise<number> {
 	if (syncing.value || !online.value || !queue.value.length) return 0
 	syncing.value = true
 	let synced = 0
 	const failed: string[] = []
+	let authExpired = false
 	try {
-		for (const item of queue.value) {
+		while (queue.value.length) {
+			const item = queue.value[0]!
 			try {
 				await call("buzz.api.checkin.checkin_ticket", {
 					ticket_id: item.ticket,
@@ -109,12 +180,17 @@ async function sync(): Promise<number> {
 				})
 				synced++
 			} catch (error) {
-				if (isNetworkError(error)) break
+				if (isRetryableSyncError(error)) {
+					const { status, exc_type } = error as { status?: number; exc_type?: string }
+					if (status === 401 || exc_type === "CSRFTokenError") authExpired = true
+					break
+				}
 				// Refused for good, such as checked in at another desk meanwhile: say so and drop it.
-				failed.push(`${item.name}: ${serverErrorMessage(error)}`)
+				failed.push(`${item.name}: ${serverErrorMessage(error) || "Check-in refused"}`)
 			}
 			queue.value = queue.value.filter(
-				(row) => !(row.ticket === item.ticket && row.zone === item.zone),
+				(row) =>
+					!(row.event === item.event && row.ticket === item.ticket && row.zone === item.zone),
 			)
 		}
 	} finally {
@@ -122,7 +198,44 @@ async function sync(): Promise<number> {
 	}
 	if (synced) toast.success(`Synced ${synced} offline check-in${synced === 1 ? "" : "s"}`)
 	if (failed.length) toast.error(`Not synced. ${failed.join(". ")}`)
+	if (authExpired) toast.error("Sign in again to sync remaining offline check-ins")
 	return synced + failed.length
+}
+
+export async function savedOfflineEvents(): Promise<OfflineSavedEvent[]> {
+	try {
+		const cache = await caches.open(DATA_CACHE)
+		const keys = await cache.keys()
+		const events: OfflineSavedEvent[] = []
+		for (const request of keys) {
+			const hit = await cache.match(request)
+			if (!hit) continue
+			const cached = (await hit.json()) as Roster
+			if (!matchesUser(cached)) continue
+			const path = new URL(request.url).pathname
+			const name = cached.event || decodeURIComponent(path.split("/").pop() ?? "")
+			if (!name) continue
+			events.push({
+				name,
+				title: cached.meta?.title || name,
+				start_date: cached.meta?.start_date ?? null,
+				start_time: cached.meta?.start_time ?? null,
+				end_date: cached.meta?.end_date ?? null,
+			})
+		}
+		return events
+	} catch {
+		return []
+	}
+}
+
+export async function clearCheckInCache() {
+	roster.value = null
+	try {
+		await caches?.delete(DATA_CACHE)
+	} catch {
+		// Ignore when Cache Storage is unavailable.
+	}
 }
 
 /**
@@ -131,7 +244,11 @@ async function sync(): Promise<number> {
  * check-ins sync when the connection is back. The server stays the source of truth: a
  * check-in it refuses on sync is dropped and reported.
  */
-export function useOfflineCheckIn(event: string, { onSynced }: { onSynced: () => void }) {
+export function useOfflineCheckIn(
+	event: string,
+	{ onSynced, onReconnect }: { onSynced: () => void; onReconnect?: () => void },
+) {
+	rosterEvent = event
 	const downloading = ref(false)
 
 	// ponytail: walks the list a hundred guests at a time; a dedicated light endpoint if
@@ -145,9 +262,15 @@ export function useOfflineCheckIn(event: string, { onSynced }: { onSynced: () =>
 				{ event },
 				(page) => page.guests.map((guest) => ({ ...guest, answers: [] })),
 			)
+			if (rosterEvent !== event) return
 			const { guests: _, ...rest } = meta
-			rosterEvent = event
-			roster.value = { meta: rest, guests, saved_at: dayjs().format() }
+			roster.value = {
+				event,
+				user: session.user,
+				meta: rest,
+				guests: applyQueuedCheckIns(guests, queue.value, event, siteNow()),
+				saved_at: dayjs().format(),
+			}
 			saveRoster()
 		} catch {
 			// Kept from the last download; the next page load tries again.
@@ -156,19 +279,33 @@ export function useOfflineCheckIn(event: string, { onSynced }: { onSynced: () =>
 		}
 	}
 
-	const syncThenRefresh = () => sync().then((count) => count && onSynced())
+	const syncThenRefresh = async () => {
+		const count = await sync()
+		if (count) onSynced()
+		return count
+	}
 
-	onMounted(() => loadRoster(event).then(syncThenRefresh))
-	watch(online, (now) => now && syncThenRefresh())
+	onMounted(() =>
+		loadRoster(event).then(() => {
+			if (online.value) return syncThenRefresh()
+		}),
+	)
+	watch(online, (now) => {
+		if (!now) return
+		syncThenRefresh().then((count) => {
+			if (!count) onReconnect?.()
+		})
+	})
 
 	return {
 		online,
 		offline,
 		roster,
+		rosterReady,
 		download,
 		syncing,
-		sync,
-		pending: computed(() => queue.value.length),
+		sync: syncThenRefresh,
+		pending: computed(() => queue.value.filter((item) => item.event === event).length),
 		guests: (options: Parameters<typeof offlineGuests>[1]) =>
 			offlineGuests(roster.value?.guests ?? [], options),
 	}

@@ -169,7 +169,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-	wakeLock.release()
+	wakeLock.release().catch(() => {})
 	unmounted = true
 	permissionListener.abort()
 	stopScanner()

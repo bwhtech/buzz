@@ -3,10 +3,10 @@ import { type Ref, ref } from "vue"
 
 import beepFailSound from "@/assets/audio/beep-fail.wav"
 import beepSound from "@/assets/audio/beep.wav"
-import { findGuest, offline } from "@/composables/useOfflineCheckIn"
+import { findGuest, hasRoster, offline } from "@/composables/useOfflineCheckIn"
 import type { ZoneStatus } from "@/types"
 import type { TicketAddOnValue } from "@/types/Ticketing/TicketAddOnValue"
-import { checkInError } from "@/utils/offlineCheckIn"
+import { checkInError, isNetworkError } from "@/utils/offlineCheckIn"
 import { serverErrorMessage } from "@/utils/serverError"
 
 export interface ValidationTicket {
@@ -53,6 +53,7 @@ const scanZone = ref("")
 
 let lastToastMessage: string | null = null
 let lastToastTime = 0
+let pendingTicketId: string | null = null
 const TOAST_DEBOUNCE_MS = 500
 
 // The beep is a nicety: offline before it was ever played, its file may not be at hand.
@@ -88,14 +89,6 @@ const refuse = (message: string) => {
 	navigator.vibrate?.([80, 60, 80])
 }
 
-const validateTicketResource = useCall<ValidationResult, { ticket_id: string; zone?: string }>({
-	url: "/api/v2/method/buzz.api.checkin.validate_ticket_for_checkin",
-	method: "POST",
-	immediate: false,
-	onSuccess: accept,
-	onError: (error) => refuse(serverErrorMessage(error) || __("Error validating ticket")),
-})
-
 // Offline, the same checks as the server's, against the guest list saved on the device.
 // With no zone the server checks only the ticket, so here that is whether it is listed.
 const validateOffline = (ticketId: string) => {
@@ -107,13 +100,32 @@ const validateOffline = (ticketId: string) => {
 	accept({ ticket: { id: guest.name } as ValidationTicket, zones: guest.zones })
 }
 
+const validateTicketResource = useCall<ValidationResult, { ticket_id: string; zone?: string }>({
+	url: "/api/v2/method/buzz.api.checkin.validate_ticket_for_checkin",
+	method: "POST",
+	immediate: false,
+	onSuccess: (data) => {
+		pendingTicketId = null
+		accept(data)
+	},
+	onError: (error) => {
+		const ticket = pendingTicketId
+		pendingTicketId = null
+		if (ticket && isNetworkError(error) && hasRoster()) return validateOffline(ticket)
+		refuse(serverErrorMessage(error) || __("Error validating ticket"))
+	},
+})
+
 const validateTicket = (ticketId: string): void => {
 	if (offline.value) return validateOffline(ticketId)
+	pendingTicketId = ticketId
 	isProcessingTicket.value = true
-	validateTicketResource.submit({
-		ticket_id: ticketId,
-		...(scanZone.value && { zone: scanZone.value }),
-	})
+	validateTicketResource
+		.submit({
+			ticket_id: ticketId,
+			...(scanZone.value && { zone: scanZone.value }),
+		})
+		.catch(() => {})
 }
 
 /** Scan state shared by the scanner and the page that opens the scanned guest. */

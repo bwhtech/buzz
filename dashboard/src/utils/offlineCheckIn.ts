@@ -7,11 +7,20 @@ export interface QueuedCheckIn {
 	// Empty is the event's default zone, as the API reads it.
 	zone: string
 	name: string
+	at?: string
 }
 
 /** The guest's status at a zone; no zone is the default zone, which the server lists first. */
 export const zoneOf = (guest: EventGuest, zone: string): ZoneStatus | undefined =>
 	zone ? guest.zones.find((row) => row.name === zone) : guest.zones[0]
+
+/** The concrete zone name on the guest's ticket, resolving empty to the default zone. */
+export const resolveZone = (guest: EventGuest, zone: string): string =>
+	zoneOf(guest, zone)?.name ?? zone
+
+/** Whether two zone parameters refer to the same zone on this guest's ticket. */
+export const sameZone = (guest: EventGuest, a: string, b: string): boolean =>
+	resolveZone(guest, a) === resolveZone(guest, b)
 
 /** Why this guest cannot check in at the zone, from what the device last downloaded. */
 export function checkInError(guest: EventGuest, zone: string): string | null {
@@ -25,6 +34,29 @@ export function checkInError(guest: EventGuest, zone: string): string | null {
 export const withArrival = (guest: EventGuest, zone: string, at: string | null): ZoneStatus[] => {
 	const target = zoneOf(guest, zone)
 	return guest.zones.map((row) => (row === target ? { ...row, checked_in_at: at } : row))
+}
+
+/** Overlay pending queued check-ins for an event onto a roster without clobbering server times. */
+export function applyQueuedCheckIns(
+	guests: EventGuest[],
+	queue: QueuedCheckIn[],
+	event: string,
+	fallbackAt: string,
+): EventGuest[] {
+	const pending = queue.filter((item) => item.event === event)
+	if (!pending.length) return guests
+	return guests.map((guest) => {
+		const queued = pending.filter((item) => item.ticket === guest.name)
+		if (!queued.length) return guest
+		let zones = guest.zones
+		for (const item of queued) {
+			const current = zoneOf({ ...guest, zones }, item.zone)
+			if (current && !current.checked_in_at) {
+				zones = withArrival({ ...guest, zones }, item.zone, item.at ?? fallbackAt)
+			}
+		}
+		return { ...guest, zones }
+	})
 }
 
 export function matchesGuest(guest: EventGuest, query: string): boolean {
@@ -51,5 +83,14 @@ export function offlineGuests(
 }
 
 /** A network failure, as opposed to the server answering with an error. */
-export const isNetworkError = (error: unknown) =>
+export const isNetworkError = (error: unknown): boolean =>
 	error instanceof TypeError || (error as Error)?.message === "Failed to fetch"
+
+/** Whether a failed sync request should remain queued and pause sync rather than be dropped. */
+export function isRetryableSyncError(error: unknown): boolean {
+	if (isNetworkError(error)) return true
+	const { status, exc_type } = (error ?? {}) as { status?: number; exc_type?: string }
+	if (exc_type === "CSRFTokenError") return true
+	if (typeof status !== "number") return false
+	return status >= 500 || status === 401 || status === 408 || status === 429
+}

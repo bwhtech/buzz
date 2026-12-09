@@ -2,7 +2,16 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 
 import type { EventGuest } from "../types.ts"
-import { checkInError, offlineGuests, withArrival } from "./offlineCheckIn.ts"
+import {
+	applyQueuedCheckIns,
+	checkInError,
+	isNetworkError,
+	isRetryableSyncError,
+	offlineGuests,
+	resolveZone,
+	sameZone,
+	withArrival,
+} from "./offlineCheckIn.ts"
 
 const guest = (name: string, mainAt: string | null = null, vipAllowed = false): EventGuest => ({
 	name,
@@ -32,6 +41,29 @@ test("withArrival sets only the zone checked into, the default when none is name
 	assert.equal(zones[1].checked_in_at, null)
 })
 
+test("resolveZone and sameZone equate empty default zone with the explicit default zone", () => {
+	const row = guest("A")
+	assert.equal(resolveZone(row, ""), "main")
+	assert.equal(resolveZone(row, "vip"), "vip")
+	assert.equal(sameZone(row, "", "main"), true)
+	assert.equal(sameZone(row, "main", "vip"), false)
+})
+
+test("applyQueuedCheckIns overlays pending arrivals without overwriting server timestamps", () => {
+	const rows = [guest("A", "2026-12-08 09:00"), guest("B"), guest("C", null, true)]
+	const queue = [
+		{ event: "EVT-1", ticket: "A", zone: "main", name: "Guest A", at: "2026-12-08 10:00" },
+		{ event: "EVT-1", ticket: "B", zone: "", name: "Guest B", at: "2026-12-08 10:05" },
+		{ event: "EVT-1", ticket: "C", zone: "vip", name: "Guest C" },
+		{ event: "EVT-2", ticket: "C", zone: "", name: "Guest C", at: "2026-12-08 10:10" },
+	]
+	const merged = applyQueuedCheckIns(rows, queue, "EVT-1", "2026-12-08 10:15")
+	assert.equal(merged[0].zones[0].checked_in_at, "2026-12-08 09:00")
+	assert.equal(merged[1].zones[0].checked_in_at, "2026-12-08 10:05")
+	assert.equal(merged[2].zones[0].checked_in_at, null)
+	assert.equal(merged[2].zones[1].checked_in_at, "2026-12-08 10:15")
+})
+
 test("offlineGuests filters by search, arrival and zone", () => {
 	const rows = [guest("A", "2026-12-08 10:00"), guest("B"), guest("C", null, true)]
 	const names = (options: Parameters<typeof offlineGuests>[1]) =>
@@ -42,4 +74,32 @@ test("offlineGuests filters by search, arrival and zone", () => {
 	assert.deepEqual(names({ search: "", checkedIn: "1", zone: "" }), ["A"])
 	assert.deepEqual(names({ search: "", checkedIn: "0", zone: "" }), ["B", "C"])
 	assert.deepEqual(names({ search: "", checkedIn: "all", zone: "vip" }), ["C"])
+})
+
+test("isNetworkError and isRetryableSyncError distinguish transient failures from refusals", () => {
+	assert.equal(isNetworkError(new TypeError("Load failed")), true)
+	assert.equal(isNetworkError(new Error("Failed to fetch")), true)
+	assert.equal(isNetworkError({ status: 409 }), false)
+
+	for (const transient of [
+		new TypeError("Failed to fetch"),
+		{ status: 500 },
+		{ status: 502 },
+		{ status: 503 },
+		{ status: 429 },
+		{ status: 408 },
+		{ status: 401 },
+		{ status: 403, exc_type: "CSRFTokenError" },
+	]) {
+		assert.equal(isRetryableSyncError(transient), true)
+	}
+
+	for (const permanent of [
+		{ status: 404, exc_type: "TicketNotFound" },
+		{ status: 409, exc_type: "AlreadyCheckedIn" },
+		{ status: 417, exc_type: "ValidationError" },
+		{ status: 403, exc_type: "PermissionError" },
+	]) {
+		assert.equal(isRetryableSyncError(permanent), false)
+	}
 })

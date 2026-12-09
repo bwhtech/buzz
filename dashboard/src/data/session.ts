@@ -1,6 +1,7 @@
 import { createResource, toast } from "frappe-ui"
 import { computed, reactive } from "vue"
 
+import { clearCheckInCache } from "@/composables/useOfflineCheckIn"
 import { clearBookingCache } from "@/utils"
 
 import { userResource } from "./user"
@@ -38,6 +39,7 @@ export const session = reactive({
 			userResource.reset()
 			session.user = sessionUser()
 			clearBookingCache()
+			clearCheckInCache()
 			window.location.reload()
 		},
 		// A silent failure leaves the menu open on a session that is still live.

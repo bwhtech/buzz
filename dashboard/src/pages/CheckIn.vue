@@ -3,10 +3,12 @@ import { useRouter } from "vue-router"
 
 import CheckInGuestList from "@/components/checkin/CheckInGuestList.vue"
 import EventSelector from "@/components/EventSelector.vue"
+import { useCheckInApp } from "@/composables/useCheckInApp"
 
 defineProps<{ eventName?: string }>()
 
 const router = useRouter()
+useCheckInApp()
 </script>
 
 <template>
