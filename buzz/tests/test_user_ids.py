@@ -4,6 +4,7 @@ Users made before v17 keep their email as ID, so every flow must work for both. 
 covered where they live; these are the places nothing else checks.
 """
 
+from contextlib import suppress
 from unittest.mock import patch
 
 import frappe
@@ -118,8 +119,9 @@ class TestStandardUsersNeverMatchAnAddress(UserIdTestCase):
 	def test_inviting_guests_address_does_not_put_guest_on_the_team(self, sendmail):
 		team = BuzzTeamFactory.create_owned_by().name
 
-		# Not a user match: it falls through to core's invitation, which refuses standard users.
-		with self.assertRaises(frappe.ValidationError):
+		# Not a user match: it falls through to core's invitation. v17 refuses standard users there;
+		# v16 sends a plain invitation. Either way Guest must not join.
+		with suppress(frappe.ValidationError):
 			invite_members(team, [{"email": "guest@example.com", "team_role": "Manager"}])
 
 		self.assertFalse(frappe.db.exists("Buzz Team Membership", {"team": team, "user": "Guest"}))
