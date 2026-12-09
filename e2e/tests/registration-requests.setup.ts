@@ -125,14 +125,14 @@ setup("seed events that require approval", async ({ request, baseURL }) => {
 		prices: [{ currency: "INR", price: 500 }],
 	})
 
-	await createUserWithRoles(request, {
+	const requesterId = await createUserWithRoles(request, {
 		email: REQUESTER.email,
 		firstName: REQUESTER.name,
 		password: REQUESTER_PASSWORD,
 		roles: ["Buzz User"],
 	})
 	// A site with onboarding on would otherwise gate the requester behind the profile step.
-	await updateDoc(request, "User", REQUESTER.email, { buzz_onboarding_status: "Completed" })
+	await updateDoc(request, "User", requesterId, { buzz_onboarding_status: "Completed" })
 	await saveLoginState(baseURL!, {
 		email: REQUESTER.email,
 		password: REQUESTER_PASSWORD,

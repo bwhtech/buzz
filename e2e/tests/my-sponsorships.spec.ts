@@ -16,6 +16,7 @@ import {
 	getDoc,
 	getList,
 	updateDoc,
+	userId,
 } from "../helpers/frappe"
 
 interface NamedDoc {
@@ -48,24 +49,25 @@ async function seedPlainUser(
 	baseURL: string,
 	user: { email: string; statePath: string },
 ) {
-	await createUserWithRoles(request, {
+	const id = await createUserWithRoles(request, {
 		email: user.email,
 		firstName: "Sponsor",
 		password: PASSWORD,
 		roles: ["Buzz User"],
 	})
-	await updateDoc(request, "User", user.email, { buzz_onboarding_status: "Completed" })
+	await updateDoc(request, "User", id, { buzz_onboarding_status: "Completed" })
 	await saveLoginState(baseURL, { ...user, password: PASSWORD })
 }
 
 // Files records as the plain user by API token; the empty session stops Administrator cookies outranking it.
 async function apiContextWithKeys(request: APIRequestContext, baseURL: string, email: string) {
+	const id = (await userId(request, email))!
 	const { api_secret } = await callMethod<{ api_secret: string }>(
 		request,
 		"frappe.core.doctype.user.user.generate_keys",
-		{ user: email },
+		{ user: id },
 	)
-	const { api_key } = await getDoc<{ api_key: string }>(request, "User", email)
+	const { api_key } = await getDoc<{ api_key: string }>(request, "User", id)
 	return playwrightRequest.newContext({
 		baseURL,
 		storageState: { cookies: [], origins: [] },

@@ -12,7 +12,7 @@ import {
 	MEMBERS_ONLY_FORM_ROUTE,
 } from "../data/custom-forms"
 import { newApiContext } from "../helpers/auth"
-import { callMethod, getDoc, getList, updateDoc } from "../helpers/frappe"
+import { callMethod, getDoc, getList, updateDoc, userId } from "../helpers/frappe"
 import { BookingPage, CustomFormPage } from "../pages"
 
 test.describe("Custom Form Edge Cases", () => {
@@ -123,7 +123,7 @@ test.describe("Registration Questions", () => {
 
 		const admin = await newApiContext(baseURL!)
 		const [latest] = await getList<AnsweredDoc>(admin, "Event Booking", {
-			filters: { user: ["=", ATTENDEE_EMAIL] },
+			filters: { user: ["=", (await userId(admin, ATTENDEE_EMAIL))!] },
 			orderBy: "creation desc",
 			limit: 1,
 		})

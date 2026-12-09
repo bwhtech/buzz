@@ -12,7 +12,7 @@ import { createDoc, ensureTestTeam, getList, updateDoc } from "../helpers/frappe
 setup("seed the settings user", async ({ request, baseURL }) => {
 	const team = await ensureTestTeam(request)
 
-	await createUserWithRoles(request, {
+	const id = await createUserWithRoles(request, {
 		email: SETTINGS_EMAIL,
 		firstName: SETTINGS_FIRST_NAME,
 		password: SETTINGS_PASSWORD,
@@ -20,17 +20,17 @@ setup("seed the settings user", async ({ request, baseURL }) => {
 	})
 
 	// createUserWithRoles resets the name; the bio is this spec's other subject.
-	await updateDoc(request, "User", SETTINGS_EMAIL, { last_name: "", bio: "" })
+	await updateDoc(request, "User", id, { last_name: "", bio: "" })
 
 	// The manager shell is gated on team membership, which is what get_my_teams reads.
 	const [membership] = await getList(request, "Buzz Team Membership", {
-		filters: { team: ["=", team], user: ["=", SETTINGS_EMAIL] },
+		filters: { team: ["=", team], user: ["=", id] },
 		limit: 1,
 	})
 	if (!membership) {
 		await createDoc(request, "Buzz Team Membership", {
 			team,
-			user: SETTINGS_EMAIL,
+			user: id,
 			team_role: "Manager",
 			enabled: 1,
 		})
