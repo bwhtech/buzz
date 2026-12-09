@@ -29,6 +29,8 @@ class TestCommunityLanding(IntegrationTestCase):
 		self.assertIn("data-why-buzz", html)
 		self.assertEqual(html.count("data-feature-card"), 9)
 		self.assertEqual(html.count('class="pro-badge"'), 2)
+		self.assertIn('"@type": "FAQPage"', html)
+		self.assertNotIn("{pro}", html.split("application/ld+json")[1])
 
 	def test_an_old_create_link_opens_the_dashboard_page(self):
 		frappe.local.form_dict = frappe._dict(create="1")

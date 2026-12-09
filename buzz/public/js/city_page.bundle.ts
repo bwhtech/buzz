@@ -2,6 +2,7 @@
 // The hero map is its own bundle (city_map.bundle.ts), so these never wait on MapLibre.
 import { wireSearch } from "./city_page/search"
 import { wireCardLayout } from "./team_page/card_layout"
+import { wireTabs } from "./team_page/timeline"
 
 const CLOCK_INTERVAL = 15_000
 
@@ -22,5 +23,6 @@ function startClock(timeZone: string) {
 
 const city = JSON.parse(document.getElementById("city-page-data")?.textContent || "{}")
 wireCardLayout("cover")
+wireTabs()
 wireSearch()
 startClock(city.time_zone)

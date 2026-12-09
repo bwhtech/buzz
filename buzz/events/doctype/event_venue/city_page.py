@@ -1,3 +1,4 @@
+from collections import Counter
 from functools import cached_property
 from statistics import median
 
@@ -13,7 +14,9 @@ from frappe.website.utils import cleanup_page_name
 from buzz.events.doctype.buzz_team.team_map import TeamMap
 from buzz.events.doctype.buzz_team.team_page import EventTimeline, group_by_day
 from buzz.www.event.date_range import format_time
+from buzz.www.event.meta import event_time_zone
 from buzz.www.site_header import apply_site_context
+from buzz.www.structured_data import collection_page
 
 TEMPLATE = "buzz/events/doctype/event_venue/templates/city_page.html"
 
@@ -73,21 +76,32 @@ class CityPage(EventTimeline):
 
 	def as_context(self) -> dict:
 		upcoming = [self.card(event) | self.end(event) for event in self.upcoming_events]
-		time_zone = get_system_timezone()
+		past = [self.card(event) | self.end(event) for event in self.past_events]
 		one_liner = _("Meetups, talks and workshops across {0}, from communities that host on Buzz.").format(
 			self.city
 		)
+		meta = self.meta(one_liner)
 		return {
 			"title": self.city,
 			"one_liner": one_liner,
-			"time_zone": time_zone,
-			"local_time": get_datetime_in_timezone(time_zone).strftime("%H:%M"),
+			"time_zone": self.time_zone,
+			"local_time": get_datetime_in_timezone(self.time_zone).strftime("%H:%M"),
 			"center": self.center(),
 			"upcoming_days": group_by_day(upcoming),
-			"meta": self.meta(one_liner),
+			"past_days": group_by_day(past),
+			"meta": meta,
+			"structured_data": collection_page(meta["title"], meta, upcoming),
 			"no_cache": 1,
 			**TeamMap(upcoming, []).as_context(),
 		}
+
+	@cached_property
+	def time_zone(self) -> str:
+		"""The zone most of the city's events run in; the server's when none names a valid one."""
+		zones = Counter(
+			event_time_zone(event).key for event in self.upcoming_events + self.past_events if event.time_zone
+		)
+		return zones.most_common(1)[0][0] if zones else get_system_timezone()
 
 	def meta(self, description: str) -> dict:
 		from buzz.events.city_og_image import city_og_image_meta

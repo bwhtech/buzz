@@ -1,3 +1,4 @@
+import json
 import re
 from html import unescape
 from unittest.mock import patch
@@ -12,6 +13,7 @@ from buzz.tests.factories import (
 	BuzzEventFactory,
 	BuzzScheduleFactory,
 	BuzzTeamFactory,
+	EventTalkFactory,
 	UserFactory,
 	WebsiteRouteMetaFactory,
 )
@@ -19,6 +21,11 @@ from buzz.www.route_meta import clear_route_meta_cache
 
 META_TAG = re.compile(r'<meta (?:property|name)="([^"]*)" content="([^"]*)">')
 CANONICAL = re.compile(r'<link rel="canonical" href="([^"]*)">')
+LD_JSON = re.compile(r'<script type="application/ld\+json">(.*?)</script>', re.DOTALL)
+
+
+def json_ld_types(html: str) -> list[str]:
+	return [json.loads(block)["@type"] for block in LD_JSON.findall(html)]
 
 
 def head_tags(html: str) -> list[tuple[str, str]]:
@@ -126,11 +133,40 @@ class TestEventRouteMetaRender(RouteMetaRenderTestCase):
 		self.assertEqual(tags["og:description"], "Custom schedule")
 		self.assertTrue(tags["og:image"].endswith("/files/event-banner.png"))
 
+	def test_event_page_has_one_event_json_ld(self):
+		self.assertEqual(json_ld_types(self.render(self.path)), ["Event"])
+
+	def test_schedule_json_ld_lists_sessions_and_breadcrumbs(self):
+		self.publish_schedule()
+		html = self.render(f"{self.path}/schedule")
+
+		self.assertEqual(json_ld_types(html), ["Event", "BreadcrumbList"])
+		event, trail = (json.loads(block) for block in LD_JSON.findall(html))
+		self.assertEqual([s["name"] for s in event["subEvent"]], ["Opening Talk"])
+		self.assertIn("T10:00:00", event["subEvent"][0]["startDate"])
+		self.assertEqual([crumb["position"] for crumb in trail["itemListElement"]], [1, 2, 3])
+
 	def publish_schedule(self):
+		if frappe.db.exists("Buzz Schedule", {"event": self.event.name}):
+			return
 		schedule = BuzzScheduleFactory.create(event=str(self.event.name), is_published=1)
 		slot = {"type": "Break", "title": "Coffee", "all_tracks": 1}
 		times = {"date": self.event.start_date, "start_time": "09:00:00", "end_time": "09:30:00"}
 		schedule.append("items", slot | times)
+		talk_doc = EventTalkFactory.create(
+			event=str(self.event.name), title="Opening Talk", description="<p>Welcome</p>"
+		)
+		talk = {
+			"type": "Talk",
+			"title": "Opening Talk",
+			"reference_doctype": "Event Talk",
+			"reference_document": talk_doc.name,
+			"all_tracks": 1,
+			"date": self.event.start_date,
+			"start_time": "10:00:00",
+			"end_time": "10:45:00",
+		}
+		schedule.append("items", talk)
 		schedule.save()
 
 
@@ -145,12 +181,14 @@ class TestPageRouteMetaRender(RouteMetaRenderTestCase):
 		self.assertTrue(tags["og:image"].endswith("/files/discover-og.png"))
 		self.assert_single_tags(html, {"og:title": "Custom Discover", "twitter:card": "summary_large_image"})
 		self.assert_single_tags(html, {"og:type": "website", "canonical": tags["og:url"]})
+		self.assertEqual(json_ld_types(html), ["WebSite", "Organization"])
 
 	def test_team_page_without_an_image_renders_the_shipped_buzz_image(self):
 		team = BuzzTeamFactory.create_owned_by(None, "community")
 
 		html = self.render(f"/{team.route}")
 
+		self.assertEqual(json_ld_types(html), ["Organization", "BreadcrumbList"])
 		expected = {"og:image": get_url("/assets/buzz/images/og/buzz.png")}
 		expected |= {"og:image:width": "1200", "og:image:height": "630"}
 		self.assert_single_tags(html, expected | {"twitter:card": "summary_large_image"})
@@ -178,6 +216,7 @@ class TestPageRouteMetaRender(RouteMetaRenderTestCase):
 
 		self.assert_single_tags(html, {"og:type": "profile", "og:description": "Custom bio"})
 		self.assert_single_tags(html, {"og:title": customised.full_name})
+		self.assertEqual(json_ld_types(html), ["Person"])
 		self.assertNotEqual(dict(head_tags(other))["og:description"], "Custom bio")
 
 	def create_profile(self, email: str):

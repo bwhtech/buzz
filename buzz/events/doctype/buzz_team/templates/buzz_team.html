@@ -1,6 +1,6 @@
 {% extends "buzz/templates/event_page/layout.html" %}
 
-{% block title %}{% autoescape true %}{{ title }}{% endautoescape %}{% endblock %}
+{% block title %}{% autoescape true %}{{ meta.title }} · {{ brand.name }}{% endautoescape %}{% endblock %}
 
 {% block meta_block %}{% autoescape true %}
 	{{ super() }}

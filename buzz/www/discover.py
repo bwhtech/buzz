@@ -24,6 +24,7 @@ from buzz.www.events import (
 	upcoming_filters,
 )
 from buzz.www.site_header import apply_site_context
+from buzz.www.structured_data import website
 
 no_cache = 1
 sitemap = 1
@@ -35,6 +36,7 @@ COMMUNITY_LIMIT = 6
 def get_context(context):
 	apply_site_context(context)
 	context.update(DiscoverPage().as_context())
+	context.structured_data = website(context.brand)
 	context.show_hosting_banner = hosting_banner_visible(context.is_guest)
 
 

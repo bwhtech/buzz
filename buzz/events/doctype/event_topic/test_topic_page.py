@@ -36,5 +36,13 @@ class TestTopicPage(IntegrationTestCase):
 		meta = TopicPage(frappe.get_doc("Event Topic", empty.name)).as_context()["meta"]
 		self.assertEqual(meta["robots"], "noindex, follow")
 
+	def test_structured_data_lists_upcoming_events(self):
+		page, trail = self.context()["structured_data"]
+		self.assertEqual(page["@type"], "CollectionPage")
+		self.assertEqual(
+			[item["name"] for item in page["mainEntity"]["itemListElement"]], ["Upcoming Topic Meetup"]
+		)
+		self.assertEqual(trail["itemListElement"][-1]["name"], f"{self.topic.name} Events")
+
 	def test_past_lists_only_the_topics_events(self):
 		self.assertEqual(event_titles(self.context()["past_days"]), ["Past Topic Meetup"])

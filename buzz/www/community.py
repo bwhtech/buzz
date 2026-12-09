@@ -6,6 +6,7 @@ from buzz.events.default_og_image import static_og_image
 from buzz.events.doctype.buzz_team.team_map import TeamMap
 from buzz.events.doctype.buzz_team.team_page import group_by_day
 from buzz.www.site_header import apply_site_context
+from buzz.www.structured_data import faq_page
 
 no_cache = 1
 
@@ -30,6 +31,12 @@ def get_context(context):
 		raise frappe.Redirect(302)
 	apply_site_context(context)
 	context.update(CommunityLanding().as_context())
+	questions = [
+		(item["question"], item["answer"].replace("{pro}", "Pro"))
+		for group in context.faq_groups
+		for item in group["questions"]
+	]
+	context.structured_data = faq_page(questions)
 
 
 class CommunityLanding:
