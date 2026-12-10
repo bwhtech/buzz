@@ -14,6 +14,7 @@ import {
 	startingOpacity,
 } from "@public/js/backgrounds/readability"
 import type { Colours } from "@public/js/backgrounds/runtime"
+import { bannerPattern } from "@public/js/event_banner"
 import { useEventListener, useResizeObserver } from "@vueuse/core"
 import DOMPurify from "dompurify"
 import { dayjs } from "frappe-ui"
@@ -232,6 +233,14 @@ const navLinks = computed(() =>
 	(user.value?.navbar.links ?? []).filter((link) => link.url || link.child_items.length),
 )
 
+/** The public page's pattern for an event with no banner, in its theme tokens. */
+const defaultBanner = computed(() =>
+	bannerPattern(props.event.title || "Untitled", {
+		line: "var(--border)",
+		surface: "var(--surface)",
+	}),
+)
+
 const about = computed(() => DOMPurify.sanitize(props.event.about ?? ""))
 </script>
 
@@ -309,7 +318,7 @@ const about = computed(() => DOMPurify.sanitize(props.event.about ?? ""))
 			<main class="event-content event-layout">
 				<div class="event-banner-frame">
 					<img v-if="event.banner_image" class="event-banner" :src="event.banner_image" alt="" />
-					<div v-else class="event-banner event-banner-placeholder" />
+					<div v-else class="event-banner" :style="{ backgroundImage: defaultBanner }" />
 				</div>
 
 				<div class="event-intro">

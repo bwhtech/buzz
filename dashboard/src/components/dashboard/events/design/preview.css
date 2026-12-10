@@ -29,12 +29,6 @@ body {
 		color 200ms ease;
 }
 
-.event-banner-placeholder {
-	background-image:
-		radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 60%),
-		linear-gradient(135deg, color-mix(in srgb, var(--accent) 30%, var(--surface)), var(--surface-raised));
-}
-
 :root[data-reduced-motion] *,
 :root[data-reduced-motion] *::before,
 :root[data-reduced-motion] *::after {
