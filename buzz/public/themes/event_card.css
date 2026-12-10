@@ -67,6 +67,14 @@
 	font-variant-numeric: tabular-nums;
 }
 
+.buzz-event-card-live {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--ink-red-7);
+	font-weight: 500;
+}
+
 .buzz-event-card-separator {
 	color: var(--ink-gray-4);
 }
@@ -157,6 +165,11 @@
 	grid-area: actions;
 }
 
+.buzz-event-card-stats {
+	grid-area: stats;
+	min-width: 0;
+}
+
 /* Shown by the cover layout only. */
 .buzz-event-card-cover .date-badge,
 .buzz-event-card-weekday {
@@ -191,13 +204,29 @@
 	justify-content: flex-end;
 }
 
+/* With stats, the cover widens and the figures sit under the details. */
+.buzz-event-card[data-layout="row"]:has(> .buzz-event-card-stats) {
+	grid-template-areas:
+		"cover body status"
+		"cover stats actions";
+	grid-template-columns: 240px minmax(0, 1fr) auto;
+	grid-template-rows: auto 1fr;
+	align-items: start;
+	gap: 12px 20px;
+}
+
+.buzz-event-card[data-layout="row"] .buzz-event-card-stats {
+	align-self: end;
+}
+
 /* 1b: full-bleed cover with the date on it, details beneath, the CTA in a footer. */
 .buzz-event-card[data-layout="cover"] {
 	grid-template-areas:
 		"cover"
 		"body"
+		"stats"
 		"actions";
-	grid-template-rows: auto 1fr auto;
+	grid-template-rows: auto 1fr auto auto;
 	overflow: hidden;
 	background: var(--surface-elevation-1);
 }
@@ -221,6 +250,10 @@
 .buzz-event-card[data-layout="cover"] .buzz-event-card-status .es-badge {
 	background: var(--c-solid-bg);
 	color: var(--c-solid-fg);
+}
+
+.buzz-event-card[data-layout="cover"] .buzz-event-card-stats {
+	padding: 0 14px 14px;
 }
 
 .buzz-event-card[data-layout="cover"] .buzz-event-card-actions {
@@ -289,6 +322,20 @@
 
 	.buzz-event-card[data-layout="row"] .buzz-event-card-status {
 		justify-content: flex-start;
+	}
+
+	.buzz-event-card[data-layout="row"]:has(> .buzz-event-card-stats) {
+		grid-template-areas:
+			"cover body body"
+			"stats stats stats"
+			"status status actions";
+		grid-template-columns: 128px minmax(0, 1fr) auto;
+		gap: 12px;
+	}
+
+	.buzz-event-card[data-layout="row"]:has(> .buzz-event-card-stats)
+		:is(.buzz-event-card-status, .buzz-event-card-actions) {
+		padding-top: 0;
 	}
 }
 

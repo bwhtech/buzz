@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 import frappe
 from frappe import _
+from frappe.query_builder.functions import Count
 from frappe.utils import cstr, format_date, format_time, today
 
 from buzz.api.checkin.exceptions import (
@@ -22,6 +23,7 @@ from buzz.api.checkin.schemas import (
 	ZoneStatus,
 )
 from buzz.api.events.exceptions import ZoneNotFound
+from buzz.api.events.guest_zones import GuestZones
 from buzz.api.exceptions import NotPermitted
 from buzz.events.doctype.event_check_in_zone.event_check_in_zone import (
 	ONCE_PER_EVENT,
@@ -30,6 +32,7 @@ from buzz.events.doctype.event_check_in_zone.event_check_in_zone import (
 )
 from buzz.permissions import CHECKIN_ROLES, EDIT, can_check_in, co_host_events, is_unrestricted
 from buzz.ticketing.doctype.event_booking_refund.event_booking_refund import get_committed_tickets
+from buzz.www.events import exclude_ended_events, has_ended, has_started
 
 if TYPE_CHECKING:
 	from buzz.events.doctype.buzz_event.buzz_event import BuzzEvent
@@ -71,11 +74,53 @@ def checkin_events() -> list[CheckinEvent]:
 		"Buzz Event",
 		filters=filters,
 		or_filters=or_filters,
-		fields=["name", "title", "start_date", "start_time", "end_date", "end_time"],
+		fields=[
+			"name",
+			"title",
+			"start_date",
+			"start_time",
+			"end_date",
+			"end_time",
+			"medium",
+			"banner_image",
+			"time_zone",
+			"venue.venue_name as venue",
+			"team.team_name as team_name",
+			"team.logo as team_logo",
+		],
 		order_by="start_date asc",
 		ignore_permissions=True,
 	)
-	return [CheckinEvent(**{**row, "name": str(row.name)}) for row in rows]
+	rows = exclude_ended_events(rows)
+	registered = registrations_by_event([str(row.name) for row in rows])
+	return [checkin_event(row, registered.get(str(row.name), 0)) for row in rows]
+
+
+def checkin_event(row: frappe._dict, registered: int) -> CheckinEvent:
+	event = str(row.name)
+	live = has_started(row) and not has_ended(row)
+	# Arrivals start on the event's day, so later events skip the zone queries.
+	checked_in = 0
+	if registered and (live or str(row.start_date) == today()):
+		zones = GuestZones(event)
+		checked_in = zones.checked_in_count(zones.resolve_zone(None))
+	row.pop("time_zone", None)
+	row["name"] = event
+	return CheckinEvent(**row, is_live=live, registered=registered, checked_in=checked_in)
+
+
+def registrations_by_event(events: list[str]) -> dict[str, int]:
+	"""Submitted tickets per event, in one grouped query."""
+	if not events:
+		return {}
+	ticket = frappe.qb.DocType("Event Ticket")
+	rows = (
+		frappe.qb.from_(ticket)
+		.select(ticket.event, Count("*"))
+		.where(ticket.event.isin(events) & (ticket.docstatus == 1))
+		.groupby(ticket.event)
+	).run()
+	return {str(event): count for event, count in rows}
 
 
 class CheckinService:

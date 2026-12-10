@@ -8,6 +8,7 @@ from buzz.api.checkin import (
 	checkin_ticket,
 	get_checkin_events,
 	get_checkin_guests,
+	service_worker,
 	undo_checkin,
 	validate_ticket_for_checkin,
 )
@@ -254,6 +255,36 @@ class TestCheckinAccess(IntegrationTestCase):
 		self.assertIn(self.event, events)
 		self.assertNotIn(self.other_event, events)
 
+	def test_events_carry_arrivals_and_live_state(self):
+		event = str(
+			BuzzEventFactory.create(
+				team=self.team,
+				start_date=today(),
+				end_date=today(),
+				start_time="00:00:00",
+				end_time="23:59:59",
+			).name
+		)
+		arrived, _waiting = (EventTicketFactory.create("submitted", event=event).name for _ in range(2))
+		with self.set_user(self.frontdesk):
+			checkin_ticket(arrived)
+			listed = {row.name: row for row in get_checkin_events()}
+			guests = get_checkin_guests(event)
+
+		self.assertTrue(listed[event].is_live)
+		self.assertTrue(guests.is_live)
+		self.assertFalse(get_checkin_guests(self.event).is_live)
+		self.assertEqual((listed[event].checked_in, listed[event].registered), (1, 2))
+		self.assertFalse(listed[self.event].is_live)
+		self.assertEqual(listed[event].team_name, frappe.db.get_value("Buzz Team", self.team, "team_name"))
+
+	def test_events_that_ended_earlier_today_are_not_listed(self):
+		ended = BuzzEventFactory.create(
+			team=self.team, start_date=today(), end_date=today(), start_time="00:00:00", end_time="00:00:01"
+		).name
+		with self.set_user(self.frontdesk):
+			self.assertNotIn(ended, {row.name for row in get_checkin_events()})
+
 	def test_viewer_cannot_open_the_guest_list(self):
 		with self.set_user(self.viewer), self.assertRaises(NotPermitted):
 			get_checkin_guests(self.event)
@@ -272,3 +303,13 @@ class TestCheckinAccess(IntegrationTestCase):
 		self.assertIsNotNone(checked_in["guests"][0]["checked_in_at"])
 		self.assertEqual([guest["name"] for guest in not_checked_in["guests"]], [waiting])
 		self.assertEqual(not_checked_in["matched"], 1)
+
+
+class TestServiceWorker(IntegrationTestCase):
+	def test_guest_gets_the_worker_with_the_check_in_scope(self):
+		with self.set_user("Guest"):
+			response = service_worker()
+
+		self.assertEqual(response.mimetype, "text/javascript")
+		self.assertEqual(response.headers["Service-Worker-Allowed"], "/b/check-in")
+		self.assertIn(b'addEventListener("fetch"', response.get_data())

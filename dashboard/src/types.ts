@@ -482,6 +482,8 @@ export interface EventGuests {
 	matched: number
 	checked_in: number
 	checked_in_any_zone: number
+	end_time: string | null
+	is_live: boolean
 	guests: EventGuest[]
 	has_next_page: boolean
 	filter_fields: FilterField[]
