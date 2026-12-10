@@ -7,7 +7,7 @@ import {
 	clearReadability,
 	startingOpacity,
 } from "./backgrounds/readability"
-import { type Colours, type Mode, context2d } from "./backgrounds/runtime"
+import { type Colours, type Mode, RESTYLE_PAUSE_MS, context2d } from "./backgrounds/runtime"
 
 interface ThemeDesign {
 	family: string
@@ -112,9 +112,13 @@ export function mountEventDesign() {
 	}
 
 	// The page's mode toggle flips data-mode; light-dark() tokens follow, so the stage re-reads them.
+	// The art holds still while the page restyles, then picks up where it stopped.
+	let resumeTimer = 0
 	new MutationObserver(() => {
 		clearReadability(root)
-		background.update({ colors: tokens.colours(), mode: pageMode(root), crossfade: true })
+		background.update({ colors: tokens.colours(), mode: pageMode(root), crossfade: true, paused: true })
+		clearTimeout(resumeTimer)
+		resumeTimer = window.setTimeout(() => background.update({ paused: false }), RESTYLE_PAUSE_MS)
 		scheduleMeasure()
 	}).observe(root, { attributes: true, attributeFilter: ["data-mode"] })
 

@@ -166,6 +166,9 @@ export class PointerInput {
 	}
 }
 
+/** How long the art holds still after the page restyles (mode, colour, font), so the restyle gets the frames. */
+export const RESTYLE_PAUSE_MS = 600
+
 /** Runs render(seconds, delta) at most `fps` times a second while visible, or once with a still frame. */
 export class FrameLoop {
 	private frame = 0
@@ -174,6 +177,8 @@ export class FrameLoop {
 	private last = 0
 	private isOnScreen = true
 	private isDestroyed = false
+	/** Holds the last drawn frame, e.g. while the page restyles around it. */
+	isPaused = false
 	private readonly intersection: IntersectionObserver
 	private readonly minInterval: number
 
@@ -194,7 +199,9 @@ export class FrameLoop {
 	}
 
 	get isRunning() {
-		return !this.isDestroyed && !document.hidden && this.isOnScreen && !this.isStill()
+		return (
+			!this.isDestroyed && !this.isPaused && !document.hidden && this.isOnScreen && !this.isStill()
+		)
 	}
 
 	get isScheduled() {

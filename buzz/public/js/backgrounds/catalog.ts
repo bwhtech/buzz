@@ -73,6 +73,8 @@ export interface BackgroundOptions {
 	reducedMotion: boolean | null
 	interactive: boolean
 	seed: string
+	/** Holds the current frame instead of animating. */
+	paused: boolean
 }
 
 export interface Background {
@@ -97,6 +99,7 @@ export function mountBackground(
 		mode: "dark",
 		reducedMotion: null,
 		interactive: true,
+		paused: false,
 		seed: "buzz",
 		...initial,
 	}
@@ -135,6 +138,7 @@ export function mountBackground(
 		fadeOut(copy, isReduced())
 	}
 	const loop = new FrameLoop(container, render, isStill, renderer.fps || 1)
+	loop.isPaused = options.paused
 	const resize = new ResizeObserver(() => loop.redraw())
 	resize.observe(element)
 	loop.sync()
@@ -147,6 +151,7 @@ export function mountBackground(
 			if (next.crossfade) fadeSnapshot()
 			options = { ...options, ...next }
 			pointer.setEnabled(isInteractive())
+			loop.isPaused = options.paused
 			loop.sync()
 			loop.redraw()
 		},

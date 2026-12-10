@@ -13,12 +13,12 @@ import {
 	clearReadability,
 	startingOpacity,
 } from "@public/js/backgrounds/readability"
-import type { Colours } from "@public/js/backgrounds/runtime"
+import { type Colours, RESTYLE_PAUSE_MS } from "@public/js/backgrounds/runtime"
 import { bannerPattern } from "@public/js/event_banner"
-import { useEventListener, useResizeObserver } from "@vueuse/core"
+import { useDebounceFn, useEventListener, useResizeObserver } from "@vueuse/core"
 import DOMPurify from "dompurify"
 import { dayjs } from "frappe-ui"
-import { computed, onBeforeUnmount, shallowRef, useTemplateRef, watch, watchEffect } from "vue"
+import { computed, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch, watchEffect } from "vue"
 
 import type { DesignEvent, ThemeToken } from "@/data/design"
 import { userResource } from "@/data/user"
@@ -53,6 +53,15 @@ let opacity = 1
 let measureTimer = 0
 
 const mode = computed(() => props.draft.color_scheme)
+
+/** Every restyle (mode, colour, font, look) holds the art still until edits stop, so the restyle gets the frames. */
+const isRestyling = ref(false)
+const settle = useDebounceFn(() => (isRestyling.value = false), RESTYLE_PAUSE_MS)
+function holdStill() {
+	isRestyling.value = true
+	settle()
+}
+watch(isRestyling, (paused) => background?.update({ paused }))
 const isPlain = computed(() => props.draft.family === "minimal")
 
 function tokenValue(row: ThemeToken) {
@@ -129,6 +138,7 @@ function mountStage() {
 		// Pointer events inside the frame never reach this window, so the stage stays still.
 		interactive: false,
 		seed: props.event.title,
+		paused: isRestyling.value,
 	})
 }
 
@@ -183,11 +193,15 @@ watch(stage, (element) => {
 
 watchEffect(() => frameDocument.value && syncDocument(frameDocument.value))
 
-watch(fontsHref, (href) => frameDocument.value && syncFonts(frameDocument.value, href))
+watch(fontsHref, (href) => {
+	holdStill()
+	if (frameDocument.value) syncFonts(frameDocument.value, href)
+})
 
 watch(
 	() => [props.draft.family, props.draft.style],
 	() => {
+		holdStill()
 		resetReadability()
 		mountStage()
 		scheduleMeasure()
@@ -198,7 +212,10 @@ watch(
 	() => [props.stageColours, mode.value, props.reducedMotion] as const,
 	([colors, nextMode, reducedMotion], [previousColors, previousMode]) => {
 		const isRecoloured = colors !== previousColors || nextMode !== previousMode
-		if (isRecoloured) resetReadability()
+		if (isRecoloured) {
+			holdStill()
+			resetReadability()
+		}
 		background?.update({ colors, mode: nextMode, reducedMotion, crossfade: isRecoloured })
 		scheduleMeasure()
 	},
