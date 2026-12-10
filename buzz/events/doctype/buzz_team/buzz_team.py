@@ -11,7 +11,7 @@ from buzz.events.doctype.buzz_team_membership.buzz_team_membership import upsert
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import create_team_settings
 from buzz.permissions import HUMAN_MEMBER_FILTERS, can_manage_members, my_team_names
 from buzz.users import email_of
-from buzz.www.site_header import apply_site_context
+from buzz.www.site_header import apply_site_context, vary_on_accept
 
 SEARCH_LIMIT = 10
 
@@ -157,6 +157,7 @@ class BuzzTeam(WebsiteGenerator):
 		from buzz.events.doctype.buzz_team.team_page import TeamPage
 
 		apply_site_context(context)
+		vary_on_accept()
 		# The header differs per visitor and the timeline changes by the hour.
 		context.no_cache = 1
 		context.update(TeamPage(self).as_context())

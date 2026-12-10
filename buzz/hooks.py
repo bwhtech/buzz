@@ -20,8 +20,13 @@ after_install = "buzz.install.after_install"
 before_uninstall = "buzz.uninstall.before_uninstall"
 
 
-# /<city> pages: claimed only for a city some venue names, when no page or document lives there
-page_renderer = ["buzz.events.doctype.event_venue.city_page.CityPageRenderer"]
+# /<city> pages: claimed only for a city some venue names, when no page or document lives there.
+# Markdown views and feeds of public pages, for AI agents and feed readers.
+page_renderer = [
+	"buzz.www.markdown_pages.MarkdownPageRenderer",
+	"buzz.www.feeds.FeedPageRenderer",
+	"buzz.events.doctype.event_venue.city_page.CityPageRenderer",
+]
 
 website_route_rules = [
 	{"from_route": "/events/<event_route>/schedule", "to_route": "event/schedule"},
@@ -50,7 +55,7 @@ website_redirects = [
 	{"source": r"/dashboard/(.*)", "target": r"/b/\1", "forward_query_parameters": True},
 	# Additional event pages used to have their own URL; they are tabs on the event page now.
 	{
-		"source": r"/events/([^/]+)/(?!schedule$)[^/]+",
+		"source": r"/events/([^/]+)/(?!schedule(\.md)?$)[^/]+",
 		"target": r"/events/\1",
 		"forward_query_parameters": True,
 	},

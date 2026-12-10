@@ -90,3 +90,12 @@ def clean_line(line: str) -> str:
 
 def plain_text(html: str | None, separator: str = "") -> str:
 	return BeautifulSoup(html or "", "html.parser").get_text(separator)
+
+
+def plain_blocks(html: str | None) -> str:
+	"""Turns rich-text HTML into clean plain-text paragraphs separated by blank lines."""
+	if not html:
+		return ""
+	lines = HTMLLines(html, text_newlines="<" not in html).lines()
+	blocks = [text for line in lines if (text := plain_text(line).strip())]
+	return "\n\n".join(blocks)

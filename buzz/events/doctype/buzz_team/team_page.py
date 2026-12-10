@@ -230,6 +230,7 @@ class TeamPage(EventTimeline):
 			"upcoming_days": group_by_day(upcoming),
 			"past_days": group_by_day(past),
 			"meta": self.meta(),
+			"markdown_url": f"/{self.team.route}.md",
 			"is_guest": frappe.session.user == "Guest",
 			"is_organizer": self.is_organizer(),
 			"manage_url": self.manage_url(),

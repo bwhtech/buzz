@@ -6,7 +6,7 @@ from buzz.events.default_og_image import static_og_image
 from buzz.events.og_image import HEIGHT, WIDTH
 from buzz.www.event.index import EventPage, not_found
 from buzz.www.event.meta import EventMeta
-from buzz.www.site_header import apply_site_context
+from buzz.www.site_header import apply_site_context, vary_on_accept
 
 no_cache = 1
 
@@ -16,12 +16,14 @@ def get_context(context):
 	if not page.schedule:
 		not_found()
 	apply_site_context(context, page.event.theme)
+	vary_on_accept()
 	context.update(page.as_context())
 	context["meta"] = context["meta"] | schedule_meta(page, context["meta"]["url"])
 	context.update(
 		schedule=page.schedule,
 		schedule_tracks=page.public_schedule.filter_tracks,
 		event_time_zone=page.time_zone,
+		markdown_url=f"{page.schedule_url}.md",
 	)
 
 

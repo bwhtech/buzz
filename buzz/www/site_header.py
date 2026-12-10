@@ -29,6 +29,12 @@ def apply_site_context(context, preferred_theme: str | None = None):
 	context.default_mode = frappe.db.get_value("Buzz Theme", theme, "color_scheme") if theme else "dark"
 
 
+def vary_on_accept():
+	headers = getattr(frappe.local, "response_headers", None)
+	if headers is not None:
+		headers["Vary"] = "Accept"
+
+
 def buzz_navbar() -> dict:
 	"""Context for the Buzz Navbar web template, which any website page may render."""
 	header = SiteHeader()

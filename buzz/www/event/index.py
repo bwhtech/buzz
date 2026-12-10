@@ -35,7 +35,7 @@ from buzz.www.event.meta import EventMeta, event_time_zone
 from buzz.www.event.public_schedule import PublicSchedule, speaker_summary
 from buzz.www.event.registration import ProposalCard, RegistrationCard
 from buzz.www.event.venue_map import venue_map_center, venue_map_url
-from buzz.www.site_header import apply_site_context
+from buzz.www.site_header import apply_site_context, vary_on_accept
 
 no_cache = 1
 
@@ -43,6 +43,7 @@ no_cache = 1
 def get_context(context):
 	page = EventPage(frappe.form_dict.event_route)
 	apply_site_context(context, page.event.theme)
+	vary_on_accept()
 	context.update(page.as_context())
 
 
@@ -106,6 +107,7 @@ class EventPage:
 			"calendar_links": CalendarLinks.for_event(self.event),
 			"schedule_summary": self.schedule_summary(),
 			"schedule_url": self.schedule_url,
+			"markdown_url": f"/events/{self.event.route}.md",
 		}
 		meta = EventMeta(self.event, context)
 		return context | {"meta": meta.as_dict(), "structured_data": meta.structured_data()}
