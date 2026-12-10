@@ -10,6 +10,7 @@ from frappe.utils import (
 	getdate,
 	nowdate,
 )
+from frappe.website.utils import cleanup_page_name
 
 from buzz.api.booking.services import are_registrations_closed
 from buzz.api.events.co_hosts import co_hosts_of, primary_host_of
@@ -96,6 +97,8 @@ class EventPage:
 			"speakers": self.speakers,
 			"sponsor_tiers": self.sponsor_tiers,
 			"venue": self.venue(),
+			"event_topics": self.topics(),
+			"city_link": self.city_link(),
 			# Only the service is named; the link itself goes to guests once they register.
 			"online_label": OnlineMeeting(self.event).label,
 			"register_url": registration_link(self.event),
@@ -262,6 +265,25 @@ class EventPage:
 		if not details.has_multiple_locations:
 			return venue | {"place": details.locations[0].__json__()} | self.venue_map()
 		return venue | LocationsMap(details.locations).as_context()
+
+	def topics(self) -> list[dict]:
+		from buzz.www.events import enabled_topics, topic_page_url
+
+		names = {row.topic for row in self.event.topics}
+		return [
+			{"name": topic.name, "url": topic_page_url(topic)}
+			for topic in enabled_topics()
+			if topic.name in names
+		]
+
+	def city_link(self) -> dict | None:
+		from buzz.events.doctype.event_venue.city_page import city_routes
+
+		if self.event.medium == "Online" or not self.event.venue:
+			return None
+		city = frappe.get_cached_doc("Event Venue", self.event.venue).city
+		route = city and cleanup_page_name(city)
+		return {"name": city, "url": f"/{route}"} if route and city_routes().get(route) == city else None
 
 	def venue_map(self) -> dict:
 		# A Google embed when the venue has one, else our own map in the site's theme

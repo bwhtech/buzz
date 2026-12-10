@@ -24,7 +24,6 @@
 
 {% block meta_block %}{% autoescape true %}
 	{{ super() }}
-	{% if structured_data %}<script type="application/ld+json">{{ structured_data | tojson }}</script>{% endif %}
 	{% if venue and (venue.locations or venue.map_center) %}<link rel="stylesheet" href="/assets/buzz/themes/venue_map.css?v={{ build_version }}">{% endif %}
 {% endautoescape %}{% endblock %}
 
@@ -318,6 +317,14 @@
 					{% if venue.address %}<p class="aside-note">{{ venue.address }}</p>{% endif %}
 				</div>
 				{% endif %}
+				{% if city_link %}<p class="aside-note"><a class="venue-link" href="{{ city_link.url }}">{{ _("More events in {0}").format(city_link.name) }}</a></p>{% endif %}
+			</section>
+			{% endif %}
+
+			{% if event_topics %}
+			<section class="aside-block">
+				<h2 class="label">{{ _("Topics") }}</h2>
+				<p class="aside-value">{% for topic in event_topics %}<a class="venue-link" href="{{ topic.url }}">{{ topic.name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}</p>
 			</section>
 			{% endif %}
 

@@ -31,6 +31,14 @@ from buzz.www.events import (
 	has_started,
 	upcoming_filters,
 )
+from buzz.www.structured_data import (
+	SCHEMA,
+	breadcrumbs,
+	discover_crumb,
+	item_list,
+	organization,
+	public_url,
+)
 
 PAST_LIMIT = 30
 # The shared card is large when its image is at least this much wider than tall
@@ -223,14 +231,17 @@ class TeamPage(EventTimeline):
 	def as_context(self) -> dict:
 		upcoming = [self.card(event) for event in self.upcoming_events]
 		past = [self.card(event) for event in self.past_events]
+		links = public_links(self.team.links)
+		meta = self.meta()
 		return {
 			"title": self.team.team_name,
-			"links": public_links(self.team.links),
+			"links": links,
 			"events_hosted": self.hosted_count,
 			"upcoming_days": group_by_day(upcoming),
 			"past_days": group_by_day(past),
-			"meta": self.meta(),
+			"meta": meta,
 			"markdown_url": f"/{self.team.route}.md",
+			"structured_data": self.structured_data(meta, links, upcoming),
 			"is_guest": frappe.session.user == "Guest",
 			"is_organizer": self.is_organizer(),
 			"manage_url": self.manage_url(),
@@ -238,6 +249,21 @@ class TeamPage(EventTimeline):
 			**TeamMap(upcoming, past).as_context(),
 			**self.follow_context(),
 		}
+
+	def structured_data(self, meta: dict, links: list[dict], upcoming: list[dict]) -> list[dict]:
+		team = organization(
+			self.team.team_name,
+			meta["url"],
+			public_url(self.team.logo),
+			description=meta["description"],
+			sameAs=[link["url"] for link in links],
+		)
+		trail = breadcrumbs(
+			discover_crumb(), (_("Communities"), "/communities"), (self.team.team_name, meta["url"])
+		)
+		events_list = item_list(upcoming)
+		blocks = [team, ({"@context": SCHEMA} | events_list) if events_list else None, trail]
+		return [block for block in blocks if block]
 
 	def follow_context(self) -> dict:
 		status = follow_status(self.team.name, frappe.session.user)
