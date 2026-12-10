@@ -10,7 +10,7 @@
 	--navbar-ease: var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
 
 	/* Full-bleed so the blur and the edge span the screen; the padding keeps content on the page column.
-	   Content blurring through, and an edge that appears once scrolled, show the page continues above. */
+	   Clear at the top so it blends with the page; the blur and edge arrive once scrolled, over content. */
 	position: sticky;
 	top: 0;
 	z-index: 10;
@@ -20,8 +20,6 @@
 	gap: 16px;
 	padding: 16px max(16px, (100% - var(--page-width, 1024px)) / 2);
 	border-bottom: 1px solid transparent;
-	background: color-mix(in srgb, var(--navbar-bg) 80%, transparent);
-	backdrop-filter: blur(12px) saturate(1.5);
 	animation: buzz-navbar-edge linear both;
 	animation-timeline: scroll();
 	animation-range: 0 24px;
@@ -31,9 +29,12 @@
 	view-transition-name: site-header;
 }
 
+/* Without scroll timelines the zero-length animation ends on its last frame: always blurred. */
 @keyframes buzz-navbar-edge {
 	to {
 		border-bottom-color: var(--navbar-border);
+		background: color-mix(in srgb, var(--navbar-bg) 80%, transparent);
+		backdrop-filter: blur(12px) saturate(1.5);
 	}
 }
 
