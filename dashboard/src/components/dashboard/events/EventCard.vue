@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import "@public/themes/countdown.css"
 import "@public/themes/event_card.css"
 import { bannerPattern } from "@public/js/event_banner"
 import { Avatar, Badge, Button, dayjs } from "frappe-ui"
@@ -17,6 +18,8 @@ const props = withDefaults(
 		event: MyEvent & Partial<Pick<TeamEvent, "is_external" | "event_url">>
 		layout?: EventCardLayout
 		showDate?: boolean
+		/** Like the event pages: a live event says so in place of its date and time. */
+		live?: boolean
 	}>(),
 	{ layout: "row" },
 )
@@ -26,6 +29,8 @@ const emit = defineEmits<{ open: [] }>()
 defineSlots<{
 	/** Beside the time on a row, on the cover's corner on a cover card. */
 	status?: () => unknown
+	/** Figures under the details, above the CTA. */
+	stats?: () => unknown
 	/** Trailing CTA; defaults to Manage for hosts. */
 	actions?: () => unknown
 }>()
@@ -103,7 +108,10 @@ const venue = computed(() => {
 		</div>
 
 		<div class="buzz-event-card-body">
-			<p v-if="dateLabel || startTime || layout === 'cover'" class="buzz-event-card-time">
+			<p v-if="live" class="buzz-event-card-time">
+				<span class="buzz-event-card-live"><span class="live-dot" aria-hidden="true" />Live</span>
+			</p>
+			<p v-else-if="dateLabel || startTime || layout === 'cover'" class="buzz-event-card-time">
 				<span v-if="dateLabel" class="whitespace-nowrap">{{ dateLabel }}</span>
 				<span v-else class="buzz-event-card-weekday">
 					<span>{{ start?.format("ddd") }}</span>
@@ -129,6 +137,10 @@ const venue = computed(() => {
 					}}</span>
 				</span>
 			</p>
+		</div>
+
+		<div v-if="$slots.stats" class="buzz-event-card-stats">
+			<slot name="stats" />
 		</div>
 
 		<div

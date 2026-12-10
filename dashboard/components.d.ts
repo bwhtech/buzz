@@ -130,7 +130,6 @@ declare module 'vue' {
     EventRoute: typeof import('./src/components/dashboard/events/EventRoute.vue')['default']
     EventSchedule: typeof import('./src/components/dashboard/events/EventSchedule.vue')['default']
     EventScheduleField: typeof import('./src/components/dashboard/events/create/EventScheduleField.vue')['default']
-    EventSelector: typeof import('./src/components/EventSelector.vue')['default']
     EventSponsorshipActions: typeof import('./src/components/dashboard/sponsorships/EventSponsorshipActions.vue')['default']
     EventSummaryCard: typeof import('./src/components/booking-success/EventSummaryCard.vue')['default']
     EventTalkActions: typeof import('./src/components/dashboard/proposals/EventTalkActions.vue')['default']

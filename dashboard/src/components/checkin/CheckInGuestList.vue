@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import "@public/themes/countdown.css"
+import "@public/themes/event_card.css"
 import { useIntersectionObserver } from "@vueuse/core"
 import {
 	Button,
+	Dropdown,
 	Icon,
 	LoadingText,
-	TabButtons,
 	TextInput,
 	dayjsLocal,
 	toast,
@@ -41,7 +43,8 @@ import { formatPriceOrFree } from "@/utils/currency"
 import { isNetworkError, zoneOf } from "@/utils/offlineCheckIn"
 import { serverErrorMessage } from "@/utils/serverError"
 
-const props = defineProps<{ event: string }>()
+// `scan` opens the camera straight away, for Scan tickets on the event list.
+const props = defineProps<{ event: string; scan?: boolean }>()
 
 const search = ref("")
 // "1" and "0" narrow the list on the server; anything else is everyone.
@@ -80,7 +83,7 @@ const {
 		if (page.error || !page.data) page.reload()
 	},
 })
-const { canInstall, install, warm } = useCheckInApp()
+const { warm } = useCheckInApp()
 onMounted(() => warm())
 
 // Use the device roster when offline, on a flaky connection, or while reconnecting to the server.
@@ -109,13 +112,12 @@ const offlineAll = computed(() =>
 	usingRoster.value ? offlineGuests({ search: "", checkedIn: "all", zone: zone.value }) : [],
 )
 
+// Said only when it changes what the desk can trust; a healthy connection says nothing.
 const connection = computed(() => {
-	const waiting = pending.value ? `${pending.value} to sync` : ""
-	if (syncing.value) return { label: "Syncing check-ins", ready: false }
+	if (syncing.value) return "Syncing check-ins"
 	if (offline.value || isNetworkError(page.error))
-		return { label: ["Offline", waiting].filter(Boolean).join(" · "), ready: false }
-	if (waiting) return { label: waiting, ready: false }
-	return roster.value ? { label: "Ready to work offline", ready: true } : null
+		return pending.value ? `Offline · ${pending.value} to send` : "Offline"
+	return pending.value ? `${pending.value} check-ins to send` : ""
 })
 
 // Where the open guest stands at each zone; the row carries it, a check-in refreshes it.
@@ -148,6 +150,12 @@ const reloading = computed(
 )
 
 const emptyState = computed(() => {
+	if (!total.value && !shownSearch.value)
+		return {
+			title: "No guests yet",
+			description: "Guests show up here once tickets are booked.",
+			icon: "lucide-users",
+		}
 	if (shownSearch.value)
 		return {
 			title: `No guests match “${shownSearch.value}”`,
@@ -179,8 +187,28 @@ const tabs = computed(() => [
 	{ label: "Not checked in", value: "0", count: total.value - checkedInCount.value },
 ])
 
-const countOf = (value: string | number) =>
-	new Intl.NumberFormat().format(tabs.value.find((option) => option.value === value)?.count ?? 0)
+const formatCount = (value: number) => new Intl.NumberFormat().format(value)
+
+const tabLabel = computed(() => tabs.value.find((option) => option.value === tab.value)!.label)
+const tabMenu = computed(() =>
+	tabs.value.map((option) => ({
+		label: `${option.label}  ·  ${formatCount(option.count)}`,
+		icon: option.value === tab.value ? "lucide-check" : undefined,
+		onClick: () => (tab.value = option.value),
+	})),
+)
+
+const clockTime = (value: string) => dayjsLocal(`2000-01-01T${value}`).format("h:mm A")
+
+// Live, the day is today: the line carries the hours instead.
+const hours = computed(() => {
+	const data = info.value
+	if (!data?.start_time) return ""
+	return [data.start_time, data.end_time]
+		.filter(Boolean)
+		.map((value) => clockTime(value!))
+		.join(" – ")
+})
 
 const startsAt = computed(() => {
 	const data = info.value
@@ -324,9 +352,10 @@ const undoCheckIn = (ticket: string, rowZone?: string) => {
 	undoCall.submit(params).catch(() => {})
 }
 
-const stickySentinel = ref<HTMLElement | null>(null)
-const isSticky = ref(false)
-useIntersectionObserver(stickySentinel, ([entry]) => (isSticky.value = !entry?.isIntersecting))
+// Scan sits at the top; once a long list scrolls it away, it follows the thumb on a phone.
+const scanButton = ref<HTMLElement | null>(null)
+const scanInView = ref(true)
+useIntersectionObserver(scanButton, ([entry]) => (scanInView.value = !!entry?.isIntersecting))
 
 const sentinel = ref<HTMLElement | null>(null)
 const more = () => (usingRoster.value ? (offlineShown.value += 50) : loadMore())
@@ -334,7 +363,7 @@ useIntersectionObserver(sentinel, ([entry]) => entry?.isIntersecting && more(), 
 	rootMargin: "400px",
 })
 
-const scanning = ref(false)
+const scanning = ref(props.scan)
 const isMobile = useIsMobile()
 const { validationResult, scanZone } = useTicketValidation()
 watch(zone, (value) => (scanZone.value = value), { immediate: true })
@@ -398,121 +427,105 @@ watch(validationResult, (result) => {
 		/>
 
 		<template v-else>
-			<nav class="-mx-2 -mb-2 flex items-center justify-between gap-2">
-				<Button
-					variant="ghost"
-					icon-left="lucide-arrow-left"
-					label="Event dashboard"
-					:route="{ name: 'event-guests', params: { eventId: event } }"
-				/>
-				<Button
-					v-if="info?.route"
-					variant="ghost"
-					icon-right="lucide-arrow-up-right"
-					label="Event page"
-					:href="`/events/${info.route}`"
-				/>
-			</nav>
+			<Button
+				variant="ghost"
+				size="sm"
+				icon-left="lucide-chevron-left"
+				label="Events"
+				class="-ml-2"
+				:route="{ name: 'check-in' }"
+			/>
 
-			<div ref="stickySentinel" aria-hidden="true" />
-			<!-- The event is what the desk has to be sure of, so it carries the display type. -->
-			<div
-				class="sticky top-0 z-10 -mx-4 -my-3 space-y-5 border-b bg-surface-base/90 px-4 py-3 backdrop-blur-md backdrop-saturate-150 transition-colors duration-150 ease-out"
-				:class="isSticky ? 'border-outline-gray-2' : 'border-transparent'"
-			>
-				<header class="flex flex-wrap items-end justify-between gap-4">
-					<div class="min-w-0 flex-1 basis-56 space-y-2">
-						<p class="text-sm font-medium uppercase tracking-wider text-ink-gray-5">Check-in</p>
-						<h1
-							v-if="info"
-							class="line-clamp-2 font-display text-[2.75rem] uppercase leading-[0.95] text-ink-gray-9 md:text-[3.5rem]"
+			<!-- What the desk must be sure of: which event, when and where, and how far along. -->
+			<header class="space-y-3">
+				<h1
+					v-if="info"
+					class="line-clamp-2 text-2xl font-semibold tracking-tight text-ink-gray-9 [overflow-wrap:anywhere]"
+					:title="info.title ?? undefined"
+				>
+					{{ info.title }}
+				</h1>
+				<div v-else class="h-8 w-64 max-w-full animate-pulse rounded-4 bg-surface-gray-2" />
+
+				<p v-if="info" class="flex min-w-0 items-center gap-1.5 text-base text-ink-gray-5">
+					<template v-if="info.is_live">
+						<span class="buzz-event-card-live shrink-0"
+							><span class="live-dot" aria-hidden="true" />{{ __("Live") }}</span
 						>
-							{{ info.title }}
-						</h1>
-						<div v-else class="h-12 w-64 max-w-full animate-pulse rounded-4 bg-surface-gray-2" />
-						<p class="truncate text-base text-ink-gray-5">
-							{{ [startsAt, info?.venue].filter(Boolean).join(" · ") }}
-						</p>
-						<!-- Whether the desk can lose its connection, and the app that keeps working when it does. -->
-						<div v-if="connection || canInstall" class="flex min-h-7 items-center gap-3">
-							<p
-								v-if="connection"
-								class="flex items-center gap-1.5 text-sm text-ink-gray-5"
-								role="status"
-							>
-								<span
-									class="size-1.5 shrink-0 rounded-full transition-colors duration-150 ease-out"
-									:class="connection.ready ? 'bg-surface-green-6' : 'bg-surface-amber-6'"
-									aria-hidden="true"
-								/>
-								{{ connection.label }}
-							</p>
-							<Button
-								v-if="canInstall"
-								variant="subtle"
-								size="sm"
-								icon-left="lucide-download"
-								label="Install app"
-								class="transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none"
-								@click="install"
-							/>
-						</div>
-					</div>
-					<Button
-						v-if="!isMobile"
-						size="lg"
-						:icon-left="scanning ? 'lucide-x' : 'lucide-scan-barcode'"
-						:label="scanning ? 'Close' : 'Scan'"
-						class="ml-auto shrink-0 transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none"
-						@click="scanning = !scanning"
-					/>
-				</header>
-
-				<Transition name="shutter">
-					<QRScanner v-if="scanning" :paused="guestOpen" />
-				</Transition>
-
-				<!-- Who and where: stacked on a phone; side by side from sm, the search taking three
-				     parts and the zone one, never narrower than a zone name. -->
-				<div class="flex flex-col gap-2 sm:flex-row">
-					<TextInput
-						v-model="search"
-						class="sm:min-w-0 sm:flex-[3]"
-						type="search"
-						size="md"
-						placeholder="Search by name, email or ticket ID"
-						aria-label="Search guests"
-					>
-						<template #prefix>
-							<Icon icon="lucide-search" class="size-4 text-ink-gray-5" />
-						</template>
-						<template #suffix>
-							<LoadingText v-if="reloading && search.trim()" text="Searching" class="!text-sm" />
-						</template>
-					</TextInput>
-					<CheckInZoneSelect
-						v-model="selectedZone"
-						:zones="zones"
-						any-zone
-						size="md"
-						class="sm:min-w-32 sm:flex-1"
-					/>
-				</div>
-			</div>
-
-			<div class="-mx-4 overflow-x-auto px-4">
-				<TabButtons v-model="tab" :options="tabs" class="w-max">
-					<template #suffix="{ button }">
-						<span class="tabular-nums text-ink-gray-5">{{ countOf(button.value) }}</span>
+						<span v-if="hours" class="shrink-0 whitespace-nowrap">· {{ hours }}</span>
 					</template>
-				</TabButtons>
+					<span v-else class="shrink-0 whitespace-nowrap">{{ startsAt }}</span>
+					<template v-if="info.venue">
+						<span class="shrink-0">·</span>
+						<span class="truncate" :title="info.venue">{{ info.venue }}</span>
+					</template>
+				</p>
+
+				<p
+					v-if="info && total"
+					class="flex min-w-0 items-center gap-1 text-base tabular-nums text-ink-gray-5"
+				>
+					<span class="shrink-0 whitespace-nowrap"
+						><span class="font-semibold text-ink-gray-9">{{ formatCount(checkedInCount) }}</span> of
+						{{ formatCount(total) }} checked in</span
+					>
+					<template v-if="zones.length > 1">
+						<span class="shrink-0">at</span>
+						<CheckInZoneSelect v-model="selectedZone" :zones="zones" any-zone />
+					</template>
+				</p>
+
+				<p
+					v-if="connection"
+					class="flex items-center gap-1.5 text-sm text-ink-gray-6"
+					role="status"
+				>
+					<span class="size-1.5 shrink-0 rounded-full bg-surface-amber-6" aria-hidden="true" />
+					{{ connection }}
+				</p>
+			</header>
+
+			<div ref="scanButton">
+				<Button
+					variant="solid"
+					size="lg"
+					:icon-left="scanning ? 'lucide-x' : 'lucide-scan-line'"
+					:label="scanning ? 'Close scanner' : 'Scan tickets'"
+					class="!h-12 w-full transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] motion-reduce:transition-none"
+					@click="scanning = !scanning"
+				/>
 			</div>
 
-			<p class="text-p-sm text-ink-gray-5">
-				Tap <span class="font-medium text-ink-gray-7">Check in</span> as a guest arrives, or tap
-				their name to see their ticket. <span class="font-medium text-ink-gray-7">Scan</span>
-				reads the QR code on a ticket.
-			</p>
+			<Transition name="shutter">
+				<QRScanner v-if="scanning" :paused="guestOpen" />
+			</Transition>
+
+			<div v-if="total || shownSearch" class="flex gap-2">
+				<TextInput
+					v-model="search"
+					class="min-w-0 flex-1"
+					type="search"
+					size="md"
+					placeholder="Search name, email or ticket"
+					aria-label="Search guests"
+				>
+					<template #prefix>
+						<Icon icon="lucide-search" class="size-4 text-ink-gray-5" />
+					</template>
+					<template #suffix>
+						<LoadingText v-if="reloading && search.trim()" text="Searching" class="!text-sm" />
+					</template>
+				</TextInput>
+				<Dropdown :options="tabMenu" placement="right">
+					<Button
+						size="md"
+						icon-left="lucide-list-filter"
+						:label="tabLabel"
+						class="shrink-0"
+						:aria-label="`Show: ${tabLabel}`"
+					/>
+				</Dropdown>
+			</div>
 
 			<ul v-if="initialLoading" class="flex flex-col gap-2" aria-busy="true">
 				<li
@@ -549,16 +562,16 @@ watch(validationResult, (result) => {
 
 			<div ref="sentinel" aria-hidden="true" />
 
-			<!-- On a phone Scan is the thumb's main job, so it floats where the thumb rests. -->
+			<!-- On a phone, once the list scrolls Scan away, it floats where the thumb rests. -->
 			<div
-				v-if="isMobile"
+				v-if="isMobile && !scanInView"
 				class="pointer-events-none fixed inset-x-4 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-20 flex justify-center"
 			>
 				<Button
 					class="pointer-events-auto shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none"
 					variant="solid"
 					size="lg"
-					:icon-left="scanning ? 'lucide-x' : 'lucide-scan-barcode'"
+					:icon-left="scanning ? 'lucide-x' : 'lucide-scan-line'"
 					:label="scanning ? 'Close' : 'Scan'"
 					@click="scanning = !scanning"
 				/>
