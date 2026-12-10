@@ -3,7 +3,6 @@ from functools import cached_property
 
 import frappe
 from frappe import _
-from frappe.utils import get_url
 
 from buzz.events.default_og_image import static_og_image
 from buzz.events.doctype.community_follower.community_follower import follower_counts
@@ -13,6 +12,7 @@ from buzz.www.paging import Paging
 from buzz.www.site_header import apply_site_context
 
 no_cache = 1
+sitemap = 1
 PAGE_LENGTH = 24
 TEAM_FIELDS = ["name", "team_name", "logo", "short_description", "route"]
 
@@ -82,7 +82,7 @@ class CommunityDirectory:
 			"communities": community_cards(self.rows[:PAGE_LENGTH]),
 			**self.paging.links(has_next=len(self.rows) > PAGE_LENGTH),
 			"meta": {
-				"url": get_url(self.paging.url(self.paging.page)),
+				**self.paging.meta(),
 				"description": _("The groups that host events on Buzz."),
 				**static_og_image("communities"),
 			},

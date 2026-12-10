@@ -8,8 +8,20 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, get_url, today
 from PIL import Image
 
-from buzz.tests.factories import BuzzEventFactory, BuzzTeamFactory, EventVenueFactory, FileFactory
+from buzz.tests.factories import (
+	BuzzEventFactory,
+	BuzzFormFactory,
+	BuzzTeamFactory,
+	EventSponsorFactory,
+	EventTicketTypeFactory,
+	EventTopicFactory,
+	EventVenueFactory,
+	FileFactory,
+	SpeakerProfileFactory,
+	UserFactory,
+)
 from buzz.www.event.index import EventPage
+from buzz.www.event.registration import RegistrationCard
 
 
 class TestEventMeta(IntegrationTestCase):
@@ -104,4 +116,76 @@ class TestEventMeta(IntegrationTestCase):
 		self.assertEqual(with_static["meta"]["image_size"], (1200, 630))
 		self.assertEqual(with_static["meta"]["card"], "summary_large_image")
 		self.assertEqual(with_static["meta"]["image_alt"], event.title)
+		self.assertNotIn("image", without_static["structured_data"])
 		self.assertNotIn("image", with_static["structured_data"])
+
+	def structured_data(self, event) -> dict:
+		return EventPage(event.route).as_context()["structured_data"]
+
+	def test_in_person_location_has_postal_address_and_coordinates(self):
+		venue = EventVenueFactory.create(
+			team=self.team,
+			venue_name="Hall",
+			address="1 Main Road",
+			city="Testpur",
+			venue_country="India",
+			latitude=12.97,
+			longitude=77.59,
+		)
+		location = self.structured_data(self.create_event("in_person", venue=venue.name))["location"]
+		self.assertEqual(
+			location["address"],
+			{
+				"@type": "PostalAddress",
+				"streetAddress": "1 Main Road",
+				"addressLocality": "Testpur",
+				"addressCountry": "India",
+			},
+		)
+		self.assertEqual(location["geo"], {"@type": "GeoCoordinates", "latitude": 12.97, "longitude": 77.59})
+
+	def test_offers_each_ticket_type_with_its_price(self):
+		event = self.create_event()
+		BuzzFormFactory.set_registration_cutoff(event.name, None)
+		EventTicketTypeFactory.create("paid", event=event.name, title="Supporter")
+		offers = {offer["name"]: offer for offer in self.structured_data(event)["offers"]}
+
+		self.assertEqual((offers["Supporter"]["price"], offers["Supporter"]["priceCurrency"]), (500, "INR"))
+		free = next(offer for name, offer in offers.items() if name != "Supporter")
+		self.assertEqual(free["price"], 0)
+		self.assertTrue(free["priceCurrency"])
+		self.assertEqual(free["availability"], "https://schema.org/InStock")
+
+	def test_sold_out_event_offers_nothing_in_stock(self):
+		event = self.create_event()
+		BuzzFormFactory.set_registration_cutoff(event.name, None)
+		with patch.object(RegistrationCard, "state_card", return_value={"state": "sold-out"}):
+			offer = self.structured_data(event)["offers"]
+		self.assertEqual(offer["availability"], "https://schema.org/SoldOut")
+		self.assertNotIn("price", offer)
+
+	def test_organizer_links_the_hosts_public_page(self):
+		team = BuzzTeamFactory.create_owned_by(team_name="Public Hosts")
+		frappe.db.set_value("Buzz Team", team.name, {"is_published": 1, "route": f"hosts-{team.name}"})
+		event = frappe.get_doc("Buzz Event", BuzzEventFactory.create(team=team.name).name)
+		organizer = self.structured_data(event)["organizer"]
+		self.assertEqual(organizer["url"], get_url(f"/hosts-{team.name}"))
+
+	def test_names_status_speakers_sponsors_and_keywords(self):
+		topic = EventTopicFactory.create().name
+		event = self.create_event(topics=[{"topic": topic}])
+		speaker = SpeakerProfileFactory.create(
+			user=UserFactory.create_once("meta-speaker@example.com").name,
+			designation="Engineer",
+		)
+		event.append("featured_speakers", {"speaker": speaker.name})
+		event.save()
+		EventSponsorFactory.create(event=event.name, company_name="Acme", website="https://acme.test")
+		data = self.structured_data(event)
+
+		self.assertEqual(data["eventStatus"], "https://schema.org/EventScheduled")
+		self.assertEqual(
+			data["performer"], [{"@type": "Person", "name": speaker.display_name, "jobTitle": "Engineer"}]
+		)
+		self.assertIn({"@type": "Organization", "name": "Acme", "url": "https://acme.test"}, data["sponsor"])
+		self.assertEqual(data["keywords"], f"{topic}, {event.category}")

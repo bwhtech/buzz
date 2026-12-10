@@ -3,7 +3,7 @@
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, today
+from frappe.utils import add_days, get_user_by_email, today
 
 from buzz.tests.factories import (
 	BuzzEventFactory,
@@ -24,11 +24,12 @@ class TestTalkProposalSpeakerAccess(TalkProposalTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.speaker_user = UserFactory.create_once("speaker-perm@example.com").name
+		cls.speaker_email = "speaker-perm@example.com"
+		cls.speaker_user = UserFactory.create_once(cls.speaker_email).name
 		cls.other_user = UserFactory.create_once("other-perm@example.com").name
 		cls.manager_user = UserFactory.create_once("manager-perm@example.com").name
 		cls.event = cls.create_event_owned_by(cls.manager_user)
-		cls.guest_proposal = TalkProposalFactory.create_as_guest(cls.event, cls.speaker_user).name
+		cls.guest_proposal = TalkProposalFactory.create_as_guest(cls.event, cls.speaker_email).name
 
 	def test_speaker_can_read_guest_submitted_proposal(self):
 		with self.set_user(self.speaker_user):
@@ -79,12 +80,13 @@ class TestCreateTalk(TalkProposalTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.speaker_user = UserFactory.create_once("create-talk-speaker@example.com").name
+		cls.speaker_email = "create-talk-speaker@example.com"
+		cls.speaker_user = UserFactory.create_once(cls.speaker_email).name
 		cls.event = cls.create_event_owned_by(UserFactory.create_once("create-talk-owner@example.com").name)
 
 	def test_create_talk_accepts_the_proposal(self):
 		proposal = frappe.get_doc(
-			"Talk Proposal", TalkProposalFactory.create_as_guest(self.event, self.speaker_user).name
+			"Talk Proposal", TalkProposalFactory.create_as_guest(self.event, self.speaker_email).name
 		)
 
 		talk = proposal.create_talk()
@@ -100,7 +102,7 @@ class TestCreateTalk(TalkProposalTestCase):
 
 		proposal.create_talk()
 
-		self.assertEqual(frappe.db.get_value("User", email, "user_type"), "Website User")
+		self.assertEqual(frappe.db.get_value("User", get_user_by_email(email), "user_type"), "Website User")
 
 	def test_mixed_case_speaker_email_reuses_existing_user_and_profile(self):
 		email = f"mixed-speaker-{frappe.generate_hash(length=6)}@example.com"
@@ -119,7 +121,7 @@ class TestCreateTalk(TalkProposalTestCase):
 		manager = UserFactory.create_once("create-talk-manager@example.com").name
 		event = self.create_event_owned_by(manager)
 		proposal = frappe.get_doc(
-			"Talk Proposal", TalkProposalFactory.create_as_guest(event, self.speaker_user).name
+			"Talk Proposal", TalkProposalFactory.create_as_guest(event, self.speaker_email).name
 		)
 
 		with self.set_user(manager):
@@ -131,9 +133,9 @@ class TestCreateTalk(TalkProposalTestCase):
 	def test_a_listed_speaker_cannot_accept_their_own_proposal(self):
 		# With a speaker profile in place, only the permission check can stop create_talk.
 		frappe.get_doc(
-			"Talk Proposal", TalkProposalFactory.create_as_guest(self.event, self.speaker_user).name
+			"Talk Proposal", TalkProposalFactory.create_as_guest(self.event, self.speaker_email).name
 		).create_talk()
-		proposal = TalkProposalFactory.create_as_guest(self.event, self.speaker_user).name
+		proposal = TalkProposalFactory.create_as_guest(self.event, self.speaker_email).name
 
 		with self.set_user(self.speaker_user):
 			# run_doc_method loads the document with a read check and nothing more.
@@ -146,7 +148,7 @@ class TestCreateTalk(TalkProposalTestCase):
 
 	def test_second_create_talk_leaves_no_partial_state(self):
 		proposal = frappe.get_doc(
-			"Talk Proposal", TalkProposalFactory.create_as_guest(self.event, self.speaker_user).name
+			"Talk Proposal", TalkProposalFactory.create_as_guest(self.event, self.speaker_email).name
 		)
 		proposal.create_talk()
 
@@ -161,7 +163,8 @@ class TestTalkProposalSpeakerChanges(TalkProposalTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.speaker_user = UserFactory.create_once("guard-speaker@example.com").name
+		cls.speaker_email = "guard-speaker@example.com"
+		cls.speaker_user = UserFactory.create_once(cls.speaker_email).name
 		cls.manager_user = UserFactory.create_once("guard-manager@example.com").name
 		cls.team = BuzzTeamFactory.create_owned_by(cls.manager_user).name
 		cls.event = str(BuzzEventFactory.create(team=cls.team).name)
@@ -243,7 +246,7 @@ class TestTalkProposalSpeakerChanges(TalkProposalTestCase):
 		self.assertEqual(frappe.db.get_value("Talk Proposal", name, "status"), "Accepted")
 
 	def create_proposal(self, event: str | None = None, status: str = "Review Pending") -> str:
-		name = TalkProposalFactory.create_as_guest(event or self.event, self.speaker_user).name
+		name = TalkProposalFactory.create_as_guest(event or self.event, self.speaker_email).name
 		if status != "Review Pending":
 			frappe.db.set_value("Talk Proposal", name, "status", status)
 		return name

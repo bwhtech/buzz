@@ -8,7 +8,7 @@ from frappe.mcp import protocol, server, transport
 from frappe.mcp.protocol import INVALID_REQUEST, METHOD_NOT_FOUND, McpError
 from frappe.mcp.tools import Tool, ToolArguments, error_result, form_dict, success_result, validation_message
 from frappe.monitor import add_data_to_monitor
-from frappe.utils import get_fullname
+from frappe.utils import get_fullname, get_user_display_id
 from pydantic import ValidationError
 from werkzeug.wrappers import Request, Response
 
@@ -175,7 +175,7 @@ def instructions() -> str:
 	return "\n".join(
 		[
 			"You are connected to Buzz, an events platform, as {0} ({1}).".format(
-				get_fullname(), frappe.session.user
+				get_fullname(), get_user_display_id()
 			),
 			"Tools marked read-only look up events, guests, bookings and proposals without changing them.",
 			"Organizer write tools change events and act with the user's own team and section permissions.",

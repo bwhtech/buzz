@@ -8,6 +8,7 @@ import { matchesQuery, rosterRows } from "./teamRoster.ts"
 const ada: TeamMember = {
 	user: "ada@example.com",
 	full_name: "Ada Lovelace",
+	email: "ada@example.com",
 	team_role: "Owner",
 	user_image: null,
 }
@@ -19,8 +20,19 @@ const team = { members: [ada], invites: [grace] }
 const member = (user: string, team_role: string, full_name: string): TeamMember => ({
 	user,
 	full_name,
+	email: user,
 	team_role,
 	user_image: null,
+})
+
+test("a member made since Frappe v17 shows their address, not their random ID", () => {
+	const [row] = rosterRows({
+		members: [{ ...member("k3j9x2m1qp", "Viewer", "Kim"), email: "kim@example.com" }],
+		invites: [],
+	})
+
+	assert.equal(row.email, "kim@example.com")
+	assert.equal(matchesQuery(row, "kim@"), true)
 })
 
 test("members come first, with pending invitations after them", () => {

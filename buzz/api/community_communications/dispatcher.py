@@ -5,6 +5,7 @@ from frappe.utils import get_url, now_datetime
 
 from buzz.api.followers.services import UNSUBSCRIBE_METHOD, emailable_followers_of
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings
+from buzz.users import email_of
 
 DOCTYPE = "Community Communication"
 CATEGORY_BY_TRIGGER = {
@@ -37,8 +38,7 @@ def render(doc) -> str:
 
 def reply_to(doc) -> str | None:
 	"""Automations run as Administrator, whose address frappe rejects, dropping the whole email."""
-	owner = None if doc.owner in frappe.STANDARD_USERS else doc.owner
-	return get_team_settings(doc.team).support_email or owner
+	return get_team_settings(doc.team).support_email or email_of(doc.owner)
 
 
 def dispatch_due_communications() -> None:

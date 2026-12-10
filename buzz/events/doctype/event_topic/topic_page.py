@@ -9,6 +9,7 @@ from buzz.events.doctype.buzz_team.team_map import TeamMap
 from buzz.events.doctype.buzz_team.team_page import EventTimeline, group_by_day
 from buzz.www.event.meta import DESCRIPTION_LENGTH
 from buzz.www.events import enabled_topics, events_with_topic, icon_url, topic_page_url
+from buzz.www.structured_data import collection_page
 
 
 class TopicPage(EventTimeline):
@@ -20,13 +21,15 @@ class TopicPage(EventTimeline):
 	def as_context(self) -> dict:
 		upcoming = [self.card(event) for event in self.upcoming_events]
 		past = [self.card(event) for event in self.past_events]
+		meta = self.meta()
 		return {
 			"title": self.topic.name,
 			"stats": self.stats(),
 			"related_topics": self.related_topics(),
 			"upcoming_days": group_by_day(upcoming),
 			"past_days": group_by_day(past),
-			"meta": self.meta(),
+			"meta": meta,
+			"structured_data": collection_page(meta["title"], meta, upcoming),
 			**TeamMap(upcoming, past).as_context(),
 		}
 
@@ -60,6 +63,8 @@ class TopicPage(EventTimeline):
 		text = self.topic.short_description or ""
 		return {
 			"url": get_url(f"/{self.topic.route}"),
+			"title": _("{0} Events").format(self.topic.name),
 			"description": textwrap.shorten(text, DESCRIPTION_LENGTH, placeholder="…") if text else "",
+			**({} if self.upcoming_events or self.past_events else {"robots": "noindex, follow"}),
 			**static_og_image(f"topics/{self.topic.route or ''}", "topic", "buzz"),
 		}

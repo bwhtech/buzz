@@ -6,6 +6,7 @@ from buzz.api.teams.schemas import InviteOutcome
 from buzz.api.teams.services import validate_role
 from buzz.events.doctype.buzz_team_membership.buzz_team_membership import upsert_membership
 from buzz.permissions import can_manage_members
+from buzz.users import users_by_email
 
 # Where an invitee lands once they accept. The router sends a team member on to their events.
 INVITE_REDIRECT_PATH = "/b/manage"
@@ -31,21 +32,17 @@ def invite_members(team: str, invites: list[dict]) -> list[InviteOutcome]:
 
 	normalized = [(invite["email"].strip().lower(), invite["team_role"]) for invite in invites]
 	emails = list({email for email, _ in normalized})
-	existing_users = {
-		row.name: row.full_name or ""
-		for row in frappe.get_all("User", filters={"name": ["in", emails]}, fields=["name", "full_name"])
-	}
+	existing_users = users_by_email(emails, ("full_name",))
 	return [invite_one(team, email, team_role, existing_users.get(email)) for email, team_role in normalized]
 
 
-def invite_one(team: str, email: str, team_role: str, full_name: str | None) -> InviteOutcome:
-	# None means no such User; an existing one with a blank name still reads as "".
-	if full_name is not None:
-		added = upsert_membership(team, email, team_role)
+def invite_one(team: str, email: str, team_role: str, user: dict | None) -> InviteOutcome:
+	if user:
+		added = upsert_membership(team, user.name, team_role)
 		return InviteOutcome(
 			email=email,
 			status="added" if added else "already_a_member",
-			full_name=full_name,
+			full_name=user.full_name or "",
 		)
 
 	invite_by_email(

@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.query_builder import Criterion, Order
 from frappe.query_builder.functions import Coalesce, Count
-from frappe.utils import escape_html, get_url
+from frappe.utils import escape_html, get_url, get_user_by_email
 from frappe.utils.verified_command import get_signed_params
 
 from buzz.api.exceptions import ResourceNotFound
@@ -274,7 +274,7 @@ UNSUBSCRIBE_METHOD = "/api/method/buzz.api.followers.email_unsubscribe"
 
 def email_unsubscribe(team: str, email: str, action: str, signed_params: dict) -> None:
 	"""The footer link of a follower email. Its signature stands in for a session."""
-	user = frappe.db.get_value("User", {"email": email}, "name") or email
+	user = get_user_by_email(email) or email
 	team_name = escape_html(frappe.db.get_value("Buzz Team", team, "team_name") or team)
 	manage_link = f'<a href="{get_url("/b/manage/communities")}">{_("manage your community emails")}</a>'
 	if action == "unfollow":

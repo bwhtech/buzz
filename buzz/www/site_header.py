@@ -1,5 +1,6 @@
 import frappe
 from frappe import _
+from frappe.utils import get_user_display_id
 from frappe.utils.user import get_fullname_and_avatar
 from frappe.website.doctype.website_settings.website_settings import (
 	get_website_settings,
@@ -28,6 +29,12 @@ def apply_site_context(context, preferred_theme: str | None = None):
 	context.default_mode = frappe.db.get_value("Buzz Theme", theme, "color_scheme") if theme else "dark"
 
 
+def vary_on_accept():
+	headers = getattr(frappe.local, "response_headers", None)
+	if headers is not None:
+		headers["Vary"] = "Accept"
+
+
 def buzz_navbar() -> dict:
 	"""Context for the Buzz Navbar web template, which any website page may render."""
 	header = SiteHeader()
@@ -52,7 +59,12 @@ class SiteHeader:
 	def user_info(self) -> dict:
 		# www pages get these from TemplatePage; a website generator's DocumentPage does not.
 		info = get_fullname_and_avatar(frappe.session.user)
-		return {"user": info.name, "fullname": info.fullname, "user_image": info.avatar}
+		return {
+			"user": info.name,
+			"user_email": get_user_display_id(info.name),
+			"fullname": info.fullname,
+			"user_image": info.avatar,
+		}
 
 	def brand(self) -> dict:
 		buzz_settings = frappe.get_cached_doc("Buzz Settings")

@@ -48,7 +48,9 @@ export const session = reactive({
 		},
 	}),
 	user: sessionUser(),
-	fullName: computed((): string => userResource.data?.full_name || session.user),
+	// Frappe v17 user IDs are random, so the address is what to show and what tickets match on.
+	email: computed((): string => userResource.data?.email ?? ""),
+	fullName: computed((): string => userResource.data?.full_name || session.email || session.user),
 	userImage: computed((): string | null => userResource.data?.user_image ?? null),
 	isLoggedIn: computed((): boolean => !!session.user),
 })

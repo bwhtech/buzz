@@ -71,9 +71,10 @@ class TestMembersHearAboutTheirAccess(TeamPermissionTestCase):
 		mute_outgoing_email(self)
 
 	def test_a_member_hears_when_their_role_changes_and_when_they_are_removed(self):
-		member = UserFactory.create_once("role-change-member@example.com").name
+		email = "role-change-member@example.com"
+		member = UserFactory.create_once(email).name
 		membership = BuzzTeamMembershipFactory.create(team=self.team_a, user=member, team_role="Viewer")
-		before = len(subjects_sent_to(member))
+		before = len(subjects_sent_to(email))
 
 		membership.team_role = "Manager"
 		membership.save()
@@ -81,7 +82,7 @@ class TestMembersHearAboutTheirAccess(TeamPermissionTestCase):
 		membership.save()
 
 		self.assertEqual(
-			subjects_sent_to(member)[before:],
+			subjects_sent_to(email)[before:],
 			["Your role on Perm Team A is now Manager", "You were removed from Perm Team A"],
 		)
 

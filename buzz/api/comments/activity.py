@@ -173,10 +173,13 @@ def user_details(users: set[str]) -> dict:
 	wanted = [user for user in users if user]
 	if not wanted:
 		return {}
+	# Notes and changes name their author by user ID, emails by the sender's address.
 	rows = frappe.get_all(
-		"User", filters={"name": ("in", wanted)}, fields=["name", "full_name", "user_image"]
+		"User",
+		or_filters={"name": ("in", wanted), "email": ("in", wanted)},
+		fields=["name", "email", "full_name", "user_image"],
 	)
-	return {row.name: row for row in rows}
+	return {key: row for row in rows for key in (row.name, row.email) if key in wanted}
 
 
 def with_person(row: dict, user) -> ActivityEntry:

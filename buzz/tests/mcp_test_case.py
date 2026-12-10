@@ -110,11 +110,12 @@ class McpToolTestCase(TeamPermissionTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.collaborator = BuzzEventCollaboratorFactory.create("accepted", event=cls.event_a).user
-		cls.booker = UserFactory.create_once("mcp-booker@example.com").name
+		cls.booker_email = "mcp-booker@example.com"
+		cls.booker = UserFactory.create_once(cls.booker_email).name
 		cls.stranger = UserFactory.create_once("mcp-stranger@example.com").name
 		cls.booking = EventBookingFactory.create(event=cls.event_a, user=cls.booker).name
 		cls.ticket = EventTicketFactory.create(
-			"submitted", event=cls.event_a, booking=cls.booking, attendee_email=cls.booker
+			"submitted", event=cls.event_a, booking=cls.booking, attendee_email=cls.booker_email
 		).name
 		cls.ticket_type = EventTicketTypeFactory.create(event=cls.event_a).name
 
@@ -126,7 +127,7 @@ class McpToolTestCase(TeamPermissionTestCase):
 
 	def request(self, request_type: str = "Approval", **overrides) -> str:
 		status = "Requested" if request_type == "Approval" else "Waitlisted"
-		attendee = {"ticket_type": self.ticket_type, "first_name": "Guest", "email": self.booker}
+		attendee = {"ticket_type": self.ticket_type, "first_name": "Guest", "email": self.booker_email}
 		return EventBookingFactory.create(
 			event=self.event_a,
 			status=status,

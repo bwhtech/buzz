@@ -37,8 +37,10 @@ class FollowersTestCase(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.owner = UserFactory.create_once("followers-owner@example.com").name
-		cls.fan = UserFactory.create_once("followers-fan@example.com").name
-		cls.other_fan = UserFactory.create_once("followers-other-fan@example.com").name
+		cls.fan_email = "followers-fan@example.com"
+		cls.other_fan_email = "followers-other-fan@example.com"
+		cls.fan = UserFactory.create_once(cls.fan_email).name
+		cls.other_fan = UserFactory.create_once(cls.other_fan_email).name
 		cls.outsider = UserFactory.create_once("followers-outsider@example.com").name
 		cls.viewer = UserFactory.create_once("followers-viewer@example.com").name
 		frappe.db.set_value(
@@ -193,32 +195,32 @@ class TestPreferences(FollowersTestCase):
 		self.as_fan()
 		follow(self.team)
 		update_notification_preferences(notify_announcements=False)
-		self.assertNotIn(self.fan, self.emailable())
+		self.assertNotIn(self.fan_email, self.emailable())
 
 		update_community_preferences(self.team, notify_announcements="Enabled")
-		self.assertIn(self.fan, self.emailable())
+		self.assertIn(self.fan_email, self.emailable())
 
 	def test_disabled_override_beats_global_on(self):
 		self.as_fan()
 		follow(self.team)
 		update_community_preferences(self.team, notify_new_events="Disabled")
-		self.assertNotIn(self.fan, self.emailable("new_events"))
-		self.assertIn(self.fan, self.emailable("announcements"))
+		self.assertNotIn(self.fan_email, self.emailable("new_events"))
+		self.assertIn(self.fan_email, self.emailable("announcements"))
 
 	def test_blank_override_inherits_global(self):
 		self.as_fan()
 		follow(self.team)
 		update_community_preferences(self.team, notify_event_reminders="Disabled")
 		update_community_preferences(self.team, notify_event_reminders="")
-		self.assertIn(self.fan, self.emailable("event_reminders"))
+		self.assertIn(self.fan_email, self.emailable("event_reminders"))
 		update_notification_preferences(notify_event_reminders=False)
-		self.assertNotIn(self.fan, self.emailable("event_reminders"))
+		self.assertNotIn(self.fan_email, self.emailable("event_reminders"))
 
 	def test_mute_beats_enabled_override(self):
 		self.as_fan()
 		follow(self.team)
 		update_community_preferences(self.team, notify_announcements="Enabled", is_muted=True)
-		self.assertNotIn(self.fan, self.emailable())
+		self.assertNotIn(self.fan_email, self.emailable())
 
 	def test_global_mute_silences_everything(self):
 		self.as_fan()
@@ -226,7 +228,7 @@ class TestPreferences(FollowersTestCase):
 		update_community_preferences(self.team, notify_event_digests="Enabled")
 		update_notification_preferences(mute_all_community_emails=True)
 		for category in ("announcements", "new_events", "event_reminders", "event_digests"):
-			self.assertNotIn(self.fan, self.emailable(category))
+			self.assertNotIn(self.fan_email, self.emailable(category))
 
 	def test_my_followed_communities_includes_preferences_and_count(self):
 		BuzzEventFactory.create(team=self.team, is_published=1)
@@ -247,7 +249,7 @@ class TestRecipients(FollowersTestCase):
 		CommunityFollowerFactory.create(team=self.team, user=self.fan)
 		frappe.db.set_value("User", disabled, "enabled", 0)
 
-		self.assertEqual(self.emailable(), [self.fan])
+		self.assertEqual(self.emailable(), [self.fan_email])
 		self.assertEqual(count_emailable_followers(self.team, "announcements"), 1)
 
 	def test_returns_user_email_not_user_name(self):
@@ -260,12 +262,14 @@ class TestRecipients(FollowersTestCase):
 		CommunityFollowerFactory.create(team=self.team, user=self.fan)
 		CommunityFollowerFactory.create(team=self.team, user=self.other_fan)
 		event = BuzzEventFactory.create(team=self.team).name
-		EventTicketFactory.create("submitted", event=event, attendee_email=self.fan)
-		EventTicketFactory.create(event=event, attendee_email=self.other_fan)  # a draft still being paid
+		EventTicketFactory.create("submitted", event=event, attendee_email=self.fan_email)
+		EventTicketFactory.create(
+			event=event, attendee_email=self.other_fan_email
+		)  # a draft still being paid
 
-		self.assertEqual(self.emailable(exclude_event=event), [self.other_fan])
+		self.assertEqual(self.emailable(exclude_event=event), [self.other_fan_email])
 		self.assertEqual(count_emailable_followers(self.team, "new_events", exclude_event=event), 1)
-		self.assertEqual(sorted(self.emailable()), sorted([self.fan, self.other_fan]))
+		self.assertEqual(sorted(self.emailable()), sorted([self.fan_email, self.other_fan_email]))
 
 
 class TestOrganizerFollowers(FollowersTestCase):

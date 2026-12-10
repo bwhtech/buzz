@@ -3,7 +3,6 @@ from functools import cached_property
 
 import frappe
 from frappe import _
-from frappe.utils import get_url
 
 from buzz.events.default_og_image import static_og_image
 from buzz.events.doctype.buzz_team.team_page import EVENT_FIELDS, EventTimeline, group_by_day, starts_at
@@ -73,7 +72,7 @@ class AllEvents(EventTimeline):
 			"upcoming_days": group_by_day([card for card in cards if not card["is_live"]]),
 			**self.paging.links(self.has_next),
 			"meta": {
-				"url": get_url(self.paging.url(self.paging.page)),
+				**self.paging.meta(),
 				"description": _("Live now and coming up across every community."),
 				**static_og_image("events"),
 			},

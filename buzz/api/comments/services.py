@@ -20,11 +20,13 @@ from buzz.api.teams.services import members_of
 from buzz.comments import can_read_team_notes, is_commentable, note_email_args, team_of
 from buzz.permissions import ADMIN_ROLES, is_unrestricted, team_role_of
 from buzz.subscriptions import Subscriptions
+from buzz.users import email_of
 
 
 def booking_buyer_emails(booking: str) -> list[str]:
 	buyer_email, user = frappe.db.get_value("Event Booking", booking, ["buyer_email", "user"])
-	return [buyer_email or user]
+	email = buyer_email or email_of(user)
+	return [email] if email else []
 
 
 def proposal_speaker_emails(proposal: str) -> list[str]:

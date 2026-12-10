@@ -10,6 +10,7 @@ from pypdf import PdfWriter
 from buzz.api.booking.details import ensure_confirmation_access
 from buzz.api.booking.exceptions import CalendarInviteUnavailable, InvoiceUnavailable
 from buzz.events.online_meeting import OnlineMeeting
+from buzz.users import email_of
 from buzz.utils import generate_ics_file, qr_data_uri
 
 if TYPE_CHECKING:
@@ -22,7 +23,7 @@ def calendar_invite(booking_id: str, token: str | None) -> None:
 	event = frappe.get_cached_doc("Buzz Event", booking.event)
 	if not event.start_date:
 		CalendarInviteUnavailable.throw()
-	attendee_email = booking.buyer_email or booking.user
+	attendee_email = booking.buyer_email or email_of(booking.user) or ""
 	send_file(f"{event.title}.ics", generate_ics_file(event, attendee_email, OnlineMeeting(event)))
 
 

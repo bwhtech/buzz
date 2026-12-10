@@ -1,6 +1,6 @@
 {% extends "buzz/templates/event_page/layout.html" %}
 
-{% block title %}{% autoescape true %}{{ _("Events in {0}").format(title) }}{% endautoescape %}{% endblock %}
+{% block title %}{% autoescape true %}{{ _("Events in {0}").format(title) }} · {{ brand.name }}{% endautoescape %}{% endblock %}
 
 {% block meta_block %}{% autoescape true %}
 	{{ super() }}
@@ -39,7 +39,7 @@
 					<input type="search" placeholder="{{ _('Search events') }}" aria-label="{{ _('Search events in {0}').format(title) }}" data-event-search>
 				</label>
 				<p class="empty-state city-search-empty" data-search-empty hidden>{{ _("No events match your search.") }}</p>
-				{{ timeline(upcoming_days, [], default_layout="cover") }}
+				{{ timeline(upcoming_days, past_days, default_layout="cover") }}
 			</div>
 		</div>
 	</main>

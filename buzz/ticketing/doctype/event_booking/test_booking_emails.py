@@ -18,7 +18,8 @@ class BookingEmailTestCase(BookingTestCase):
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
-		cls.email_booker = UserFactory.create_once("booking-email-booker@example.com").name
+		cls.booker_email = "booking-email-booker@example.com"
+		cls.email_booker = UserFactory.create_once(cls.booker_email).name
 		cls.ticket_type = EventTicketTypeFactory.create("paid", event=cls.event.name, title="Email Ticket")
 
 	def setUp(self):
@@ -55,7 +56,7 @@ class TestBookingConfirmationEmail(BookingEmailTestCase):
 		booking = self.submit_booking()
 
 		sendmail.assert_called_once()
-		self.assertIn(self.email_booker, sendmail.call_args[1]["recipients"])
+		self.assertIn(self.booker_email, sendmail.call_args[1]["recipients"])
 		self.assertEqual(sendmail.call_args[1]["reference_doctype"], "Event Booking")
 		self.assertEqual(sendmail.call_args[1]["reference_name"], booking.name)
 
@@ -148,7 +149,7 @@ class TestOfflineAcknowledgementEmail(BookingEmailTestCase):
 		booking = self.send_acknowledgement()
 
 		sendmail.assert_called_once()
-		self.assertIn(self.email_booker, sendmail.call_args[1]["recipients"])
+		self.assertIn(self.booker_email, sendmail.call_args[1]["recipients"])
 		self.assertEqual(sendmail.call_args[1]["reference_doctype"], "Event Booking")
 		self.assertEqual(sendmail.call_args[1]["reference_name"], booking.name)
 

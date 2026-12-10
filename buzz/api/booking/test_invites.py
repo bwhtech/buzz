@@ -1,5 +1,5 @@
 import frappe
-from frappe.utils import add_days, today
+from frappe.utils import add_days, get_user_by_email, today
 
 from buzz.api.booking.exceptions import (
 	InviteExpired,
@@ -68,7 +68,7 @@ class TestInviteAccepted(InviteTestCase):
 		booking = self.booking(name)
 		self.assertEqual((booking.status, booking.docstatus, booking.request_type), ("Invited", 0, "Invite"))
 		self.assertEqual(booking.total_amount, 0)
-		self.assertEqual(booking.user, "invitee-one@example.com")
+		self.assertEqual(booking.user, get_user_by_email("invitee-one@example.com"))
 		self.assertEqual(frappe.db.count("Event Ticket", {"booking": name}), 0)
 		self.assertIn(f"/b/invite/{name}?token={get_booking_access_token(name)}", self.emails_of(name)[0])
 

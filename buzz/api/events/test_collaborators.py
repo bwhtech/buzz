@@ -3,7 +3,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import frappe
-from frappe.utils import now_datetime
+from frappe.utils import get_user_by_email, now_datetime
 
 from buzz.api.events.collaborators import (
 	accept_collaborator_invite,
@@ -24,6 +24,7 @@ from buzz.permissions import get_section_access
 from buzz.tests.base_test_cases import TeamPermissionTestCase
 from buzz.tests.factories import BuzzEventCollaboratorFactory, BuzzTeamMembershipFactory, UserFactory
 from buzz.tests.utils import html_part, mute_outgoing_email
+from buzz.users import email_of
 
 COLLABORATOR = "Buzz Event Collaborator"
 LOG_IN = "buzz.api.events.collaborators.log_in_as"
@@ -89,7 +90,7 @@ class TestInvite(CollaboratorInviteTestCase):
 
 	def test_inviting_a_team_member_is_refused(self):
 		with self.assertRaises(AlreadyOnTeam):
-			self.invite(self.manager)
+			self.invite(email_of(self.manager))
 
 	def test_inviting_an_accepted_collaborator_is_refused(self):
 		BuzzEventCollaboratorFactory.create(
@@ -125,13 +126,14 @@ class TestInvite(CollaboratorInviteTestCase):
 		self.assertEqual(self.row("dup-batch@example.com").guests_access, "Edit")
 
 	def test_integration_role_member_can_be_invited_as_collaborator(self):
-		integration_user = UserFactory.create_once("collab-integration@example.com").name
+		integration_email = "collab-integration@example.com"
+		integration_user = UserFactory.create_once(integration_email).name
 		BuzzTeamMembershipFactory.create(team=self.team_a, user=integration_user, team_role="Integration")
 
-		outcomes = self.invite(integration_user)
+		outcomes = self.invite(integration_email)
 
 		self.assertEqual(outcomes[0].status, "invited")
-		self.assertEqual(self.row(integration_user).status, "Pending")
+		self.assertEqual(self.row(integration_email).status, "Pending")
 
 	def test_invalid_level_is_refused(self):
 		with self.assertRaises(InvalidSectionAccess):
@@ -187,14 +189,16 @@ class TestAccept(CollaboratorInviteTestCase):
 		email = "existing-accept@example.com"
 		key = self.invite_and_key(email)
 
-		with self.set_user(email):
+		user = get_user_by_email(email)
+
+		with self.set_user(user):
 			result = accept_collaborator_invite(key)
 
 		row = self.row(email)
-		self.assertEqual((row.status, row.user, row.invite_key_hash), ("Accepted", email, None))
+		self.assertEqual((row.status, row.user, row.invite_key_hash), ("Accepted", user, None))
 		self.assertEqual(result.redirect_to, f"/b/manage/events/{self.event}")
-		self.assertEqual(get_section_access(email, self.event_a)["guests"], "Edit")
-		self.assertIn("Frontdesk Manager", frappe.get_roles(email))
+		self.assertEqual(get_section_access(user, self.event_a)["guests"], "Edit")
+		self.assertIn("Frontdesk Manager", frappe.get_roles(user))
 
 	def test_another_logged_in_user_is_refused(self):
 		key = self.invite_and_key("existing-other@example.com")
@@ -216,7 +220,7 @@ class TestAccept(CollaboratorInviteTestCase):
 
 	def test_guest_with_a_new_email_gets_an_account(self):
 		email = "brand-new-collaborator@example.com"
-		self.assertFalse(frappe.db.exists("User", email))
+		self.assertIsNone(get_user_by_email(email))
 		key = self.invite_and_key(email)
 
 		with (
@@ -226,9 +230,10 @@ class TestAccept(CollaboratorInviteTestCase):
 		):
 			accept_collaborator_invite(key)
 
-		log_in.assert_called_once_with(email)
+		user = get_user_by_email(email)
+		log_in.assert_called_once_with(user)
 		self.assertEqual(self.row(email).status, "Accepted")
-		self.assertIn("Buzz User", frappe.get_roles(email))
+		self.assertIn("Buzz User", frappe.get_roles(user))
 
 	def test_new_account_with_password_login_is_sent_to_set_a_password(self):
 		email = "brand-new-password@example.com"
@@ -250,7 +255,7 @@ class TestAccept(CollaboratorInviteTestCase):
 		stale = now_datetime() - timedelta(days=30)
 		frappe.db.set_value(COLLABORATOR, self.row(email).name, "invited_at", stale)
 
-		with self.set_user(email), self.assertRaises(InvalidCollaboratorInvitation):
+		with self.set_user(get_user_by_email(email)), self.assertRaises(InvalidCollaboratorInvitation):
 			accept_collaborator_invite(key)
 
 	def test_inviter_who_lost_admin_cannot_have_the_invite_accepted(self):
@@ -264,7 +269,7 @@ class TestAccept(CollaboratorInviteTestCase):
 		membership.team_role = "Viewer"
 		membership.save()
 
-		with self.set_user(email), self.assertRaises(InvalidCollaboratorInvitation):
+		with self.set_user(get_user_by_email(email)), self.assertRaises(InvalidCollaboratorInvitation):
 			accept_collaborator_invite(key)
 
 	def test_unknown_key_is_refused(self):

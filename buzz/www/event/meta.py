@@ -2,6 +2,7 @@ import textwrap
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import frappe
 from frappe import _
 from frappe.utils import get_system_timezone, get_time, get_url, getdate
 
@@ -10,6 +11,8 @@ from buzz.html_lines import plain_text
 
 DESCRIPTION_LENGTH = 160
 IMAGE_FIELDS = ("meta_image", "og_image", "banner_image", "card_image")
+SCHEMA = "https://schema.org/"
+AVAILABILITY = {"sold-out": "SoldOut", "reserved": "LimitedAvailability"}
 
 
 def event_time_zone(event) -> ZoneInfo:
@@ -97,20 +100,24 @@ class EventMeta:
 			return None
 		image = self.image()
 		data = {
-			"@context": "https://schema.org",
+			"@context": SCHEMA.rstrip("/"),
 			"@type": "Event",
 			"name": self.event.title,
 			"description": self.description(),
 			"startDate": self.event_datetime(self.event.start_date, self.event.start_time),
 			"endDate": self.end_datetime(),
+			"eventStatus": f"{SCHEMA}EventScheduled",
 			"eventAttendanceMode": self.attendance_mode(),
 			"location": self.location(),
 			"image": [image] if image else None,
 			"organizer": self.organizer(),
+			"performer": self.performers(),
+			"sponsor": self.sponsors(),
 			"offers": self.offers(),
+			"keywords": self.keywords(),
 			"url": self.url(),
 		}
-		return {key: value for key, value in data.items() if value}
+		return compact(data)
 
 	def event_datetime(self, date, time) -> str | None:
 		if not date:
@@ -129,7 +136,7 @@ class EventMeta:
 
 	def attendance_mode(self) -> str:
 		mode = "Online" if self.is_online() else "Offline"
-		return f"https://schema.org/{mode}EventAttendanceMode"
+		return f"{SCHEMA}{mode}EventAttendanceMode"
 
 	def location(self) -> dict | list[dict] | None:
 		# The canonical page, never the join link
@@ -138,20 +145,91 @@ class EventMeta:
 		venue = self.context["venue"]
 		if not venue:
 			return None
-		if venue["locations"]:
-			return [place(location["venue_name"], location["address"]) for location in venue["locations"]]
-		return place(venue["name"], venue["address"])
+		places = [place(location) for location in venue["locations"] or [venue["place"]]]
+		return places[0] if len(places) == 1 else places
 
-	def organizer(self) -> dict | None:
-		hosts = self.context["hosts"]
-		return {"@type": "Organization", "name": hosts[0].label, "url": get_url()} if hosts else None
+	def organizer(self) -> dict | list[dict] | None:
+		organizers = [organizer(host) for host in self.context["hosts"]]
+		return organizers[0] if len(organizers) == 1 else organizers or None
 
-	def offers(self) -> dict | None:
+	def performers(self) -> list[dict]:
+		speakers = self.context.get("speakers") or []
+		return [
+			compact({"@type": "Person", "name": speaker["name"], "jobTitle": speaker.get("role")})
+			for speaker in speakers
+		]
+
+	def sponsors(self) -> list[dict]:
+		tiers = self.context.get("sponsor_tiers") or []
+		return [
+			compact({"@type": "Organization", "name": sponsor.company_name, "url": sponsor.website})
+			for tier in tiers
+			for sponsor in tier["sponsors"]
+		]
+
+	def keywords(self) -> str:
+		names = [row.topic for row in self.event.get("topics") or []] + [self.event.get("category")]
+		return ", ".join(name for name in names if name)
+
+	def offers(self) -> dict | list[dict] | None:
 		register_url = self.context["register_url"]
 		if not register_url or self.context["registrations_closed"]:
 			return None
-		return {"@type": "Offer", "url": get_url(register_url), "availability": "https://schema.org/InStock"}
+		registration = self.context["registration"]
+		state = registration["state"]
+		offer = {
+			"@type": "Offer",
+			"url": get_url(register_url),
+			"availability": f"{SCHEMA}{AVAILABILITY.get(state, 'InStock')}",
+		}
+		if self.event.external_registration_page:
+			return offer
+		currency = default_currency()
+		if registration["ticket_types"]:
+			return [
+				offer | ticket_offer(ticket_type, currency) for ticket_type in registration["ticket_types"]
+			]
+		return (offer | {"price": 0, "priceCurrency": currency}) if state == "open" else offer
 
 
-def place(name: str, address: str | None) -> dict:
-	return {"@type": "Place", "name": name, "address": address or name}
+def compact(data: dict) -> dict:
+	return {key: value for key, value in data.items() if value}
+
+
+def default_currency() -> str:
+	return frappe.db.get_default("currency") or "USD"
+
+
+def organizer(host) -> dict:
+	kind = "Person" if host.get("kind") == "person" else "Organization"
+	return compact({"@type": kind, "name": host.label, "url": get_url(host.url) if host.get("url") else None})
+
+
+def ticket_offer(ticket_type: dict, fallback_currency: str) -> dict:
+	price = ticket_type["price"] or {}
+	offer = {
+		"name": ticket_type["title"],
+		"price": price.get("price") or 0,
+		"priceCurrency": price.get("currency") or fallback_currency,
+	}
+	return offer | ({"availability": f"{SCHEMA}SoldOut"} if ticket_type["waitlisted"] else {})
+
+
+def place(location: dict) -> dict:
+	name = location["venue_name"]
+	address = compact(
+		{
+			"@type": "PostalAddress",
+			"streetAddress": location.get("address"),
+			"addressLocality": location.get("city"),
+			"addressCountry": location.get("country"),
+		}
+	)
+	data = {"@type": "Place", "name": name, "address": address if len(address) > 1 else name}
+	if location.get("latitude") and location.get("longitude"):
+		data["geo"] = {
+			"@type": "GeoCoordinates",
+			"latitude": location["latitude"],
+			"longitude": location["longitude"],
+		}
+	return data

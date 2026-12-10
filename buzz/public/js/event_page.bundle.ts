@@ -33,3 +33,22 @@ if (!customElements.get("event-schedule")) customElements.define("event-schedule
 mountVenueMaps()
 mountVenuePinMap()
 mountEventMobile()
+
+// Tabs follow the URL hash, so #speakers links straight to that tab.
+const tabs = [...document.querySelectorAll<HTMLInputElement>('input.tab-input[name="tab"]')]
+const syncTabFromHash = () => {
+	const key = location.hash.slice(1)
+	const linkedTab = tabs.find((tab) => tab.id === `tab-${key}`)
+	if (linkedTab) linkedTab.checked = true
+}
+syncTabFromHash()
+addEventListener("hashchange", syncTabFromHash)
+for (const tab of tabs) {
+	tab.addEventListener("change", () => {
+		history.replaceState(
+			null,
+			"",
+			tab === tabs[0] ? location.pathname + location.search : `#${tab.id.slice(4)}`,
+		)
+	})
+}
