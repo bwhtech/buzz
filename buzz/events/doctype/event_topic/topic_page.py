@@ -61,5 +61,6 @@ class TopicPage(EventTimeline):
 		return {
 			"url": get_url(f"/{self.topic.route}"),
 			"description": textwrap.shorten(text, DESCRIPTION_LENGTH, placeholder="…") if text else "",
+			**({} if self.upcoming_events or self.past_events else {"robots": "noindex, follow"}),
 			**static_og_image(f"topics/{self.topic.route or ''}", "topic", "buzz"),
 		}

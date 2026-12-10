@@ -258,7 +258,7 @@ class EventPage:
 			"dot_map": None,
 		}
 		if not details.has_multiple_locations:
-			return venue | self.venue_map()
+			return venue | {"place": details.locations[0].__json__()} | self.venue_map()
 		return venue | LocationsMap(details.locations).as_context()
 
 	def venue_map(self) -> dict:

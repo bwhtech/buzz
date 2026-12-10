@@ -96,6 +96,7 @@ class CityPage(EventTimeline):
 			"url": get_url(f"/{cleanup_page_name(self.city)}"),
 			"title": _("Events in {0}").format(self.city),
 			"description": description,
+			**({} if self.upcoming_events or self.past_events else {"robots": "noindex, follow"}),
 			**city_og_image_meta(self.city),
 		}
 

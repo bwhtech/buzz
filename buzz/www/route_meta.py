@@ -52,6 +52,7 @@ def default_meta_tags(context: dict) -> dict[str, str | None]:
 	meta = context.get("meta") or {}
 	return {
 		"description": meta.get("description"),
+		"robots": meta.get("robots"),
 		"og:type": meta.get("type") or "website",
 		"og:site_name": (context.get("brand") or {}).get("name"),
 		"og:title": meta.get("title") or context.get("title"),

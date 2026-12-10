@@ -4,7 +4,17 @@ import frappe
 
 from buzz.api.schemas import APIResponse
 
-LOCATION_FIELDS = ("name", "venue_name", "address", "latitude", "longitude", "google_place_id", "map_link")
+LOCATION_FIELDS = (
+	"name",
+	"venue_name",
+	"address",
+	"city",
+	"venue_country",
+	"latitude",
+	"longitude",
+	"google_place_id",
+	"map_link",
+)
 GOOGLE_MAPS_SEARCH_URL = "https://www.google.com/maps/search/"
 
 
@@ -12,6 +22,8 @@ class VenueLocation(APIResponse):
 	venue_name: str
 	label: str | None = None
 	address: str | None = None
+	city: str | None = None
+	country: str | None = None
 	latitude: float | None = None
 	longitude: float | None = None
 	# Opens the place in Google Maps
@@ -70,6 +82,8 @@ def location_of(row) -> VenueLocation:
 		venue_name=row.venue_name,
 		label=row.get("label"),
 		address=row.address,
+		city=row.city,
+		country=row.venue_country,
 		latitude=row.latitude or None,
 		longitude=row.longitude or None,
 		map_link=map_link_of(row),

@@ -20,6 +20,7 @@ from buzz.www.event.index import not_found
 from buzz.www.site_header import apply_site_context
 
 no_cache = 1
+sitemap = 1
 LISTING_LIMIT = 60
 CARD_FIELDS = [
 	"title",
@@ -210,9 +211,14 @@ class CategoryListing(EventListing):
 class TopicListing(EventListing):
 	def __init__(self, topic: str):
 		self.listing = (
-			frappe.db.get_value("Event Topic", {"name": topic, "enabled": 1}, ["name"], as_dict=True)
+			frappe.db.get_value(
+				"Event Topic", {"name": topic, "enabled": 1}, ["name", "is_published", "route"], as_dict=True
+			)
 			or not_found()
 		)
+		if self.listing.is_published and self.listing.route:
+			frappe.local.flags.redirect_location = f"/{self.listing.route}"
+			raise frappe.Redirect(302)
 
 	def url(self) -> str:
 		return topic_url(self.listing.name)

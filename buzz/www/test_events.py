@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, today
+from frappe.utils import add_days, get_url, today
 
 from buzz.tests.factories import (
 	BuzzEventFactory,
@@ -107,6 +107,12 @@ class TestCategoryListing(IntegrationTestCase):
 	def test_topic_filter(self):
 		routes = {card["url"] for card in TopicListing(self.topic).as_context()["events"]}
 		self.assertEqual(routes, {f"/events/{self.listed}"})
+
+	def test_published_topic_redirects_to_its_page(self):
+		topic = EventTopicFactory.create(is_published=1)
+		with self.assertRaises(frappe.Redirect):
+			TopicListing(topic.name)
+		self.assertEqual(frappe.local.flags.redirect_location, f"/{topic.route}")
 
 	def test_unknown_topic_is_not_found(self):
 		with self.assertRaises(frappe.PageDoesNotExistError):
@@ -229,6 +235,12 @@ class TestDiscoverSections(IntegrationTestCase):
 			self.assertTrue(AllEvents(query="x", page=2).has_next)
 		self.assertEqual(AllEvents(query="x", page=2).paging.url(3), "/events?q=x&page=3")
 		self.assertEqual(AllEvents(page=2).paging.url(1), "/events")
+
+	def test_search_results_point_at_the_listing_and_stay_out_of_the_index(self):
+		for listing, path in ((AllEvents, "/events"), (CommunityDirectory, "/communities")):
+			meta = listing(query="x").as_context()["meta"]
+			self.assertEqual((meta["url"], meta["robots"]), (get_url(path), "noindex, follow"))
+			self.assertNotIn("robots", listing().as_context()["meta"])
 
 	def test_directory_searches_team_names(self):
 		names = {
