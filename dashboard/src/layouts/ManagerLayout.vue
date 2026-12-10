@@ -5,6 +5,7 @@ import { useRoute } from "vue-router"
 
 import { useIsMobile } from "@/composables/useIsMobile"
 import { finishOpening, openingTeam } from "@/composables/useWorkspaceOpening"
+import { isEventDesignEnabled } from "@/data/design"
 import { useEventAccess, useEventDoc } from "@/data/events"
 import { useRequestCounts } from "@/data/requests"
 import { useMySponsorships } from "@/data/sponsorships"
@@ -88,6 +89,7 @@ const items = computed(() =>
 				hasSponsorships: Boolean(sponsorships.data?.length),
 				access: eventAccess.data,
 				requestCounts: requestCounts.data,
+				designEnabled: isEventDesignEnabled(),
 			}),
 )
 </script>

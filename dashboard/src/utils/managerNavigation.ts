@@ -42,6 +42,8 @@ type NavigationContext = {
 	// The user's level per section of the open event; without it every item shows.
 	access?: EventAccess | null
 	requestCounts?: { pending: number; waiting: number } | null
+	// Buzz Settings.enable_event_design; adds the event page designer after Details.
+	designEnabled?: boolean
 }
 
 function rootItems(hasSponsorships: boolean): ManagerNavItem[] {
@@ -71,12 +73,14 @@ function eventItems(
 	eventId: string,
 	access?: EventAccess | null,
 	counts?: NavigationContext["requestCounts"],
+	designEnabled = false,
 ): ManagerNavItem[] {
 	const event = `/manage/events/${eventId}`
 	const items: ManagerNavItem[] = [
 		{ label: "Overview", icon: "lucide-house", to: `${event}/overview`, section: "details" },
 		// View opens the details page with its fields locked.
 		{ label: "Details", icon: "lucide-receipt-text", to: `${event}/details`, section: "details" },
+		...(designEnabled ? [designItem(event)] : []),
 		{
 			label: "Tickets",
 			icon: "lucide-ticket",
@@ -177,6 +181,16 @@ function eventItems(
 	return access ? items.filter((item) => isAllowed(item, access)) : items
 }
 
+function designItem(event: string): ManagerNavItem {
+	return {
+		label: "Design",
+		icon: "lucide-palette",
+		to: `${event}/design`,
+		section: "details",
+		needs: "Edit",
+	}
+}
+
 function isAllowed(item: ManagerNavItem, access: EventAccess): boolean {
 	const level = item.section && access[item.section]
 	return Boolean(level) && (!item.needs || level === item.needs)
@@ -217,7 +231,8 @@ export function navigationGroups(items: ManagerNavItem[]): ManagerNavGroup[] {
 export function managerNavigation(context: NavigationContext): ManagerNavItem[] {
 	// Creating an event is a page of its own; the shell holds only the way out of it.
 	if (context.creatingEvent) return []
-	if (context.eventId) return eventItems(context.eventId, context.access, context.requestCounts)
+	if (context.eventId)
+		return eventItems(context.eventId, context.access, context.requestCounts, context.designEnabled)
 	if (context.teamId) return teamItems(context.teamId)
 	return rootItems(context.hasSponsorships)
 }

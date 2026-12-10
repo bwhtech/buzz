@@ -1,0 +1,31 @@
+/* Glass over the live page: dark over dark pages, light over light ones, so its ink always reads. */
+[data-glass] {
+	--glass-blur: 12px;
+	--glass-saturate: 1.5;
+	--glass-radius: 8px;
+}
+[data-glass="dark"] {
+	--glass-bg: rgb(12 12 12 / 0.3);
+	--glass-menu: rgb(22 22 22 / 0.94);
+	--glass-solid: #0c0c0c;
+	--glass-ink: 255 255 255;
+}
+[data-glass="light"] {
+	--glass-bg: rgb(255 255 255 / 0.48);
+	--glass-menu: rgb(255 255 255 / 0.94);
+	--glass-solid: #ffffff;
+	--glass-ink: 12 12 12;
+}
+
+.design-press {
+	transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.design-press:active {
+	transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.design-press:active {
+		transform: none;
+	}
+}

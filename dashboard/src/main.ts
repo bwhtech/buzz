@@ -42,12 +42,10 @@ applyLanguageFromQuery(router)
 
 // Before the router, whose afterEach translates page titles through `__`.
 app.use(translationPlugin)
-app.use(router)
 app.use(resourcesPlugin)
-if (session.isLoggedIn) app.use(telemetryPlugin, { app_name: "buzz", router })
 
 // The bench renders boot data into the page; the Vite dev server does not, so dev fetches it
-// before mounting, as App.vue reads `window.playground` at setup.
+// before mounting, as App.vue and route guards read `window.*` boot flags.
 const bootData =
 	process.env.NODE_ENV === "development"
 		? fetch("/api/v2/method/buzz.www.dashboard.get_context_for_dev", { method: "POST" })
@@ -64,6 +62,8 @@ for (const [key, component] of Object.entries(globalComponents)) {
 }
 
 bootData.then(() => {
+	app.use(router)
+	if (session.isLoggedIn) app.use(telemetryPlugin, { app_name: "buzz", router })
 	loadPosthog()
 	captureLongFrames(router)
 	app.mount("#app")

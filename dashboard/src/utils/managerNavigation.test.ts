@@ -172,3 +172,25 @@ test("transactions sit after payments once the user may view them", () => {
 	assert.equal(transactions?.to, "/manage/events/EV-1/transactions")
 	assert.equal(transactions?.group, "Registration")
 })
+
+test("the designer sits after Details only when the site turns it on", () => {
+	const context = { eventId: "EV-1", creatingEvent: false, hasSponsorships: false }
+	const access = { ...guestsOnly, guests: null, details: "Edit" } as const
+	const off = managerNavigation({ ...context, access })
+	const on = managerNavigation({ ...context, access, designEnabled: true })
+	assert.deepEqual(off, managerNavigation({ ...context, access, designEnabled: false }))
+	assert.deepEqual(labels(off), ["Overview", "Details", "Settings"])
+	assert.deepEqual(labels(on), ["Overview", "Details", "Design", "Settings"])
+	assert.equal(on[2].to, "/manage/events/EV-1/design")
+})
+
+test("the designer needs edit access to the event details", () => {
+	const items = managerNavigation({
+		eventId: "EV-1",
+		creatingEvent: false,
+		hasSponsorships: false,
+		access: guestsOnly,
+		designEnabled: true,
+	})
+	assert.ok(!labels(items).includes("Design"))
+})

@@ -6,6 +6,7 @@ import {
 	createWebHistory,
 } from "vue-router"
 
+import { isEventDesignEnabled } from "@/data/design"
 import { loadUser, userResource } from "@/data/user"
 import type { EventAccess } from "@/types"
 import { firstEventPath } from "@/utils/managerNavigation"
@@ -90,6 +91,17 @@ const routes: RouteRecordRaw[] = [
 				name: "event-details",
 				meta: { title: "Details" },
 				component: () => import("@/pages/manage/events/EventDetails.vue"),
+			},
+			{
+				path: "events/:eventId/design",
+				name: "event-design",
+				meta: { title: "Design", fullScreen: true },
+				beforeEnter: (to) =>
+					isEventDesignEnabled() || {
+						name: "event-details",
+						params: { eventId: to.params.eventId },
+					},
+				component: () => import("@/pages/manage/events/EventDesign.vue"),
 			},
 			{
 				path: "events/:eventId/tickets",
@@ -365,7 +377,10 @@ const routes: RouteRecordRaw[] = [
 	},
 	{
 		path: "/bookings/:bookingId",
-		redirect: (to) => ({ name: "events", query: { booking: to.params.bookingId } }),
+		redirect: (to) => ({
+			name: "events",
+			query: { booking: to.params.bookingId },
+		}),
 	},
 	{
 		path: "/tickets",
@@ -373,7 +388,10 @@ const routes: RouteRecordRaw[] = [
 	},
 	{
 		path: "/tickets/:ticketId",
-		redirect: (to) => ({ name: "events", query: { ticket: to.params.ticketId } }),
+		redirect: (to) => ({
+			name: "events",
+			query: { ticket: to.params.ticketId },
+		}),
 	},
 	// Event custom form: /b/<event>/<form>. Declared last — two dynamic segments,
 	// so it only matches after every static route above has been ruled out.

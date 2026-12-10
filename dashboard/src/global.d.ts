@@ -13,6 +13,7 @@ interface Window {
 		hours_left: number | null
 	} | null
 	personal_teams_enabled?: boolean
+	event_design_enabled?: boolean
 	posthog_config?: {
 		api_key: string
 		host: string
@@ -33,6 +34,12 @@ declare module "*.mp3" {
 }
 
 declare module "*.svg" {
+	const value: string
+	export default value
+}
+
+// Vite's ?url import: the built file's URL instead of its contents.
+declare module "*?url" {
 	const value: string
 	export default value
 }

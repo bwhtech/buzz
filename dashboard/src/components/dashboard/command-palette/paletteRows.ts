@@ -1,3 +1,4 @@
+import { isEventDesignEnabled } from "@/data/design"
 import { firstEventPath, managerNavigation } from "@/utils/managerNavigation"
 
 import {
@@ -54,6 +55,7 @@ export function sectionRows(event: PaletteEvent, term: string): PaletteRow[] {
 		access: event.access,
 		creatingEvent: false,
 		hasSponsorships: false,
+		designEnabled: isEventDesignEnabled(),
 	})
 		.filter((item) => matchesText(term, item.label, [event.title]))
 		.map((item) => {

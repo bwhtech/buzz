@@ -1,0 +1,51 @@
+/* The event page's own stylesheets, bundled for the studio's preview frame only. */
+@import "@public/css/espresso/colors.css";
+@import "@public/css/espresso/radius.css";
+@import "@public/css/espresso/spacing.css";
+@import "@public/css/espresso/effects.css";
+@import "@public/css/espresso/typography.css";
+@import "@public/css/espresso/components/button.css";
+@import "@public/themes/countdown.css";
+@import "@public/themes/base.css";
+@import "@public/themes/date_badge.css";
+@import "@public/themes/event_design.css";
+@import "@public/themes/event_mobile.css";
+@import "@public/css/buzz_navbar.css";
+
+/* Tab rules the event page writes per page in www/event/index.html. */
+.event-main:has(#tab-about:checked) [for="tab-about"],
+.event-main:has(#tab-schedule:checked) [for="tab-schedule"] {
+	border-bottom-color: var(--ink-strong);
+	color: var(--ink-strong);
+}
+.event-main:has(#tab-about:checked) #panel-about,
+.event-main:has(#tab-schedule:checked) #panel-schedule {
+	display: block;
+}
+
+body {
+	transition:
+		background-color 200ms ease,
+		color 200ms ease;
+}
+
+.event-banner-placeholder {
+	background-image:
+		radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 60%),
+		linear-gradient(135deg, color-mix(in srgb, var(--accent) 30%, var(--surface)), var(--surface-raised));
+}
+
+:root[data-reduced-motion] *,
+:root[data-reduced-motion] *::before,
+:root[data-reduced-motion] *::after {
+	animation: none !important;
+	transition: none !important;
+}
+
+/* An overlaid toolbar's height: the page and its sticky navbar start below it, the backdrop runs under it. */
+body {
+	padding-top: var(--preview-inset, 0px);
+}
+.buzz-navbar {
+	top: var(--preview-inset, 0px);
+}
