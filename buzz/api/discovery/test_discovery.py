@@ -97,7 +97,9 @@ class TestDiscoveryAPI(IntegrationTestCase):
 
 	def test_get_event_leaves_out_the_join_link(self):
 		event = discovery.get_event(self.in_city.route)
-		self.assertIn("**Bring** a laptop", event["about_markdown"])
+		self.assertNotIn("about_markdown", event)
+		self.assertEqual(event["about"], "Bring a laptop")
+		self.assertNotIn("<p>", event["about"])
 		self.assertNotIn("secret-room", frappe.as_json(event))
 
 	def test_get_event_hides_unpublished_and_missing_events(self):

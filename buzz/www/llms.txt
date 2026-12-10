@@ -17,9 +17,11 @@
 
 ## Markdown Views
 
-- {{ site_url }}/events/<route>.md: an event with YAML frontmatter (dates, venue, price, hosts, topics) and its About, speakers, sponsors and links
+Append `.md` or send `Accept: text/markdown` to any event, schedule or community URL:
+
+- {{ site_url }}/events/<route>.md: structured event details, venue, tickets, speakers, sponsors, additional pages and links
 - {{ site_url }}/events/<route>/schedule.md: an event's schedule, day by day
-- {{ site_url }}/community/<slug>.md: a community's About and upcoming events
+- {{ site_url }}/community/<slug>.md: a community's About, links and upcoming/past events
 
 ## Feeds
 
@@ -31,7 +33,7 @@
 Read-only JSON over GET, no sign-in, rate limited. Results sit under "message".
 
 - {{ api }}search_events: upcoming events. Optional: city, topic, community (slug), query, medium (In Person or Online), free_only=1, date_from and date_to (YYYY-MM-DD), limit (max 50), offset. Example: {{ api }}search_events?city=Bengaluru&limit=10
-- {{ api }}get_event?route=<route>: one event with About as Markdown, venue, hosts, speakers, sponsors, ticket prices and availability
+- {{ api }}get_event?route=<route>: one event with description, venue, hosts, speakers, sponsors, ticket prices, availability and additional pages
 - {{ api }}list_cities: cities with upcoming events
 - {{ api }}list_communities: public communities. Optional: query, limit (max 50)
 {%- if mcp_enabled %}
@@ -45,13 +47,13 @@ Read-only JSON over GET, no sign-in, rate limited. Results sit under "message".
 
 ## Active Cities
 {% for city in cities %}
-- [{{ city.city }}]({{ city.url }}): {{ city.upcoming_events }} upcoming
+- [{{ city.label }}]({{ city.url }}): {{ city.upcoming_events }} upcoming
 {%- endfor %}
 {%- endif %}
 {%- if topics %}
 
 ## Topics
 {% for topic in topics %}
-- [{{ topic.name }}]({{ site_url }}/{{ topic.route }})
+- [{{ topic.label }}]({{ site_url }}/{{ topic.route }})
 {%- endfor %}
 {%- endif %}

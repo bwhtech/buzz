@@ -8,6 +8,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, get_datetime, get_url, getdate
 from frappe.website.page_renderers.base_renderer import BaseRenderer
+from werkzeug.wrappers import Response
 
 from buzz.api.discovery.services import EventSearch
 from buzz.playground import listing_filters
@@ -135,4 +136,7 @@ class FeedPageRenderer(BaseRenderer):
 			if body is None:
 				body = build()
 				frappe.cache.set_value(key, body, expires_in_sec=FEED_CACHE_TTL)
-		return self.build_response(body, headers={"Content-Type": content_type})
+		return Response(
+			body,
+			headers={"Content-Type": content_type, "Cache-Control": f"public, max-age={FEED_CACHE_TTL}"},
+		)

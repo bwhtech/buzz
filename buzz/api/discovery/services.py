@@ -4,12 +4,12 @@ from functools import cached_property
 
 import frappe
 from frappe.utils import cint, get_url
-from markdownify import markdownify
 
 from buzz.api.events.co_hosts import co_host_rows, co_hosts_of, primary_host_of
 from buzz.api.events.services import registration_link
 from buzz.events.doctype.buzz_team.team_page import TeamPage, starts_at
 from buzz.events.doctype.event_venue.city_page import CityPage, city_routes
+from buzz.html_lines import plain_blocks
 from buzz.www.communities import TEAM_FIELDS, community_cards, public_team_filters
 from buzz.www.event.index import EventPage, not_found, web_url
 from buzz.www.event.meta import EventMeta, event_time_zone
@@ -30,10 +30,6 @@ EVENT_FIELDS = [
 	"venue.longitude as longitude",
 	*TIME_FIELDS,
 ]
-
-
-def markdown(html: str | None) -> str:
-	return markdownify(html or "", heading_style="ATX").strip()
 
 
 @dataclass
@@ -185,11 +181,15 @@ class PublicEvent:
 	def details(self) -> dict:
 		schedule_url = f"{self.url}/schedule" if self.page.public_schedule.has_sessions else None
 		return self.summary() | {
-			"about_markdown": markdown(self.doc.about),
+			"short_description": self.doc.short_description or None,
+			"about": plain_blocks(self.doc.about),
 			"venue": self.venue(),
 			"speakers": [{"name": s["name"], "role": s["role"]} for s in self.page.speakers],
 			"sponsor_tiers": self.sponsor_tiers(),
 			"ticket_types": self.ticket_types(),
+			"pages": [
+				{"title": page.label, "content": plain_blocks(page.content)} for page in self.page.pages()
+			],
 			"links": [{"label": link["label"], "url": link["url"]} for link in self.page.links()],
 			"schedule_url": schedule_url,
 			"schedule_markdown_url": f"{schedule_url}.md" if schedule_url else None,
@@ -214,7 +214,12 @@ class PublicEvent:
 			"address": venue["address"],
 			"map_link": venue["link"],
 			"locations": [
-				{"label": place["label"], "name": place["venue_name"], "address": place["address"]}
+				{
+					"label": place["label"],
+					"name": place["venue_name"],
+					"address": place["address"],
+					"map_link": place.get("map_link"),
+				}
 				for place in venue["locations"]
 			],
 		}

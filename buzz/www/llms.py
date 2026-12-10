@@ -4,6 +4,7 @@ from frappe.utils import get_url
 from buzz.api.discovery.services import public_cities
 from buzz.playground import listing_filters
 from buzz.www.events import enabled_topics
+from buzz.www.markdown_pages import md_label
 from buzz.www.site_header import SiteHeader
 
 base_template_path = "www/llms.txt"
@@ -22,10 +23,16 @@ def cached_cities() -> list[dict]:
 
 
 def get_context(context):
+	cities = [city | {"label": md_label(city["city"])} for city in cached_cities()]
+	topics = [
+		{"label": md_label(topic.name), "route": topic.route}
+		for topic in enabled_topics()
+		if topic.is_published and topic.route
+	]
 	context.update(
-		brand_name=SiteHeader().brand()["name"],
+		brand_name=md_label(SiteHeader().brand()["name"]),
 		site_url=get_url(),
-		cities=cached_cities(),
-		topics=[topic for topic in enabled_topics() if topic.is_published and topic.route],
+		cities=cities,
+		topics=topics,
 		mcp_enabled=bool(frappe.get_system_settings("enable_mcp")),
 	)
