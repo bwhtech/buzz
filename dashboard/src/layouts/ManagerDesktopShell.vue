@@ -167,10 +167,12 @@ watch(headerKey, (key, previous) => {
 
 		<div
 			class="shell-panel relative flex h-full min-h-0 min-w-0 flex-1 flex-col bg-surface-sidebar py-2 pl-1"
+			:class="fullScreen && 'pr-1'"
 			:style="panelStyle"
 		>
 			<div
-				class="relative flex h-full flex-col overflow-hidden rounded-l-6 bg-surface-elevation-1 shadow-base"
+				class="relative flex h-full flex-col overflow-hidden bg-surface-elevation-1 shadow-base"
+				:class="fullScreen ? 'rounded-6' : 'rounded-l-6'"
 			>
 				<PageHeaderTarget v-if="!fullScreen" />
 				<div class="relative min-h-0 flex-1 overflow-y-auto">

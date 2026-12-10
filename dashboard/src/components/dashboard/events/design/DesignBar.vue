@@ -7,7 +7,7 @@ export const DESIGN_BAR_HEIGHT = BAR_HEIGHT + FADE_DEPTH
 </script>
 
 <script setup lang="ts">
-import { Tooltip } from "frappe-ui"
+import { Button } from "frappe-ui"
 import { computed } from "vue"
 
 import type { EventDesignStudio } from "./useEventDesign"
@@ -40,12 +40,11 @@ const status = computed(() =>
 		? { label: __("Edited"), dot: "bg-surface-amber-5" }
 		: { label: __("Saved"), dot: "bg-surface-green-3" },
 )
-const ICON =
-	"design-press grid size-8 shrink-0 place-items-center rounded-full text-[rgb(var(--glass-ink)/0.8)] transition-colors duration-150 hover:bg-[rgb(var(--glass-ink)/0.1)] hover:text-[rgb(var(--glass-ink))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[rgb(var(--glass-ink)/0.6)] disabled:pointer-events-none disabled:opacity-35"
 </script>
 
 <template>
 	<header
+		:data-theme="studio.draft?.color_scheme"
 		class="absolute inset-x-0 top-0 text-[rgb(var(--glass-ink))]"
 		:style="{ height: `${DESIGN_BAR_HEIGHT}px` }"
 	>
@@ -65,15 +64,13 @@ const ICON =
 			:style="{ height: `${BAR_HEIGHT}px` }"
 		>
 			<div class="flex min-w-0 items-center gap-1.5">
-				<Tooltip :text="__('Back to details')">
-					<router-link
-						:to="{ name: 'event-details', params: { eventId } }"
-						:aria-label="__('Back to details')"
-						:class="ICON"
-					>
-						<span class="lucide-arrow-left size-4" />
-					</router-link>
-				</Tooltip>
+				<Button
+					variant="ghost"
+					icon="lucide-arrow-left"
+					:label="__('Back to details')"
+					:tooltip="__('Back to details')"
+					:route="{ name: 'event-details', params: { eventId } }"
+				/>
 				<span class="truncate text-p-sm font-medium">{{ studio.event?.title }}</span>
 				<span
 					class="ml-1 flex shrink-0 items-center gap-1.5 text-p-xs text-[rgb(var(--glass-ink)/0.55)]"
@@ -84,38 +81,31 @@ const ICON =
 			</div>
 
 			<div class="flex shrink-0 items-center gap-1">
-				<Tooltip :text="__('Undo') + ' ⌘Z'">
-					<button
-						type="button"
-						:class="ICON"
-						:aria-label="__('Undo')"
-						:disabled="!studio.canUndo"
-						@click="studio.undo"
-					>
-						<span class="lucide-undo-2 size-4" />
-					</button>
-				</Tooltip>
-				<Tooltip :text="__('Redo') + ' ⇧⌘Z'">
-					<button
-						type="button"
-						:class="ICON"
-						:aria-label="__('Redo')"
-						:disabled="!studio.canRedo"
-						@click="studio.redo"
-					>
-						<span class="lucide-redo-2 size-4" />
-					</button>
-				</Tooltip>
-				<Tooltip text="⌘S">
-					<button
-						type="button"
-						class="design-press ml-1.5 h-8 rounded-full bg-[rgb(var(--glass-ink))] px-3.5 text-p-sm font-medium text-[var(--glass-solid)] transition-opacity duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[rgb(var(--glass-ink)/0.6)] disabled:pointer-events-none disabled:opacity-40"
-						:disabled="!studio.isDirty || studio.isSaving"
-						@click="studio.save"
-					>
-						{{ studio.isSaving ? __("Saving…") : __("Save") }}
-					</button>
-				</Tooltip>
+				<Button
+					variant="ghost"
+					icon="lucide-undo-2"
+					:label="__('Undo')"
+					:tooltip="__('Undo') + ' ⌘Z'"
+					:disabled="!studio.canUndo"
+					@click="studio.undo"
+				/>
+				<Button
+					variant="ghost"
+					icon="lucide-redo-2"
+					:label="__('Redo')"
+					:tooltip="__('Redo') + ' ⇧⌘Z'"
+					:disabled="!studio.canRedo"
+					@click="studio.redo"
+				/>
+				<Button
+					class="ml-1.5"
+					variant="solid"
+					:label="__('Save')"
+					tooltip="⌘S"
+					:loading="studio.isSaving"
+					:disabled="!studio.isDirty"
+					@click="studio.save"
+				/>
 			</div>
 		</div>
 	</header>

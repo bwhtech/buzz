@@ -17,6 +17,14 @@
 	--glass-ink: 12 12 12;
 }
 
+/* The app frame around the editor follows the page into dark mode. */
+.shell-panel {
+	transition: background-color 240ms ease;
+}
+.shell-panel:has([data-glass="dark"]) {
+	background-color: #0c0c0c;
+}
+
 .design-press {
 	transition: transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
