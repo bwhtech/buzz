@@ -278,7 +278,7 @@ const routes: RouteRecordRaw[] = [
 		path: "/check-in/:eventName?",
 		name: "check-in",
 		props: true,
-		meta: { title: "Check In" },
+		meta: { title: "Check In", siteHeader: false },
 		component: () => import("@/pages/CheckIn.vue"),
 	},
 	{

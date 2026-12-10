@@ -2,6 +2,7 @@
 import { useRoute, useRouter } from "vue-router"
 
 import CheckInGuestList from "@/components/checkin/CheckInGuestList.vue"
+import CheckInHeader from "@/components/checkin/CheckInHeader.vue"
 import type { CheckInEvent } from "@/components/checkin/events/checkInEvents"
 import CheckInEvents from "@/components/checkin/events/CheckInEvents.vue"
 import { useCheckInApp } from "@/composables/useCheckInApp"
@@ -21,6 +22,7 @@ const openEvent = (event: CheckInEvent, scan = false) =>
 </script>
 
 <template>
+	<CheckInHeader :event-name="eventName" />
 	<CheckInGuestList
 		v-if="eventName"
 		:key="eventName"

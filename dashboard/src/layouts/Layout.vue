@@ -3,7 +3,7 @@
 		class="min-h-dvh bg-surface-base text-ink-gray-8"
 		:class="{ 'h-dvh overflow-hidden': fullBleed }"
 	>
-		<template v-if="routerReady && !fullBleed && !siteHeaderHidden">
+		<template v-if="routerReady && !fullBleed && !siteHeaderHidden && meta.siteHeader !== false">
 			<SiteHeader />
 		</template>
 		<div :class="contentClass">

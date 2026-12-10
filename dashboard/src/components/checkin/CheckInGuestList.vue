@@ -427,15 +427,6 @@ watch(validationResult, (result) => {
 		/>
 
 		<template v-else>
-			<Button
-				variant="ghost"
-				size="sm"
-				icon-left="lucide-chevron-left"
-				label="Events"
-				class="-ml-2"
-				:route="{ name: 'check-in' }"
-			/>
-
 			<!-- What the desk must be sure of: which event, when and where, and how far along. -->
 			<header class="space-y-3">
 				<h1
