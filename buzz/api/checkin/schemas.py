@@ -2,7 +2,7 @@ from datetime import date, datetime, timedelta
 
 from pydantic import Field
 
-from buzz.api.events.schemas import ZoneStatus
+from buzz.api.events.schemas import EventGuestsResponse, ZoneStatus
 from buzz.api.schemas import APIResponse
 
 
@@ -54,3 +54,19 @@ class CheckinEvent(APIResponse):
 	start_time: timedelta | None
 	end_date: date | None
 	end_time: timedelta | None
+	venue: str | None = None
+	medium: str | None = None
+	banner_image: str | None = None
+	team_name: str | None = None
+	team_logo: str | None = None
+	is_live: bool = False
+	# Submitted tickets, and how many of them have checked in at the default zone today.
+	registered: int = 0
+	checked_in: int = 0
+
+
+class CheckinGuestsResponse(EventGuestsResponse):
+	"""The guest list, plus whether the doors are open right now."""
+
+	end_time: timedelta | None = None
+	is_live: bool = False

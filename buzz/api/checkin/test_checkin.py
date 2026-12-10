@@ -255,6 +255,29 @@ class TestCheckinAccess(IntegrationTestCase):
 		self.assertIn(self.event, events)
 		self.assertNotIn(self.other_event, events)
 
+	def test_events_carry_arrivals_and_live_state(self):
+		event = str(
+			BuzzEventFactory.create(
+				team=self.team,
+				start_date=today(),
+				end_date=today(),
+				start_time="00:00:00",
+				end_time="23:59:59",
+			).name
+		)
+		arrived, _waiting = (EventTicketFactory.create("submitted", event=event).name for _ in range(2))
+		with self.set_user(self.frontdesk):
+			checkin_ticket(arrived)
+			listed = {row.name: row for row in get_checkin_events()}
+			guests = get_checkin_guests(event)
+
+		self.assertTrue(listed[event].is_live)
+		self.assertTrue(guests.is_live)
+		self.assertFalse(get_checkin_guests(self.event).is_live)
+		self.assertEqual((listed[event].checked_in, listed[event].registered), (1, 2))
+		self.assertFalse(listed[self.event].is_live)
+		self.assertEqual(listed[event].team_name, frappe.db.get_value("Buzz Team", self.team, "team_name"))
+
 	def test_viewer_cannot_open_the_guest_list(self):
 		with self.set_user(self.viewer), self.assertRaises(NotPermitted):
 			get_checkin_guests(self.event)
