@@ -90,13 +90,13 @@ const endsAt = computed(() => {
 				<Alert
 					v-if="event.is_host"
 					class="shrink-0 rounded-none"
-					theme="blue"
+					theme="gray"
 					title="You have manage access for this event."
 					:primary-action="{
 						label: 'Manage',
 						route: `/manage/events/${event.name}`,
 						variant: 'outline',
-						theme: 'blue',
+						theme: 'gray',
 						size: 'sm',
 					}"
 				/>
