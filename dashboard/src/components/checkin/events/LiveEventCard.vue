@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button } from "frappe-ui"
+import { Button, Progress } from "frappe-ui"
 
 import EventCard from "@/components/dashboard/events/EventCard.vue"
 
@@ -27,12 +27,7 @@ const emit = defineEmits<{ open: []; scan: [] }>()
 					<span v-else>{{ __("No registrations yet") }}</span>
 					<span v-if="event.registered">{{ arrivalShare(event) }}%</span>
 				</p>
-				<div class="h-1 overflow-hidden rounded-full bg-surface-gray-2">
-					<div
-						class="check-in-live-fill h-full origin-left rounded-full bg-surface-green-6"
-						:style="{ transform: `scaleX(${arrivalShare(event) / 100})` }"
-					/>
-				</div>
+				<Progress size="md" aria-hidden="true" :value="arrivalShare(event)" />
 			</div>
 		</template>
 
@@ -93,10 +88,6 @@ const emit = defineEmits<{ open: []; scan: [] }>()
 	gap: 8px;
 }
 
-.check-in-live-fill {
-	transition: transform 300ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
 @container (max-width: 560px) {
 	.check-in-live-card.buzz-event-card[data-layout="row"]:has(> .buzz-event-card-stats) {
 		grid-template-areas:
@@ -111,12 +102,6 @@ const emit = defineEmits<{ open: []; scan: [] }>()
 
 	.check-in-live-card.buzz-event-card .buzz-event-card-actions {
 		padding-top: 0;
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.check-in-live-fill {
-		transition: none;
 	}
 }
 </style>

@@ -109,7 +109,9 @@ const venue = computed(() => {
 
 		<div class="buzz-event-card-body">
 			<p v-if="live" class="buzz-event-card-time">
-				<span class="buzz-event-card-live"><span class="live-dot" aria-hidden="true" />Live</span>
+				<span class="buzz-event-card-live"
+					><span class="live-dot" aria-hidden="true" />{{ __("Live") }}</span
+				>
 			</p>
 			<p v-else-if="dateLabel || startTime || layout === 'cover'" class="buzz-event-card-time">
 				<span v-if="dateLabel" class="whitespace-nowrap">{{ dateLabel }}</span>

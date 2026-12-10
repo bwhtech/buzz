@@ -25,7 +25,7 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS
 			v-for="event in events"
 			:key="event.name"
 			type="button"
-			class="check-in-up-next flex min-h-[60px] w-full items-center gap-3.5 border-b border-outline-gray-1 px-4 py-3 text-left last:border-b-0 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-outline-gray-4"
+			class="flex min-h-[60px] w-full items-center gap-3.5 border-b border-outline-gray-1 px-4 py-3 text-left last:border-b-0 focus-visible:outline focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-outline-gray-4 transition-transform duration-150 ease-out active:scale-[0.99] hover:bg-surface-gray-1 motion-reduce:transform-none motion-reduce:transition-none"
 			@click="emit('open', event)"
 		>
 			<DateBadge :date="event.start_date" size="sm" class="shrink-0" />
@@ -75,25 +75,3 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS
 		</button>
 	</div>
 </template>
-
-<style scoped>
-.check-in-up-next {
-	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.check-in-up-next:active {
-	transform: scale(0.99);
-}
-
-@media (hover: hover) and (pointer: fine) {
-	.check-in-up-next:hover {
-		background-color: var(--surface-gray-1);
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.check-in-up-next:active {
-		transform: none;
-	}
-}
-</style>

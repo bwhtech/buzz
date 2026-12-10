@@ -31,6 +31,7 @@ export interface OfflineSavedEvent {
 	start_date: string | null
 	start_time: string | null
 	end_date: string | null
+	end_time: string | null
 }
 
 // What a check-in made on the device answers with, shaped like the API's own reply.
@@ -221,6 +222,7 @@ export async function savedOfflineEvents(): Promise<OfflineSavedEvent[]> {
 				start_date: cached.meta?.start_date ?? null,
 				start_time: cached.meta?.start_time ?? null,
 				end_date: cached.meta?.end_date ?? null,
+				end_time: cached.meta?.end_time ?? null,
 			})
 		}
 		return events

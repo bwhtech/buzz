@@ -5,6 +5,7 @@ import type { EventGuest } from "../types.ts"
 import {
 	applyQueuedCheckIns,
 	checkInError,
+	isLive,
 	isNetworkError,
 	isRetryableSyncError,
 	offlineGuests,
@@ -102,4 +103,21 @@ test("isNetworkError and isRetryableSyncError distinguish transient failures fro
 	]) {
 		assert.equal(isRetryableSyncError(permanent), false)
 	}
+})
+
+const eventTimes = (
+	start_date: string | null,
+	end_date: string | null,
+	start_time: string | null = null,
+	end_time: string | null = null,
+) => ({ start_date, end_date, start_time, end_time })
+
+test("an event is live from its start to its end, by the device's clock", () => {
+	const now = new Date(2026, 11, 10, 14, 0, 0)
+	assert.equal(isLive(eventTimes("2026-12-10", null), now), true)
+	assert.equal(isLive(eventTimes("2026-12-09", "2026-12-11"), now), true)
+	assert.equal(isLive(eventTimes("2026-12-10", null, "09:00:00", "13:59:59"), now), false)
+	assert.equal(isLive(eventTimes("2026-12-10", null, "14:30:00"), now), false)
+	assert.equal(isLive(eventTimes("2026-12-10", null, "9:00:00"), now), true)
+	assert.equal(isLive(eventTimes(null, null), now), false)
 })

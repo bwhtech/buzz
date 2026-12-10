@@ -198,6 +198,8 @@ class EventGuestsResponse(APIResponse):
 	start_date: date | None = None
 	start_time: timedelta | None = None
 	end_date: date | None = None
+	end_time: timedelta | None = None
+	is_live: bool = False
 	venue: str | None = None
 	route: str | None = None
 	# Everyone registered, then everyone the current search matches — the second is the

@@ -3,6 +3,7 @@ import { Button } from "frappe-ui"
 
 const emit = defineEmits<{ install: []; dismiss: [] }>()
 
+// Bound, not a literal src: Vite would try to bundle a static /assets path.
 const APP_ICON = "/assets/buzz/images/buzz-logo-rounded.png"
 </script>
 
@@ -11,7 +12,7 @@ const APP_ICON = "/assets/buzz/images/buzz-logo-rounded.png"
 	<div class="relative">
 		<button
 			type="button"
-			class="check-in-install flex w-full items-center gap-3 rounded-6 border border-outline-gray-2 bg-surface-base p-4 pr-12 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-4"
+			class="flex w-full items-center gap-3 rounded-6 border border-outline-gray-2 bg-surface-base p-4 pr-12 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-4 transition-[transform,border-color] duration-150 ease-out active:scale-[0.99] hover:border-[var(--ink-gray-5)] motion-reduce:transform-none motion-reduce:transition-none"
 			@click="emit('install')"
 		>
 			<img :src="APP_ICON" alt="" class="size-11 shrink-0 rounded-5 border border-outline-gray-1" />
@@ -39,27 +40,3 @@ const APP_ICON = "/assets/buzz/images/buzz-logo-rounded.png"
 		/>
 	</div>
 </template>
-
-<style scoped>
-.check-in-install {
-	transition:
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
-		border-color 150ms ease;
-}
-
-.check-in-install:active {
-	transform: scale(0.99);
-}
-
-@media (hover: hover) and (pointer: fine) {
-	.check-in-install:hover {
-		border-color: var(--ink-gray-5);
-	}
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.check-in-install:active {
-		transform: none;
-	}
-}
-</style>

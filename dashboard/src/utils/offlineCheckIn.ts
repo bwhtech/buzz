@@ -94,3 +94,21 @@ export function isRetryableSyncError(error: unknown): boolean {
 	if (typeof status !== "number") return false
 	return status >= 500 || status === 401 || status === 408 || status === 429
 }
+
+interface EventTimes {
+	start_date: string | null
+	start_time: string | null
+	end_date: string | null
+	end_time: string | null
+}
+
+/** Live by this device's clock, for events read from the offline cache: online, the server says. */
+export function isLive(event: EventTimes, now = new Date()): boolean {
+	if (!event.start_date) return false
+	// Swedish dates read "2026-12-10 14:00:00", so they compare as strings.
+	const current = now.toLocaleString("sv-SE")
+	// The API sends a time as Python prints a timedelta: "9:30:00".
+	const start = `${event.start_date} ${(event.start_time || "00:00:00").padStart(8, "0")}`
+	const end = `${event.end_date || event.start_date} ${(event.end_time || "23:59:59").padStart(8, "0")}`
+	return start <= current && current <= end
+}

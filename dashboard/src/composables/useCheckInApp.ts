@@ -52,6 +52,11 @@ const isIos =
 	/iPad|iPhone|iPod/.test(navigator.userAgent) ||
 	(navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)
 
+/** Opened as the installed app, where links outside /b/check-in leave it. */
+export const isStandalone = () =>
+	matchMedia("(display-mode: standalone)").matches ||
+	(navigator as { standalone?: boolean }).standalone === true
+
 /**
  * Makes the check-in page an app a phone can install: a manifest scoped to /b/check-in, and
  * a service worker that keeps the page for offline use. Only the check-in page offers this,
@@ -78,10 +83,7 @@ export const useCheckInApp = createSharedComposable(() => {
 
 	useEventListener(navigator.serviceWorker, "controllerchange", warmAssets)
 
-	const installed = ref(
-		matchMedia("(display-mode: standalone)").matches ||
-			(navigator as { standalone?: boolean }).standalone === true,
-	)
+	const installed = ref(isStandalone())
 	const prompt = ref<InstallPromptEvent | null>(null)
 	useEventListener(window, "beforeinstallprompt", (event) => {
 		event.preventDefault()
@@ -103,6 +105,7 @@ export const useCheckInApp = createSharedComposable(() => {
 	return {
 		// Safari installs from its share sheet, so there it is always offered.
 		canInstall: computed(() => !installed.value && (!!prompt.value || isIos)),
+		installed,
 		install,
 		warm: warmAssets,
 	}

@@ -13,6 +13,7 @@ import {
 	useCall,
 } from "frappe-ui"
 import { computed, onMounted, ref, watch } from "vue"
+import { useRoute, useRouter } from "vue-router"
 
 import CheckInGuestRow from "@/components/checkin/CheckInGuestRow.vue"
 import CheckInZoneSelect from "@/components/checkin/CheckInZoneSelect.vue"
@@ -40,7 +41,8 @@ import {
 } from "@/composables/useTicketValidation"
 import type { EventGuest, GuestZone, ZoneStatus } from "@/types"
 import { formatPriceOrFree } from "@/utils/currency"
-import { isNetworkError, zoneOf } from "@/utils/offlineCheckIn"
+import { timeLabel12Hour } from "@/utils/dateLabels"
+import { isLive, isNetworkError, zoneOf } from "@/utils/offlineCheckIn"
 import { serverErrorMessage } from "@/utils/serverError"
 
 // `scan` opens the camera straight away, for Scan tickets on the event list.
@@ -198,15 +200,18 @@ const tabMenu = computed(() =>
 	})),
 )
 
-const clockTime = (value: string) => dayjsLocal(`2000-01-01T${value}`).format("h:mm A")
+// The saved roster's flag is from when it was saved, so offline the device's clock decides.
+const isLiveNow = computed(() =>
+	usingRoster.value && info.value ? isLive(info.value) : Boolean(info.value?.is_live),
+)
 
 // Live, the day is today: the line carries the hours instead.
 const hours = computed(() => {
 	const data = info.value
 	if (!data?.start_time) return ""
 	return [data.start_time, data.end_time]
-		.filter(Boolean)
-		.map((value) => clockTime(value!))
+		.filter((value): value is string => Boolean(value))
+		.map(timeLabel12Hour)
 		.join(" – ")
 })
 
@@ -364,6 +369,14 @@ useIntersectionObserver(sentinel, ([entry]) => entry?.isIntersecting && more(), 
 })
 
 const scanning = ref(props.scan)
+// Opened once from ?scan=1: a reload or Back shouldn't start the camera again.
+const route = useRoute()
+const router = useRouter()
+onMounted(() => {
+	if (!props.scan) return
+	const { scan: _scan, ...query } = route.query
+	router.replace({ query })
+})
 const isMobile = useIsMobile()
 const { validationResult, scanZone } = useTicketValidation()
 watch(zone, (value) => (scanZone.value = value), { immediate: true })
@@ -439,7 +452,7 @@ watch(validationResult, (result) => {
 				<div v-else class="h-8 w-64 max-w-full animate-pulse rounded-4 bg-surface-gray-2" />
 
 				<p v-if="info" class="flex min-w-0 items-center gap-1.5 text-base text-ink-gray-5">
-					<template v-if="info.is_live">
+					<template v-if="isLiveNow">
 						<span class="buzz-event-card-live shrink-0"
 							><span class="live-dot" aria-hidden="true" />{{ __("Live") }}</span
 						>
@@ -507,7 +520,7 @@ watch(validationResult, (result) => {
 						<LoadingText v-if="reloading && search.trim()" text="Searching" class="!text-sm" />
 					</template>
 				</TextInput>
-				<Dropdown :options="tabMenu" placement="right">
+				<Dropdown :options="tabMenu" align="end">
 					<Button
 						size="md"
 						icon-left="lucide-list-filter"

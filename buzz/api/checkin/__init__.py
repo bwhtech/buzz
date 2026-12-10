@@ -3,14 +3,10 @@ from pathlib import Path
 import frappe
 from werkzeug.wrappers import Response
 
-from buzz.api.checkin.schemas import CheckinEvent, CheckinGuestsResponse, CheckinResponse
-from buzz.api.checkin.services import (
-	CheckinService,
-	checkin_events,
-	checkin_guests,
-	ensure_can_check_in,
-)
-from buzz.api.events.services import GUESTS_PAGE_SIZE
+from buzz.api.checkin.schemas import CheckinEvent, CheckinResponse
+from buzz.api.checkin.services import CheckinService, checkin_events, ensure_can_check_in
+from buzz.api.events.schemas import EventGuestsResponse
+from buzz.api.events.services import GUESTS_PAGE_SIZE, event_guests
 
 
 @frappe.whitelist()
@@ -42,10 +38,10 @@ def get_checkin_guests(
 	start: int = 0,
 	limit: int = GUESTS_PAGE_SIZE,
 	zone: str | None = None,
-) -> CheckinGuestsResponse:
+) -> EventGuestsResponse:
 	"""The guest list, for someone who can check its guests in."""
 	ensure_can_check_in(event)
-	return checkin_guests(event, search=search, start=start, limit=limit, checked_in=checked_in, zone=zone)
+	return event_guests(event, search, start=start, limit=limit, checked_in=checked_in, zone=zone)
 
 
 # nosemgrep: guest-whitelisted-method

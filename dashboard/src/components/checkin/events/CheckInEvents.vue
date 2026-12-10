@@ -7,6 +7,7 @@ import EmptyState from "@/components/common/EmptyState.vue"
 import SectionHeader from "@/components/common/SectionHeader.vue"
 import { useCheckInApp } from "@/composables/useCheckInApp"
 import { type OfflineSavedEvent, savedOfflineEvents } from "@/composables/useOfflineCheckIn"
+import { isLive } from "@/utils/offlineCheckIn"
 
 import { type CheckInEvent, type CheckInTab, tabOf } from "./checkInEvents"
 import InstallTile from "./InstallTile.vue"
@@ -31,13 +32,12 @@ const events = computed<CheckInEvent[]>(() => {
 	if (!online.value || eventsResource.error)
 		return offlineEvents.value.map((event) => ({
 			...event,
-			end_time: null,
 			venue: null,
 			medium: null,
 			banner_image: null,
 			team_name: null,
 			team_logo: null,
-			is_live: false,
+			is_live: isLive(event),
 			registered: 0,
 			checked_in: 0,
 		}))
@@ -59,16 +59,12 @@ const counts = computed(() => {
 	for (const event of events.value) tally[tabOf(event)]++
 	return tally
 })
-const tabs = computed(() =>
-	(
-		[
-			["all", __("All")],
-			["live", __("Live")],
-			["today", __("Today")],
-			["upcoming", __("Upcoming")],
-		] as const
-	).map(([value, label]) => ({ value, label })),
-)
+const tabs: { value: CheckInTab; label: string }[] = [
+	{ value: "all", label: __("All") },
+	{ value: "live", label: __("Live") },
+	{ value: "today", label: __("Today") },
+	{ value: "upcoming", label: __("Upcoming") },
+]
 
 const shown = computed(() => {
 	const term = search.value.trim().toLowerCase()

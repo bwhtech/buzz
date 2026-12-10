@@ -389,6 +389,9 @@ def event_guests(
 	the guests who have, or have not, checked in today, at `zone` or the default zone.
 	A `zone` also keeps only the tickets it lets in.
 	"""
+	# buzz.www.events imports the event page, which imports this module.
+	from buzz.www.events import has_ended, has_started
+
 	doc = ensure_event_team_access(event, "guests")
 	event_id = str(doc.name)
 
@@ -481,6 +484,8 @@ def event_guests(
 		start_date=doc.start_date,
 		start_time=doc.start_time,
 		end_date=doc.end_date,
+		end_time=doc.end_time,
+		is_live=has_started(doc) and not has_ended(doc),
 		venue=doc.get_venue_name(),
 		route=doc.route if doc.is_published else None,
 		total=total,
