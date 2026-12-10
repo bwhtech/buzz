@@ -1,0 +1,98 @@
+{
+ "actions": [],
+ "allow_rename": 1,
+ "creation": "2026-12-10 12:00:00.000000",
+ "doctype": "DocType",
+ "editable_grid": 1,
+ "engine": "InnoDB",
+ "field_order": [
+  "role",
+  "font_family",
+  "font_weight",
+  "font_style",
+  "font_size",
+  "letter_spacing",
+  "line_height",
+  "text_transform"
+ ],
+ "fields": [
+  {
+   "columns": 2,
+   "fieldname": "role",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Role",
+   "options": "Title\nDisplay\nBody\nHighlight",
+   "reqd": 1
+  },
+  {
+   "columns": 2,
+   "fieldname": "font_family",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Font Family",
+   "options": "League Gothic\nInter\nNewsreader\nFraunces\nPlayfair Display\nInstrument Serif\nSpace Grotesk\nSyne\nSilkscreen\nJetBrains Mono\nSystem\nGeorgia\nMonospace"
+  },
+  {
+   "columns": 1,
+   "fieldname": "font_weight",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Weight",
+   "options": "\n300\n400\n500\n600\n700\n800"
+  },
+  {
+   "default": "normal",
+   "fieldname": "font_style",
+   "fieldtype": "Select",
+   "label": "Style",
+   "options": "normal\nitalic"
+  },
+  {
+   "columns": 1,
+   "description": "10px to 96px, or 0.6rem to 6rem.",
+   "fieldname": "font_size",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Size"
+  },
+  {
+   "columns": 1,
+   "description": "-0.1em to 0.3em, or -4px to 12px.",
+   "fieldname": "letter_spacing",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Letter Spacing"
+  },
+  {
+   "columns": 1,
+   "description": "0.95 to 2.",
+   "fieldname": "line_height",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Line Height"
+  },
+  {
+   "default": "none",
+   "fieldname": "text_transform",
+   "fieldtype": "Select",
+   "label": "Case",
+   "options": "none\nuppercase\nlowercase\ncapitalize"
+  }
+ ],
+ "grid_page_length": 50,
+ "index_web_pages_for_search": 1,
+ "istable": 1,
+ "links": [],
+ "modified": "2026-12-10 12:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Events",
+ "name": "Buzz Theme Typography",
+ "owner": "Administrator",
+ "permissions": [],
+ "row_format": "Dynamic",
+ "rows_threshold_for_grid_search": 20,
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -1,5 +1,6 @@
 import { bannerPattern } from "./event_banner"
 import { EventCountdown } from "./event_countdown"
+import { mountEventDesign } from "./event_design"
 import { mountEventMobile } from "./event_mobile"
 import { EventSchedule } from "./event_schedule"
 import { mountVenueMaps, mountVenuePinMap } from "./venue_map"
@@ -33,3 +34,4 @@ if (!customElements.get("event-schedule")) customElements.define("event-schedule
 mountVenueMaps()
 mountVenuePinMap()
 mountEventMobile()
+mountEventDesign()

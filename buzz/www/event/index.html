@@ -116,6 +116,10 @@
 	</section>
 	{% endmacro %}
 
+	{% if theme_design %}
+	<script type="application/json" id="buzz-theme-design">{{ theme_design | tojson }}</script>
+	<div class="buzz-stage-root" aria-hidden="true"></div>
+	{% endif %}
 	<main class="event-content event-layout">
 		{% if manage_url %}
 		{{ manage_alert(_("You have manage access for this event"), manage_url) }}

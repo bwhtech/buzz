@@ -14,7 +14,14 @@
   "enabled",
   "is_standard",
   "tokens_section",
-  "tokens"
+  "tokens",
+  "design_section",
+  "background_family",
+  "background_style",
+  "column_break_design",
+  "palette",
+  "typography_section",
+  "typography"
  ],
  "fields": [
   {
@@ -63,12 +70,52 @@
    "fieldtype": "Table",
    "label": "Tokens",
    "options": "Buzz Theme Token"
+  },
+  {
+   "fieldname": "design_section",
+   "fieldtype": "Section Break",
+   "label": "Page Background"
+  },
+  {
+   "default": "Minimal",
+   "fieldname": "background_family",
+   "fieldtype": "Select",
+   "label": "Background Family",
+   "options": "Minimal\nAmbient"
+  },
+  {
+   "default": "solid",
+   "description": "A style id of the family, such as solid or ascii.",
+   "fieldname": "background_style",
+   "fieldtype": "Data",
+   "label": "Background Style"
+  },
+  {
+   "fieldname": "column_break_design",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "The studio's palette preset, or a custom #hex accent.",
+   "fieldname": "palette",
+   "fieldtype": "Data",
+   "label": "Palette"
+  },
+  {
+   "fieldname": "typography_section",
+   "fieldtype": "Section Break",
+   "label": "Typography"
+  },
+  {
+   "fieldname": "typography",
+   "fieldtype": "Table",
+   "label": "Typography",
+   "options": "Buzz Theme Typography"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-24 12:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Theme",

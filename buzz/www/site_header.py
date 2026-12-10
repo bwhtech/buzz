@@ -6,7 +6,13 @@ from frappe.website.doctype.website_settings.website_settings import (
 	modify_header_footer_items,
 )
 
-from buzz.events.doctype.buzz_theme.buzz_theme import resolve_theme, theme_css
+from buzz.events.doctype.buzz_theme.buzz_theme import (
+	default_design,
+	event_design_enabled,
+	resolve_theme,
+	theme_css,
+	theme_design,
+)
 
 BUZZ_NAVBAR = "Buzz Navbar"
 BUZZ_FOOTER = "Buzz Footer"
@@ -24,8 +30,12 @@ def apply_site_context(context, preferred_theme: str | None = None):
 		context.get("navbar_template") != BUZZ_NAVBAR or context.get("footer_template") != BUZZ_FOOTER
 	)
 	theme = resolve_theme(preferred_theme, frappe.db.get_single_value("Buzz Settings", "event_page_theme"))
-	context.theme_css = theme_css(theme) if theme else ""
+	is_design_enabled = event_design_enabled()
+	context.theme_css = theme_css(theme, typography=is_design_enabled) if theme else ""
 	context.default_mode = frappe.db.get_value("Buzz Theme", theme, "color_scheme") if theme else "dark"
+	if is_design_enabled:
+		context.theme_design = theme_design(theme) if theme else default_design()
+		context.theme_fonts_url = context.theme_design["fonts_url"]
 
 
 def buzz_navbar() -> dict:

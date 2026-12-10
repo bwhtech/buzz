@@ -1,0 +1,75 @@
+/* Loaded only with the event page designer on. Every fallback is base.css's own value, so a
+   theme without typography rows or a background looks exactly as it does without this file. */
+
+/* Page background: drawn behind the open canvas and faded over --page-bg for readability. */
+.buzz-stage-root {
+	position: fixed;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+	opacity: var(--bg-opacity, 0.96);
+	transition: opacity 240ms ease;
+	contain: strict;
+}
+
+.buzz-stage-canvas {
+	position: absolute;
+	inset: 0;
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+/* No box around the content: only the native cards keep a light, frosted backing. */
+:root[data-bg-active] :is(.side-card, .schedule-card, .date-badge) {
+	background-color: color-mix(in srgb, var(--surface) 80%, transparent);
+	-webkit-backdrop-filter: blur(10px);
+	backdrop-filter: blur(10px);
+}
+
+/* Typography groups */
+body {
+	font-family: var(--type-body-family, var(--font-body));
+	font-size: var(--type-body-size, 15px);
+	font-style: var(--type-body-style, normal);
+	font-weight: var(--type-body-weight, 400);
+	line-height: var(--type-body-leading, 1.57);
+	letter-spacing: var(--type-body-tracking, 0.02em);
+	text-transform: var(--type-body-transform, none);
+}
+
+.event-title {
+	font-family: var(--type-title-family, var(--font-title));
+	font-size: var(--type-title-size, var(--title-size));
+	font-style: var(--type-title-style, normal);
+	font-weight: var(--type-title-weight, 400);
+	line-height: var(--type-title-leading, 1.2);
+	letter-spacing: var(--type-title-tracking, 0.017em);
+	text-transform: var(--type-title-transform, none);
+}
+
+.section-title {
+	font-family: var(--type-display-family, var(--type-body-family, var(--font-body)));
+	font-size: var(--type-display-size, 20px);
+	font-style: var(--type-display-style, normal);
+	font-weight: var(--type-display-weight, 600);
+	line-height: var(--type-display-leading, 1.15);
+	letter-spacing: var(--type-display-tracking, var(--type-body-tracking, 0.02em));
+	text-transform: var(--type-display-transform, none);
+}
+
+.label {
+	font-family: var(--type-highlight-family, var(--type-body-family, var(--font-body)));
+	font-size: var(--type-highlight-size, 11px);
+	font-style: var(--type-highlight-style, normal);
+	font-weight: var(--type-highlight-weight, 600);
+	line-height: var(--type-highlight-leading, var(--type-body-leading, 1.57));
+	letter-spacing: var(--type-highlight-tracking, 0.09em);
+	text-transform: var(--type-highlight-transform, uppercase);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.buzz-stage-root {
+		transition: none;
+	}
+}

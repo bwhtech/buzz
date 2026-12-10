@@ -33,6 +33,10 @@
 	<link rel="stylesheet" href="/assets/buzz/themes/countdown.css?v={{ build_version }}">
 	<link rel="stylesheet" href="/assets/buzz/themes/base.css?v={{ build_version }}">
 	<link rel="stylesheet" href="/assets/buzz/themes/date_badge.css?v={{ build_version }}">
+	{% if theme_design %}
+	<link rel="stylesheet" href="/assets/buzz/themes/event_design.css?v={{ build_version }}">
+	{% if theme_fonts_url %}<link rel="stylesheet" href="{{ theme_fonts_url }}">{% endif %}
+	{% endif %}
 	<link rel="stylesheet" href="/assets/buzz/islands/icons.css">
 	<style>{{ theme_css }}</style>
 	<script src="{{ bundled_asset('event_page.bundle.ts') }}" defer></script>

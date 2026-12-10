@@ -11,6 +11,7 @@ from buzz.tests.factories import (
 	BuzzEventFactory,
 	BuzzScheduleFactory,
 	BuzzTeamFactory,
+	BuzzThemeFactory,
 	EventVenueFactory,
 	UserFactory,
 )
@@ -178,6 +179,45 @@ class TestEventPageRender(IntegrationTestCase):
 		self.assertIn("+1 more locations", page)
 		self.assertIn('class="event-fact" data-venue-map', page)
 		self.assertIn('id="venue-locations"', page)
+
+	def test_designer_off_renders_nothing_of_it(self):
+		self.set_event({"theme": self.designed_theme()})
+		with self.change_settings("Buzz Settings", enable_event_design=0):
+			html = render(self.route)
+		for marker in (
+			"buzz-stage-root",
+			"buzz-theme-design",
+			"event_design.css",
+			"family=Fraunces",
+			"--type-",
+		):
+			self.assertNotIn(marker, html)
+
+	def test_designer_on_mounts_the_stage_with_the_theme_design(self):
+		self.set_event({"theme": self.designed_theme()})
+		with self.change_settings("Buzz Settings", enable_event_design=1):
+			html = render(self.route)
+		self.assertIn('<div class="buzz-stage-root" aria-hidden="true"></div>', html)
+		self.assertIn("/assets/buzz/themes/event_design.css", html)
+		self.assertIn("https://fonts.googleapis.com/css2?family=Fraunces:", html)
+		self.assertIn("--type-title-family: Fraunces, Georgia, serif;", html)
+		design = re.search(r'<script type="application/json" id="buzz-theme-design">(.*?)</script>', html)
+		self.assertEqual(json.loads(design.group(1))["style"], "ascii")
+
+	def test_designer_on_without_a_design_draws_a_plain_page(self):
+		self.set_event({"theme": "Paper"})
+		with self.change_settings("Buzz Settings", enable_event_design=1):
+			html = render(self.route)
+		design = re.search(r'id="buzz-theme-design">(.*?)</script>', html)
+		self.assertEqual(json.loads(design.group(1))["family"], "minimal")
+		self.assertNotIn("fonts.googleapis.com/css2?family=Fraunces", html)
+
+	def designed_theme(self) -> str:
+		return BuzzThemeFactory.create(
+			background_family="Ambient",
+			background_style="ascii",
+			typography=[{"role": "Title", "font_family": "Fraunces"}],
+		).name
 
 	def set_event(self, values: dict):
 		frappe.db.set_value("Buzz Event", self.event, values)

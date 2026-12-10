@@ -32,6 +32,26 @@ FONT_STACKS = {
 	"System": "system-ui, sans-serif",
 	"Georgia": "Georgia, serif",
 	"Monospace": "ui-monospace, monospace",
+	"Fraunces": "Fraunces, Georgia, serif",
+	"Playfair Display": "Playfair Display, Georgia, serif",
+	"Instrument Serif": "Instrument Serif, Georgia, serif",
+	"Space Grotesk": "Space Grotesk, Inter, system-ui, sans-serif",
+	"Syne": "Syne, Inter, system-ui, sans-serif",
+	"Silkscreen": "Silkscreen, ui-monospace, monospace",
+	"JetBrains Mono": "JetBrains Mono, ui-monospace, monospace",
+}
+
+# Each font's Google Fonts axis spec; League Gothic ships with Buzz and the rest are system fonts.
+GOOGLE_FONT_FAMILIES = {
+	"Inter": "ital,wght@0,300..800;1,300..800",
+	"Newsreader": "ital,wght@0,300..800;1,300..800",
+	"Fraunces": "ital,wght@0,300..800;1,300..800",
+	"Playfair Display": "ital,wght@0,400..800;1,400..800",
+	"Instrument Serif": "ital@0;1",
+	"Space Grotesk": "wght@300..700",
+	"Syne": "wght@400..800",
+	"Silkscreen": "wght@400;700",
+	"JetBrains Mono": "ital,wght@0,300..800;1,300..800",
 }
 
 TOKEN_NAME = re.compile(r"^[a-z][a-z0-9-]*$")

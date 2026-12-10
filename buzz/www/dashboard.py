@@ -9,6 +9,7 @@ from buzz import telemetry
 from buzz.analytics import posthog_config
 from buzz.api.maps.services import place_search_enabled
 from buzz.events.doctype.buzz_team.buzz_team import personal_teams_enabled
+from buzz.events.doctype.buzz_theme.buzz_theme import event_design_enabled
 from buzz.playground import playground_boot
 from buzz.utils import is_app_installed
 from buzz.www.event.venue_map import google_maps_embed_api_key
@@ -68,5 +69,6 @@ def get_boot():
 			"playground": playground_boot(),
 			"posthog_config": posthog_config(),
 			"personal_teams_enabled": personal_teams_enabled(),
+			"event_design_enabled": event_design_enabled(),
 		}
 	)

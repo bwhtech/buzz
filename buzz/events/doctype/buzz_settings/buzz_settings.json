@@ -16,6 +16,7 @@
   "enable_onboarding",
   "event_page_section",
   "event_page_theme",
+  "enable_event_design",
   "show_hosting_banner",
   "ticketing_section",
   "allow_transfer_ticket_before_event_start_days",
@@ -131,6 +132,13 @@
    "fieldtype": "Link",
    "label": "Theme",
    "options": "Buzz Theme"
+  },
+  {
+   "default": "0",
+   "description": "Enables animated page backgrounds, typography groups, and the /design studio under Manage Event.",
+   "fieldname": "enable_event_design",
+   "fieldtype": "Check",
+   "label": "Enable Event Page Designer"
   },
   {
    "default": "0",
@@ -504,7 +512,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-02 16:30:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Settings",
