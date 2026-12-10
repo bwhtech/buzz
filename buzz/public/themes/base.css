@@ -1243,7 +1243,9 @@ summary.schedule-summary:focus-visible {
 .side-card {
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
-	background: var(--surface);
+	background: var(--card-bg, var(--surface));
+	-webkit-backdrop-filter: var(--card-blur, none);
+	backdrop-filter: var(--card-blur, none);
 }
 
 .side-card-head {
@@ -1330,15 +1332,117 @@ summary.schedule-summary:focus-visible {
 	text-overflow: ellipsis;
 }
 
-/* Registration is a ticket: its title in the title face, its action behind a torn edge. */
+/* Registration is a ticket: two halves meet at a torn edge, with notches cut through to the page. */
 
+.ticket-card {
+	border: 0;
+	background: none;
+	-webkit-backdrop-filter: none;
+	backdrop-filter: none;
+}
+
+.ticket-card :is(.side-card-head, .side-card-body) {
+	--notch: #0000 9px, #000 9.5px;
+	--notch-ring: #0000 9px, var(--border) 9.5px 10px, #0000 10.5px;
+	border: 1px solid var(--border);
+	background-color: var(--card-bg, var(--surface));
+	background-origin: border-box;
+	-webkit-backdrop-filter: var(--card-blur, none);
+	backdrop-filter: var(--card-blur, none);
+	-webkit-mask-composite: source-in;
+	mask-composite: intersect;
+}
+
+.ticket-card .side-card-head {
+	border-bottom: 0;
+	border-radius: var(--radius) var(--radius) 0 0;
+	background-image:
+		radial-gradient(circle at 0 100%, var(--notch-ring)),
+		radial-gradient(circle at 100% 100%, var(--notch-ring));
+	mask-image:
+		radial-gradient(circle at 0 100%, var(--notch)),
+		radial-gradient(circle at 100% 100%, var(--notch));
+}
+
+.ticket-card .side-card-body {
+	padding-top: 20px;
+	border-top: 0;
+	border-radius: 0 0 var(--radius) var(--radius);
+	background-image:
+		radial-gradient(circle at 0 0, var(--notch-ring)),
+		radial-gradient(circle at 100% 0, var(--notch-ring)),
+		repeating-linear-gradient(90deg, var(--border) 0 6px, #0000 6px 12px);
+	background-size: auto, auto, 100% 1px;
+	background-repeat: no-repeat;
+	mask-image:
+		radial-gradient(circle at 0 0, var(--notch)),
+		radial-gradient(circle at 100% 0, var(--notch));
+}
+
+/* Vector clip avoids backdrop-filter + mask-image compositor glitches; 1px seam overhang prevents hairline gaps. */
+@supports (clip-path: shape(from 0 0, line to 100% 0, close)) {
+	.ticket-card :is(.side-card-head, .side-card-body) {
+		--notch-ring: var(--border) 0 10px, #0000 10.5px;
+		mask-image: none;
+	}
+
+	.ticket-card .side-card-head {
+		clip-path: shape(
+			from 0 0,
+			hline to 100%,
+			vline to calc(100% - 9px),
+			arc to calc(100% - 9px) 100% of 9px ccw,
+			vline to calc(100% + 1px),
+			hline to 9px,
+			vline to 100%,
+			arc to 0 calc(100% - 9px) of 9px ccw,
+			close
+		);
+	}
+
+	.ticket-card .side-card-body {
+		clip-path: shape(
+			from 9px 0,
+			vline to -1px,
+			hline to calc(100% - 9px),
+			vline to 0,
+			arc to 100% 9px of 9px ccw,
+			vline to 100%,
+			hline to 0,
+			vline to 9px,
+			arc to 9px 0 of 9px ccw,
+			close
+		);
+	}
+}
+
+/* The title face at three quarters of the event title's size. */
 .ticket-card .side-card-title {
 	color: var(--ink-title);
-	font-family: var(--font-title);
-	font-size: 32px;
-	font-weight: 400;
+	font-family: var(--type-title-family, var(--font-title));
+	font-size: max(18px, var(--type-title-size, var(--title-size, 40px)) * 0.75);
+	font-style: var(--type-title-style, normal);
+	font-weight: var(--type-title-weight, 400);
 	line-height: 1.05;
-	letter-spacing: 0.017em;
+	letter-spacing: var(--type-title-tracking, 0.017em);
+	text-transform: var(--type-title-transform, none);
+	overflow-wrap: break-word;
+}
+
+/* Shrinks so a 13-character word fits the card. In font-size, 1ch and 1em are the title's, so the
+   cap follows the face: narrow faces stay large, wide ones shrink. Older engines cap by width alone. */
+.side-card {
+	container-type: inline-size;
+}
+
+.ticket-card .side-card-title > span {
+	font-size: min(1em, 10cqi);
+}
+
+@supports (width: calc(1px / 1px * 1px)) {
+	.ticket-card .side-card-title > span {
+		font-size: min(1em, (100cqi - 40px) / (13 * 1ch) * 1em);
+	}
 }
 
 .ticket-card:is([data-state="closed"], [data-state="sold-out"]) .side-card-title {
@@ -1347,36 +1451,6 @@ summary.schedule-summary:focus-visible {
 
 .ticket-card .side-card-subtitle {
 	margin-top: 4px;
-}
-
-.ticket-card .side-card-body {
-	position: relative;
-	padding-top: 20px;
-	background: repeating-linear-gradient(90deg, var(--border) 0 6px, transparent 6px 12px) top left / 100% 1px
-		no-repeat;
-}
-
-/* Half-circle notches where the ticket tears; each shows only its inner half. */
-.ticket-card .side-card-body::before,
-.ticket-card .side-card-body::after {
-	content: "";
-	position: absolute;
-	top: -10px;
-	width: 18px;
-	height: 18px;
-	border: 1px solid var(--border);
-	border-radius: 50%;
-	background: var(--page-bg);
-}
-
-.ticket-card .side-card-body::before {
-	left: -10px;
-	clip-path: inset(0 0 0 50%);
-}
-
-.ticket-card .side-card-body::after {
-	right: -10px;
-	clip-path: inset(0 50% 0 0);
 }
 
 /* A person who holds tickets sees them as a stub tucked behind the registration card. */
@@ -1785,7 +1859,8 @@ summary.schedule-summary:focus-visible {
 }
 
 .side-card {
-	animation: side-card-in 240ms var(--ease-out) both;
+	/* Backwards only: a held last frame would stop the card from blurring the backdrop. */
+	animation: side-card-in 240ms var(--ease-out) backwards;
 }
 
 /* The second card follows the first in, so the pair reads as a sequence. */

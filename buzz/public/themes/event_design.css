@@ -21,10 +21,15 @@
 }
 
 /* No box around the content: only the native cards keep a light, frosted backing. */
-:root[data-bg-active] :is(.side-card, .schedule-card, .date-badge) {
-	background-color: color-mix(in srgb, var(--surface) 80%, transparent);
-	-webkit-backdrop-filter: blur(10px);
-	backdrop-filter: blur(10px);
+:root[data-bg-active] {
+	--card-bg: color-mix(in srgb, var(--surface) 80%, transparent);
+	--card-blur: blur(10px);
+}
+
+:root[data-bg-active] :is(.schedule-card, .date-badge) {
+	background-color: var(--card-bg);
+	-webkit-backdrop-filter: var(--card-blur);
+	backdrop-filter: var(--card-blur);
 }
 
 /* Typography groups */

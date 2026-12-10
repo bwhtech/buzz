@@ -104,7 +104,7 @@
 	<section class="side-card {{ class_name }}" data-state="{{ icon_name }}">
 		<div class="side-card-head">
 			<span class="side-card-icon">{{ card_icon(icon_name) }}</span>
-			<h2 class="side-card-title">{{ card.title }}</h2>
+			<h2 class="side-card-title"><span>{{ card.title }}</span></h2>
 			{% if card.subtitle %}<p class="side-card-subtitle">{{ card.subtitle }}</p>{% endif %}
 		</div>
 		{% if card.action_url %}

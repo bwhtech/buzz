@@ -400,7 +400,7 @@ const about = computed(() => DOMPurify.sanitize(props.event.about ?? ""))
 										<path d="M13 5v2M13 17v2M13 11v2" />
 									</svg>
 								</span>
-								<h2 class="side-card-title">{{ __("Registration open") }}</h2>
+								<h2 class="side-card-title"><span>{{ __("Registration open") }}</span></h2>
 								<p class="side-card-subtitle">{{ __("Reserve your spot") }}</p>
 							</div>
 							<div class="side-card-body">
