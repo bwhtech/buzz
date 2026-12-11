@@ -115,10 +115,6 @@ def form_questions_by_doctype(event: str, form_doctypes: tuple[str, ...]) -> dic
 	return grouped
 
 
-def form_logic_rules(event: str, form_doctype: str) -> str | None:
-	return frappe.db.get_value("Buzz Form", {"event": event, "form_doctype": form_doctype}, "logic_rules")
-
-
 def registration_questions(event: str) -> list:
 	"""Booking then attendee questions, each tagged with what the booking page calls it."""
 	return [

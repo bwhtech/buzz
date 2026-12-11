@@ -196,11 +196,6 @@ def remove_member(team: str, user: str) -> None:
 	remove_members(team, [user])
 
 
-def change_role(team: str, user: str, team_role: str) -> None:
-	"""Move a member to another role."""
-	change_roles(team, [user], team_role)
-
-
 def remove_members(team: str, users: list[str]) -> None:
 	"""Take several members off a team at once.
 
@@ -258,16 +253,6 @@ def update_team(team: str, team_name: str, logo: str | None) -> None:
 	doc.team_name = team_name
 	doc.logo = logo or None
 	doc.save(ignore_permissions=True)
-
-
-def links_of(team: str) -> list[EventExternalLink]:
-	rows = frappe.get_all(
-		"Event External Link",
-		filters={"parenttype": "Buzz Team", "parent": team, "parentfield": "links"},
-		fields=["icon", "label", "url"],
-		order_by="idx",
-	)
-	return [EventExternalLink(**row) for row in rows]
 
 
 def update_public_page(

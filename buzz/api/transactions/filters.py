@@ -65,11 +65,6 @@ def transaction_filter_fields(event: str, currencies: list[str]) -> list[FilterF
 	return fields
 
 
-def event_bookings(event: str):
-	booking = frappe.qb.DocType("Event Booking")
-	return frappe.qb.from_(booking).select(booking.name).where(booking.event == event).run(pluck=True)
-
-
 class TransactionConditions(ListConditions):
 	"""Booking filters, with the keys that live off the booking resolved to booking names."""
 

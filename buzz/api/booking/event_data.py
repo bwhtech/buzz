@@ -403,13 +403,6 @@ def get_registration_success(event_id: str) -> dict:
 	) or {"title": None, "message": None}
 
 
-def get_custom_fields(event_id: str, applied_to: str, offline_payment_method: str | None = None) -> list:
-	filters = {"event": str(event_id), "enabled": 1, "applied_to": applied_to}
-	if offline_payment_method:
-		filters["offline_payment_method"] = str(offline_payment_method)
-	return frappe.db.get_all("Buzz Custom Field", filters=filters, fields=["*"], order_by="order")
-
-
 def get_offline_methods(event_id: str | int) -> list:
 	event_id = str(event_id)
 	method_table = frappe.qb.DocType("Offline Payment Method")
