@@ -10,6 +10,8 @@ from buzz.tests.factories import (
 	BuzzEventCollaboratorFactory,
 	BuzzEventFactory,
 	BuzzTeamMembershipFactory,
+	SponsorshipEnquiryFactory,
+	SponsorshipTierFactory,
 	TalkProposalFactory,
 	UserFactory,
 )
@@ -57,6 +59,9 @@ list_event_coupons              yes    no            no               no      no
 create_coupon                   yes    no            no               no      no
 update_coupon                   yes    no            no               no      no
 delete_coupon                   yes    no            no               no      no
+list_sponsorship_enquiries      yes    no            no               no      no
+get_registration_breakdown      yes    yes           no               no      no
+create_sponsorship_payment_link no     no            no               no      no
 """
 
 
@@ -131,7 +136,16 @@ class TestPermissionMatrix(McpToolTestCase):
 			"delete_coupon": {
 				"coupon": BuzzCouponCodeFactory.create(event=event, code="DELETEME").name,
 			},
+			"list_sponsorship_enquiries": {"event": event},
+			"get_registration_breakdown": {"event": event, "question": "company"},
+			# Only the enquiry's own applicant may pay for it, and no persona applied.
+			"create_sponsorship_payment_link": self.payment_link_arguments(event),
 		}
+
+	def payment_link_arguments(self, event: str) -> dict:
+		tier = SponsorshipTierFactory.create(event=event, prices=[{"currency": "INR", "price": 5000}]).name
+		enquiry = SponsorshipEnquiryFactory.create(event=event, tier=tier).name
+		return {"enquiry": enquiry, "tier": tier}
 
 	def test_every_tool_has_a_row(self):
 		tools = {tool.name for tool in all_tools()}
@@ -214,6 +228,7 @@ class TestToolPayloads(McpToolTestCase):
 				"list_my_bookings",
 				"list_my_events",
 				"list_registration_requests",
+				"list_sponsorship_enquiries",
 			},
 		)
 		for tool in paged:

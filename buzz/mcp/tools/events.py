@@ -1,12 +1,15 @@
 from typing import Literal
 
+import frappe
 from frappe.mcp.tools import DocumentName, ToolArguments
+from frappe.utils import get_url
 from pydantic import Field
 
 from buzz.api.events.schemas import NewEvent
-from buzz.api.events.services import create_event, update_event
+from buzz.api.events.services import create_event, event_detail, update_event
 from buzz.api.events.ticket_types import create_ticket_type, update_ticket_type
 from buzz.mcp.tools import write_tool
+from buzz.permissions import event_section_permissions
 
 DATE = r"^\d{4}-\d{2}-\d{2}$"
 TIME = r"^\d{2}:\d{2}:\d{2}$"
@@ -70,15 +73,34 @@ class UpdateTicketTypeArguments(TicketTypeFields):
 	title: str | None = Field(default=None, min_length=1)
 
 
-def create_event_from(**fields):
-	return create_event(NewEvent(**fields))
+def create_event_from(**fields) -> dict:
+	return event_overview(create_event(NewEvent(**fields)).name)
+
+
+def update_event_from(event: str, **fields) -> dict:
+	update_event(event, **fields)
+	return event_overview(event)
+
+
+def event_overview(event: str) -> dict:
+	"""The event's details, with the team name, tier count and dashboard link its card shows."""
+	detail = event_detail(event)
+	can_see_tiers = event_section_permissions(event, "ticketing", team=detail.team or "")["can_read"]
+	return {
+		**detail.__json__(),
+		"team_name": detail.team and frappe.db.get_value("Buzz Team", detail.team, "team_name"),
+		"ticket_type_count": frappe.db.count("Event Ticket Type", {"event": event})
+		if can_see_tiers
+		else None,
+		"manage_url": get_url(f"/b/manage/events/{event}"),
+	}
 
 
 CREATE_EVENT = write_tool(
 	name="create_event",
 	description=(
 		"Create an event for a team; change it afterwards with update_event. "
-		"team: a team name from list_my_teams."
+		"team: a team name from list_my_teams. Returns the new event."
 	),
 	arguments=CreateEventArguments,
 	handler=create_event_from,
@@ -92,7 +114,7 @@ UPDATE_EVENT = write_tool(
 		"event: the event name from list_my_events. Returns the updated event."
 	),
 	arguments=UpdateEventArguments,
-	handler=update_event,
+	handler=update_event_from,
 	idempotent=True,
 )
 

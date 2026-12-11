@@ -37,6 +37,10 @@ FieldType = Literal[
 ]
 
 
+def set_form_state_from(event: str, form_type: str, closed: bool) -> dict:
+	return get_form(set_form_state(event, form_type, closed)["form"])
+
+
 class EventArguments(ToolArguments):
 	event: DocumentName = Field(description="The event name from list_my_events")
 
@@ -121,10 +125,11 @@ SET_FORM_STATE = write_tool(
 	name="set_form_state",
 	description=(
 		"Open or close an event's registration, talk proposal, sponsorship or feedback form. "
-		"Opening a talk proposal, sponsorship or feedback form needs a published event."
+		"Opening a talk proposal, sponsorship or feedback form needs a published event. "
+		"Returns the form with its questions."
 	),
 	arguments=FormStateArguments,
-	handler=set_form_state,
+	handler=set_form_state_from,
 	idempotent=True,
 )
 

@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from werkzeug.wrappers import Request, Response
 
 import buzz
-from buzz.mcp import registry
+from buzz.mcp import registry, ui_resources
 from buzz.mcp.quota import UsageQuota
 from buzz.mcp.token_scope import bearer_client
 
@@ -71,6 +71,9 @@ class McpServer:
 			"server/discover": self.discover,
 			"tools/list": self.list_tools,
 			"tools/call": self.call_tool,
+			"resources/list": lambda params: ui_resources.list_resources(),
+			"resources/read": lambda params: ui_resources.read_resource(params.get("uri")),
+			"resources/templates/list": lambda params: {"resourceTemplates": []},
 		}
 		if method not in handlers or not self.supports(method):
 			raise McpError(METHOD_NOT_FOUND, "Unknown MCP method: {0}".format(method), status=404)
@@ -84,19 +87,19 @@ class McpServer:
 		return True
 
 	def initialize(self, params: dict) -> dict:
-		return {**server.initialize(params), **configuration()}
+		return {**server.initialize(params), "capabilities": capabilities(), **configuration()}
 
 	def discover(self, params: dict) -> dict:
 		return {
 			"supportedVersions": list(protocol.SUPPORTED_VERSIONS),
-			"capabilities": {"tools": {}},
+			"capabilities": capabilities(),
 			**configuration(),
 			"ttlMs": 3600000,
 			"cacheScope": "private",
 		}
 
 	def list_tools(self, params: dict) -> dict:
-		tools = [tool.definition() for tool in registry.tools_for_user()]
+		tools = [ui_resources.tool_definition(tool) for tool in registry.tools_for_user()]
 		return {"tools": tools, "ttlMs": 3600000, "cacheScope": "private"}
 
 	def call_tool(self, params: dict) -> dict:
@@ -165,6 +168,15 @@ def capped(result: dict) -> dict:
 	if len(result["content"][0]["text"]) > MAX_RESULT_CHARACTERS:
 		return error_result("The result is too large. Ask for fewer records with a smaller limit.")
 	return result
+
+
+def capabilities() -> dict[str, Any]:
+	"""Tools, plus the cards that MCP Apps hosts read as resources."""
+	return {
+		"tools": {"listChanged": False},
+		"resources": {},
+		"extensions": {ui_resources.UI_EXTENSION: {"mimeTypes": [ui_resources.UI_MIME_TYPE]}},
+	}
 
 
 def configuration() -> dict[str, Any]:
