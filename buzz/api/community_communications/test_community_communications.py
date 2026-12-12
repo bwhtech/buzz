@@ -6,7 +6,7 @@ import frappe
 from frappe.email.doctype.email_queue.email_queue import SendMailContext
 from frappe.email.queue import get_unsubcribed_url
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, add_to_date, get_url, getdate, now_datetime, today
+from frappe.utils import add_days, add_to_date, get_datetime, get_url, getdate, now_datetime, today
 
 from buzz.api.communications.exceptions import NoRecipients
 from buzz.api.communities.reviews import CommunityReview
@@ -22,7 +22,7 @@ from buzz.api.community_communications.automations import (
 	schedule_event_digests,
 	schedule_event_reminders,
 )
-from buzz.api.community_communications.dispatcher import dispatch_due_communications
+from buzz.api.community_communications.dispatcher import claim, dispatch_due_communications
 from buzz.api.community_communications.exceptions import (
 	CannotSendCommunityCommunication,
 	NotCancellable,
@@ -184,6 +184,32 @@ class TestManualSend(CommunityCommunicationsTestCase):
 		frappe.db.set_value(DOCTYPE, item.name, "scheduled_at", add_to_date(now_datetime(), minutes=-1))
 		dispatch_due_communications()
 		self.assertFalse(queued(item.name))
+
+	def test_claim_takes_a_scheduled_row_once(self):
+		frappe.set_user(self.manager)
+		item = send_communication(self.team, "Later", "<p>Soon</p>", add_days(now_datetime(), 1))
+		frappe.set_user("Administrator")
+
+		self.assertEqual((claim(item.name), claim(item.name)), (True, False))
+		self.assertEqual(frappe.db.get_value(DOCTYPE, item.name, "status"), "Sending")
+
+	def test_claim_leaves_other_statuses_alone(self):
+		frappe.set_user(self.manager)
+		item = send_communication(self.team, "Later", "<p>Soon</p>", add_days(now_datetime(), 1))
+		cancel_communication(item.name)
+		frappe.set_user("Administrator")
+
+		self.assertFalse(claim(item.name))
+		self.assertEqual(frappe.db.get_value(DOCTYPE, item.name, "status"), "Cancelled")
+
+	def test_cancel_stamps_modified(self):
+		frappe.set_user(self.manager)
+		item = send_communication(self.team, "Later", "<p>Soon</p>", add_days(now_datetime(), 1))
+		frappe.db.set_value(DOCTYPE, item.name, "modified", "2026-01-01 00:00:00", update_modified=False)
+
+		cancel_communication(item.name)
+
+		self.assertGreater(frappe.db.get_value(DOCTYPE, item.name, "modified"), get_datetime("2026-01-01"))
 
 	def test_send_error_marks_failed(self):
 		frappe.set_user(self.manager)

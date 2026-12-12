@@ -38,12 +38,8 @@ def execute():
 	]
 	for doctype, fields, index_name in index_definitions:
 		frappe.db.add_index(doctype, fields, index_name=index_name)
-	existing = frappe.db.sql(
-		"SHOW INDEX FROM `tabAdditional Field` WHERE Key_name = %s", (ADDITIONAL_FIELD_VALUE_INDEX,)
+	frappe.db.add_index(
+		"Additional Field",
+		["parenttype", "parentfield", "fieldname", "value(64)", "parent"],
+		index_name=ADDITIONAL_FIELD_VALUE_INDEX,
 	)
-	if not existing:
-		frappe.db.sql_ddl(
-			"ALTER TABLE `tabAdditional Field` "
-			"ADD INDEX `additional_field_value_lookup_idx` "
-			"(`parenttype`, `parentfield`, `fieldname`, `value`(64), `parent`)"
-		)

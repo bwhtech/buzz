@@ -211,19 +211,19 @@ def get_add_ons_for_event(event):
 
 
 def get_utm_params_for_event(event):
-	# Get distinct UTM parameter names from bookings for this event
-	utm_data = frappe.db.sql(
-		"""
-		SELECT DISTINCT up.utm_name
-		FROM `tabUTM Parameter` up
-		INNER JOIN `tabEvent Booking` eb ON up.parent = eb.name
-		WHERE eb.event = %s AND eb.docstatus = 1
-		ORDER BY up.utm_name
-	""",
-		(event,),
-		as_dict=True,
-	)
-	return [u.utm_name for u in utm_data]
+	"""Distinct UTM parameter names on this event's submitted bookings."""
+	utm = frappe.qb.DocType("UTM Parameter")
+	booking = frappe.qb.DocType("Event Booking")
+	rows = (
+		frappe.qb.from_(utm)
+		.join(booking)
+		.on(utm.parent == booking.name)
+		.select(utm.utm_name)
+		.distinct()
+		.where((booking.event == event) & (booking.docstatus == 1))
+		.orderby(utm.utm_name)
+	).run()
+	return [row[0] for row in rows]
 
 
 def get_ticket_type_map(event):

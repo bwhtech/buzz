@@ -147,12 +147,12 @@ def read_only_transaction() -> Iterator[None]:
 		return
 	# Frappe 16 has no frappe.db.read_only; set the session's next transactions to read only.
 	frappe.db.rollback()
-	frappe.db.sql("SET SESSION TRANSACTION READ ONLY")
+	frappe.db.sql("SET SESSION TRANSACTION READ ONLY")  # nosemgrep: buzz-raw-sql
 	try:
 		yield
 	finally:
 		frappe.db.rollback()
-		frappe.db.sql("SET SESSION TRANSACTION READ WRITE")
+		frappe.db.sql("SET SESSION TRANSACTION READ WRITE")  # nosemgrep: buzz-raw-sql
 
 
 def tag_agent(params: dict) -> None:

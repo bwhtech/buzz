@@ -170,7 +170,9 @@ class TestFeatureFlags(IntegrationTestCase):
 	def tearDownClass(cls):
 		super().tearDownClass()
 		frappe.delete_doc("Custom Field", f"Buzz Team Settings-{TEST_FLAG}", force=True)
-		frappe.db.sql_ddl(f"alter table `tabBuzz Team Settings` drop column `{TEST_FLAG}`")
+		# Deleting a Custom Field keeps its column, and Frappe has no API to drop one.
+		drop_column = f"alter table `tabBuzz Team Settings` drop column `{TEST_FLAG}`"
+		frappe.db.sql_ddl(drop_column)  # nosemgrep: buzz-raw-sql
 
 	def setUp(self):
 		self.team = BuzzTeamFactory.create_owned_by(self.owner).name
