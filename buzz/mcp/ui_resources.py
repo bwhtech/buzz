@@ -5,9 +5,11 @@ Each card is one self-contained HTML file in `buzz/mcp/cards/`. A tool names its
 result. Hosts without MCP Apps ignore `_meta` and show the text result.
 """
 
+import functools
 from dataclasses import dataclass
 from pathlib import Path
 
+import frappe
 from frappe.mcp.protocol import INVALID_PARAMS, McpError
 from frappe.mcp.tools import Tool
 
@@ -31,7 +33,9 @@ class Card:
 		return {"uri": self.uri, "name": self.name, "description": self.description, "mimeType": UI_MIME_TYPE}
 
 	def contents(self) -> dict:
-		html = (CARDS_FOLDER / f"{self.slug}.html").read_text(encoding="utf-8")
+		# Developer mode skips the cache so rebuilt cards show without a restart.
+		read = _read_card_html.__wrapped__ if frappe.conf.developer_mode else _read_card_html
+		html = read(self.slug)
 		# Cards inline their fonts, images and scripts, so the host's default CSP is enough.
 		return {
 			"uri": self.uri,
@@ -94,17 +98,22 @@ CARDS = (
 	),
 )
 CARD_FOR_TOOL = {tool: card for card in CARDS for tool in card.tools}
+CARD_BY_URI = {card.uri: card for card in CARDS}
+
+
+@functools.lru_cache(maxsize=len(CARDS))
+def _read_card_html(slug: str) -> str:
+	return (CARDS_FOLDER / f"{slug}.html").read_text(encoding="utf-8")
 
 
 def list_resources() -> dict:
 	return {"resources": [card.listing() for card in CARDS]}
 
 
-def read_resource(uri: str | None) -> dict:
-	card = next((card for card in CARDS if card.uri == uri), None)
-	if card is None:
+def read_resource(uri: object) -> dict:
+	if not isinstance(uri, str) or uri not in CARD_BY_URI:
 		raise McpError(INVALID_PARAMS, "Unknown resource: {0}".format(uri))
-	return {"contents": [card.contents()]}
+	return {"contents": [CARD_BY_URI[uri].contents()]}
 
 
 def tool_definition(tool: Tool) -> dict:

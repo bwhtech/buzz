@@ -28,6 +28,7 @@ type Pending = { resolve(value: any): void; reject(error: Error): void }
 const pending = new Map<number, Pending>()
 let hostContext: HostContext = {}
 let nextId = 1
+let sizeObserver: ResizeObserver | undefined
 
 function post(message: Json) {
 	window.parent.postMessage({ jsonrpc: "2.0", ...message }, "*")
@@ -55,9 +56,13 @@ function applyTheme(context?: HostContext) {
 		if (name.startsWith("--font-") && value) root.style.setProperty(name, value)
 	}
 	const fonts = context?.styles?.css?.fonts
-	if (fonts && !document.getElementById("host-fonts")) {
-		document.head.append(Object.assign(document.createElement("style"), { id: "host-fonts", textContent: fonts }))
-	}
+	if (!fonts) return
+	const style = document.getElementById("host-fonts")
+	if (style) style.textContent = fonts
+	else
+		document.head.append(
+			Object.assign(document.createElement("style"), { id: "host-fonts", textContent: fonts }),
+		)
 }
 
 function handle(message: Json, handlers: CardHandlers) {
@@ -65,19 +70,27 @@ function handle(message: Json, handlers: CardHandlers) {
 	if (method === "ui/notifications/tool-input") handlers.onInput?.(params.arguments ?? {})
 	else if (method === "ui/notifications/tool-result") handlers.onResult(params)
 	else if (method === "ui/notifications/tool-cancelled") handlers.onCancelled?.()
-	else if (method === "ui/notifications/host-context-changed") applyTheme(params)
-	else if (method === "ui/resource-teardown") post({ id: message.id, result: {} })
-	else if ("id" in message) post({ id: message.id, error: { code: -32601, message: "Method not found" } })
+	else if (method === "ui/notifications/host-context-changed") {
+		hostContext = { ...hostContext, ...params }
+		applyTheme(params)
+	} else if (method === "ui/resource-teardown") {
+		sizeObserver?.disconnect()
+		post({ id: message.id, result: {} })
+	} else if ("id" in message)
+		post({ id: message.id, error: { code: -32601, message: "Method not found" } })
 }
 
+// The body, not the document: the document is at least as tall as the host's frame,
+// so measuring it would let a card grow but never shrink.
 function reportSize() {
 	let height = 0
-	new ResizeObserver(() => {
-		const next = Math.ceil(document.documentElement.getBoundingClientRect().height)
+	sizeObserver = new ResizeObserver(() => {
+		const next = Math.ceil(document.body.getBoundingClientRect().height)
 		if (next === height) return
 		height = next
 		post({ method: "ui/notifications/size-changed", params: { height } })
-	}).observe(document.documentElement)
+	})
+	sizeObserver.observe(document.body)
 }
 
 export async function connect(name: string, handlers: CardHandlers): Promise<void> {
@@ -112,6 +125,7 @@ export async function callTool(name: string, args: Json): Promise<ToolResult> {
 	}
 }
 
+// A host may decline to open the link; the card has nothing to do then.
 export function openLink(url: string): Promise<unknown> {
-	return request("ui/open-link", { url })
+	return request("ui/open-link", { url }).catch(() => undefined)
 }

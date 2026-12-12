@@ -1,6 +1,3 @@
-import json
-from collections import Counter
-
 import frappe
 from frappe.mcp.tools import DocumentName, ToolArguments
 from pydantic import Field
@@ -41,18 +38,19 @@ def list_sponsorship_enquiries(
 	event: str, search: str | None, filters: str | None, start: int, limit: int
 ) -> dict:
 	page = event_enquiries(event, search, filters, "desc", start, limit).__json__()
-	return {**page, "event": event, "event_title": frappe.db.get_value("Buzz Event", event, "title")}
+	return {**page, "event": event, "event_title": frappe.get_cached_value("Buzz Event", str(event), "title")}
 
 
 def create_sponsorship_payment_link(enquiry: str, tier: str, currency: str | None) -> dict:
 	"""The checkout link, with what it charges for, so the user sees the amount before paying."""
-	url = SponsorshipService(enquiry).payment_link(tier, None, currency)
+	service = SponsorshipService(enquiry)
+	url = service.payment_link(tier, None, currency)
 	tier_doc = frappe.get_cached_doc("Sponsorship Tier", tier)
 	price = tier_doc.price_for(currency)
 	return {
 		"enquiry": enquiry,
-		"company_name": frappe.db.get_value("Sponsorship Enquiry", enquiry, "company_name"),
-		"event_title": frappe.db.get_value("Buzz Event", tier_doc.event, "title"),
+		"company_name": service.enquiry.company_name,
+		"event_title": frappe.get_cached_value("Buzz Event", str(tier_doc.event), "title"),
 		"tier": tier,
 		"tier_title": tier_doc.title,
 		"amount": price.price,
@@ -62,54 +60,47 @@ def create_sponsorship_payment_link(enquiry: str, tier: str, currency: str | Non
 
 
 def get_registration_breakdown(event: str, question: str) -> dict:
-	"""Confirmed attendees counted by their answer to one registration question."""
+	"""Confirmed tickets counted by their answer to one registration question.
+
+	A ticket's own answer wins over its booking's; blank answers count as unanswered,
+	which sorts last after the most common answers.
+	"""
 	event_id = str(ensure_event_team_access(event, "guests").name)
-	attendee = frappe.qb.DocType("Event Booking Attendee")
-	booking = frappe.qb.DocType("Event Booking")
-	rows = (
-		frappe.qb.from_(attendee)
-		.join(booking)
-		.on(booking.name == attendee.parent)
-		.select(attendee.custom_fields, attendee.parent)
-		.where((booking.event == event_id) & (booking.docstatus == 1))
-		.run(as_dict=True)
+	rows = frappe.db.sql(
+		"""
+		SELECT
+			COALESCE(
+				NULLIF(TRIM((
+					SELECT tf.value
+					FROM `tabAdditional Field` tf
+					WHERE tf.parenttype = 'Event Ticket'
+						AND tf.parent = t.name
+						AND tf.fieldname = %(question)s
+					LIMIT 1
+				)), ''),
+				NULLIF(TRIM((
+					SELECT bf.value
+					FROM `tabAdditional Field` bf
+					WHERE bf.parenttype = 'Event Booking'
+						AND bf.parent = t.booking
+						AND bf.fieldname = %(question)s
+					LIMIT 1
+				)), ''),
+				%(unanswered)s
+			) AS answer,
+			COUNT(*) AS count
+		FROM `tabEvent Ticket` t
+		WHERE t.event = %(event)s
+			AND t.docstatus = 1
+		GROUP BY answer
+		ORDER BY (answer = %(unanswered)s) ASC, count DESC, answer ASC
+		""",
+		{"event": event_id, "question": question, "unanswered": UNANSWERED},
+		as_dict=True,
 	)
-	booking_answers = booking_answers_for(question, {row.parent for row in rows})
-	counts = Counter(answer_of(row, question, booking_answers) for row in rows)
-	# Most common first; the attendees who skipped the question go last.
-	ranked = sorted(counts.items(), key=lambda item: (item[0] == UNANSWERED, -item[1]))
-	groups = [{"answer": answer, "count": count} for answer, count in ranked]
-	return {"event": event_id, "question": question, "total": len(rows), "groups": groups}
-
-
-def booking_answers_for(question: str, bookings: set[str]) -> dict[str, str]:
-	"""Answers asked once per booking live in its Additional Field rows."""
-	if not bookings:
-		return {}
-	rows = frappe.get_all(
-		"Additional Field",
-		filters={"parenttype": "Event Booking", "parent": ["in", list(bookings)], "fieldname": question},
-		fields=["parent", "value"],
-	)
-	return {row.parent: row.value for row in rows}
-
-
-def answer_of(row: dict, question: str, booking_answers: dict[str, str]) -> str:
-	"""The attendee's own answer, else the booking's."""
-	for value in (parse_answers(row.custom_fields).get(question), booking_answers.get(row.parent)):
-		if value not in (None, ""):
-			return str(value).strip()
-	return UNANSWERED
-
-
-def parse_answers(stored) -> dict:
-	if isinstance(stored, dict):
-		return stored
-	try:
-		answers = json.loads(stored or "{}")
-	except ValueError:
-		return {}
-	return answers if isinstance(answers, dict) else {}
+	groups = [{"answer": row.answer, "count": row.count} for row in rows]
+	total = sum(row.count for row in rows)
+	return {"event": event_id, "question": question, "total": total, "groups": groups}
 
 
 LIST_SPONSORSHIP_ENQUIRIES = read_only_tool(

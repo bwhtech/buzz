@@ -1,18 +1,48 @@
-import "../shared/card.css"
 import { callTool, connect, type Json } from "../shared/bridge"
-import { actionButton, footer, h, icon, mount, onResult, pill, showLoading, staggerAll, titleBlock } from "../shared/dom"
+import {
+	actionButton,
+	footer,
+	h,
+	icon,
+	ICON_MAIL,
+	ICON_USERS,
+	mount,
+	onResult,
+	pill,
+	showLoading,
+	staggerAll,
+	titleBlock,
+} from "../shared/dom"
 import { plural } from "../shared/format"
 
-const AUDIENCE_NOUN: Record<string, string> = { Guests: "guest", Speakers: "speaker", Sponsors: "sponsor" }
+const AUDIENCE_NOUN: Record<string, string> = {
+	Guests: "guest",
+	Speakers: "speaker",
+	Sponsors: "sponsor",
+}
 
 function audienceLabel(draft: Json): string {
-	return draft.filters && draft.filters !== "[]" ? `${draft.audience}, filtered` : `All ${draft.audience.toLowerCase()}`
+	const audience: string = draft.audience ?? "Recipients"
+	return draft.filters && draft.filters !== "[]"
+		? `${audience}, filtered`
+		: `All ${audience.toLowerCase()}`
 }
 
 function messageRows(draft: Json): HTMLElement[] {
 	return [
-		h("div", { class: "row" }, icon("users"), h("span", { class: "value" }, audienceLabel(draft))),
-		draft.subject && h("div", { class: "row" }, icon("mail"), h("span", { class: "value strong" }, draft.subject)),
+		h(
+			"div",
+			{ class: "row" },
+			icon(ICON_USERS),
+			h("span", { class: "value" }, audienceLabel(draft)),
+		),
+		draft.subject &&
+			h(
+				"div",
+				{ class: "row" },
+				icon(ICON_MAIL),
+				h("span", { class: "value strong" }, draft.subject),
+			),
 		draft.message && h("div", { class: "row" }, h("p", { class: "value message" }, draft.message)),
 	].filter(Boolean) as HTMLElement[]
 }
@@ -41,22 +71,39 @@ function renderDraft(draft: Json) {
 				}),
 			renderSent,
 		)
-	const note = ready ? "Nothing is sent until you press Send." : draft.count ? "Ask Claude for a subject and message to send." : "Nobody matches this audience."
-	mount(...titleBlock("Announcement", pill(plural(draft.count, noun))), h("div", { class: "rows" }, ...rows), footer(note, send || null))
+	const note = ready
+		? "Nothing is sent until you press Send."
+		: draft.count
+			? "Add a subject and message to send."
+			: "Nobody matches this audience."
+	mount(
+		...titleBlock("Announcement", pill(plural(draft.count, noun))),
+		h("div", { class: "rows" }, ...rows),
+		footer(note, send || null),
+	)
 }
 
 // A sent or scheduled announcement from send_event_announcement.
 function renderSent(sent: Json) {
 	const rows = messageRows(sent)
 	staggerAll(rows)
-	const when = sent.scheduled_at ? `Scheduled for ${sent.scheduled_at}` : `Sent by ${sent.sent_by}`
+	const when = sent.scheduled_at
+		? `Scheduled for ${sent.scheduled_at}`
+		: sent.sent_by
+			? `Sent by ${sent.sent_by}`
+			: "Sent."
 	const badge = pill(sent.scheduled_at ? "Scheduled" : "Sent", "ok")
-	mount(...titleBlock("Announcement", badge, plural(sent.recipient_count, "recipient")), h("div", { class: "rows" }, ...rows), footer(when))
+	mount(
+		...titleBlock("Announcement", badge, plural(sent.recipient_count, "recipient")),
+		h("div", { class: "rows" }, ...rows),
+		footer(when),
+	)
 }
 
 showLoading("Counting recipients…")
 connect("buzz-announcement-card", {
-	onInput: (args) => showLoading(args.expected_recipient_count ? "Sending announcement…" : "Counting recipients…"),
+	onInput: (args) =>
+		showLoading(args.expected_recipient_count ? "Sending announcement…" : "Counting recipients…"),
 	onResult: onResult((data) => ("recipient_count" in data ? renderSent(data) : renderDraft(data))),
 	onCancelled: () => showLoading("Cancelled"),
 })

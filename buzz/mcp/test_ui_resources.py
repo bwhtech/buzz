@@ -54,10 +54,9 @@ class TestMcpUiResources(McpTestCase):
 			self.assertLessEqual(set(card.tools), names, card.slug)
 
 	def test_unknown_resource_is_an_rpc_error(self):
-		response = self.rpc(
-			"resources/read", {"uri": "ui://buzz/missing.html"}, authorization=self.authorization
-		)
-		self.assertEqual(response.json["error"]["code"], INVALID_PARAMS)
+		for uri in ("ui://buzz/missing.html", ["bad"]):
+			response = self.rpc("resources/read", {"uri": uri}, authorization=self.authorization)
+			self.assertEqual(response.json["error"]["code"], INVALID_PARAMS)
 
 	def test_resources_need_oauth(self):
 		self.assertEqual(self.rpc("resources/list").status_code, 401)

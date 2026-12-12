@@ -7,6 +7,7 @@ from buzz.mcp.tools.sponsors import CREATE_SPONSORSHIP_PAYMENT_LINK
 from buzz.tests.base_test_cases import make_payment_gateway
 from buzz.tests.factories import (
 	BuzzEventFactory,
+	BuzzFormFactory,
 	EventBookingFactory,
 	EventTicketTypeFactory,
 	SponsorshipEnquiryFactory,
@@ -21,6 +22,10 @@ class TestRegistrationBreakdown(McpToolTestCase):
 		super().setUp()
 		self.event = str(BuzzEventFactory.create(team=self.team_a).name)
 		self.tier = EventTicketTypeFactory.create(event=self.event).name
+		# Submitting a booking copies attendee answers onto tickets only for the form's questions.
+		BuzzFormFactory.add_question(
+			self.event, "Event Booking Attendee", label="Company", fieldname="company"
+		)
 
 	def attendee(self, company: str | None = None) -> dict:
 		row = {
@@ -47,6 +52,23 @@ class TestRegistrationBreakdown(McpToolTestCase):
 		counts = {group["answer"]: group["count"] for group in result["groups"]}
 		self.assertEqual(counts, {"Frappe": 2, "Acme": 1, "Not answered": 1})
 		self.assertEqual(result["total"], 4)
+
+	def test_skips_cancelled_tickets_and_blank_answers(self):
+		booking = EventBookingFactory.create(
+			event=self.event,
+			attendees=[self.attendee("Frappe"), self.attendee("Gone Co"), self.attendee("   ")],
+		)
+		booking.submit()
+		cancelled = frappe.get_doc(
+			"Event Ticket", {"booking": booking.name, "attendee_email": booking.attendees[1].email}
+		)
+		cancelled.cancel()
+
+		result = self.call(self.alice, "get_registration_breakdown", event=self.event, question="company")
+
+		counts = {group["answer"]: group["count"] for group in result["groups"]}
+		self.assertEqual(counts, {"Frappe": 1, "Not answered": 1})
+		self.assertEqual(result["total"], 2)
 
 
 class TestSponsorshipTools(McpToolTestCase):
