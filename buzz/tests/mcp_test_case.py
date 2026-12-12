@@ -50,6 +50,8 @@ class McpTestCase(IntegrationTestCase):
 		frappe.db.set_single_value(doctype, values)
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- settings are read by the test client's connection
 		frappe.clear_document_cache(doctype, doctype)
+		if hasattr(frappe, "client_cache"):
+			frappe.client_cache.delete_value(frappe.get_document_cache_key(doctype, doctype))
 		if doctype == "System Settings":
 			frappe.local.system_settings = None
 

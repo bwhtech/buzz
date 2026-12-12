@@ -149,6 +149,10 @@ class TestAgentPages(IntegrationTestCase):
 	def set_enable_mcp(self, value):
 		frappe.db.set_single_value("System Settings", "enable_mcp", value)
 		frappe.clear_document_cache("System Settings", "System Settings")
+		if hasattr(frappe, "client_cache"):
+			frappe.client_cache.delete_value(
+				frappe.get_document_cache_key("System Settings", "System Settings")
+			)
 		frappe.local.system_settings = None
 
 	def test_event_markdown_is_built_from_structured_data(self):
