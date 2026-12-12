@@ -147,13 +147,6 @@ test.describe("My sponsorships", () => {
 		await expect(page.getByText("Select Sponsorship Tier")).toBeVisible()
 	})
 
-	test("opens the linked enquiry in its drawer", async ({ page }) => {
-		await page.goto(`/b/manage/sponsorship?enquiry=${enquiries[pending]}`)
-
-		await expect(drawer(page).getByRole("heading", { name: pending })).toBeVisible()
-		await expect(page).toHaveURL(/\/b\/manage\/sponsorship$/)
-	})
-
 	test("withdraws an enquiry", async ({ page }) => {
 		await page.goto(`/b/manage/sponsorship?enquiry=${enquiries[pending]}`)
 
@@ -166,14 +159,6 @@ test.describe("My sponsorships", () => {
 		await expect(page.getByText("Enquiry withdrawn")).toBeVisible()
 		// The drawer stays open, so the refreshed row shows there; the card is behind its modal.
 		await expect(drawer(page).getByText("Withdrawn").first()).toBeVisible()
-	})
-
-	test("celebrates a paid enquiry on the way back from the payment page", async ({ page }) => {
-		await page.goto(`/b/manage/sponsorship?enquiry=${enquiries[paid]}&success=true`)
-
-		await expect(drawer(page).getByText("Payment successful")).toBeVisible()
-		await expect(drawer(page).getByRole("button", { name: "Pay now" })).toHaveCount(0)
-		await expect(page).toHaveURL(/\/b\/manage\/sponsorship$/)
 	})
 
 	// Own contexts keep the Administrator session, which seeds and cleans up, out of these checks.

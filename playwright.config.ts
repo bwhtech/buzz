@@ -72,9 +72,8 @@ export default defineConfig({
 				...devices["Desktop Chrome"],
 				storageState: authFile,
 			},
-			// manage-access.spec.ts runs as the member user-settings-setup seeds and the
-			// attendee tickets-setup seeds.
-			dependencies: ["setup", "event-setup", "user-settings-setup", "tickets-setup"],
+			// create-community.spec.ts signs in as the member user-settings-setup seeds.
+			dependencies: ["setup", "event-setup", "user-settings-setup"],
 		},
 		{
 			name: "guest-event-setup",

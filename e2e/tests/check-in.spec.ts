@@ -55,13 +55,6 @@ test.afterAll(async () => {
 })
 
 test.describe("Check-in scanner", () => {
-	test("front-desk user reaches the scanner", async ({ page }) => {
-		const checkInPage = new CheckInPage(page)
-		await checkInPage.goto(eventName)
-
-		await checkInPage.expectScannerVisible()
-	})
-
 	test("a valid ticket opens the details modal", async ({ page }) => {
 		const checkInPage = new CheckInPage(page)
 		await checkInPage.goto(eventName)

@@ -145,18 +145,3 @@ export async function newApiContext(
 ): Promise<APIRequestContext> {
 	return playwrightRequest.newContext({ baseURL, storageState: statePath })
 }
-
-/**
- * Check if user is logged in by verifying session.
- */
-export async function isLoggedIn(request: APIRequestContext): Promise<boolean> {
-	try {
-		const response = await request.get("/api/method/frappe.auth.get_logged_user")
-		if (!response.ok()) return false
-
-		const data = (await response.json()) as { message?: string }
-		return Boolean(data.message && data.message !== "Guest")
-	} catch {
-		return false
-	}
-}

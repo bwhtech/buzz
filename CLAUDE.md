@@ -1,6 +1,10 @@
 Buzz is a Frappe app for events: Python backend in `buzz/`, Vue 3 + frappe-ui dashboard in
 `dashboard/`. Site `buzz.localhost:8000` (Administrator/admin).
 
+The dashboard has no unit tests: frontend behaviour is tested by the Playwright specs in
+`e2e/tests/`, which run against a real bench. A new spec must score 8 or more out of 10 on the
+rubric in `e2e/BENCHMARK.md`.
+
 Before finishing, make these pass:
 
 ```bash

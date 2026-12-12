@@ -12,5 +12,4 @@ const onboardingUser = (key: string) => ({
 export const ONBOARDING_USERS = {
 	personal: onboardingUser("personal"),
 	community: onboardingUser("community"),
-	attendee: onboardingUser("attendee"),
 }

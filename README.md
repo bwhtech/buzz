@@ -114,7 +114,8 @@ should not be labelled.
 ### Tests
 
 - Python: `bench --site <site> run-tests --app buzz`
-- End-to-end: Playwright specs live in `e2e/` (`yarn test:e2e`).
+- End-to-end: Playwright specs live in `e2e/` (`yarn test:e2e`). The dashboard has no unit
+  tests; each spec must score 8 or more on the rubric in [e2e/BENCHMARK.md](e2e/BENCHMARK.md).
 
 GitHub Actions runs unit tests, UI tests, linters (Semgrep, pip-audit), and a dashboard type check on every pull request.
 

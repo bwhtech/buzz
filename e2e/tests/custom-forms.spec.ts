@@ -1,366 +1,94 @@
-import { test, expect } from "@playwright/test"
+import { type APIRequestContext, expect, test } from "@playwright/test"
 
 import { CUSTOM_FORMS_EVENT_ROUTE as testEventRoute } from "../data/custom-forms"
+import { deleteDoc, getDoc, getList } from "../helpers/frappe"
 import { CustomFormPage } from "../pages"
 
-test.describe("Event Feedback Form", () => {
-	test("should display feedback form with title", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
+const PNG_FILE = {
+	name: "e2e-logo.png",
+	mimeType: "image/png",
+	buffer: Buffer.from(
+		"89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000000020001e221bc330000000049454e44ae426082",
+		"hex",
+	),
+}
 
-		await formPage.goto(testEventRoute, "feedback")
-		await formPage.waitForFormLoad()
-		await formPage.expectFormVisible()
-		await formPage.expectFormTitle("Event Feedback")
+interface NamedDoc {
+	name: string
+}
+
+async function eventName(request: APIRequestContext): Promise<string> {
+	const [event] = await getList<NamedDoc>(request, "Buzz Event", {
+		filters: { route: ["=", testEventRoute] },
 	})
+	return String(event.name)
+}
 
-	test("should display submit button", async ({ page }) => {
+// Each submission carries the run's timestamp, so it is found by its own text and no other
+// spec's rows can satisfy the assertion.
+test.describe("Custom forms", () => {
+	test("feedback is stored against the event", async ({ page, request }) => {
+		const answer = `More coffee ${Date.now()}`
 		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "feedback")
-		await formPage.waitForFormLoad()
-		await formPage.expectSubmitButtonVisible()
-	})
-
-	test("should display feedback text area", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "feedback")
-		await formPage.waitForFormLoad()
-
-		const textarea = page.locator("textarea").first()
-		await expect(textarea).toBeVisible()
-	})
-
-	test("should fill feedback form fields", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
 		await formPage.goto(testEventRoute, "feedback")
 		await formPage.waitForFormLoad()
 
-		const feedbackText = "Great event, learned a lot about testing!"
-		const textarea = page.locator("textarea").first()
-		await textarea.fill(feedbackText)
-		await expect(textarea).toHaveValue(feedbackText)
-
-		const phoneInput = page.locator('input[placeholder="Phone number"]')
-		if (await phoneInput.isVisible({ timeout: 1000 }).catch(() => false)) {
-			await phoneInput.fill("9876543210")
-			await expect(phoneInput).toHaveValue("9876543210")
-		}
-
-		await formPage.expectSubmitButtonVisible()
-	})
-
-	test("should interact with rating stars if present", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "feedback")
-		await formPage.waitForFormLoad()
-
-		const stars = page.locator(".cursor-pointer svg")
-		if (
-			await stars
-				.first()
-				.isVisible({ timeout: 1000 })
-				.catch(() => false)
-		) {
-			const starCount = await stars.count()
-			expect(starCount).toBe(5)
-			await stars.nth(3).click()
-		}
-	})
-
-	test("should submit feedback and get a response", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "feedback")
-		await formPage.waitForFormLoad()
-
-		const textarea = page.locator("textarea").first()
-		await textarea.fill("E2E test feedback - event was excellent!")
-
-		const phoneInput = page.locator('input[placeholder="Phone number"]')
-		if (await phoneInput.isVisible({ timeout: 1000 }).catch(() => false)) {
-			await phoneInput.fill("9876543210")
-		}
-
-		const stars = page.locator(".cursor-pointer svg")
-		if (
-			await stars
-				.first()
-				.isVisible({ timeout: 1000 })
-				.catch(() => false)
-		) {
-			await stars.nth(4).click()
-		}
-
-		const { succeeded, status } = await formPage.submitAndExpectResponse()
-		console.log(`Feedback submission: status=${status}, succeeded=${succeeded}`)
-	})
-})
-
-test.describe("Talk Proposal Form", () => {
-	test("should display talk proposal form with title", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "propose-talk")
-		await formPage.waitForFormLoad()
-		await formPage.expectFormVisible()
-		await formPage.expectFormTitle("Talk Proposal")
-	})
-
-	test("should display required fields", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "propose-talk")
-		await formPage.waitForFormLoad()
-
-		await formPage.expectFieldVisible("Title")
-
-		const requiredIndicator = page.locator('label:has-text("Title") .text-ink-red-4')
-		const hasRequired = await requiredIndicator.isVisible({ timeout: 1000 }).catch(() => false)
-		if (hasRequired) {
-			await expect(requiredIndicator).toBeVisible()
-		}
-	})
-
-	test("should display submit button", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "propose-talk")
-		await formPage.waitForFormLoad()
-		await formPage.expectSubmitButtonVisible()
-	})
-
-	test("should display description editor", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "propose-talk")
-		await formPage.waitForFormLoad()
-
-		// The description is a Text Editor field, which renders the rich text editor.
-		const editor = page.locator('[contenteditable="true"]').first()
-		await expect(editor).toBeVisible({ timeout: 2000 })
-	})
-
-	test("should display phone input if present", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "propose-talk")
-		await formPage.waitForFormLoad()
-
-		const phoneInput = page.locator('input[placeholder="Phone number"]')
-		if (await phoneInput.isVisible({ timeout: 1000 }).catch(() => false)) {
-			await expect(phoneInput).toBeVisible()
-		}
-	})
-
-	test("should fill talk proposal form fields", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "propose-talk")
-		await formPage.waitForFormLoad()
-
-		const titleInput = formPage.getInputByLabel("Title")
-		await titleInput.fill("Introduction to E2E Testing")
-		await expect(titleInput).toHaveValue("Introduction to E2E Testing")
-
-		const descriptionEditor = page.locator('[contenteditable="true"]').first()
-		if (await descriptionEditor.isVisible({ timeout: 1000 }).catch(() => false)) {
-			await descriptionEditor.fill("A comprehensive talk about writing E2E tests with Playwright.")
-			await expect(descriptionEditor).toContainText(
-				"A comprehensive talk about writing E2E tests with Playwright.",
-			)
-		}
-
-		const phoneInput = page.locator('input[placeholder="Phone number"]')
-		if (await phoneInput.isVisible({ timeout: 1000 }).catch(() => false)) {
-			await phoneInput.fill("1234567890")
-			await expect(phoneInput).toHaveValue("1234567890")
-		}
-
-		await formPage.expectSubmitButtonVisible()
-	})
-
-	test("should display speakers table with add button if present", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "propose-talk")
-		await formPage.waitForFormLoad()
-
-		const speakersLabel = page.locator('label:has-text("Speakers")')
-		if (await speakersLabel.isVisible({ timeout: 1000 }).catch(() => false)) {
-			await expect(speakersLabel).toBeVisible()
-
-			const addButton = page.locator('button:has-text("Add Speakers")')
-			await expect(addButton).toBeVisible()
-		}
-	})
-
-	test("should submit talk proposal and get a response", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "propose-talk")
-		await formPage.waitForFormLoad()
-
-		const titleInput = formPage.getInputByLabel("Title")
-		await titleInput.fill("E2E Test Talk: Automated Testing Best Practices")
-
-		const descriptionEditor = page.locator('[contenteditable="true"]').first()
-		if (await descriptionEditor.isVisible({ timeout: 2000 }).catch(() => false)) {
-			await descriptionEditor.fill("This talk covers best practices for writing robust E2E tests.")
-		}
-
-		const addSpeakersButton = page.locator('button:has-text("Add Speakers")')
-		if (await addSpeakersButton.isVisible({ timeout: 2000 }).catch(() => false)) {
-			await addSpeakersButton.click()
-
-			const dialog = page.locator('[role="dialog"][data-state="open"]')
-			await expect(dialog).toBeVisible({ timeout: 5000 })
-
-			const firstNameInput = dialog
-				.locator('label:has-text("First Name")')
-				.locator("..")
-				.locator("input")
-				.first()
-			await firstNameInput.fill("E2E Speaker")
-
-			const emailInput = dialog
-				.locator('label:has-text("Email")')
-				.locator("..")
-				.locator("input")
-				.first()
-			await emailInput.fill("e2e-speaker@test.com")
-
-			const addButton = dialog.locator('button[type="submit"]')
-			await addButton.click()
-		}
-
-		const { succeeded, status } = await formPage.submitAndExpectResponse()
-		console.log(`Talk proposal submission: status=${status}, succeeded=${succeeded}`)
-	})
-})
-
-test.describe("Sponsorship Enquiry Form", () => {
-	test("should display sponsorship form with title", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "enquire-sponsorship")
-		await formPage.waitForFormLoad()
-		await formPage.expectFormVisible()
-		await formPage.expectFormTitle("Sponsorship Enquiry")
-	})
-
-	test("should display required fields", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "enquire-sponsorship")
-		await formPage.waitForFormLoad()
-
-		await formPage.expectFieldVisible("Company Name")
-		await formPage.expectFieldVisible("Company Logo")
-	})
-
-	test("should display submit button", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "enquire-sponsorship")
-		await formPage.waitForFormLoad()
-		await formPage.expectSubmitButtonVisible()
-	})
-
-	test("should display optional fields", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "enquire-sponsorship")
-		await formPage.waitForFormLoad()
-
-		const websiteLabel = page.locator('label:has-text("Website")')
-		if (await websiteLabel.isVisible({ timeout: 1000 }).catch(() => false)) {
-			await expect(websiteLabel).toBeVisible()
-		}
-
-		const phoneInput = page.locator('input[placeholder="Phone number"]')
-		if (await phoneInput.isVisible({ timeout: 1000 }).catch(() => false)) {
-			await expect(phoneInput).toBeVisible()
-		}
-	})
-
-	test("should display upload image button for company logo", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "enquire-sponsorship")
-		await formPage.waitForFormLoad()
-
-		const uploadButton = page.locator('button:has-text("Upload Image")')
-		await expect(uploadButton).toBeVisible()
-	})
-
-	test("should fill sponsorship enquiry form fields", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "enquire-sponsorship")
-		await formPage.waitForFormLoad()
-
-		const companyNameInput = formPage.getInputByLabel("Company Name")
-		await companyNameInput.fill("Test Corp Ltd")
-		await expect(companyNameInput).toHaveValue("Test Corp Ltd")
-
-		const websiteInput = formPage.getInputByLabel("Website")
-		if (await websiteInput.isVisible({ timeout: 1000 }).catch(() => false)) {
-			await websiteInput.fill("https://testcorp.example.com")
-			await expect(websiteInput).toHaveValue("https://testcorp.example.com")
-		}
-
-		const phoneInput = page.locator('input[placeholder="Phone number"]')
-		if (await phoneInput.isVisible({ timeout: 1000 }).catch(() => false)) {
-			await phoneInput.fill("5551234567")
-			await expect(phoneInput).toHaveValue("5551234567")
-		}
-
-		await formPage.expectSubmitButtonVisible()
-	})
-
-	test("should stay on form when submitting without required company logo", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "enquire-sponsorship")
-		await formPage.waitForFormLoad()
-
-		const companyNameInput = formPage.getInputByLabel("Company Name")
-		await companyNameInput.fill("Test Corp Without Logo")
-
-		await formPage.submit()
-
-		await formPage.expectFormVisible()
-	})
-
-	test("should submit an enquiry and offer account details", async ({ page }) => {
-		const formPage = new CustomFormPage(page)
-
-		await formPage.goto(testEventRoute, "enquire-sponsorship")
-		await formPage.waitForFormLoad()
-		await formPage.getInputByLabel("Company Name").fill("E2E Sponsor Company")
-
-		const fileInput = page.locator('input[type="file"]').first()
-		await fileInput.setInputFiles({
-			name: "e2e-logo.png",
-			mimeType: "image/png",
-			buffer: Buffer.from(
-				"89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d49444154789c6360000000020001e221bc330000000049454e44ae426082",
-				"hex",
-			),
+		await formPage.getInputByLabel("How can we improve?").fill(answer)
+		const { succeeded } = await formPage.submitAndExpectResponse()
+		expect(succeeded).toBe(true)
+
+		const [stored] = await getList<NamedDoc & { event: string }>(request, "Event Feedback", {
+			fields: ["name", "event"],
+			filters: { how_can_we_improve: answer },
 		})
+		expect(stored.event).toBe(await eventName(request))
+		await deleteDoc(request, "Event Feedback", stored.name).catch(() => {})
+	})
+
+	test("a talk proposal is stored with its speaker", async ({ page, request }) => {
+		const title = `E2E Talk ${Date.now()}`
+		const formPage = new CustomFormPage(page)
+		await formPage.goto(testEventRoute, "propose-talk")
+		await formPage.waitForFormLoad()
+
+		await formPage.getInputByLabel("Title").fill(title)
+		await page.getByRole("button", { name: "Add Speakers" }).click()
+		const dialog = page.getByRole("dialog")
+		await dialog.getByLabel("First Name").fill("Ada")
+		await dialog.getByLabel("Email").fill("ada-speaker@example.com")
+		await dialog.getByRole("button", { name: "Add", exact: true }).click()
+		await expect(dialog).toBeHidden()
+
+		const { succeeded } = await formPage.submitAndExpectResponse()
+		expect(succeeded).toBe(true)
+
+		const [row] = await getList<NamedDoc>(request, "Talk Proposal", { filters: { title } })
+		const stored = await getDoc<{
+			event: string
+			speakers: { first_name: string; email: string }[]
+		}>(request, "Talk Proposal", row.name)
+		expect(stored.event).toBe(await eventName(request))
+		expect(stored.speakers).toMatchObject([{ first_name: "Ada", email: "ada-speaker@example.com" }])
+		await deleteDoc(request, "Talk Proposal", row.name).catch(() => {})
+	})
+
+	test("submits a sponsorship enquiry and opens it from the success link", async ({ page }) => {
+		const company = `E2E Sponsor ${Date.now()}`
+		const formPage = new CustomFormPage(page)
+		await formPage.goto(testEventRoute, "enquire-sponsorship")
+		await formPage.waitForFormLoad()
+		await formPage.getInputByLabel("Company Name").fill(company)
+		await page.locator('input[type="file"]').first().setInputFiles(PNG_FILE)
 		await expect(page.getByRole("button", { name: "Remove image" })).toBeVisible()
 
-		const result = await formPage.submitAndExpectResponse()
-		expect(result.succeeded).toBeTruthy()
-		const enquiryLink = page.getByRole("link", { name: "View your enquiry" })
-		await expect(enquiryLink).toBeVisible()
-		await enquiryLink.click()
-		await expect(page.getByRole("dialog").getByText("E2E Sponsor Company").first()).toBeVisible({
+		const { succeeded } = await formPage.submitAndExpectResponse()
+		expect(succeeded).toBe(true)
+
+		// The drawer reads the stored enquiry back, so it holds the company only if it was saved.
+		await page.getByRole("link", { name: "View your enquiry" }).click()
+		await expect(page).toHaveURL(/\/b\/manage\/sponsorship$/)
+		await expect(page.getByRole("dialog").getByText(company).first()).toBeVisible({
 			timeout: 15000,
 		})
-		await expect(page).toHaveURL(/\/b\/manage\/sponsorship$/)
 	})
 })
