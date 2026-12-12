@@ -327,7 +327,7 @@ class BuzzCouponCode(Document):
 		used = (
 			frappe.qb.from_(submitted)
 			.select(Count(submitted.name))
-			.where((submitted.coupon_code == self.name) & (submitted.docstatus == 1))
+			.where((getattr(submitted, self.usage_field) == self.name) & (submitted.docstatus == 1))
 			.where(submitted.name != cstr(booking.name))
 		)
 		return count_for_buyer(used, booking)
