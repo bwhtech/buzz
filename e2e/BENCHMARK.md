@@ -1,7 +1,7 @@
 # E2E test benchmark
 
-Buzz has no unit tests. Every test is a Playwright spec that drives a real bench: a real
-browser, real HTTP, a real database. Each test must score **8 or more out of 10** on the
+The dashboard has no unit tests. Its behaviour is tested by Playwright specs that drive a real
+bench: a real browser, real HTTP, a real database. Each test must score **8 or more out of 10** on the
 rubric below. A test that scores less is deleted, not kept "for coverage".
 
 Score a new test before you open the pull request. Put the score in the review description.
@@ -79,6 +79,7 @@ unit tests.
 | guest-booking | guest booking with Email OTP | 3 | 2 | 2 | 2 | 9 |
 | guest-booking | guest booking with Phone OTP | 3 | 2 | 2 | 2 | 9 |
 | guest-booking | guest phone field rejects a number of the wrong length | 2 | 2 | 2 | 2 | 8 |
+| guest-export | (new) defuses formulas and quotes every cell | 3 | 3 | 2 | 2 | 10 |
 | language | switching language stores a cookie instead of calling the account API | 2 | 3 | 2 | 2 | 9 |
 | language | the chosen language survives a fresh page load | 2 | 2 | 2 | 2 | 8 |
 | language | ?lang pins the language and disappears from the URL | 1 | 3 | 2 | 2 | 8 |
@@ -106,6 +107,7 @@ unit tests.
 | my-sponsorships | a plain user opens their own enquiry and replaces its logo | 3 | 3 | 2 | 2 | 10 |
 | offline-payment | complete booking with offline payment | 3 | 2 | 2 | 2 | 9 |
 | offline-payment | offline payment dialog shows amount | 2 | 2 | 2 | 2 | 8 |
+| offline-check-in | (new) a check-in made offline reaches the server on reconnect | 3 | 3 | 2 | 2 | 10 |
 | onboarding | ends with a create-event link that selects the personal team | 2 | 2 | 2 | 2 | 8 |
 | onboarding | creates a community and offers its page | 2 | 2 | 2 | 2 | 8 |
 | public-pages | (new) an unpublished event stays hidden from guests and the sitemap | 3 | 3 | 2 | 2 | 10 |
@@ -200,9 +202,36 @@ unit tests.
 
 ### Unit tests
 
-All 204 Python test modules (`buzz/**/test_*.py`), their factories and base cases in
-`buzz/tests/`, and all 46 TypeScript unit tests (`*.test.ts`) were deleted. Their important behaviour is covered by the specs above,
-end to end: tenant isolation and ticket access (`tenant-isolation`), event creation
-(`create-event`), proposals and forms (`event-proposal`, `custom-forms`), public visibility
-(`public-pages`), bookings, holds, coupons, taxes and check-in (existing specs). Patches,
-OG image rendering and the MCP server have no E2E path and are no longer tested.
+The 46 TypeScript unit tests in the dashboard (`dashboard/src/**/*.test.ts` and
+`buzz/public/js/time_left.test.ts`) were deleted. Each one tested a helper in isolation; the
+behaviour a person sees is now covered end to end:
+
+| Helpers | Covered by |
+|---|---|
+| `csv` | `guest-export` (new) |
+| `offlineCheckIn` | `offline-check-in` (new) |
+| `approvalMode`, `registrationRequest`, `requestStatus` | `registration-requests` |
+| `couponForm`, `couponLabels`, `couponPreview` | `coupons`, `coupons-dashboard` |
+| `eventLinks`, `eventUrl`, `formDraft` | `manage-event-details`, `create-event` |
+| `formLogic` | `form-builder`, `custom-forms` |
+| `loginRedirect`, `signupRedirect`, `bookingSuccessRedirect` | `create-community`, `login-modal`, `event-booking` |
+| `phone` | `guest-booking` |
+| `teamRoles`, `teamRoster` | `user-settings` |
+| `language`, `telemetry` | `language`, `telemetry` |
+| `proposalActions` | `event-proposal`, `custom-forms` |
+
+Not covered by a spec of their own (22 files). Most format a label, a date or a layout, and
+the flows above render them without checking their exact output: `checklistEvents`,
+`enquiryStatus`, `eventBanner`, `eventDates`, `eventGroups`, `eventSections`,
+`eventTeamOptions`, `imageCrop`, `invites`, `managerNavigation`, `paletteQuery`, `serverError`,
+`speakerByline`, `ticketBarcode`, `ticketTypeForm`, `timeZones`, `timelineTabs`,
+`transactionStatus`, `transactionSummary`, `useRowSelection`, `zoomCategory` and
+`time_left.js`. Three gaps matter more:
+
+- `ticketQr` (a ticket URL read from a QR code). The scanner reads it only from the camera, and
+  a faked camera feed would make the spec fragile.
+- `requestQueue` (letting the next guests in from a waitlist).
+- `transactionBreakdown` (the amounts shown for one transaction).
+
+The Python tests (`buzz/**/test_*.py`) are not part of this benchmark and were kept. They run
+against a real database through the real controllers, so they need their own audit.
