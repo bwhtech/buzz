@@ -54,23 +54,3 @@ export const triggerCelebrationConfetti = (options: ConfettiOptions = {}): void 
 		})
 	}, 250)
 }
-
-/**
- * Triggers a simple single-burst confetti animation
- * @param {Object} options - Configuration options
- */
-export const triggerSimpleConfetti = (options: ConfettiOptions = {}): void => {
-	const {
-		particleCount = 100,
-		startVelocity = 30,
-		spread = 360,
-		origin = { x: 0.5, y: 0.5 },
-	} = options
-
-	confetti({
-		particleCount,
-		startVelocity,
-		spread,
-		origin,
-	})
-}

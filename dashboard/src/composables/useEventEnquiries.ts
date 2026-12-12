@@ -1,10 +1,10 @@
-import { refDebounced } from "@vueuse/core"
-import { useCall } from "frappe-ui"
-import { computed, type Ref, ref, watch } from "vue"
+import type { Ref } from "vue"
 
 import { type Condition, matchesStatusConditions } from "@/components/common/filters"
 import type { ListOrder } from "@/composables/useListQuery"
+import { usePagedList } from "@/composables/usePagedList"
 import type { EventEnquiries, EventEnquiryItem } from "@/types"
+import { applyStatusFilter } from "@/utils/pagedList"
 
 const PAGE_SIZE = 20
 
@@ -18,53 +18,38 @@ export function useEventEnquiries(
 	order: Ref<ListOrder>,
 	conditions: Ref<Condition[]>,
 ) {
-	const debouncedSearch = refDebounced(search, 300)
-	const start = ref(0)
-	const enquiries = ref<EventEnquiryItem[]>([])
-
-	const page = useCall<EventEnquiries, Record<string, string | number>>({
+	const {
+		items: enquiries,
+		page,
+		loadMore,
+		loadingFirstPage,
+		loadingMore,
+	} = usePagedList<EventEnquiries, EventEnquiryItem>({
 		url: "/api/v2/method/buzz.api.sponsorships.get_event_sponsorship_enquiries",
-		params: () => ({
+		pageSize: PAGE_SIZE,
+		search,
+		extraResetSources: [order, conditions],
+		params: ({ start, limit, search: term }) => ({
 			event,
-			search: debouncedSearch.value.trim(),
+			search: term,
 			filters: JSON.stringify(conditions.value),
 			order: order.value,
-			start: start.value,
-			limit: PAGE_SIZE,
+			start,
+			limit,
 		}),
-		refetch: true,
-		onSuccess: (data) => {
-			if (start.value === 0) {
-				enquiries.value = data.enquiries
-				return
-			}
-			// A new enquiry since the first page shifts the offset; skip the repeated boundary row.
-			const seen = new Set(enquiries.value.map((row) => row.name))
-			enquiries.value = [...enquiries.value, ...data.enquiries.filter((row) => !seen.has(row.name))]
-		},
+		selectRows: (data) => data.enquiries,
+		clearOnReset: true,
+		advanceBy: "length",
 	})
-
-	// Sync, so the offset is zero before useCall rebuilds the URL for the new controls.
-	watch(
-		[debouncedSearch, order, conditions],
-		() => {
-			start.value = 0
-			enquiries.value = []
-		},
-		{ flush: "sync" },
-	)
 
 	// Patched in place: past the first page a refetch would drop the changed row as a duplicate.
 	const applyStatus = (name: string, status: string) => {
-		const matchesFilter = matchesStatusConditions(conditions.value, status)
-		enquiries.value = matchesFilter
-			? enquiries.value.map((row) => (row.name === name ? { ...row, status } : row))
-			: enquiries.value.filter((row) => row.name !== name)
-	}
-
-	const loadMore = () => {
-		if (page.loading || !page.data?.has_next_page) return
-		start.value = enquiries.value.length
+		enquiries.value = applyStatusFilter(
+			enquiries.value,
+			name,
+			status,
+			matchesStatusConditions(conditions.value, status),
+		)
 	}
 
 	return {
@@ -72,7 +57,7 @@ export function useEventEnquiries(
 		applyStatus,
 		loadMore,
 		page,
-		loadingFirstPage: computed(() => page.loading && start.value === 0),
-		loadingMore: computed(() => page.loading && start.value > 0),
+		loadingFirstPage,
+		loadingMore,
 	}
 }

@@ -1,10 +1,10 @@
-import { refDebounced } from "@vueuse/core"
-import { useCall } from "frappe-ui"
-import { computed, type Ref, ref, watch } from "vue"
+import type { Ref } from "vue"
 
 import { type Condition, matchesStatusConditions } from "@/components/common/filters"
 import type { ListOrder } from "@/composables/useListQuery"
+import { usePagedList } from "@/composables/usePagedList"
 import type { EventProposals, ProposalListItem } from "@/types"
+import { applyStatusFilter } from "@/utils/pagedList"
 
 export const PROPOSALS_PAGE_SIZE = 20
 
@@ -23,80 +23,42 @@ export function useEventProposals(
 	order: Ref<ListOrder>,
 	conditions: Ref<Condition[]>,
 ) {
-	// Typing rewrites the URL, and every rewrite is a request — wait for the pause.
-	const debouncedSearch = refDebounced(search, 300)
-	const start = ref(0)
-	const proposals = ref<ProposalListItem[]>([])
-
-	const page = useCall<EventProposals, Record<string, string | number>>({
+	const {
+		items: proposals,
+		page,
+		loadMore,
+		fetchOneFor,
+		loadingFirstPage,
+		loadingMore,
+	} = usePagedList<EventProposals, ProposalListItem>({
 		url: "/api/v2/method/buzz.api.proposals.get_event_proposals",
-		params: () => ({
+		pageSize: PROPOSALS_PAGE_SIZE,
+		search,
+		extraResetSources: [order, conditions],
+		params: ({ start, limit, search: term }) => ({
 			event,
-			search: debouncedSearch.value.trim(),
+			search: term,
 			// Comma-joined, the shape the query string already holds them in.
 			filters: JSON.stringify(conditions.value),
 			order: order.value,
-			start: start.value,
-			limit: PROPOSALS_PAGE_SIZE,
+			start,
+			limit,
 		}),
-		// Off by default, so without this a new page or search would never be fetched.
-		refetch: true,
-		onSuccess: (data) => {
-			if (start.value === 0) {
-				proposals.value = data.proposals
-				return
-			}
-			// The offset is taken against a live list: a proposal submitted since the first
-			// page shifts every later one down, and the row on the boundary arrives twice.
-			const seen = new Set(proposals.value.map((proposal) => proposal.name))
-			proposals.value = [
-				...proposals.value,
-				...data.proposals.filter((proposal) => !seen.has(proposal.name)),
-			]
-		},
+		selectRows: (data) => data.proposals,
+		clearOnReset: true,
+		advanceBy: "length",
 	})
 
-	// One proposal by name, through the same permission check, for a link to a row not loaded.
-	const lookup = useCall<EventProposals, Record<string, string | number>>({
-		url: "/api/v2/method/buzz.api.proposals.get_event_proposals",
-		immediate: false,
-	})
-	const fetchOne = async (name: string) =>
-		(await lookup.submit({ event, name, limit: 1 }))?.proposals[0] ?? null
+	const fetchOne = (name: string) => fetchOneFor(event, name)
 
-	// Sync, so the offset is back at zero before useCall's own watcher rebuilds the URL —
-	// a pre-flush reset lets the stale offset go out as a request that is aborted a tick later.
-	watch(
-		[debouncedSearch, order, conditions],
-		() => {
-			start.value = 0
-			proposals.value = []
-		},
-		{ flush: "sync" },
-	)
-
-	/**
-	 * Carries a status change into the list without refetching.
-	 *
-	 * Refetching would not do it: past the first page `onSuccess` appends what it does
-	 * not already hold, so the changed row is discarded as a duplicate and the stale one
-	 * stays on screen. A row that no longer answers the active filter leaves the list.
-	 */
+	// Patched in place: past the first page a refetch would discard the changed row as a duplicate.
 	const applyStatus = (name: string, status: string) => {
-		const matchesFilter = matchesStatusConditions(conditions.value, status)
-		proposals.value = matchesFilter
-			? proposals.value.map((proposal) =>
-					proposal.name === name ? { ...proposal, status } : proposal,
-				)
-			: proposals.value.filter((proposal) => proposal.name !== name)
-	}
-
-	// The offset is what the browser already holds, not the page number it is on. A row
-	// that a status change took out of the filter is gone from the server's results too,
-	// so every row behind it moved down one — counting pages would step over them.
-	const loadMore = () => {
-		if (page.loading || !page.data?.has_next_page) return
-		start.value = proposals.value.length
+		proposals.value = applyStatusFilter(
+			proposals.value,
+			name,
+			status,
+			matchesStatusConditions(conditions.value, status),
+		)
 	}
 
 	return {
@@ -105,8 +67,7 @@ export function useEventProposals(
 		applyStatus,
 		loadMore,
 		page,
-		// The first page is the only one that leaves the list empty while it loads.
-		loadingFirstPage: computed(() => page.loading && start.value === 0),
-		loadingMore: computed(() => page.loading && start.value > 0),
+		loadingFirstPage,
+		loadingMore,
 	}
 }
