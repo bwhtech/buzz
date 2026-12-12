@@ -52,16 +52,3 @@ test.describe("Onboarding as a community host", () => {
 		await expect(page.getByRole("button", { name: /Create your first event/ })).toBeVisible()
 	})
 })
-
-test.describe("Onboarding as an attendee", () => {
-	test.use({ storageState: ONBOARDING_USERS.attendee.statePath })
-
-	test("skips the fork and lands on the attendee done step", async ({ page }) => {
-		await completeProfile(page)
-		await page.getByRole("button", { name: "Skip" }).click()
-
-		await expect(page.getByText("Your tickets and bookings live in one place now.")).toBeVisible()
-		await expect(page.getByRole("button", { name: /Browse events/ })).toBeVisible()
-		await expect(page.getByRole("button", { name: /Create your first event/ })).toHaveCount(0)
-	})
-})

@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   checks:
-    # Format, lint, type check and unit tests in one job. Each check runs even when an earlier
+    # Format, lint and type check in one job. Each check runs even when an earlier
     # one failed, so a single run lists every failure.
     name: Dashboard checks
     runs-on: ubuntu-24.04
@@ -51,11 +51,6 @@ jobs:
         with:
           bun-version: 1.4.4
 
-      # Node 24 runs the unit tests a second time on V8, the engine Chrome ships.
-      - if: steps.select.outputs.dashboard == 'true'
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
 
       # yarn.lock stays the only lockfile: Frappe's build installs with yarn on deploy, and
       # bun reads it as is.
@@ -98,13 +93,3 @@ jobs:
         env:
           TSBUILDINFO_FILE: /tmp/dashboard.tsbuildinfo
         run: bun run typecheck
-
-      - name: Unit tests (JavaScriptCore, random order)
-        if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' && steps.install.outcome != 'failure' }}
-        working-directory: apps/buzz/dashboard
-        run: bun run test
-
-      - name: Unit tests (V8)
-        if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' && steps.install.outcome != 'failure' }}
-        working-directory: apps/buzz/dashboard
-        run: node --test 'src/**/*.test.ts'

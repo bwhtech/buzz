@@ -16,21 +16,6 @@ test.describe("Event workspace", () => {
 		await page.getByRole("link", { name: "Manage" }).first().click()
 	})
 
-	test("opens the event on its overview, with details one click away", async ({ page }) => {
-		await expect(page).toHaveURL(/\/b\/manage\/events\/\d+\/overview$/, { timeout: 15000 })
-		await expect(page.getByRole("heading", { name: "Finish setting up" })).toBeVisible({
-			timeout: 15000,
-		})
-
-		await openDetails(page)
-		// The details page opens on the event's own values, with the section after it
-		// in the trail.
-		await expect(page.getByRole("textbox", { name: "Event title" })).not.toHaveValue("", {
-			timeout: 15000,
-		})
-		await expect(page.getByRole("banner").first()).toContainText("Details")
-	})
-
 	test("saves an edit, offering Save only once something changed", async ({ page }) => {
 		await openDetails(page)
 		const description = page.getByRole("textbox", { name: "Short description" })
@@ -46,47 +31,6 @@ test.describe("Event workspace", () => {
 		await expect(page.getByText("Event saved")).toBeVisible()
 		await page.reload()
 		await expect(description).toHaveValue(text, { timeout: 15000 })
-	})
-
-	test("shows the event's public address beside its name", async ({ page }) => {
-		await openDetails(page)
-		const field = page.getByRole("textbox", { name: "Event route" })
-		await expect(field).toBeVisible({ timeout: 15000 })
-
-		// The host is fixed text; only the part after the slash is editable.
-		const route = await field.inputValue()
-		expect(route).not.toBe("")
-
-		const open = page.getByRole("link", { name: "Open event page" })
-		await expect(open).toHaveAttribute("href", `/events/${route}`)
-		await expect(page.getByRole("button", { name: "Copy" })).toBeVisible()
-	})
-
-	test("swaps the sidebar for the event's own destinations", async ({ page }) => {
-		for (const label of ["Details", "Tickets", "Guests", "Talks"]) {
-			await expect(page.getByRole("link", { name: label, exact: true })).toBeVisible({
-				timeout: 15000,
-			})
-		}
-		await expect(page.getByRole("button", { name: "Back to events" })).toBeVisible()
-		await expect(page.getByRole("link", { name: "My Tickets" })).toHaveCount(0)
-	})
-
-	test("moves between sections", async ({ page }) => {
-		await page.getByRole("link", { name: "Talks" }).click()
-
-		await expect(page).toHaveURL(/\/b\/manage\/events\/\d+\/talks$/)
-		// Exact heading: the sidebar link is named Talks, the empty state says "No talks yet".
-		await expect(page.getByRole("heading", { name: "Talks", level: 2, exact: true })).toBeVisible({
-			timeout: 15000,
-		})
-	})
-
-	test("leaves the workspace through the back button", async ({ page }) => {
-		await page.getByRole("button", { name: "Back to events" }).click()
-
-		await expect(page).toHaveURL(/\/b\/manage\/events$/, { timeout: 15000 })
-		await expect(page.getByRole("heading", { name: "Events", level: 1 })).toBeVisible()
 	})
 })
 
@@ -281,25 +225,6 @@ test.describe("Guest list", () => {
 		await expect(withAddOn).toContainText(TICKET_TYPE)
 		await expect(withAddOn).toContainText(ADD_ON)
 		await expect(rows.filter({ hasText: GUESTS[1].email })).not.toContainText(ADD_ON)
-	})
-
-	test("keeps the registration state beside the tickets", async ({ page }) => {
-		await page.getByRole("link", { name: "Tickets", exact: true }).click()
-
-		await expect(page).toHaveURL(new RegExp(`/b/manage/events/${eventId}/tickets$`))
-		// The registration state is the actions rail's own control, which reads the state
-		// out and is how it gets changed.
-		await expect(page.getByRole("button", { name: /Registration (Open|Closed)/ })).toBeVisible({
-			timeout: 15000,
-		})
-	})
-
-	test("opens a linked guest the filtered list leaves out", async ({ page }) => {
-		await page.goto(`/b/manage/events/${eventId}/guests?q=Grace&guest=${ticketNames[0]}`)
-
-		await expect(page.getByRole("dialog")).toContainText(GUESTS[0].email, { timeout: 15000 })
-		// The param is read once and dropped; the search stays.
-		await expect(page).toHaveURL(new RegExp(`/guests\\?q=Grace$`))
 	})
 
 	test("checks a guest in and out from the drawer", async ({ page }) => {

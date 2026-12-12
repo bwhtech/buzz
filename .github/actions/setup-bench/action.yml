@@ -26,10 +26,6 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Pin the factory app
-      shell: bash -e {0}
-      run: echo "FACTORY_BOT_COMMIT=48904d0df778513934e92a4e7663c74bfe31bc56" >> "$GITHUB_ENV"
-
     - name: Add site to hosts
       shell: bash -e {0}
       run: echo "127.0.0.1 ${{ inputs.site-name }}" | sudo tee -a /etc/hosts
@@ -76,7 +72,6 @@ runs:
           echo "python $(python --version) bench $(bench --version)"
           git ls-remote https://github.com/frappe/frappe "${FRAPPE_BRANCH:-HEAD}" | head -1
           git ls-remote https://github.com/bwhtech/bwh_payments v1-stable
-          echo "frappe_factory_bot $FACTORY_BOT_COMMIT"
         } > "${RUNNER_TEMP}/bench-commits.txt"
         cat "${RUNNER_TEMP}/bench-commits.txt"
         echo "key=bench-${{ runner.os }}-py314-${BRANCH_TAG}-$(sha256sum "${RUNNER_TEMP}/bench-commits.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
@@ -128,14 +123,6 @@ runs:
         # buzz lists bwhtech/bwh_payments in required_apps, so it must precede install-app.
         bench get-app --skip-assets --branch v1-stable https://github.com/bwhtech/bwh_payments
 
-        # Test-only: buzz/tests/factories imports frappe_factory_bot. No install-app —
-        # the app ships no DocTypes, and get-app already pip-installs it into the env.
-        # Pinned to a reviewed commit: the repo has no tags and `bench get-app --branch`
-        # rejects a SHA, so clone and check out before handing bench the local path.
-        git clone --filter=blob:none https://github.com/harshtandiya/frappe_factory_bot /tmp/frappe_factory_bot
-        git -C /tmp/frappe_factory_bot checkout "$FACTORY_BOT_COMMIT"
-        bench get-app --skip-assets /tmp/frappe_factory_bot
-
         bench setup requirements --dev
 
     - name: Update cached bench
@@ -149,11 +136,7 @@ runs:
         git -C apps/frappe reset --hard FETCH_HEAD
         git -C apps/bwh_payments fetch --depth 1 https://github.com/bwhtech/bwh_payments v1-stable
         git -C apps/bwh_payments reset --hard FETCH_HEAD
-        if [ "$(git -C apps/frappe_factory_bot rev-parse HEAD)" != "$FACTORY_BOT_COMMIT" ]; then
-          git -C apps/frappe_factory_bot fetch --depth 1 https://github.com/harshtandiya/frappe_factory_bot "$FACTORY_BOT_COMMIT"
-          git -C apps/frappe_factory_bot checkout --detach "$FACTORY_BOT_COMMIT"
-        fi
-        uv pip install --quiet --python env/bin/python -e apps/frappe -e apps/bwh_payments -e apps/frappe_factory_bot
+        uv pip install --quiet --python env/bin/python -e apps/frappe -e apps/bwh_payments
         bench setup requirements --dev
 
     - name: Save the bench

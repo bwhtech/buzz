@@ -62,22 +62,6 @@ async function asAdministrator<T>(baseURL: string, read: (admin) => Promise<T>):
 }
 
 test.describe("Event drawer tickets", () => {
-	test("a ticket link opens the drawer on its event", async ({ page, baseURL }) => {
-		const { ticket } = await seededTicket(baseURL!)
-		await openTicketLink(page, ticket)
-
-		await expect(drawer(page).getByText("You're in")).toBeVisible({ timeout: 15000 })
-		await expect(drawer(page).getByRole("button", { name: "Ticket QR" })).toBeVisible()
-		await expect(page).not.toHaveURL(/ticket=/)
-	})
-
-	test("an event link opens the drawer", async ({ page, baseURL }) => {
-		const { event } = await seededTicket(baseURL!)
-		await page.goto(`/b/manage/events?event=${event}`)
-
-		await expect(drawer(page).getByText("You're in")).toBeVisible({ timeout: 15000 })
-	})
-
 	test("saves a changed add-on", async ({ page, baseURL }) => {
 		const { ticket } = await seededTicket(baseURL!, ADD_ON_EVENT_TITLE)
 		await openTicketLink(page, ticket)

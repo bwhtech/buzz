@@ -113,10 +113,11 @@ should not be labelled.
 
 ### Tests
 
-- Python: `bench --site <site> run-tests --app buzz`
-- End-to-end: Playwright specs live in `e2e/` (`yarn test:e2e`).
+Buzz has no unit tests. Playwright specs in `e2e/` drive a real bench end to end
+(`yarn test:e2e`). Each test must score 8 or more out of 10 on the rubric in
+[e2e/BENCHMARK.md](e2e/BENCHMARK.md).
 
-GitHub Actions runs unit tests, UI tests, linters (Semgrep, pip-audit), and a dashboard type check on every pull request.
+GitHub Actions runs the E2E tests, linters (Semgrep, pip-audit), and a dashboard type check on every pull request.
 
 ### License
 

@@ -1,10 +1,13 @@
 Buzz is a Frappe app for events: Python backend in `buzz/`, Vue 3 + frappe-ui dashboard in
 `dashboard/`. Site `buzz.localhost:8000` (Administrator/admin).
 
+Buzz has no unit tests. Every test is a Playwright spec in `e2e/tests/` that runs against a
+real bench. A new test must score 8 or more out of 10 on the rubric in `e2e/BENCHMARK.md`.
+
 Before finishing, make these pass:
 
 ```bash
-bench --site buzz.localhost run-tests --module <dotted.test_module>
+BASE_URL=http://buzz.localhost:8000 npx playwright test e2e/tests/<spec>.spec.ts
 semgrep scan --config .semgrep --config frappe-semgrep-rules/rules
 uvx ruff@0.8.1 format buzz && uvx ruff@0.8.1 check buzz
 ```

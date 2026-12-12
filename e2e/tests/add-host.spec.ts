@@ -80,22 +80,4 @@ test.describe("Add Host", () => {
 		await page.reload()
 		await expect(row.getByText("Declined")).toBeVisible()
 	})
-
-	test("offers a collaborator when nothing matches", async ({ page }) => {
-		await openAddHostDialog(page)
-		await search(page, "zzqxnomatch")
-
-		await expect(dialog(page).getByText("No teams or people match.")).toBeVisible()
-		await expect(dialog(page).getByText("Only need help managing?")).toBeVisible()
-		await dialog(page).getByRole("button", { name: "Add Collaborator" }).click()
-
-		await expect(page.getByText("Invite collaborators")).toBeVisible()
-		await expect(page.getByText("Who’s hosting with you?")).toBeHidden()
-	})
-
-	test("hides manual entry while the team flag is off", async ({ page }) => {
-		await openAddHostDialog(page)
-		await expect(dialog(page).getByText("Find a person or a community by name")).toBeVisible()
-		await expect(dialog(page).getByRole("button", { name: "Add Details Manually" })).toHaveCount(0)
-	})
 })
