@@ -143,18 +143,13 @@ def get_data(filters, columns):
 	# Get UTM params
 	utm_params = get_utm_params_for_event(event)
 
-	# Get ticket additional fields
 	ticket_ids = [t.name for t in tickets]
-	ticket_additional_fields = get_ticket_additional_fields(ticket_ids)
-
-	# Get booking additional fields
-	booking_additional_fields = get_booking_additional_fields(booking_ids)
-
-	# Get ticket add-ons
-	ticket_add_ons = get_ticket_add_ons(ticket_ids)
-
-	# Get booking UTM parameters
-	booking_utm_params = get_booking_utm_params(booking_ids)
+	ticket_additional_fields = get_child_kv_map("Additional Field", "Event Ticket", ticket_ids, "fieldname")
+	booking_additional_fields = get_child_kv_map(
+		"Additional Field", "Event Booking", booking_ids, "fieldname"
+	)
+	ticket_add_ons = get_child_kv_map("Ticket Add-on Value", "Event Ticket", ticket_ids, "add_on")
+	booking_utm_params = get_child_kv_map("UTM Parameter", "Event Booking", booking_ids, "utm_name")
 
 	# Build data rows
 	data = []
@@ -248,77 +243,17 @@ def get_booking_map(booking_ids):
 	return {b.name: b for b in bookings}
 
 
-def get_ticket_additional_fields(ticket_ids):
-	if not ticket_ids:
+def get_child_kv_map(doctype: str, parenttype: str, parent_ids: list, key_field: str) -> dict[str, dict]:
+	"""Fetch child-table rows for `parent_ids` and key each parent's values by `key_field`."""
+	if not parent_ids:
 		return {}
 
-	additional_fields = frappe.get_all(
-		"Additional Field",
-		filters={"parent": ["in", ticket_ids], "parenttype": "Event Ticket"},
-		fields=["parent", "fieldname", "value"],
+	rows = frappe.get_all(
+		doctype,
+		filters={"parent": ["in", parent_ids], "parenttype": parenttype},
+		fields=["parent", key_field, "value"],
 	)
-
-	result = {}
-	for af in additional_fields:
-		if af.parent not in result:
-			result[af.parent] = {}
-		result[af.parent][af.fieldname] = af.value
-
-	return result
-
-
-def get_booking_additional_fields(booking_ids):
-	if not booking_ids:
-		return {}
-
-	additional_fields = frappe.get_all(
-		"Additional Field",
-		filters={"parent": ["in", booking_ids], "parenttype": "Event Booking"},
-		fields=["parent", "fieldname", "value"],
-	)
-
-	result = {}
-	for af in additional_fields:
-		if af.parent not in result:
-			result[af.parent] = {}
-		result[af.parent][af.fieldname] = af.value
-
-	return result
-
-
-def get_ticket_add_ons(ticket_ids):
-	if not ticket_ids:
-		return {}
-
-	add_ons = frappe.get_all(
-		"Ticket Add-on Value",
-		filters={"parent": ["in", ticket_ids], "parenttype": "Event Ticket"},
-		fields=["parent", "add_on", "value"],
-	)
-
-	result = {}
-	for ao in add_ons:
-		if ao.parent not in result:
-			result[ao.parent] = {}
-		result[ao.parent][ao.add_on] = ao.value
-
-	return result
-
-
-def get_booking_utm_params(booking_ids):
-	if not booking_ids:
-		return {}
-
-	utm_params = frappe.get_all(
-		"UTM Parameter",
-		filters={"parent": ["in", booking_ids], "parenttype": "Event Booking"},
-		fields=["parent", "utm_name", "value"],
-	)
-
-	result = {}
-	for up in utm_params:
-		if up.parent not in result:
-			result[up.parent] = {}
-		result[up.parent][up.utm_name] = up.value
-
+	result: dict[str, dict] = {}
+	for row in rows:
+		result.setdefault(row.parent, {})[row[key_field]] = row.value
 	return result

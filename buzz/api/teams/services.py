@@ -196,43 +196,37 @@ def remove_member(team: str, user: str) -> None:
 	remove_members(team, [user])
 
 
+def _update_memberships(team: str, users: list[str], updates: dict, *, validate=None) -> None:
+	if not users:
+		return
+	if not can_manage_members(team):
+		CannotManageMembers.throw()
+	if validate:
+		validate()
+	memberships = _human_memberships_by_user(team, users)
+	for user in users:
+		name = memberships.get(user)
+		if not name:
+			NotATeamMember.throw()
+		membership = frappe.get_doc("Buzz Team Membership", name)
+		membership.update(updates)
+		# Event Manager holds no write permission on the membership doctype, so the guard above
+		# is the authorization — the same shape as the Desk add-members flow.
+		membership.save(ignore_permissions=True)
+
+
 def remove_members(team: str, users: list[str]) -> None:
 	"""Take several members off a team at once.
 
 	One request is one transaction, so a refusal on any of them takes the whole batch
 	back out — the roster is never left half-changed.
 	"""
-	if not users:
-		return
-	if not can_manage_members(team):
-		CannotManageMembers.throw()
-	memberships = _human_memberships_by_user(team, users)
-	for user in users:
-		name = memberships.get(user)
-		if not name:
-			NotATeamMember.throw()
-		membership = frappe.get_doc("Buzz Team Membership", name)
-		membership.enabled = 0
-		# Event Manager holds no write permission on the membership doctype, so the guard above
-		# is the authorization — the same shape as the Desk add-members flow.
-		membership.save(ignore_permissions=True)
+	_update_memberships(team, users, {"enabled": 0})
 
 
 def change_roles(team: str, users: list[str], team_role: str) -> None:
 	"""Move several members to the same role, all-or-nothing like `remove_members`."""
-	if not users:
-		return
-	if not can_manage_members(team):
-		CannotManageMembers.throw()
-	validate_role(team_role)
-	memberships = _human_memberships_by_user(team, users)
-	for user in users:
-		name = memberships.get(user)
-		if not name:
-			NotATeamMember.throw()
-		membership = frappe.get_doc("Buzz Team Membership", name)
-		membership.team_role = team_role
-		membership.save(ignore_permissions=True)
+	_update_memberships(team, users, {"team_role": team_role}, validate=lambda: validate_role(team_role))
 
 
 def update_team(team: str, team_name: str, logo: str | None) -> None:

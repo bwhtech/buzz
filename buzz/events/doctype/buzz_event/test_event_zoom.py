@@ -63,6 +63,50 @@ class TestBuzzEventZoomMeeting(IntegrationTestCase):
 
 		self.assertEqual(webinar.template, template)
 
+	def test_update_event_schedule_pushes_to_zoom_webinar(self):
+		template = self.create_webinar_template()
+		BuzzTeamFactory.set_settings(self.event.team, {"default_webinar_template": template})
+		self.addCleanup(frappe.clear_document_cache, "Buzz Team Settings", self.event.team)
+
+		def set_unique_webinar_id(webinar):
+			webinar.zoom_webinar_id = frappe.generate_hash(length=10)
+
+		with patch(
+			f"{WEBINAR_CONTROLLER}.create_webinar_on_zoom",
+			autospec=True,
+			side_effect=set_unique_webinar_id,
+		):
+			webinar = self.event.create_webinar_on_zoom()
+
+		with patch(
+			f"{WEBINAR_CONTROLLER}.update_webinar_on_zoom_if_applicable", autospec=True
+		) as mock_update:
+			self.event.end_time = "12:00:00"
+			self.event.save()
+
+		mock_update.assert_called_once()
+		self.assertEqual(frappe.db.get_value("Zoom Webinar", webinar.name, "duration"), 7200)
+
+	def test_updating_non_schedule_field_skips_zoom_updates(self):
+		from zoom_integration.tests.zoom_fixtures import create_meeting_response
+
+		with patch(f"{MEETING_CONTROLLER}.create_zoom_session", return_value=create_meeting_response()):
+			self.event.create_meeting_on_zoom()
+
+		with patch(f"{MEETING_CONTROLLER}.update_zoom_session") as update_zoom_session:
+			self.event.title = "Updated Event Title"
+			self.event.save()
+
+		update_zoom_session.assert_not_called()
+
+	def test_creating_zoom_session_requires_a_schedule(self):
+		unscheduled = BuzzEventFactory.create(start_date=None, start_time=None, end_time=None)
+
+		with self.assertRaises(frappe.ValidationError):
+			unscheduled.create_meeting_on_zoom()
+		with self.assertRaises(frappe.ValidationError):
+			unscheduled.create_webinar_on_zoom()
+
 	def create_webinar_template(self) -> str:
 		"""Zoom is an optional app, so Buzz owns no factory for its doctypes."""
 		name = f"Webinar Template {frappe.generate_hash(length=6)}"

@@ -42,6 +42,7 @@ from buzz.api.filters.conditions import (
 	form_questions_by_doctype,
 	question_fields,
 )
+from buzz.api.filters.pagination import paginate_query
 from buzz.api.filters.schemas import FilterField
 from buzz.events.countdown import event_countdown
 from buzz.events.doctype.buzz_event.buzz_event import RESERVED_EVENT_ROUTES, BuzzEvent
@@ -422,43 +423,19 @@ def event_guests(
 			| ticket_table.attendee_email.like(pattern)
 			| ticket_table.name.like(pattern)
 		)
-	limit = max(1, min(int(limit), 100))
-	start = max(0, int(start))
-	direction = "asc" if str(order).lower() == "asc" else "desc"
-
-	if not total:
-		tickets = []
-		matched = 0
-	else:
-		base_filters = [["event", "=", event_id], ["docstatus", "=", 1], *standard_filters]
-		query = frappe.qb.get_query(
-			"Event Ticket",
-			fields=["name", "attendee_name", "attendee_email", "ticket_type", "booking", "creation"],
-			filters=base_filters,
-			order_by=f"creation {direction}, name {direction}",
-			limit=limit,
-			offset=start,
-			ignore_permissions=True,
-		)
-		if extra_criteria:
-			query = query.where(Criterion.all(extra_criteria))
-		tickets = query.run(as_dict=True)
-		is_filtered = bool(standard_filters or extra_criteria)
-		if not is_filtered:
-			matched = total
-		elif start == 0 and len(tickets) < limit:
-			matched = len(tickets)
-		else:
-			count_query = frappe.qb.get_query(
-				"Event Ticket",
-				fields=[Count(ticket_table.name)],
-				filters=base_filters,
-				ignore_permissions=True,
-			)
-			if extra_criteria:
-				count_query = count_query.where(Criterion.all(extra_criteria))
-			count_rows = count_query.run()
-			matched = count_rows[0][0] if count_rows else 0
+	page = paginate_query(
+		"Event Ticket",
+		fields=["name", "attendee_name", "attendee_email", "ticket_type", "booking", "creation"],
+		base_filters=[["event", "=", event_id], ["docstatus", "=", 1], *standard_filters],
+		extra_criteria=extra_criteria,
+		is_filtered=bool(standard_filters or extra_criteria),
+		order=order,
+		start=start,
+		limit=limit,
+		table=ticket_table,
+		known_total=total,
+	)
+	tickets = page.rows
 
 	ticket_names = [ticket.name for ticket in tickets]
 	booking_names = list({ticket.booking for ticket in tickets if ticket.booking})
@@ -493,11 +470,11 @@ def event_guests(
 		venue=doc.get_venue_name(),
 		route=doc.route if doc.is_published else None,
 		total=total,
-		matched=matched,
+		matched=page.matched,
 		checked_in=guest_zones.checked_in_count(active_zone),
 		checked_in_any_zone=guest_zones.checked_in_any_zone(),
 		guests=guests,
-		has_next_page=start + len(guests) < matched,
+		has_next_page=page.has_next_page,
 		filter_fields=filter_fields,
 		zones=guest_zones.options(counts_by_type),
 	)

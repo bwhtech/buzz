@@ -6,6 +6,7 @@ from buzz.api.booking.services import OFFLINE_PAYMENT_METHOD
 from buzz.api.events.exceptions import CannotManageEvent
 from buzz.api.events.services import get_event_doc
 from buzz.api.filters.exceptions import InvalidFilter
+from buzz.api.filters.pagination import clamp_page, matched_count
 from buzz.api.transactions.filters import TransactionConditions, transaction_filter_fields
 from buzz.api.transactions.schemas import TransactionRow, TransactionsPage
 from buzz.permissions import can_view_transactions
@@ -145,18 +146,19 @@ class TransactionsList:
 			self.conditions.extend(STATUS_FILTERS[status])
 
 	def page(self, order: str, start: int, limit: int) -> TransactionsPage:
-		limit = max(1, min(int(limit), 100))
-		start = max(0, int(start))
+		start, limit, direction = clamp_page(start, limit, order)
 		if not self.total:
 			rows, matched = [], 0
 		else:
-			rows = self.rows(order, start, limit)
-			if not self.conditions:
-				matched = self.total
-			elif start == 0 and len(rows) < limit:
-				matched = len(rows)
-			else:
-				matched = count_transactions(self.event, self.conditions)
+			rows = self.rows(direction, start, limit)
+			matched = matched_count(
+				bool(self.conditions),
+				self.total,
+				start,
+				limit,
+				len(rows),
+				lambda: count_transactions(self.event, self.conditions),
+			)
 		return TransactionsPage(
 			title=self.event_doc.title,
 			currencies=self.currencies,
@@ -169,7 +171,7 @@ class TransactionsList:
 
 	def rows(self, order: str, start: int, limit: int) -> list[TransactionRow]:
 		# Interpolated into ORDER BY, so it can only ever be one of two literals.
-		direction = "asc" if str(order).lower() == "asc" else "desc"
+		_, _, direction = clamp_page(0, 1, order)
 		if not self.conditions:
 			booking = frappe.qb.DocType("Event Booking")
 			order_dir = Order.asc if direction == "asc" else Order.desc

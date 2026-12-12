@@ -97,6 +97,29 @@ def shows_revenue(event: str, team: str | None, perms: dict[str, bool]) -> bool:
 	return perms["has_team_read"] or can_view_transactions(event, team=team or "")
 
 
+def ticket_type_prices(ticket_type_ids: list[str]) -> dict[str, list[frappe._dict]]:
+	"""Return active price rows grouped by Event Ticket Type name."""
+	if not ticket_type_ids:
+		return {}
+	price = frappe.qb.DocType("Buzz Price")
+	price_rows = (
+		frappe.qb.from_(price)
+		.select(price.parent, price.currency, price.price)
+		.where(
+			(price.parenttype == "Event Ticket Type")
+			& (price.parentfield == "prices")
+			& price.parent.isin([str(name) for name in ticket_type_ids])
+		)
+		.orderby(price.idx)
+	).run(as_dict=True)
+	prices_by_parent: dict[str, list[frappe._dict]] = {}
+	for row in price_rows:
+		prices_by_parent.setdefault(str(row.parent), []).append(
+			frappe._dict(currency=row.currency, price=row.price)
+		)
+	return prices_by_parent
+
+
 def ticket_type_rows(event: str) -> list[frappe._dict]:
 	tt = frappe.qb.DocType("Event Ticket Type")
 	rows = (
@@ -118,22 +141,7 @@ def ticket_type_rows(event: str) -> list[frappe._dict]:
 	).run(as_dict=True)
 	if not rows:
 		return []
-	price = frappe.qb.DocType("Buzz Price")
-	price_rows = (
-		frappe.qb.from_(price)
-		.select(price.parent, price.currency, price.price)
-		.where(
-			(price.parenttype == "Event Ticket Type")
-			& (price.parentfield == "prices")
-			& price.parent.isin([str(row.name) for row in rows])
-		)
-		.orderby(price.idx)
-	).run(as_dict=True)
-	prices_by_parent: dict[str, list] = {}
-	for row in price_rows:
-		prices_by_parent.setdefault(str(row.parent), []).append(
-			frappe._dict(currency=row.currency, price=row.price)
-		)
+	prices_by_parent = ticket_type_prices([str(row.name) for row in rows])
 	for row in rows:
 		row["prices"] = prices_by_parent.get(str(row.name), [])
 	return rows

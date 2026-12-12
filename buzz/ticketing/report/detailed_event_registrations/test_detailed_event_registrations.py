@@ -15,6 +15,7 @@ from buzz.tests.factories import (
 )
 from buzz.ticketing.report.detailed_event_registrations.detailed_event_registrations import (
 	execute,
+	get_child_kv_map,
 	get_columns,
 	get_data,
 )
@@ -181,6 +182,31 @@ class TestDetailedEventRegistrationsReport(IntegrationTestCase):
 		]
 
 		self.assertEqual(positions, sorted(positions))
+
+	def test_get_child_kv_map_short_circuits_empty_parents(self):
+		with self.assertQueryCount(0):
+			self.assertEqual(get_child_kv_map("Additional Field", "Event Ticket", [], "fieldname"), {})
+
+	def test_get_child_kv_map_groups_multiple_parents(self):
+		first = self.create_booking(
+			utm_parameters=[{"utm_name": "utm_source", "value": "web"}],
+		)
+		second = self.create_booking(
+			utm_parameters=[
+				{"utm_name": "utm_source", "value": "newsletter"},
+				{"utm_name": "utm_medium", "value": "email"},
+			],
+		)
+
+		result = get_child_kv_map("UTM Parameter", "Event Booking", [first.name, second.name], "utm_name")
+
+		self.assertEqual(
+			result,
+			{
+				first.name: {"utm_source": "web"},
+				second.name: {"utm_source": "newsletter", "utm_medium": "email"},
+			},
+		)
 
 	def create_booking(self, attendees: list[dict] | None = None, **overrides):
 		booking = EventBookingFactory.create(

@@ -354,48 +354,54 @@ class BuzzEvent(Document):
 			form.set_closed(True)
 		self.save()
 
+	def _zoom_schedule_fields(self) -> dict:
+		return {
+			"date": self.start_date,
+			"start_time": self.start_time,
+			"duration": int(time_diff_in_seconds(self.end_time, self.start_time)),
+			"timezone": self.time_zone,
+		}
+
+	def _create_zoom_record(
+		self, doctype: str, fieldname: str, no_schedule_error: str, extra: dict | None = None
+	):
+		if not self.has_schedule():
+			frappe.throw(no_schedule_error)
+
+		record = frappe.get_doc(
+			{"doctype": doctype, "title": self.title, **self._zoom_schedule_fields(), **(extra or {})}
+		).insert()
+		self.db_set(fieldname, record.name)
+		return record
+
+	def _update_zoom_record(self, doctype: str, name: str | None) -> None:
+		if not (name and self.has_schedule()):
+			return
+		if any(
+			self.has_value_changed(field) for field in ("start_date", "end_time", "start_time", "time_zone")
+		):
+			record = frappe.get_doc(doctype, name)
+			record.update(self._zoom_schedule_fields())
+			record.save()
+
 	@frappe.whitelist(methods=["POST"])
 	@only_if_app_installed("zoom_integration", raise_exception=True)
 	def create_webinar_on_zoom(self):
-		if not self.has_schedule():
-			frappe.throw(_("Set the date and time before creating a Zoom Webinar"))
-
-		zoom_webinar = frappe.get_doc(
-			{
-				"doctype": "Zoom Webinar",
-				"title": self.title,
-				"date": self.start_date,
-				"start_time": self.start_time,
-				"duration": int(time_diff_in_seconds(self.end_time, self.start_time)),
-				"timezone": self.time_zone,
-				"template": get_team_settings(self.team).default_webinar_template,
-			}
-		).insert()
-
-		self.db_set("zoom_webinar", zoom_webinar.name)
-
-		return zoom_webinar
+		return self._create_zoom_record(
+			"Zoom Webinar",
+			"zoom_webinar",
+			_("Set the date and time before creating a Zoom Webinar"),
+			{"template": get_team_settings(self.team).default_webinar_template},
+		)
 
 	@frappe.whitelist(methods=["POST"])
 	@only_if_app_installed("zoom_integration", raise_exception=True)
 	def create_meeting_on_zoom(self):
-		if not self.has_schedule():
-			frappe.throw(_("Set the date and time before creating a Zoom Meeting"))
-
-		zoom_meeting = frappe.get_doc(
-			{
-				"doctype": "Zoom Meeting",
-				"title": self.title,
-				"date": self.start_date,
-				"start_time": self.start_time,
-				"duration": int(time_diff_in_seconds(self.end_time, self.start_time)),
-				"timezone": self.time_zone,
-			}
-		).insert()
-
-		self.db_set("zoom_meeting", zoom_meeting.name)
-
-		return zoom_meeting
+		return self._create_zoom_record(
+			"Zoom Meeting",
+			"zoom_meeting",
+			_("Set the date and time before creating a Zoom Meeting"),
+		)
 
 	def on_update(self):
 		self.update_zoom_webinar()
@@ -462,47 +468,11 @@ class BuzzEvent(Document):
 
 	@only_if_app_installed("zoom_integration")
 	def update_zoom_webinar(self):
-		if not (self.zoom_webinar and self.has_schedule()):
-			return
-
-		if (
-			self.has_value_changed("start_date")
-			or self.has_value_changed("end_time")
-			or self.has_value_changed("start_time")
-			or self.has_value_changed("time_zone")
-		):
-			webinar = frappe.get_doc("Zoom Webinar", self.zoom_webinar)
-			webinar.update(
-				{
-					"date": self.start_date,
-					"start_time": self.start_time,
-					"duration": int(time_diff_in_seconds(self.end_time, self.start_time)),
-					"timezone": self.time_zone,
-				}
-			)
-			webinar.save()
+		self._update_zoom_record("Zoom Webinar", self.zoom_webinar)
 
 	@only_if_app_installed("zoom_integration")
 	def update_zoom_meeting(self):
-		if not (self.zoom_meeting and self.has_schedule()):
-			return
-
-		if (
-			self.has_value_changed("start_date")
-			or self.has_value_changed("end_time")
-			or self.has_value_changed("start_time")
-			or self.has_value_changed("time_zone")
-		):
-			meeting = frappe.get_doc("Zoom Meeting", self.zoom_meeting)
-			meeting.update(
-				{
-					"date": self.start_date,
-					"start_time": self.start_time,
-					"duration": int(time_diff_in_seconds(self.end_time, self.start_time)),
-					"timezone": self.time_zone,
-				}
-			)
-			meeting.save()
+		self._update_zoom_record("Zoom Meeting", self.zoom_meeting)
 
 
 @frappe.whitelist(methods=["POST"])

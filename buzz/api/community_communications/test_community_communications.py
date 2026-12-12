@@ -214,6 +214,51 @@ class TestPermissions(CommunityCommunicationsTestCase):
 			get_community_communications(self.team)
 		self.assertFalse(frappe.get_list(DOCTYPE, filters={"team": self.team}))
 
+	def test_listing_uses_constant_queries_regardless_of_distinct_owners(self):
+		def count_queries(fn):
+			calls = 0
+			orig_sql = frappe.db.__class__.sql
+
+			def counting_sql(*args, **kwargs):
+				nonlocal calls
+				calls += 1
+				return orig_sql(*args, **kwargs)
+
+			frappe.db.__class__.sql = counting_sql
+			try:
+				result = fn()
+				return calls, result
+			finally:
+				frappe.db.__class__.sql = orig_sql
+
+		def unique_owner(index: int) -> str:
+			user = UserFactory.create_once(f"cc-owner-{index}@example.com")
+			frappe.db.set_value(
+				"User",
+				user.name,
+				{"first_name": "Owner", "last_name": str(index), "full_name": f"Owner {index}"},
+			)
+			return str(user.name)
+
+		first = CommunityCommunicationFactory.create(team=self.team)
+		first.db_set("owner", unique_owner(0))
+		frappe.set_user(self.owner)
+		get_community_communications(self.team)  # Warm metadata, settings, and permission caches.
+
+		frappe.local.fullnames = {}
+		one_owner_queries, _ = count_queries(lambda: get_community_communications(self.team))
+
+		for index in range(1, 5):
+			doc = CommunityCommunicationFactory.create(team=self.team)
+			doc.db_set("owner", unique_owner(index))
+
+		frappe.local.fullnames = {}
+		five_owner_queries, response = count_queries(lambda: get_community_communications(self.team))
+
+		self.assertEqual(len(response.communications), 5)
+		self.assertEqual({row.sent_by for row in response.communications}, {f"Owner {i}" for i in range(5)})
+		self.assertEqual(five_owner_queries, one_owner_queries)
+
 	def test_only_admins_change_settings(self):
 		frappe.set_user(self.manager)
 		with self.assertRaises(CannotEditTeam):

@@ -31,7 +31,7 @@ from buzz.tests.factories import (
 	UserFactory,
 	UserInvitationFactory,
 )
-from buzz.users import email_of
+from buzz.users import email_of, user_full_names
 from buzz.www.site_header import SiteHeader
 
 EMAIL = "user-ids-person@example.com"
@@ -164,3 +164,21 @@ class TestPeopleShownByAddress(UserIdTestCase):
 		people = user_details({EMAIL})
 
 		self.assertEqual(people[EMAIL].name, self.user)
+
+
+class TestUserFullNames(UserIdTestCase):
+	def test_empty_input_runs_no_queries(self):
+		with self.assertQueryCount(0):
+			self.assertEqual(user_full_names([]), {})
+
+	def test_batches_distinct_users_into_one_query_with_id_fallback(self):
+		named = UserFactory.create_once("fullnames-named@example.com").name
+		frappe.db.set_value("User", named, "full_name", "Ada Lovelace")
+		blank = UserFactory.create_once("fullnames-blank@example.com").name
+		frappe.db.set_value("User", blank, "full_name", "")
+		frappe.get_meta("User")
+
+		with self.assertQueryCount(1):
+			names = user_full_names([named, named, blank])
+
+		self.assertEqual(names, {named: "Ada Lovelace", blank: blank})

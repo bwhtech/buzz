@@ -19,6 +19,7 @@ from buzz.api.proposals.services import proposal_filter_fields
 from buzz.api.sponsorships.sponsors import sponsor_filter_fields
 from buzz.api.teams.exceptions import CannotEditTeam
 from buzz.permissions import can_manage_members, has_section_permission
+from buzz.users import user_full_names
 
 
 def _recipient_query(event: str, audience: str, filters: str | None, *, count_only: bool = False):
@@ -187,13 +188,7 @@ def event_communications(event: str) -> EventCommunicationsResponse:
 		order_by="creation desc, name desc",
 		ignore_permissions=True,
 	)
-	owners = {row.owner for row in rows if row.owner}
-	names = (
-		frappe.get_all("User", filters={"name": ["in", list(owners)]}, fields=["name", "full_name"])
-		if owners
-		else []
-	)
-	full_names = {user.name: user.full_name for user in names}
+	full_names = user_full_names(row.owner for row in rows)
 	settings = frappe.get_cached_doc("Buzz Team Settings", team)
 	return EventCommunicationsResponse(
 		title=doc.title,

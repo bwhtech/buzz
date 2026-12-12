@@ -7,6 +7,7 @@ from frappe.utils import flt, getdate
 from buzz.api.events.exceptions import CannotManageEvent
 from buzz.api.events.schemas import CouponItem, CouponTicketType, CurrencyAmount, EventCoupons
 from buzz.api.events.services import get_event_doc, manageable_event, registration_link
+from buzz.api.events.ticket_types import ticket_type_prices
 from buzz.permissions import event_section_permissions
 
 COUPON_FIELDS = [
@@ -145,22 +146,7 @@ def coupon_ticket_types(event: str) -> list[CouponTicketType]:
 	).run(as_dict=True)
 	if not rows:
 		return []
-	price = frappe.qb.DocType("Buzz Price")
-	price_rows = (
-		frappe.qb.from_(price)
-		.select(price.parent, price.currency, price.price)
-		.where(
-			(price.parenttype == "Event Ticket Type")
-			& (price.parentfield == "prices")
-			& price.parent.isin([str(row.name) for row in rows])
-		)
-		.orderby(price.idx)
-	).run(as_dict=True)
-	prices_by_parent: dict[str, list] = {}
-	for row in price_rows:
-		prices_by_parent.setdefault(str(row.parent), []).append(
-			frappe._dict(currency=row.currency, price=row.price)
-		)
+	prices_by_parent = ticket_type_prices([str(row.name) for row in rows])
 	return [
 		CouponTicketType(**{**row, "name": str(row.name), "prices": prices_by_parent.get(str(row.name), [])})
 		for row in rows
