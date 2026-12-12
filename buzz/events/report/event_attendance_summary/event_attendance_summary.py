@@ -34,17 +34,14 @@ def execute(filters: dict | None = None):
 
 def get_check_in_dates(event: str, zone: str) -> list:
 	"""Get all unique check-in dates for the event at the zone, sorted chronologically."""
-	dates = frappe.db.sql(
-		"""
-		SELECT DISTINCT date
-		FROM `tabEvent Check In`
-		WHERE event = %s AND zone = %s AND docstatus = 1 AND date IS NOT NULL
-		ORDER BY date ASC
-		""",
-		(event, zone),
-		as_dict=True,
+	return frappe.get_all(
+		"Event Check In",
+		filters={"event": event, "zone": zone, "docstatus": 1, "date": ["is", "set"]},
+		fields=["date"],
+		distinct=True,
+		order_by="date asc",
+		pluck="date",
 	)
-	return [d.date for d in dates]
 
 
 def get_columns(check_in_dates: list) -> list[dict]:

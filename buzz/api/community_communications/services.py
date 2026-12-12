@@ -1,11 +1,12 @@
 from datetime import datetime
 
 import frappe
-from frappe.utils import get_fullname, today
+from frappe.utils import get_fullname, now_datetime, today
 
 from buzz.api.communications.exceptions import NoRecipients
 from buzz.api.communications.schemas import RecipientCount
 from buzz.api.communications.services import update_team_support_email
+from buzz.api.community_communications.dispatcher import move_scheduled
 from buzz.api.community_communications.exceptions import (
 	CannotSendCommunityCommunication,
 	DailyLimitReached,
@@ -147,11 +148,7 @@ def cancel_communication(name: str) -> CommunityCommunicationItem:
 		ResourceNotFound.throw()
 	ensure_team_access(team, "write")
 	# Conditional, so a dispatcher that already claimed the row wins.
-	frappe.db.sql(
-		"update `tabCommunity Communication` set status='Cancelled', modified=now() where name=%s and status='Scheduled'",
-		name,
-	)
-	if frappe.db._cursor.rowcount != 1:
+	if not move_scheduled(name, "Cancelled", modified=now_datetime()):
 		NotCancellable.throw()
 	return item_of(frappe.get_doc(DOCTYPE, name))
 

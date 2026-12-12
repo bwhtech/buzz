@@ -6,10 +6,12 @@ from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE
 def execute():
 	if not frappe.db.has_column("Buzz Event", "registrations_close_at"):
 		return
-	cutoffs = frappe.db.sql(
-		"select name, registrations_close_at from `tabBuzz Event` where registrations_close_at is not null",
-		as_dict=True,
-	)
+	event = frappe.qb.DocType("Buzz Event")
+	cutoffs = (
+		frappe.qb.from_(event)
+		.select(event.name, event.registrations_close_at)
+		.where(event.registrations_close_at.isnotnull())
+	).run(as_dict=True)
 	for event in cutoffs:
 		form = frappe.db.get_value(
 			"Buzz Form", {"event": event.name, "form_doctype": REGISTRATION_FORM_DOCTYPE}

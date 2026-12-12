@@ -33,14 +33,7 @@ def execute():
 		),
 		("Ticket Cancellation Request", ["booking", "docstatus"], None),
 		("Notification Log", ["for_user", "type", "creation"], "notif_log_user_type_creation_idx"),
+		("Notification Log", ["for_user", "type", "read"], "notif_log_user_type_read_idx"),
 	]
 	for doctype, fields, index_name in index_definitions:
 		frappe.db.add_index(doctype, fields, index_name=index_name)
-
-	existing = frappe.db.sql(
-		"SHOW INDEX FROM `tabNotification Log` WHERE Key_name = %s", ("notif_log_user_type_read_idx",)
-	)
-	if not existing:
-		frappe.db.sql_ddl(
-			"ALTER TABLE `tabNotification Log` ADD INDEX `notif_log_user_type_read_idx` (`for_user`, `type`, `read`)"
-		)
