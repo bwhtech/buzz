@@ -9,7 +9,40 @@ semgrep scan --config .semgrep --config frappe-semgrep-rules/rules
 uvx ruff@0.8.1 format buzz && uvx ruff@0.8.1 check buzz
 ```
 
+If you changed anything under `dashboard/`, also make these pass (CI runs them):
+
+```bash
+dashboard/node_modules/.bin/oxfmt --check && dashboard/node_modules/.bin/oxlint
+cd dashboard && bun run typecheck && bun run test && node --test 'src/**/*.test.ts'
+```
+
+Run the checks again after your last edit. A result from before an edit does not count.
+
 Commits and PR titles use conventional commits.
+
+## Fixing a bug
+
+1. State the general rule that the bug breaks, not only the reported case. Look for other
+   places that break the same rule.
+2. Write a test that fails for the reported reason. Run it and confirm the failure
+   message matches the bug, not a setup error.
+3. Fix the bug in the layer that owns the behavior (doctype controller, API, dashboard
+   component). Do not patch a symptom downstream.
+4. Do not change scope: no unrelated refactors, renames or formatting.
+5. Run the checks above. Then run the `reviewer` subagent (see below).
+
+## Review before you finish
+
+For a change to code (not a typo or a docs-only edit), run the `reviewer` subagent
+after the checks pass. Give it the task text and the base ref. It did not write the
+change, so it finds problems you are too close to see. Fix its `blocking` findings and
+the `minor` ones that a maintainer would ask for, then run the checks again.
+
+## Your final report
+
+* For each claim that something works or passes, name the command that showed it.
+* List what you did not verify, and why.
+* Do not say "should work" or "tested" without a command behind it.
 
 ## Subagents
 
