@@ -106,12 +106,3 @@ def _summaries_for_events(events: list) -> list[dict]:
 		}
 		for ev in events
 	]
-
-
-def get_summary_for_event(event: str) -> dict:
-	"""Return summary data for the event.
-
-	This function is used to get a summary of the event, such as total tickets sold,
-	total add-ons sold, and total sales.
-	"""
-	return _summaries_for_events([event])[0]

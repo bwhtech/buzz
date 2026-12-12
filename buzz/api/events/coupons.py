@@ -10,26 +10,6 @@ from buzz.api.events.services import get_event_doc, manageable_event, registrati
 from buzz.api.events.ticket_types import ticket_type_prices
 from buzz.permissions import event_section_permissions
 
-COUPON_FIELDS = [
-	"name",
-	"coupon_type",
-	"code",
-	"description",
-	"enabled",
-	"discount_type",
-	"discount_percentage",
-	"applies_to_all_ticket_types",
-	"minimum_requirement",
-	"minimum_ticket_count",
-	"usage_limit",
-	"once_per_buyer",
-	"starts_on",
-	"expires_on",
-	{"discount_amounts": ["currency", "price"]},
-	{"minimum_order_amounts": ["currency", "price"]},
-	{"ticket_types": ["ticket_type"]},
-]
-
 
 def event_coupons(event: str) -> EventCoupons:
 	doc = get_event_doc(event)

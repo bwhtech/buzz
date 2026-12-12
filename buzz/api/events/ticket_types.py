@@ -23,32 +23,6 @@ from buzz.ticketing.doctype.event_ticket_category.event_ticket_category import g
 from buzz.ticketing.doctype.event_ticket_type.event_ticket_type import tickets_sold_by_currency
 from buzz.ticketing.doctype.ticket_add_on.ticket_add_on import add_on_options
 
-TICKET_TYPE_FIELDS = [
-	"name",
-	"title",
-	"description",
-	"category",
-	"max_tickets_available",
-	"auto_unpublish_after",
-	"is_published",
-	"is_hidden",
-	"requires_approval",
-	"enable_waitlist",
-	{"prices": ["currency", "price"]},
-]
-
-ADD_ON_FIELDS = [
-	"name",
-	"title",
-	"description",
-	"price",
-	"currency",
-	"enabled",
-	"user_selects_option",
-	"options",
-	{"ticket_types": ["ticket_type"]},
-]
-
 
 def event_ticket_types(event: str) -> EventTicketTypes:
 	doc = get_event_doc(event)

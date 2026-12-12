@@ -160,30 +160,6 @@ class EventTicketType(Document):
 		)
 		return bool(self.max_tickets_available and enabled)
 
-	def joins_waitlist(self, quantity: int, hold_token: str | None = None, for_update: bool = False) -> bool:
-		"""Open waitlist entries keep a freed ticket for the queue, not for the next public buyer."""
-		if not self.has_waitlist:
-			return False
-		remaining = self.get_remaining_tickets(for_update=for_update, hold_token=hold_token)
-		return remaining < quantity or self.has_waitlist_entries()
-
-	def has_waitlist_entries(self) -> bool:
-		booking = frappe.qb.DocType("Event Booking")
-		attendee = frappe.qb.DocType("Event Booking Attendee")
-		query = (
-			frappe.qb.from_(attendee)
-			.join(booking)
-			.on(booking.name == attendee.parent)
-			.select(attendee.name)
-			.where(
-				(attendee.ticket_type == str(self.name))
-				& (booking.docstatus == 0)
-				& (booking.status == "Waitlisted")
-			)
-			.limit(1)
-		)
-		return bool(query.run())
-
 	@property
 	def is_free(self) -> bool:
 		return not self.prices[0].price
@@ -216,10 +192,6 @@ class EventTicketType(Document):
 			if row.currency == currency:
 				return row.price
 		frappe.throw(_("{0} tickets can't be paid in {1}").format(self.title, currency))
-
-	def are_tickets_available(self, num_tickets: int, hold_token: str | None = None) -> bool:
-		remaining = self.get_remaining_tickets(hold_token=hold_token)
-		return remaining == -1 or remaining >= num_tickets
 
 	@property
 	def tickets_sold(self) -> int:
