@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 RUFF = ["uvx", "-q", "ruff@0.8.1"]
+OXC_BIN = Path("dashboard/node_modules/.bin")
 SEMGREP = ["uvx", "-q", "--python", "3.12", "semgrep", "scan", "--error", "--metrics=off", "-q"]
 
 
@@ -41,12 +42,24 @@ def semgrep_command(root: Path, files: list[str]) -> list[str]:
 	return [*SEMGREP, *configs, *files]
 
 
+def oxc_findings(root: Path, files: list[str]) -> list[str]:
+	"""oxlint and oxfmt need the dashboard's node_modules; without them CI is the check."""
+	bin_dir = root / OXC_BIN
+	if not files or not (bin_dir / "oxfmt").exists():
+		return []
+	return [
+		run(root, [str(bin_dir / "oxlint"), *files]),
+		run(root, [str(bin_dir / "oxfmt"), "--check", *files]),
+	]
+
+
 def findings(root: Path, files: list[str]) -> list[str]:
 	python = [name for name in files if name.endswith(".py") and not name.startswith(".semgrep/")]
 	reports = []
 	if python:
 		reports.append(run(root, [*RUFF, "check", *python]))
 		reports.append(run(root, [*RUFF, "format", "--check", *python]))
+	reports += oxc_findings(root, [name for name in files if name.endswith((".ts", ".js", ".vue"))])
 	scannable = [name for name in files if not name.startswith(".semgrep/")]
 	if scannable:
 		reports.append(run(root, semgrep_command(root, scannable)))

@@ -55,6 +55,15 @@ class TestCheckChanges(unittest.TestCase):
 		self.assertIn("buzz-api-json-loads", report)
 		self.assertIn("format --check", report)
 
+	@unittest.skipUnless((REPO / check_changes.OXC_BIN / "oxfmt").exists(), "needs dashboard node_modules")
+	def test_unformatted_dashboard_file_is_reported(self):
+		shutil.copy(REPO / ".oxfmtrc.json", self.root)
+		(self.root / "dashboard" / "node_modules").mkdir(parents=True)
+		(self.root / check_changes.OXC_BIN).symlink_to(REPO / check_changes.OXC_BIN)
+		self.write("dashboard/x.ts", "export const a = {b:1}\n")
+		report = "\n".join(check_changes.findings(self.root, ["dashboard/x.ts"]))
+		self.assertIn("oxfmt", report)
+
 
 if __name__ == "__main__":
 	unittest.main()

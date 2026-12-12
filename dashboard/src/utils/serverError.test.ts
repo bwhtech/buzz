@@ -28,3 +28,9 @@ test("serverErrorMessage prefers the human message from FrappeResourceError mess
 		"/api/method/x Internal Server Error",
 	)
 })
+
+test("serverErrorMessage skips entries in messages that are not text", () => {
+	const error = { message: "x", messages: [null, 5, "Ticket not found"] as unknown as string[] }
+	assert.equal(serverErrorMessage(error), "Ticket not found")
+	assert.equal(serverErrorMessage(null), "")
+})
