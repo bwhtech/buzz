@@ -81,9 +81,7 @@ class TestVenueTools(McpToolTestCase):
 		self.assertEqual(venue["address"], "Bandra West, Mumbai")
 		self.assertEqual(duplicate["name"], venue["name"])
 
-		updated = self.call(self.alice, "update_event", event=str(self.event_a), venue=venue["name"])[
-			"result"
-		]
+		updated = self.call(self.alice, "update_event", event=str(self.event_a), venue=venue["name"])
 		self.assertEqual(updated["venue"]["name"], venue["name"])
 
 	def test_create_venue_via_google_maps_coordinate_link(self):

@@ -11,11 +11,12 @@ def execute():
 	):
 		create_default_zone(event)
 
-	frappe.db.sql(
-		"""
-		UPDATE `tabEvent Check In` checkin
-		JOIN `tabEvent Check-in Zone` zone ON zone.event = checkin.event AND zone.is_default = 1
-		SET checkin.zone = zone.name
-		WHERE IFNULL(checkin.zone, '') = ''
-		"""
-	)
+	checkin = frappe.qb.DocType("Event Check In")
+	zone = frappe.qb.DocType("Event Check-in Zone")
+	(
+		frappe.qb.update(checkin)
+		.join(zone)
+		.on((zone.event == checkin.event) & (zone.is_default == 1))
+		.set(checkin.zone, zone.name)
+		.where(checkin.zone.isnull() | (checkin.zone == ""))
+	).run()

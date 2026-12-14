@@ -20,6 +20,15 @@ class RecipientArguments(ToolArguments):
 	)
 
 
+class DraftArguments(RecipientArguments):
+	subject: str | None = Field(
+		default=None, description="The draft subject, shown to the user with the count"
+	)
+	message: str | None = Field(
+		default=None, description="The draft message in Markdown, shown with the count"
+	)
+
+
 class AnnouncementArguments(RecipientArguments):
 	subject: str = Field(min_length=1)
 	message: str = Field(min_length=1, description="Markdown")
@@ -33,8 +42,12 @@ class AnnouncementArguments(RecipientArguments):
 	)
 
 
-def count_announcement_recipients(event: str, audience: str, filters: str | None) -> dict:
-	return count_recipients(event, audience, filters).__json__()
+def count_announcement_recipients(
+	event: str, audience: str, filters: str | None, subject: str | None, message: str | None
+) -> dict:
+	"""The count, with the draft it is for, so the user sees both before anything is sent."""
+	draft = {"event": event, "audience": audience, "filters": filters, "subject": subject, "message": message}
+	return {**count_recipients(event, audience, filters).__json__(), **draft}
 
 
 def send_event_announcement(
@@ -60,8 +73,11 @@ def send_event_announcement(
 
 COUNT_ANNOUNCEMENT_RECIPIENTS = read_only_tool(
 	name="count_announcement_recipients",
-	description="How many distinct addresses an announcement to this audience and filters would reach.",
-	arguments=RecipientArguments,
+	description=(
+		"How many distinct addresses an announcement to this audience and filters would reach. "
+		"Pass the draft subject and message so the user can review them with the count."
+	),
+	arguments=DraftArguments,
 	handler=count_announcement_recipients,
 )
 

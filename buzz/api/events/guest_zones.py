@@ -2,6 +2,7 @@ from collections import defaultdict
 from datetime import datetime
 
 import frappe
+from frappe.query_builder.functions import Count
 from frappe.utils import today
 from pypika.terms import Criterion, ExistsCriterion, ValueWrapper
 
@@ -169,38 +170,33 @@ class GuestZones:
 		return self._any_zone_count
 
 
-ZONE_CHECKIN_COUNTS_SQL = """
-	SELECT ci.zone, COUNT(DISTINCT ci.ticket)
-	FROM `tabEvent Check In` ci
-	INNER JOIN `tabEvent Ticket` t ON t.name = ci.ticket
-	WHERE ci.event = %(event)s
-		AND ci.docstatus = 1
-		AND t.docstatus = 1
-		AND (
-			(%(has_once)s = 1 AND ci.zone IN %(once_zones)s)
-			OR (%(has_daily)s = 1 AND ci.zone IN %(daily_zones)s AND ci.date = %(today)s)
-		)
-	GROUP BY ci.zone WITH ROLLUP
-"""
-
-
 def zone_checkin_counts(event: str, zones: list[frappe._dict]) -> tuple[dict[str, int], int]:
 	"""Distinct checked-in ticket counts per enabled zone and across all enabled zones in one ROLLUP query."""
 	if not zones:
 		return {}, 0
 	once_zones = [str(zone.name) for zone in zones if zone.repeat_rule == ONCE_PER_EVENT]
 	daily_zones = [str(zone.name) for zone in zones if zone.repeat_rule != ONCE_PER_EVENT]
-	rows = frappe.db.sql(
-		ZONE_CHECKIN_COUNTS_SQL,
-		{
-			"event": event,
-			"today": today(),
-			"has_once": 1 if once_zones else 0,
-			"once_zones": tuple(once_zones) or ("",),
-			"has_daily": 1 if daily_zones else 0,
-			"daily_zones": tuple(daily_zones) or ("",),
-		},
-	)
+	checkin = frappe.qb.DocType("Event Check In")
+	ticket = frappe.qb.DocType("Event Ticket")
+	zone_criteria = []
+	if once_zones:
+		zone_criteria.append(checkin.zone.isin(once_zones))
+	if daily_zones:
+		zone_criteria.append(checkin.zone.isin(daily_zones) & (checkin.date == today()))
+	rows = (
+		frappe.qb.from_(checkin)
+		.join(ticket)
+		.on(ticket.name == checkin.ticket)
+		.select(checkin.zone, Count(checkin.ticket).distinct())
+		.where(
+			(checkin.event == event)
+			& (checkin.docstatus == 1)
+			& (ticket.docstatus == 1)
+			& Criterion.any(zone_criteria)
+		)
+		.groupby(checkin.zone)
+		.rollup(vendor="mysql")  # MariaDB takes GROUP BY ... WITH ROLLUP, not ROLLUP(...)
+	).run()
 	counts: dict[str, int] = {}
 	any_count = 0
 	for zone, count in rows:

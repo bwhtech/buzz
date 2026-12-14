@@ -76,7 +76,7 @@
 				<section class="team-about">
 					<h2 class="label">{{ _("About") }}</h2>
 					{% if doc.short_description %}<p class="team-tagline">{{ doc.short_description }}</p>{% endif %}
-					{% if doc.about %}<div class="prose">{{ doc.about | safe }}</div>{% endif %}
+					{% if doc.about %}<div class="prose">{{ doc.about | replace("&nbsp;", " ") | safe }}</div>{% endif %}
 					{% if links %}
 					<ul class="host-list team-links">
 						{% for link in links %}
