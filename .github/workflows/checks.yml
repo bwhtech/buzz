@@ -51,7 +51,6 @@ jobs:
         with:
           bun-version: 1.4.4
 
-
       # yarn.lock stays the only lockfile: Frappe's build installs with yarn on deploy, and
       # bun reads it as is.
       - name: Restore node_modules

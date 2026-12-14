@@ -11,7 +11,7 @@ import {
 
 // The details form holds edits in memory, so moving between sections used to drop them.
 // They are kept in localStorage now; this block seeds its own event rather than leaving
-// the shared one dirty for the specs above.
+// the shared one dirty.
 
 test.describe("Unsaved details", () => {
 	let eventId: string

@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test"
 
 import { BookingPage } from "../pages"
 
-// Walks the registration flow: tickets, then attendee details with their add-ons.
+// Walks the registration flow: adding tickets adds attendees.
 test.describe("Event Registration Page", () => {
 	const testEventRoute = "test-event-e2e"
 
