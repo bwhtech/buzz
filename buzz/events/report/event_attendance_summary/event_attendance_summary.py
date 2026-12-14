@@ -37,7 +37,6 @@ def get_check_in_dates(event: str, zone: str) -> list:
 	return frappe.get_all(
 		"Event Check In",
 		filters={"event": event, "zone": zone, "docstatus": 1, "date": ["is", "set"]},
-		fields=["date"],
 		distinct=True,
 		order_by="date asc",
 		pluck="date",

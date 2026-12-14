@@ -214,7 +214,7 @@ def get_utm_params_for_event(event):
 	"""Distinct UTM parameter names on this event's submitted bookings."""
 	utm = frappe.qb.DocType("UTM Parameter")
 	booking = frappe.qb.DocType("Event Booking")
-	rows = (
+	return (
 		frappe.qb.from_(utm)
 		.join(booking)
 		.on(utm.parent == booking.name)
@@ -222,8 +222,7 @@ def get_utm_params_for_event(event):
 		.distinct()
 		.where((booking.event == event) & (booking.docstatus == 1))
 		.orderby(utm.utm_name)
-	).run()
-	return [row[0] for row in rows]
+	).run(pluck=True)
 
 
 def get_ticket_type_map(event):

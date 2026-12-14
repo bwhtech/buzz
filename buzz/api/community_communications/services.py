@@ -148,7 +148,7 @@ def cancel_communication(name: str) -> CommunityCommunicationItem:
 		ResourceNotFound.throw()
 	ensure_team_access(team, "write")
 	# Conditional, so a dispatcher that already claimed the row wins.
-	if not move_scheduled(name, "Cancelled", modified=now_datetime()):
+	if not move_scheduled(name, "Cancelled"):
 		NotCancellable.throw()
 	return item_of(frappe.get_doc(DOCTYPE, name))
 

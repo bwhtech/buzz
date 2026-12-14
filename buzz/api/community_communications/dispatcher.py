@@ -58,13 +58,15 @@ def claim(name: str) -> bool:
 	return move_scheduled(name, "Sending")
 
 
-def move_scheduled(name: str, status: str, **values) -> bool:
+def move_scheduled(name: str, status: str) -> bool:
 	"""Set a Scheduled row's status in one conditional update; False if it had already moved on."""
 	communication = frappe.qb.DocType(DOCTYPE)
-	query = frappe.qb.update(communication).set(communication.status, status)
-	for field, value in values.items():
-		query = query.set(communication[field], value)
-	query.where((communication.name == name) & (communication.status == "Scheduled")).run()
+	(
+		frappe.qb.update(communication)
+		.set(communication.status, status)
+		.set(communication.modified, now_datetime())
+		.where((communication.name == name) & (communication.status == "Scheduled"))
+	).run()
 	return frappe.db._cursor.rowcount == 1
 
 
