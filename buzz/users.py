@@ -32,3 +32,19 @@ def users_by_email(emails, fields: tuple[str, ...] = ()) -> dict[str, frappe._di
 		fields=["name", "email", *fields],
 	)
 	return {row.email.lower(): row for row in rows}
+
+
+def user_full_name(user: str | None) -> str:
+	"""Display name for one user from `User.full_name`, falling back to the user ID."""
+	if not user:
+		return ""
+	return frappe.db.get_value("User", user, "full_name") or user
+
+
+def user_full_names(users) -> dict[str, str]:
+	"""Batch-load display names for `users`, falling back to the user ID when blank."""
+	unique = list({user for user in users if user})
+	if not unique:
+		return {}
+	rows = frappe.get_all("User", filters={"name": ["in", unique]}, fields=["name", "full_name"])
+	return {row.name: row.full_name or row.name for row in rows}

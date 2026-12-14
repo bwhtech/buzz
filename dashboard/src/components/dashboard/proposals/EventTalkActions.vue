@@ -5,7 +5,7 @@ import { computed, ref } from "vue"
 import QuickActionsRail, {
 	type QuickAction,
 } from "@/components/dashboard/events/QuickActionsRail.vue"
-import ProposalsDialog from "@/components/dashboard/proposals/ProposalsDialog.vue"
+import SubmissionStateDialog from "@/components/dashboard/events/SubmissionStateDialog.vue"
 import type { EventProposals, ProposalListItem } from "@/types"
 import { downloadCsv } from "@/utils/csv"
 import { fetchAllPages } from "@/utils/fetchAllPages"
@@ -83,8 +83,9 @@ const actions = computed<QuickAction[]>(() =>
 		@toggle="dialogOpen = true"
 	/>
 
-	<ProposalsDialog
+	<SubmissionStateDialog
 		v-model="dialogOpen"
+		kind="proposals"
 		:event="event"
 		:closed="closed"
 		@changed="emit('changed')"

@@ -1,5 +1,7 @@
 import frappe
 from frappe.mcp.tools import DocumentName, ToolArguments
+from frappe.query_builder import Case, Order
+from frappe.query_builder.functions import Coalesce, Count, NullIf, Trim
 from pydantic import Field
 
 from buzz.api.events.services import ensure_event_team_access
@@ -66,38 +68,39 @@ def get_registration_breakdown(event: str, question: str) -> dict:
 	which sorts last after the most common answers.
 	"""
 	event_id = str(ensure_event_team_access(event, "guests").name)
-	rows = frappe.db.sql(
-		"""
-		SELECT
-			COALESCE(
-				NULLIF(TRIM((
-					SELECT tf.value
-					FROM `tabAdditional Field` tf
-					WHERE tf.parenttype = 'Event Ticket'
-						AND tf.parent = t.name
-						AND tf.fieldname = %(question)s
-					LIMIT 1
-				)), ''),
-				NULLIF(TRIM((
-					SELECT bf.value
-					FROM `tabAdditional Field` bf
-					WHERE bf.parenttype = 'Event Booking'
-						AND bf.parent = t.booking
-						AND bf.fieldname = %(question)s
-					LIMIT 1
-				)), ''),
-				%(unanswered)s
-			) AS answer,
-			COUNT(*) AS count
-		FROM `tabEvent Ticket` t
-		WHERE t.event = %(event)s
-			AND t.docstatus = 1
-		GROUP BY answer
-		ORDER BY (answer = %(unanswered)s) ASC, count DESC, answer ASC
-		""",
-		{"event": event_id, "question": question, "unanswered": UNANSWERED},
-		as_dict=True,
+	ticket = frappe.qb.DocType("Event Ticket")
+	tf = frappe.qb.DocType("Additional Field").as_("tf")
+	bf = frappe.qb.DocType("Additional Field").as_("bf")
+
+	ticket_value = (
+		frappe.qb.from_(tf)
+		.select(tf.value)
+		.where((tf.parenttype == "Event Ticket") & (tf.parent == ticket.name) & (tf.fieldname == question))
+		.limit(1)
 	)
+	booking_value = (
+		frappe.qb.from_(bf)
+		.select(bf.value)
+		.where(
+			(bf.parenttype == "Event Booking") & (bf.parent == ticket.booking) & (bf.fieldname == question)
+		)
+		.limit(1)
+	)
+	answer = Coalesce(NullIf(Trim(ticket_value), ""), NullIf(Trim(booking_value), ""), UNANSWERED)
+	answered = (
+		frappe.qb.from_(ticket)
+		.select(answer.as_("answer"))
+		.where((ticket.event == event_id) & (ticket.docstatus == 1))
+	)
+	count = Count("*")
+	rows = (
+		frappe.qb.from_(answered)
+		.select(answered.answer, count.as_("count"))
+		.groupby(answered.answer)
+		.orderby(Case().when(answered.answer == UNANSWERED, 1).else_(0), order=Order.asc)
+		.orderby(count, order=Order.desc)
+		.orderby(answered.answer, order=Order.asc)
+	).run(as_dict=True)
 	groups = [{"answer": row.answer, "count": row.count} for row in rows]
 	total = sum(row.count for row in rows)
 	return {"event": event_id, "question": question, "total": total, "groups": groups}

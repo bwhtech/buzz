@@ -3,6 +3,7 @@
 
 import frappe
 from frappe import _
+from frappe.query_builder.functions import Count, Sum
 
 from buzz.booking_permissions import ensure_guests_access, guest_section_events
 
@@ -43,52 +44,65 @@ def get_columns() -> list[dict]:
 	]
 
 
-def get_data(filters: dict) -> list[dict]:
+def get_data(filters: dict | None = None) -> list[dict]:
 	"""Return data for the report.
 
 	The report data is a list of rows, with each row being a list of cell values.
 	"""
-	event = filters.get("event")
+	event = (filters or {}).get("event")
 	ensure_guests_access(event)
 
-	if event:
-		return [get_summary_for_event(event)]
-
-	data = []
-	events = guest_section_events()
-	for event in events:
-		summary = get_summary_for_event(event)
-		summary["event"] = event
-		data.append(summary)
-
-	return data
+	events = [event] if event else guest_section_events()
+	return _summaries_for_events(events)
 
 
-def get_summary_for_event(event: str) -> dict:
-	"""Return summary data for the event.
+def _summaries_for_events(events: list) -> list[dict]:
+	if not events:
+		return []
 
-	This function is used to get a summary of the event, such as total tickets sold,
-	total add-ons sold, and total sales.
-	"""
-	event_tickets = frappe.db.get_all("Event Ticket", filters={"event": event, "docstatus": 1}, pluck="name")
-	num_tickets_sold = len(event_tickets)
-	sales = frappe.db.get_all(
-		"Event Booking",
-		filters={"docstatus": 1, "event": event},
-		fields=[{"SUM": "total_amount", "as": "sales"}],
-		pluck="sales",
-	)[0]
+	event_ids = [str(ev) for ev in events]
+	ticket = frappe.qb.DocType("Event Ticket")
+	ticket_rows = (
+		frappe.qb.from_(ticket)
+		.select(ticket.event, Count(ticket.name))
+		.where((ticket.docstatus == 1) & ticket.event.isin(event_ids))
+		.groupby(ticket.event)
+	).run()
+	ticket_counts = {str(ev): count for ev, count in ticket_rows}
 
-	num_add_ons_sold = frappe.db.get_all(
-		"Ticket Add-on Value",
-		filters={"parenttype": "Event Ticket", "parentfield": "add_ons", "parent": ["in", event_tickets]},
-		fields=[{"COUNT": "*", "as": "num_add_ons_sold"}],
-		pluck="num_add_ons_sold",
-	)[0]
+	booking = frappe.qb.DocType("Event Booking")
+	sales_rows = (
+		frappe.qb.from_(booking)
+		.select(booking.event, Sum(booking.total_amount))
+		.where((booking.docstatus == 1) & booking.event.isin(event_ids))
+		.groupby(booking.event)
+	).run()
+	booking_sales = {str(ev): total for ev, total in sales_rows}
 
-	return {
-		"event": event,
-		"num_tickets_sold": num_tickets_sold,
-		"num_add_ons_sold": num_add_ons_sold,
-		"sales": sales,
-	}
+	add_on_counts: dict[str, int] = {}
+	if ticket_counts:
+		tav = frappe.qb.DocType("Ticket Add-on Value")
+		add_on_rows = (
+			frappe.qb.from_(tav)
+			.inner_join(ticket)
+			.on(tav.parent == ticket.name)
+			.select(ticket.event, Count(tav.name))
+			.where(
+				(tav.parenttype == "Event Ticket")
+				& (tav.parentfield == "add_ons")
+				& (ticket.docstatus == 1)
+				& ticket.event.isin(event_ids)
+			)
+			.groupby(ticket.event)
+		).run()
+		add_on_counts = {str(ev): count for ev, count in add_on_rows}
+
+	return [
+		{
+			"event": ev,
+			"num_tickets_sold": ticket_counts.get(str(ev), 0),
+			"num_add_ons_sold": add_on_counts.get(str(ev), 0),
+			"sales": booking_sales.get(str(ev)),
+		}
+		for ev in events
+	]

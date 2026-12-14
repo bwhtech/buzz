@@ -265,6 +265,21 @@ class TestGetEventCommunications(CommunicationsTestCase):
 		self.assertTrue(page.can_edit_settings)
 
 
+class TestSenderName(CommunicationsTestCase):
+	def test_a_middle_name_reads_the_same_on_send_and_list(self):
+		sender = UserFactory.create_once("comms-middle-name@example.com")
+		sender.update({"first_name": "Ada", "middle_name": "Byron", "last_name": "Lovelace"})
+		sender.save(ignore_permissions=True)
+		BuzzTeamMembershipFactory.create(team=self.team, user=sender.name, team_role="Manager")
+		self.issue_ticket("middle@example.com")
+
+		with self.set_user(sender.name):
+			sent = send_communication(self.event, "Guests", "<p>Hi</p>")
+			listed = get_event_communications(self.event).communications[0]
+
+		self.assertEqual((sent.sent_by, listed.sent_by), ("Ada Byron Lovelace", "Ada Byron Lovelace"))
+
+
 class TestUpdateSupportEmail(CommunicationsTestCase):
 	def test_an_owner_sets_the_team_support_email(self):
 		with self.set_user(self.owner):

@@ -27,6 +27,7 @@ from buzz.api.community_communications.exceptions import (
 	CannotSendCommunityCommunication,
 	NotCancellable,
 )
+from buzz.api.community_communications.services import item_of
 from buzz.api.followers import email_unsubscribe
 from buzz.api.followers.exceptions import CannotViewFollowers
 from buzz.api.followers.services import UNSUBSCRIBE_METHOD
@@ -224,6 +225,35 @@ class TestManualSend(CommunityCommunicationsTestCase):
 		self.assertIsNone(second.reload().dedupe_key)
 
 
+class TestSenderName(CommunityCommunicationsTestCase):
+	def test_a_middle_name_reads_the_same_on_send_cancel_and_list(self):
+		sender = UserFactory.create_once("cc-middle-name@example.com")
+		sender.update({"first_name": "Ada", "middle_name": "Byron", "last_name": "Lovelace"})
+		sender.save(ignore_permissions=True)
+		BuzzTeamMembershipFactory.create(team=self.team, user=sender.name, team_role="Manager")
+		frappe.set_user(sender.name)
+
+		sent = send_communication(self.team, "Later", "<p>Soon</p>", add_days(now_datetime(), 1))
+		listed = get_community_communications(self.team).communications[0]
+		cancelled = cancel_communication(sent.name)
+
+		self.assertEqual({sent.sent_by, listed.sent_by, cancelled.sent_by}, {"Ada Byron Lovelace"})
+
+	def test_a_row_without_an_owner_has_no_sender(self):
+		for owner in ("", None):
+			with self.subTest(owner=owner):
+				row = CommunityCommunicationFactory.create(team=self.team)
+				frappe.db.set_value(DOCTYPE, row.name, "owner", owner, update_modified=False)
+				frappe.set_user(self.owner)
+
+				listed = get_community_communications(self.team).communications
+				self.assertEqual({item.sent_by for item in listed if item.name == row.name}, {""})
+				stored = frappe.get_doc(DOCTYPE, row.name)
+				stored.owner = owner
+				self.assertEqual(item_of(stored).sent_by, "")
+				frappe.set_user("Administrator")
+
+
 class TestPermissions(CommunityCommunicationsTestCase):
 	def test_viewer_reads_but_cannot_send(self):
 		frappe.set_user(self.viewer)
@@ -239,6 +269,51 @@ class TestPermissions(CommunityCommunicationsTestCase):
 		with self.assertRaises(CannotViewFollowers):
 			get_community_communications(self.team)
 		self.assertFalse(frappe.get_list(DOCTYPE, filters={"team": self.team}))
+
+	def test_listing_uses_constant_queries_regardless_of_distinct_owners(self):
+		def count_queries(fn):
+			calls = 0
+			orig_sql = frappe.db.__class__.sql
+
+			def counting_sql(*args, **kwargs):
+				nonlocal calls
+				calls += 1
+				return orig_sql(*args, **kwargs)
+
+			frappe.db.__class__.sql = counting_sql
+			try:
+				result = fn()
+				return calls, result
+			finally:
+				frappe.db.__class__.sql = orig_sql
+
+		def unique_owner(index: int) -> str:
+			user = UserFactory.create_once(f"cc-owner-{index}@example.com")
+			frappe.db.set_value(
+				"User",
+				user.name,
+				{"first_name": "Owner", "last_name": str(index), "full_name": f"Owner {index}"},
+			)
+			return str(user.name)
+
+		first = CommunityCommunicationFactory.create(team=self.team)
+		first.db_set("owner", unique_owner(0))
+		frappe.set_user(self.owner)
+		get_community_communications(self.team)  # Warm metadata, settings, and permission caches.
+
+		frappe.local.fullnames = {}
+		one_owner_queries, _ = count_queries(lambda: get_community_communications(self.team))
+
+		for index in range(1, 5):
+			doc = CommunityCommunicationFactory.create(team=self.team)
+			doc.db_set("owner", unique_owner(index))
+
+		frappe.local.fullnames = {}
+		five_owner_queries, response = count_queries(lambda: get_community_communications(self.team))
+
+		self.assertEqual(len(response.communications), 5)
+		self.assertEqual({row.sent_by for row in response.communications}, {f"Owner {i}" for i in range(5)})
+		self.assertEqual(five_owner_queries, one_owner_queries)
 
 	def test_only_admins_change_settings(self):
 		frappe.set_user(self.manager)

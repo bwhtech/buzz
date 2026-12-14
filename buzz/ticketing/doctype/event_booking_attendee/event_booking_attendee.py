@@ -41,16 +41,6 @@ class EventBookingAttendee(Document):
 	def before_save(self):
 		self.full_name = f"{self.first_name or ''} {self.last_name or ''}".strip()
 
-	def get_add_on_total(self):
-		if not self.add_ons:
-			return 0
-		doc = frappe.get_cached_doc("Attendee Ticket Add-on", self.add_ons)
-		add_ons = doc.add_ons
-		return sum(r.price for r in add_ons)
-
-	def get_number_of_add_ons(self):
-		return len(frappe.get_cached_doc("Attendee Ticket Add-on", self.add_ons).add_ons)
-
 
 def on_doctype_update():
 	frappe.db.add_index("Event Booking Attendee", ["ticket_type", "parent"])

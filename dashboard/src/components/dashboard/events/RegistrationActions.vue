@@ -4,7 +4,7 @@ import { ref } from "vue"
 import GuestRegistrationDialog from "@/components/dashboard/events/GuestRegistrationDialog.vue"
 import QuickActionsRail from "@/components/dashboard/events/QuickActionsRail.vue"
 import QuickActionTile from "@/components/dashboard/events/QuickActionTile.vue"
-import RegistrationDialog from "@/components/dashboard/events/RegistrationDialog.vue"
+import SubmissionStateDialog from "@/components/dashboard/events/SubmissionStateDialog.vue"
 
 const props = defineProps<{
 	event: string
@@ -40,8 +40,9 @@ const guestDialogOpen = ref(false)
 		/>
 	</QuickActionsRail>
 
-	<RegistrationDialog
+	<SubmissionStateDialog
 		v-model="dialogOpen"
+		kind="registrations"
 		:event="event"
 		:closed="closed"
 		@changed="emit('changed')"

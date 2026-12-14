@@ -1,6 +1,5 @@
 import frappe
 from frappe import _
-from frappe.query_builder import Criterion
 from frappe.query_builder.functions import Count, Date
 from frappe.utils import add_days, getdate
 from pypika.terms import ExistsCriterion, ValueWrapper
@@ -8,6 +7,7 @@ from pypika.terms import ExistsCriterion, ValueWrapper
 from buzz.api.events.exceptions import CannotManageEvent
 from buzz.api.events.services import ensure_event_team_access
 from buzz.api.filters.conditions import ListConditions, filter_field, form_questions, question_fields
+from buzz.api.filters.pagination import paginate_query
 from buzz.api.filters.schemas import FilterField
 from buzz.api.proposals.exceptions import ProposalAlreadyAccepted, ProposalFormMissing
 from buzz.api.proposals.schemas import (
@@ -141,23 +141,18 @@ def event_proposals(
 			)
 		)
 		extra_criteria.append(proposal.title.like(pattern) | speaker_match)
-	limit = max(1, min(int(limit), 100))
-	start = max(0, int(start))
-	direction = "asc" if str(order).lower() == "asc" else "desc"
-
-	base_filters = [["event", "=", event_id], *standard_filters]
-	query = frappe.qb.get_query(
+	page = paginate_query(
 		"Talk Proposal",
 		fields=["name", "title", "event", "status", "creation", "modified"],
-		filters=base_filters,
-		order_by=f"creation {direction}, name {direction}",
+		base_filters=[["event", "=", event_id]],
+		extra_filters=standard_filters,
+		extra_criteria=extra_criteria,
+		order=order,
+		start=start,
 		limit=limit,
-		offset=start,
-		ignore_permissions=True,
+		table=proposal,
 	)
-	if extra_criteria:
-		query = query.where(Criterion.all(extra_criteria))
-	rows = query.run(as_dict=True)
+	rows = page.rows
 	speakers = speakers_by_proposal([row.name for row in rows])
 	event_meta = {
 		"event_title": doc.title,
@@ -169,28 +164,6 @@ def event_proposals(
 		"allow_editing_talks_after_acceptance": doc.allow_editing_talks_after_acceptance,
 	}
 
-	is_filtered = bool(standard_filters or extra_criteria)
-	total = (
-		len(rows)
-		if not is_filtered and start == 0 and len(rows) < limit
-		else frappe.db.count("Talk Proposal", {"event": event_id})
-	)
-	if not is_filtered:
-		matched = total
-	elif start == 0 and len(rows) < limit:
-		matched = len(rows)
-	else:
-		count_query = frappe.qb.get_query(
-			"Talk Proposal",
-			fields=[Count(proposal.name)],
-			filters=base_filters,
-			ignore_permissions=True,
-		)
-		if extra_criteria:
-			count_query = count_query.where(Criterion.all(extra_criteria))
-		count_rows = count_query.run()
-		matched = count_rows[0][0] if count_rows else 0
-
 	form_row = frappe.db.get_value(
 		"Buzz Form",
 		{"event": event_id, "form_doctype": PROPOSAL_FORM_DOCTYPE},
@@ -199,12 +172,12 @@ def event_proposals(
 	)
 	return EventProposalsResponse(
 		title=doc.title,
-		total=total,
-		matched=matched,
+		total=page.total,
+		matched=page.matched,
 		proposals=[
 			ProposalListItem(**row, **event_meta, speakers=speakers.get(row.name, [])) for row in rows
 		],
-		has_next_page=start + len(rows) < matched,
+		has_next_page=page.has_next_page,
 		can_write=has_section_permission(
 			event_id, "talks", "write", frappe.session.user, team=doc.team or ""
 		),

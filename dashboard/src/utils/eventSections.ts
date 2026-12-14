@@ -52,15 +52,6 @@ export const EVENT_SECTIONS: SectionOption[] = [
 	},
 ]
 
-export const LEVEL_OPTIONS = [
-	{ label: "No access", value: "" },
-	{ label: "View", value: "View" },
-	{ label: "Edit", value: "Edit" },
-]
-
-// Details cannot be switched off: every collaborator at least sees the event.
-export const DETAILS_LEVEL_OPTIONS = LEVEL_OPTIONS.filter((option) => option.value)
-
 export type SectionLevels = Record<`${EventSection}_access`, SectionLevel | "">
 
 export function emptySectionLevels(): SectionLevels {
