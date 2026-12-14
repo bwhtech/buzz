@@ -33,7 +33,8 @@ def execute():
 		),
 		("Ticket Cancellation Request", ["booking", "docstatus"], None),
 		("Notification Log", ["for_user", "type", "creation"], "notif_log_user_type_creation_idx"),
-		("Notification Log", ["for_user", "type", "read"], "notif_log_user_type_read_idx"),
+		# `read` is reserved in MariaDB, and Frappe 16 does not quote index columns
+		("Notification Log", ["for_user", "type", "`read`"], "notif_log_user_type_read_idx"),
 	]
 	for doctype, fields, index_name in index_definitions:
 		frappe.db.add_index(doctype, fields, index_name=index_name)
