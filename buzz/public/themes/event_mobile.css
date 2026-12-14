@@ -557,8 +557,13 @@
 		margin: 0;
 		padding: 0;
 		border: 0;
+		overflow: clip;
 		background: transparent;
 		color: var(--ink-body);
+	}
+
+	html:has(.event-sheet[open]) {
+		overflow: hidden;
 	}
 
 	.event-sheet::backdrop {
@@ -577,6 +582,7 @@
 		gap: 14px;
 		max-height: 85dvh;
 		overflow-y: auto;
+		overscroll-behavior: contain;
 		padding: 8px 16px calc(20px + env(safe-area-inset-bottom));
 		border-radius: 18px 18px 0 0;
 		background: var(--page-bg);
