@@ -56,6 +56,15 @@ class TestCouponValidation(CouponTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self.create_coupon(starts_on=add_days(today(), 5), expires_on=add_days(today(), 2))
 
+	def test_maximum_discount_must_be_positive(self):
+		with self.assertRaises(frappe.ValidationError):
+			self.create_coupon(maximum_discount_amounts=[{"currency": "INR", "price": 0}])
+
+	def test_maximum_discount_currencies_must_be_unique(self):
+		rows = [{"currency": "INR", "price": 100}, {"currency": "INR", "price": 200}]
+		with self.assertRaises(frappe.ValidationError):
+			self.create_coupon(maximum_discount_amounts=rows)
+
 	def test_expiry_after_event_end_rejected(self):
 		with self.assertRaises(frappe.ValidationError):
 			self.create_coupon(expires_on=add_days(self.event.end_date, 1))
