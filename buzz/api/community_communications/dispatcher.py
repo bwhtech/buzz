@@ -55,10 +55,18 @@ def dispatch_due_communications() -> None:
 
 def claim(name: str) -> bool:
 	"""Scheduled -> Sending in one statement, so two workers never send the same row."""
-	frappe.db.sql(
-		"update `tabCommunity Communication` set status='Sending' where name=%s and status='Scheduled'",
-		name,
-	)
+	return move_scheduled(name, "Sending")
+
+
+def move_scheduled(name: str, status: str) -> bool:
+	"""Set a Scheduled row's status in one conditional update; False if it had already moved on."""
+	communication = frappe.qb.DocType(DOCTYPE)
+	(
+		frappe.qb.update(communication)
+		.set(communication.status, status)
+		.set(communication.modified, now_datetime())
+		.where((communication.name == name) & (communication.status == "Scheduled"))
+	).run()
 	return frappe.db._cursor.rowcount == 1
 
 

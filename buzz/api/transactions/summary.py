@@ -77,60 +77,50 @@ def pending_verification(event: str) -> list[PendingVerification]:
 	return [PendingVerification(**row) for row in rows]
 
 
-PAYMENT_METHOD_TOTALS_SQL = """
-	SELECT
-		b.currency,
-		CASE
-			WHEN b.payment_method = %(offline)s
-				THEN COALESCE(NULLIF(b.offline_payment_method, ''), b.payment_method)
-			ELSE COALESCE(NULLIF(lp.payment_gateway, ''), b.payment_method)
-		END AS payment_method,
-		COUNT(b.name) AS bookings,
-		SUM(b.total_amount) AS amount
-	FROM `tabEvent Booking` b
-	LEFT JOIN (
-		SELECT reference_docname, payment_gateway
-		FROM (
-			SELECT
-				p.reference_docname,
-				p.payment_gateway,
-				ROW_NUMBER() OVER (
-					PARTITION BY p.reference_docname
-					ORDER BY p.creation DESC, p.name DESC
-				) AS rn
-			FROM `tabEvent Payment` p
-			INNER JOIN `tabEvent Booking` b2
-				ON b2.name = p.reference_docname
-			WHERE p.reference_doctype = 'Event Booking'
-				AND b2.event = %(event)s
-				AND b2.docstatus = 1
-				AND b2.payment_status = 'Paid'
-				AND b2.total_amount > 0
-		) ranked
-		WHERE ranked.rn = 1
-	) lp ON lp.reference_docname = b.name
-	WHERE b.event = %(event)s
-		AND b.docstatus = 1
-		AND b.payment_status = 'Paid'
-		AND b.total_amount > 0
-	GROUP BY b.currency, payment_method
-	ORDER BY COALESCE(b.currency, '') ASC, amount DESC
-"""
-
-
 def totals_by_payment_method(event: str) -> list[PaymentMethodTotal]:
-	"""Aggregate paid bookings in SQL by currency and each booking's latest payment gateway."""
-	rows = frappe.db.sql(
-		PAYMENT_METHOD_TOTALS_SQL,
-		{"event": str(event), "offline": OFFLINE_PAYMENT_METHOD},
-		as_dict=True,
-	)
-	return [
-		PaymentMethodTotal(
-			currency=row.currency,
-			payment_method=row.payment_method,
-			bookings=row.bookings,
-			amount=flt(row.amount),
+	"""Paid bookings by currency and the method that took the money."""
+	booking = frappe.qb.DocType("Event Booking")
+	bookings = (
+		paid_bookings(event).select(
+			booking.name,
+			booking.currency,
+			booking.payment_method,
+			booking.offline_payment_method,
+			booking.total_amount,
 		)
-		for row in rows
+	).run(as_dict=True)
+	gateways = latest_payment_gateways(event)
+	totals: dict[tuple, list] = {}
+	for row in bookings:
+		total = totals.setdefault((row.currency, payment_method_of(row, gateways.get(row.name))), [0, 0])
+		total[0] += 1
+		total[1] += row.total_amount
+	rows = [
+		PaymentMethodTotal(currency=currency, payment_method=method, bookings=count, amount=flt(amount))
+		for (currency, method), (count, amount) in totals.items()
 	]
+	return sorted(rows, key=lambda row: (row.currency or "", -row.amount))
+
+
+def latest_payment_gateways(event: str) -> dict[str, str | None]:
+	"""The gateway of each paid booking's latest payment, blank when that payment has none."""
+	booking = frappe.qb.DocType("Event Booking")
+	payment = frappe.qb.DocType("Event Payment")
+	rows = (
+		frappe.qb.from_(payment)
+		.select(payment.reference_docname, payment.payment_gateway)
+		.where(
+			(payment.reference_doctype == "Event Booking")
+			& payment.reference_docname.isin(paid_bookings(event).select(booking.name))
+		)
+		.orderby(payment.creation)
+		.orderby(payment.name)
+	).run()
+	return dict(rows)  # in creation order, so each booking keeps its latest payment
+
+
+def payment_method_of(booking: frappe._dict, gateway: str | None) -> str | None:
+	"""The offline method the buyer picked, else the gateway that was paid, else the booking's method."""
+	if booking.payment_method == OFFLINE_PAYMENT_METHOD:
+		return booking.offline_payment_method or booking.payment_method
+	return gateway or booking.payment_method

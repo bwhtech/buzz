@@ -17,6 +17,7 @@ from buzz.ticketing.report.detailed_event_registrations.detailed_event_registrat
 	execute,
 	get_columns,
 	get_data,
+	get_utm_params_for_event,
 )
 
 FIXED_COLUMNS = ("ticket_id", "attendee_name", "attendee_email", "booking_id", "ticket_type", "booking_user")
@@ -81,6 +82,28 @@ class TestDetailedEventRegistrationsReport(IntegrationTestCase):
 
 		self.assertEqual(fieldnames.count("utm_utm_source"), 1)
 		self.assertIn("utm_utm_medium", fieldnames)
+
+	def test_utm_names_come_from_this_events_submitted_bookings_in_order(self):
+		event = BuzzEventFactory.create().name
+		ticket_type = EventTicketTypeFactory.create(event=event).name
+
+		def book(utm_name: str, submit: bool = True, booking_event=event, booking_type=ticket_type):
+			booking = EventBookingFactory.create(
+				event=booking_event,
+				user=self.booker,
+				attendees=[{**self.attendee(), "ticket_type": booking_type}],
+				utm_parameters=[{"utm_name": utm_name, "value": "x"}],
+			)
+			if submit:
+				booking.submit()
+
+		book("utm_term")
+		book("utm_content")
+		book("utm_term")
+		book("utm_draft", submit=False)
+		book("utm_elsewhere", booking_event=self.event, booking_type=self.standard_type.name)
+
+		self.assertEqual(get_utm_params_for_event(event), ["utm_content", "utm_term"])
 
 	def test_get_data_returns_only_submitted_tickets(self):
 		draft = EventTicketFactory.create(event=self.event, ticket_type=self.standard_type.name)
