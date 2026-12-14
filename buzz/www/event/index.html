@@ -159,7 +159,7 @@
 			<section class="section tab-panel" id="panel-about">
 				<h2 class="section-title">{{ _("About") }}</h2>
 				{% if event.about %}
-				<div class="prose">{{ event.about | safe }}</div>
+				<div class="prose">{{ event.about | replace("&nbsp;", " ") | safe }}</div>
 				{{ read_more() }}
 				{% else %}
 				<p class="empty-state">{{ _("No details about this event yet.") }}</p>
@@ -209,7 +209,7 @@
 			{% for page in pages %}
 			<section class="section tab-panel" id="panel-{{ page.key }}">
 				<h2 class="section-title">{{ page.label }}</h2>
-				<div class="prose">{{ page.content | safe }}</div>
+				<div class="prose">{{ page.content | replace("&nbsp;", " ") | safe }}</div>
 			</section>
 			{% endfor %}
 		</div>

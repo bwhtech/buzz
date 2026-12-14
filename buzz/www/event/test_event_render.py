@@ -47,6 +47,10 @@ class TestEventPageRender(IntegrationTestCase):
 	def test_about_markup_survives(self):
 		self.assertIn("<b>Welcome</b>", render(self.route))
 
+	def test_about_pasted_with_non_breaking_spaces_can_wrap(self):
+		self.set_event({"about": "<p>Build,&nbsp;grow&nbsp;and&nbsp;scale</p>"})
+		self.assertIn("<p>Build, grow and scale</p>", render(self.route))
+
 	def test_event_theme_overrides_the_default(self):
 		self.set_event({"theme": "Paper"})
 		html = render(self.route)
