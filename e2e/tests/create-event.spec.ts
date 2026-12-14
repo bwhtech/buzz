@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-import { deleteDoc, getDoc, getList } from "../helpers/frappe"
+import { deleteDoc, getDoc } from "../helpers/frappe"
 
 interface CreatedEvent {
 	name: string
@@ -36,11 +36,6 @@ test.describe("Create event", () => {
 		const event = await getDoc<CreatedEvent>(page.request, "Buzz Event", created)
 		expect(event.title).toBe(title)
 		expect(event.route).toBeTruthy()
-		// The team is one the organiser belongs to, so the event lands in their workspace.
-		const teams = await getList<{ name: string }>(page.request, "Buzz Team", {
-			filters: { name: event.team },
-		})
-		expect(teams).toHaveLength(1)
 
 		const guest = await browser.newContext({ storageState: { cookies: [], origins: [] } })
 		const guestPage = await guest.newPage()

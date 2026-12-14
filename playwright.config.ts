@@ -5,6 +5,7 @@ const authFile = "e2e/.auth/user.json"
 const frontdeskFile = "e2e/.auth/frontdesk.json"
 const ticketsAttendeeFile = "e2e/.auth/tickets-attendee.json"
 const settingsUserFile = "e2e/.auth/settings-user.json"
+const baseURL = process.env.BASE_URL || "http://buzz.test:8000"
 
 /**
  * Playwright configuration for Buzz E2E tests.
@@ -33,7 +34,7 @@ export default defineConfig({
 
 	/* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
 	use: {
-		baseURL: process.env.BASE_URL || "http://buzz.test:8000",
+		baseURL,
 		trace: "on-first-retry",
 		video: "on-first-retry",
 		screenshot: "only-on-failure",
@@ -122,6 +123,11 @@ export default defineConfig({
 			use: {
 				...devices["Desktop Chrome"],
 				storageState: frontdeskFile,
+				// Offline check-in keeps its guest list in CacheStorage, which exists only in a
+				// secure context. CI serves plain http on a non-localhost host.
+				launchOptions: {
+					args: [`--unsafely-treat-insecure-origin-as-secure=${new URL(baseURL).origin}`],
+				},
 			},
 			dependencies: ["check-in-setup"],
 		},

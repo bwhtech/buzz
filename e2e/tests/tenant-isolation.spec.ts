@@ -118,11 +118,12 @@ test.describe("Tenant isolation", () => {
 			callMethod(outsider, "buzz.api.events.get_event_guests", { event: String(event) }),
 		).rejects.toThrow(/PermissionError|not permitted|403/i)
 
-		// The dashboard holds the same line: no guest list, and no attendee email on the page.
+		// The dashboard holds the same line: the guest request is refused and no attendee email shows.
 		const context = await browser.newContext({ storageState: await outsider.storageState() })
 		const outsiderPage = await context.newPage()
+		const guests = outsiderPage.waitForResponse((r) => r.url().includes("get_event_guests"))
 		await outsiderPage.goto(`/b/manage/events/${event}/guests`)
-		await expect(outsiderPage.getByRole("heading", { name: "Guest list" })).toHaveCount(0)
+		expect((await guests).status()).toBe(403)
 		await expect(outsiderPage.getByText(ATTENDEE.email)).toHaveCount(0)
 		await context.close()
 		await outsider.dispose()
