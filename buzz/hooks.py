@@ -345,7 +345,6 @@ jinja = {
 		"buzz.playground.playground_boot",
 		"buzz.www.site_header.buzz_navbar",
 	],
-	"filters": ["buzz.rich_text.breakable_spaces"],
 }
 
 # Installation
