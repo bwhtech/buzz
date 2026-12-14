@@ -124,7 +124,9 @@ export default defineConfig({
 				...devices["Desktop Chrome"],
 				storageState: frontdeskFile,
 				// Offline check-in keeps its guest list in CacheStorage, which exists only in a
-				// secure context. CI serves plain http on a non-localhost host.
+				// secure context. CI serves plain http on a non-localhost host. The headless
+				// shell ignores this flag, so these specs run on full Chromium.
+				channel: "chromium",
 				launchOptions: {
 					args: [`--unsafely-treat-insecure-origin-as-secure=${new URL(baseURL).origin}`],
 				},
