@@ -1,5 +1,4 @@
 // Pure, framework-free phone parse/format helpers used by PhoneInput.vue.
-// No Vue imports so it stays unit-testable with node --test.
 // Canonical format matches Frappe's Phone control: "<dialCode>-<digits>".
 
 export const DEFAULT_DIAL_CODE = "+91"

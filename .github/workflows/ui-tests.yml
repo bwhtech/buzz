@@ -85,7 +85,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('yarn.lock') }}
+          key: ${{ runner.os }}-playwright-full-${{ hashFiles('yarn.lock') }}
 
       - name: Setup Bench
         uses: ./.github/actions/setup-bench
@@ -121,8 +121,9 @@ jobs:
           # dashboard tree; the tests only need @playwright/test.
           yarn install --frozen-lockfile --ignore-scripts
           # No --with-deps: the runner image already has Chromium's libraries, and
-          # the apt fonts it adds are only needed by screenshot assertions.
-          npx playwright install --only-shell chromium
+          # the apt fonts it adds are only needed by screenshot assertions. Full Chromium
+          # rather than the headless shell: check-in specs need its secure-origin flag.
+          npx playwright install chromium
 
       - name: Run Playwright Tests
         run: npx playwright test --shard=${{ matrix.shard }}/2
