@@ -31,6 +31,7 @@ type InputType = "choice" | "text" | "number" | "date" | "rating" | "none"
 
 const ICONS_BY_FIELDTYPE: Record<string, string> = {
 	Select: "lucide-circle-dot",
+	Radio: "lucide-circle-dot",
 	Link: "lucide-link",
 	Check: "lucide-square-check",
 	"Multi Select": "lucide-list-checks",

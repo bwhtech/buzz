@@ -11,6 +11,7 @@ from buzz.events.doctype.buzz_form.form_types import APPLIED_TO_BY_FORM_DOCTYPE,
 
 KIND_BY_FIELDTYPE = {
 	"Select": "choice",
+	"Radio": "choice",
 	"Link": "choice",
 	"Check": "choice",
 	"Multi Select": "multi",
@@ -127,7 +128,7 @@ def registration_questions(event: str) -> list:
 def question_options(row) -> list[tuple[str, str]]:
 	if row.fieldtype == "Check":
 		return [("1", _("Yes")), ("0", _("No"))]
-	if row.fieldtype in ("Select", "Multi Select"):
+	if row.fieldtype in ("Select", "Radio", "Multi Select"):
 		return [(option, option) for option in (row.options or "").splitlines() if option.strip()]
 	return []
 

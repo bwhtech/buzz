@@ -12,6 +12,7 @@ from buzz.tests.factories import BuzzEventFactory, SponsorshipEnquiryFactory
 QUESTIONS = [
 	frappe._dict(fieldname="booth", label="Needs a booth", fieldtype="Check"),
 	frappe._dict(fieldname="size", label="Company size", fieldtype="Select", options="11-50\n200+"),
+	frappe._dict(fieldname="level", label="Level", fieldtype="Radio", options="Beginner\nAdvanced"),
 	frappe._dict(
 		fieldname="interests", label="Interested in", fieldtype="Multi Select", options="Talk\nSwag"
 	),
@@ -34,6 +35,7 @@ class TestListConditions(IntegrationTestCase):
 			"Approval Pending",
 			booth="1",
 			size="200+",
+			level="Advanced",
 			interests=json.dumps(["Talk", "Swag"]),
 			source="Twitter",
 			attendees="12",
@@ -43,6 +45,7 @@ class TestListConditions(IntegrationTestCase):
 			"Paid",
 			booth="0",
 			size="11-50",
+			level="Beginner",
 			interests=json.dumps(["Swag"]),
 			source="Newsletter",
 			attendees="3",
@@ -72,6 +75,10 @@ class TestListConditions(IntegrationTestCase):
 	def test_select_is_and_is_not(self):
 		self.assertEqual(self.matching(["size", "in", ["200+"]]), {self.yes})
 		self.assertEqual(self.matching(["size", "not in", ["200+"]]), {self.no, self.blank})
+
+	def test_single_choice_is_and_is_not(self):
+		self.assertEqual(self.matching(["level", "in", ["Advanced"]]), {self.yes})
+		self.assertEqual(self.matching(["level", "not in", ["Advanced"]]), {self.no, self.blank})
 
 	def test_multi_select_includes_and_excludes(self):
 		self.assertEqual(self.matching(["interests", "like", ["Talk"]]), {self.yes})
