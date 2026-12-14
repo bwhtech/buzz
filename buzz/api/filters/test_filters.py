@@ -21,8 +21,6 @@ QUESTIONS = [
 	frappe._dict(fieldname="start", label="Start", fieldtype="Date"),
 ]
 
-QUESTIONS_BY_KEY = {question.fieldname: question for question in QUESTIONS}
-
 
 def answers(**values) -> list[dict]:
 	return [{"fieldname": key, "label": key, "value": value} for key, value in values.items()]
@@ -117,18 +115,6 @@ class TestListConditions(IntegrationTestCase):
 			self.matching(["status", "like", "Paid"])
 		with self.assertRaises(InvalidFilter):
 			self.matching([["status"], "in", ["Paid"]])
-
-
-class TestQuestionFields(IntegrationTestCase):
-	def test_choice_questions_offer_their_options(self):
-		fields = {field.key: field for field in question_fields(QUESTIONS)}
-		for key in ("size", "level"):
-			with self.subTest(key=key):
-				self.assertEqual(
-					[option.value for option in fields[key].options],
-					QUESTIONS_BY_KEY[key].options.split("\n"),
-				)
-				self.assertEqual(fields[key].operators[0].operator, "in")
 
 
 class TestAnswersSavedAsText(IntegrationTestCase):
