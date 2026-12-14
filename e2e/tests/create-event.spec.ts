@@ -21,13 +21,17 @@ test.describe("Create event", () => {
 		await page.goto("/b/manage/team/events/new")
 
 		const create = page.getByRole("button", { name: "Create event", exact: true })
+		const titleInput = page.getByRole("textbox", { name: "Event title" })
+		// The form unlocks once the organiser's team role loads; a click before that only
+		// says they need to be a Manager.
+		await expect(titleInput).toBeEnabled({ timeout: 15000 })
 		// The name is the only thing an event cannot be created without.
 		await create.click()
 		await expect(
 			page.getByRole("status").filter({ hasText: "Add these to create the event" }),
 		).toContainText("Name")
 
-		await page.getByRole("textbox", { name: "Event title" }).fill(title)
+		await titleInput.fill(title)
 		await create.click()
 
 		await expect(page).toHaveURL(/\/b\/manage\/events\/\d+\/overview$/, { timeout: 15000 })
