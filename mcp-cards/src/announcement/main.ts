@@ -88,5 +88,4 @@ connect("buzz-announcement-card", {
 	onInput: (args) =>
 		showLoading(args.expected_recipient_count ? "Sending announcement…" : "Counting recipients…"),
 	onResult: onResult((data) => ("recipient_count" in data ? renderSent(data) : renderDraft(data))),
-	onCancelled: () => showLoading("Cancelled"),
 })

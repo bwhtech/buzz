@@ -1,16 +1,14 @@
 // Event dates arrive as "YYYY-MM-DD" and times as "H:MM:SS", in the event's own time zone.
 
-let dateFormat: Intl.DateTimeFormat | undefined
-let countFormat: Intl.NumberFormat | undefined
-let moneyFormats: Map<string, Intl.NumberFormat> | undefined
+const dateFormat = new Intl.DateTimeFormat("en-GB", {
+	weekday: "short",
+	day: "numeric",
+	month: "short",
+	year: "numeric",
+})
+const countFormat = new Intl.NumberFormat("en-IN")
 
 export function formatDate(date: string): string {
-	dateFormat ??= new Intl.DateTimeFormat("en-GB", {
-		weekday: "short",
-		day: "numeric",
-		month: "short",
-		year: "numeric",
-	})
 	return dateFormat.format(new Date(`${date}T00:00:00`))
 }
 
@@ -42,25 +40,18 @@ export function timeZoneLabel(timeZone?: string | null, date?: string | null): s
 
 export function formatMoney(amount: number, currency: string): string {
 	try {
-		moneyFormats ??= new Map()
-		let format = moneyFormats.get(currency)
-		if (!format) {
-			format = new Intl.NumberFormat("en-IN", {
-				style: "currency",
-				currency,
-				maximumFractionDigits: 2,
-				minimumFractionDigits: 0,
-			})
-			moneyFormats.set(currency, format)
-		}
-		return format.format(amount)
+		return new Intl.NumberFormat("en-IN", {
+			style: "currency",
+			currency,
+			maximumFractionDigits: 2,
+			minimumFractionDigits: 0,
+		}).format(amount)
 	} catch {
 		return `${currency} ${amount}`
 	}
 }
 
 export function formatCount(count: number): string {
-	countFormat ??= new Intl.NumberFormat("en-IN")
 	return countFormat.format(count)
 }
 

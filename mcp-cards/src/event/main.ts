@@ -73,5 +73,4 @@ showLoading("Loading event…")
 connect("buzz-event-card", {
 	onInput: (args) => showLoading(args.title ? `Setting up ${args.title}…` : "Loading event…"),
 	onResult: onResult(render),
-	onCancelled: () => showLoading("Cancelled"),
 })

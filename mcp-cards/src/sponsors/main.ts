@@ -38,14 +38,8 @@ function renderEnquiries(page: Json) {
 			["Sponsor enquiries", page.event_title].filter(Boolean).join(" · "),
 			span("num", plural(total, "enquiry", "enquiries")),
 		),
-		list(enquiries.map(enquiryItem)),
-		footer(
-			!enquiries.length
-				? "No enquiries yet."
-				: page.matched > enquiries.length
-					? `Showing ${enquiries.length} of ${page.matched}`
-					: "",
-		),
+		list(enquiries.map(enquiryItem)) ?? footer("No enquiries yet."),
+		footer(page.matched > enquiries.length ? `Showing ${enquiries.length} of ${page.matched}` : ""),
 	)
 }
 
@@ -78,5 +72,4 @@ showLoading("Loading sponsors…")
 connect("buzz-sponsors-card", {
 	onInput: (args) => showLoading(args.tier ? "Creating payment link…" : "Loading sponsors…"),
 	onResult: onResult((data) => ("url" in data ? renderLink(data) : renderEnquiries(data))),
-	onCancelled: () => showLoading("Cancelled"),
 })

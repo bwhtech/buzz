@@ -39,8 +39,7 @@ function render(form: Json) {
 	mount(
 		caption("Form", open),
 		title(form.title),
-		list(questions.map(questionItem)),
-		questions.length ? null : footer("No questions yet."),
+		list(questions.map(questionItem)) ?? footer("No questions yet."),
 	)
 }
 
@@ -51,5 +50,4 @@ connect("buzz-form-card", {
 		showLoading("Updating form…")
 	},
 	onResult: onResult(render),
-	onCancelled: () => showLoading("Cancelled"),
 })

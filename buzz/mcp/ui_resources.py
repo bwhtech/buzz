@@ -5,7 +5,6 @@ Each card is one self-contained HTML file in `buzz/mcp/cards/`. A tool names its
 result. Hosts without MCP Apps ignore `_meta` and show the text result.
 """
 
-import functools
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,9 +32,7 @@ class Card:
 		return {"uri": self.uri, "name": self.name, "description": self.description, "mimeType": UI_MIME_TYPE}
 
 	def contents(self) -> dict:
-		# Developer mode skips the cache so rebuilt cards show without a restart.
-		read = _read_card_html.__wrapped__ if frappe.conf.developer_mode else _read_card_html
-		html = read(self.slug)
+		html = (CARDS_FOLDER / f"{self.slug}.html").read_text(encoding="utf-8")
 		# Cards inline their fonts, images and scripts, so the host's default CSP is enough.
 		return {
 			"uri": self.uri,
@@ -99,11 +96,6 @@ CARDS = (
 )
 CARD_FOR_TOOL = {tool: card for card in CARDS for tool in card.tools}
 CARD_BY_URI = {card.uri: card for card in CARDS}
-
-
-@functools.lru_cache(maxsize=len(CARDS))
-def _read_card_html(slug: str) -> str:
-	return (CARDS_FOLDER / f"{slug}.html").read_text(encoding="utf-8")
 
 
 def list_resources() -> dict:

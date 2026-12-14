@@ -1,6 +1,8 @@
 // The MCP Apps view side of the host connection: JSON-RPC 2.0 over postMessage.
 // Spec: io.modelcontextprotocol/ui, 2026-01-26.
 
+import { showLoading } from "./dom"
+
 const PROTOCOL_VERSION = "2026-01-26"
 
 export type Json = Record<string, any>
@@ -20,7 +22,6 @@ export interface HostContext {
 export interface CardHandlers {
 	onInput?(args: Json): void
 	onResult(result: ToolResult): void
-	onCancelled?(): void
 }
 
 type Pending = { resolve(value: any): void; reject(error: Error): void }
@@ -69,7 +70,7 @@ function handle(message: Json, handlers: CardHandlers) {
 	const { method, params = {} } = message
 	if (method === "ui/notifications/tool-input") handlers.onInput?.(params.arguments ?? {})
 	else if (method === "ui/notifications/tool-result") handlers.onResult(params)
-	else if (method === "ui/notifications/tool-cancelled") handlers.onCancelled?.()
+	else if (method === "ui/notifications/tool-cancelled") showLoading("Cancelled")
 	else if (method === "ui/notifications/host-context-changed") {
 		hostContext = { ...hostContext, ...params }
 		applyTheme(params)

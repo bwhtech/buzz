@@ -115,14 +115,8 @@ function renderBreakdown(breakdown: Json) {
 	const question = (breakdown.question ?? "answer").replaceAll("_", " ")
 	mount(
 		caption(`Attendees by ${question}`, span("num", plural(breakdown.total ?? 0, "attendee"))),
-		list(countItems(groups.slice(0, TOP_GROUPS), true)),
-		footer(
-			!groups.length
-				? "No confirmed attendees yet."
-				: groups.length > TOP_GROUPS
-					? `Top ${TOP_GROUPS} of ${groups.length} answers`
-					: "",
-		),
+		list(countItems(groups.slice(0, TOP_GROUPS), true)) ?? footer("No confirmed attendees yet."),
+		footer(groups.length > TOP_GROUPS ? `Top ${TOP_GROUPS} of ${groups.length} answers` : ""),
 	)
 }
 
@@ -133,5 +127,4 @@ connect("buzz-sales-card", {
 		else if ("per_day" in data) renderTrend(data)
 		else renderSales(data)
 	}),
-	onCancelled: () => showLoading("Cancelled"),
 })

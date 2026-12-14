@@ -103,8 +103,7 @@ function render(data: Json) {
 	const items = [...tiers.map(tierItem), ...coupons.map((coupon) => couponItem(coupon, titles))]
 	mount(
 		caption([label, event].filter(Boolean).join(" · "), summary && span("num", summary)),
-		list(items),
-		items.length ? null : footer(isCoupons ? "No coupons yet." : "No ticket tiers yet."),
+		list(items) ?? footer(isCoupons ? "No coupons yet." : "No ticket tiers yet."),
 	)
 }
 
@@ -119,5 +118,4 @@ connect("buzz-tickets-card", {
 					: "Loading tickets…",
 		),
 	onResult: onResult(render),
-	onCancelled: () => showLoading("Cancelled"),
 })

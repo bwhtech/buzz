@@ -58,7 +58,7 @@ export function item(start: Child | Child[], ...end: Child[]): HTMLElement {
 }
 
 export function list(items: HTMLElement[]): HTMLElement | null {
-	staggerAll(items)
+	items.forEach((element, index) => stagger(element, 40 + index * 25))
 	return items.length ? h("div", { class: "list" }, ...items) : null
 }
 
@@ -72,10 +72,6 @@ export function stagger<T extends Element>(element: T, delay: number): T {
 	element.setAttribute("data-stagger", "")
 	;(element as unknown as HTMLElement).style.setProperty("--d", `${delay}ms`)
 	return element
-}
-
-export function staggerAll(elements: (Element | null)[], start = 40, step = 25) {
-	elements.forEach((element, index) => element && stagger(element, start + index * step))
 }
 
 export function footer(note: string, ...actions: Child[]): HTMLElement | null {

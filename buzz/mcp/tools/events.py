@@ -5,7 +5,7 @@ from frappe.mcp.tools import DocumentName, ToolArguments
 from frappe.utils import get_url
 from pydantic import Field
 
-from buzz.api.events.schemas import EventDetail, NewEvent
+from buzz.api.events.schemas import NewEvent
 from buzz.api.events.services import create_event, event_detail, update_event
 from buzz.api.events.ticket_types import create_ticket_type, update_ticket_type
 from buzz.mcp.tools import write_tool
@@ -78,16 +78,12 @@ def create_event_from(**fields) -> dict:
 
 
 def update_event_from(event: str, **fields) -> dict:
-	return event_overview_from(update_event(event, **fields))
+	return event_overview(update_event(event, **fields).name)
 
 
 def event_overview(event: str) -> dict:
-	return event_overview_from(event_detail(event))
-
-
-def event_overview_from(detail: EventDetail) -> dict:
 	"""The event's details, with the team name, tier count and dashboard link its card shows."""
-	event = detail.name
+	detail = event_detail(event)
 	can_see_tiers = event_section_permissions(event, "ticketing", team=detail.team or "")["can_read"]
 	return {
 		**detail.__json__(),
