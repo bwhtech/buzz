@@ -2,6 +2,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, today
 
 from buzz.tests.factories import BuzzEventFactory, BuzzTeamFactory
 
@@ -51,8 +52,9 @@ class TestBuzzEventZoomMeeting(IntegrationTestCase):
 	def test_overnight_meeting_spans_both_days(self):
 		from zoom_integration.tests.zoom_fixtures import create_meeting_response
 
+		day = add_days(today(), 10)
 		event = BuzzEventFactory.create(
-			start_date="2027-02-01", end_date="2027-02-02", start_time="22:00:00", end_time="02:00:00"
+			start_date=day, end_date=add_days(day, 1), start_time="22:00:00", end_time="02:00:00"
 		)
 
 		with patch(
@@ -66,14 +68,15 @@ class TestBuzzEventZoomMeeting(IntegrationTestCase):
 	def test_moving_the_end_date_pushes_to_zoom_meeting(self):
 		from zoom_integration.tests.zoom_fixtures import create_meeting_response
 
+		day = add_days(today(), 10)
 		event = BuzzEventFactory.create(
-			start_date="2027-02-01", end_date="2027-02-01", start_time="10:00:00", end_time="11:00:00"
+			start_date=day, end_date=day, start_time="10:00:00", end_time="11:00:00"
 		)
 		with patch(f"{MEETING_CONTROLLER}.create_zoom_session", return_value=create_meeting_response()):
 			event.create_meeting_on_zoom()
 
 		with patch(f"{MEETING_CONTROLLER}.update_zoom_session") as update_zoom_session:
-			event.end_date = "2027-02-02"
+			event.end_date = add_days(day, 1)
 			event.save()
 
 		update_zoom_session.assert_called_once()

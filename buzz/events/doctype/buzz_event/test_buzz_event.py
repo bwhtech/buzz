@@ -1,11 +1,11 @@
 # Copyright (c) 2025, BWH Studios and Contributors
 # See license.txt
 
-from datetime import date
 from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, getdate, today
 
 from buzz.events.doctype.buzz_event.buzz_event import MAX_TOPICS, RESERVED_EVENT_ROUTES
 from buzz.tests.factories import BuzzEventFactory, EventTopicFactory, EventVenueFactory
@@ -37,8 +37,9 @@ class TestEventValidation(BuzzEventTestCase):
 			event.validate_tax_settings()
 
 	def test_refuses_an_end_time_before_the_start_when_the_dates_differ_only_in_type(self):
+		day = add_days(today(), 10)
 		event = self.build_event(
-			start_date=date(2027, 2, 1), end_date="2027-02-01", start_time="10:00:00", end_time="09:00:00"
+			start_date=getdate(day), end_date=day, start_time="10:00:00", end_time="09:00:00"
 		)
 		with self.assertRaises(frappe.ValidationError):
 			event.validate_dates()
