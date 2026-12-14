@@ -31,7 +31,7 @@ from buzz.tests.factories import (
 	UserFactory,
 	UserInvitationFactory,
 )
-from buzz.users import email_of, user_full_names
+from buzz.users import email_of, user_full_name, user_full_names
 from buzz.www.site_header import SiteHeader
 
 EMAIL = "user-ids-person@example.com"
@@ -182,3 +182,22 @@ class TestUserFullNames(UserIdTestCase):
 			names = user_full_names([named, named, blank])
 
 		self.assertEqual(names, {named: "Ada Lovelace", blank: blank})
+
+	def test_single_user_name_matches_the_batch_lookup(self):
+		named = UserFactory.create_once("fullname-middle@example.com")
+		named.update({"first_name": "Ada", "middle_name": "Byron", "last_name": "Lovelace"})
+		named.save(ignore_permissions=True)
+		blank = UserFactory.create_once("fullname-blank@example.com").name
+		frappe.db.set_value("User", blank, "full_name", "")
+
+		cases = {
+			named.name: "Ada Byron Lovelace",
+			blank: blank,
+			"no-such-user": "no-such-user",
+			"": "",
+			None: "",
+		}
+		for user, expected in cases.items():
+			with self.subTest(user=user):
+				self.assertEqual(user_full_name(user), expected)
+				self.assertEqual(user_full_name(user), user_full_names([user]).get(user) or user or "")

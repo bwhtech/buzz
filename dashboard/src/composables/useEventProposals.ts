@@ -25,6 +25,7 @@ export function useEventProposals(
 ) {
 	const {
 		items: proposals,
+		updateItems,
 		page,
 		loadMore,
 		fetchOneFor,
@@ -46,18 +47,14 @@ export function useEventProposals(
 		}),
 		selectRows: (data) => data.proposals,
 		clearOnReset: true,
-		advanceBy: "length",
 	})
 
 	const fetchOne = (name: string) => fetchOneFor(event, name)
 
 	// Patched in place: past the first page a refetch would discard the changed row as a duplicate.
 	const applyStatus = (name: string, status: string) => {
-		proposals.value = applyStatusFilter(
-			proposals.value,
-			name,
-			status,
-			matchesStatusConditions(conditions.value, status),
+		updateItems((rows) =>
+			applyStatusFilter(rows, name, status, matchesStatusConditions(conditions.value, status)),
 		)
 	}
 

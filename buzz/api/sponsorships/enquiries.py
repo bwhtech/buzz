@@ -42,14 +42,13 @@ def event_enquiries(
 	page = paginate_query(
 		"Sponsorship Enquiry",
 		fields=list(ENQUIRY_FIELDS),
-		base_filters=[["event", "=", event_id], *standard_filters],
+		base_filters=[["event", "=", event_id]],
+		extra_filters=standard_filters,
 		extra_criteria=extra_criteria,
-		is_filtered=bool(standard_filters or extra_criteria),
 		order=order,
 		start=start,
 		limit=limit,
 		table=enquiry,
-		total_filters={"event": event_id},
 	)
 	return EventEnquiriesResponse(
 		total=page.total,

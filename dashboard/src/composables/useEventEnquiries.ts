@@ -20,6 +20,7 @@ export function useEventEnquiries(
 ) {
 	const {
 		items: enquiries,
+		updateItems,
 		page,
 		loadMore,
 		loadingFirstPage,
@@ -39,16 +40,12 @@ export function useEventEnquiries(
 		}),
 		selectRows: (data) => data.enquiries,
 		clearOnReset: true,
-		advanceBy: "length",
 	})
 
 	// Patched in place: past the first page a refetch would drop the changed row as a duplicate.
 	const applyStatus = (name: string, status: string) => {
-		enquiries.value = applyStatusFilter(
-			enquiries.value,
-			name,
-			status,
-			matchesStatusConditions(conditions.value, status),
+		updateItems((rows) =>
+			applyStatusFilter(rows, name, status, matchesStatusConditions(conditions.value, status)),
 		)
 	}
 

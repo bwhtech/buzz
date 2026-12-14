@@ -48,6 +48,37 @@ class TestBuzzEventZoomMeeting(IntegrationTestCase):
 		update_zoom_session.assert_called_once()
 		self.assertEqual(update_zoom_session.call_args.args[0], "meetings")
 
+	def test_overnight_meeting_spans_both_days(self):
+		from zoom_integration.tests.zoom_fixtures import create_meeting_response
+
+		event = BuzzEventFactory.create(
+			start_date="2027-02-01", end_date="2027-02-02", start_time="22:00:00", end_time="02:00:00"
+		)
+
+		with patch(
+			f"{MEETING_CONTROLLER}.create_zoom_session", return_value=create_meeting_response()
+		) as create_zoom_session:
+			meeting = event.create_meeting_on_zoom()
+
+		self.assertEqual(meeting.duration, 14400)
+		self.assertEqual(create_zoom_session.call_args.args[1]["duration"], 240)
+
+	def test_moving_the_end_date_pushes_to_zoom_meeting(self):
+		from zoom_integration.tests.zoom_fixtures import create_meeting_response
+
+		event = BuzzEventFactory.create(
+			start_date="2027-02-01", end_date="2027-02-01", start_time="10:00:00", end_time="11:00:00"
+		)
+		with patch(f"{MEETING_CONTROLLER}.create_zoom_session", return_value=create_meeting_response()):
+			event.create_meeting_on_zoom()
+
+		with patch(f"{MEETING_CONTROLLER}.update_zoom_session") as update_zoom_session:
+			event.end_date = "2027-02-02"
+			event.save()
+
+		update_zoom_session.assert_called_once()
+		self.assertEqual(update_zoom_session.call_args.args[2]["duration"], 25 * 60)
+
 	def test_webinar_template_comes_from_the_events_team(self):
 		template = self.create_webinar_template()
 		BuzzTeamFactory.set_settings(self.event.team, {"default_webinar_template": template})

@@ -19,6 +19,11 @@ class TestPaginationHelpers(IntegrationTestCase):
 		self.assertEqual(clamp_page(5, 500, "desc; drop table"), (5, 100, "desc"))
 		self.assertEqual(clamp_page(2, 20, "asc", max_limit=50), (2, 20, "asc"))
 
+	def test_clamp_page_refuses_a_max_limit_below_one(self):
+		for max_limit in (0, -5):
+			with self.subTest(max_limit=max_limit), self.assertRaises(ValueError):
+				clamp_page(0, 10, "asc", max_limit=max_limit)
+
 	def test_matched_count_skips_callback_when_unfiltered_or_short_first_page(self):
 		calls = 0
 
@@ -52,10 +57,8 @@ class TestPaginationHelpers(IntegrationTestCase):
 				"Talk Proposal",
 				fields=["name", "title"],
 				base_filters=[["event", "=", self.event]],
-				is_filtered=False,
 				start=0,
 				limit=20,
-				total_filters={"event": self.event},
 			)
 		self.assertEqual((len(page.rows), page.total, page.matched, page.has_next_page), (5, 5, 5, False))
 
@@ -68,11 +71,9 @@ class TestPaginationHelpers(IntegrationTestCase):
 				fields=["name", "title"],
 				base_filters=[["event", "=", self.event]],
 				extra_criteria=[proposal.title.like("%02%")],
-				is_filtered=True,
 				start=0,
 				limit=20,
 				table=proposal,
-				total_filters={"event": self.event},
 			)
 		self.assertEqual((len(page.rows), page.total, page.matched, page.has_next_page), (1, 5, 1, False))
 
@@ -85,11 +86,9 @@ class TestPaginationHelpers(IntegrationTestCase):
 				fields=["name", "title"],
 				base_filters=[["event", "=", self.event]],
 				extra_criteria=[proposal.title.like("%Proposal%")],
-				is_filtered=True,
 				start=0,
 				limit=3,
 				table=proposal,
-				total_filters={"event": self.event},
 			)
 		self.assertEqual((len(page.rows), page.total, page.matched, page.has_next_page), (3, 5, 5, True))
 
@@ -98,10 +97,19 @@ class TestPaginationHelpers(IntegrationTestCase):
 			fields=["name", "title"],
 			base_filters=[["event", "=", self.event]],
 			extra_criteria=[proposal.title.like("%Proposal%")],
-			is_filtered=True,
 			start=3,
 			limit=3,
 			table=proposal,
-			total_filters={"event": self.event},
 		)
 		self.assertEqual((len(last.rows), last.total, last.matched, last.has_next_page), (2, 5, 5, False))
+
+	def test_paginate_query_extra_filters_alone_count_total_and_matched(self):
+		frappe.get_meta("Talk Proposal")
+		with self.assertQueryCount(2):
+			page = paginate_query(
+				"Talk Proposal",
+				fields=["name", "title"],
+				base_filters=[["event", "=", self.event]],
+				extra_filters=[["title", "like", "%02%"]],
+			)
+		self.assertEqual((len(page.rows), page.total, page.matched, page.has_next_page), (1, 5, 1, False))

@@ -18,6 +18,9 @@ class PageResult:
 
 def clamp_page(start: int, limit: int, order: str = "desc", *, max_limit: int = 100) -> tuple[int, int, str]:
 	"""Clamp pagination offset/limit and normalize sort direction."""
+	max_limit = int(max_limit)
+	if max_limit < 1:
+		raise ValueError("max_limit must be at least 1")
 	normalized_start = max(0, int(start))
 	normalized_limit = max(1, min(int(limit), max_limit))
 	direction = "asc" if str(order).lower() == "asc" else "desc"
@@ -45,14 +48,13 @@ def paginate_query(
 	*,
 	fields: list[str],
 	base_filters: list,
+	extra_filters: list | None = None,
 	extra_criteria: list | None = None,
-	is_filtered: bool = False,
 	order: str = "desc",
 	start: int = 0,
 	limit: int = 20,
 	table=None,
 	known_total: int | None = None,
-	total_filters: dict | list | None = None,
 	order_field: str = "creation",
 	ignore_permissions: bool = True,
 ) -> PageResult:
@@ -61,10 +63,12 @@ def paginate_query(
 	if known_total == 0:
 		return PageResult(rows=[], total=0, matched=0, has_next_page=False)
 
+	is_filtered = bool(extra_filters or extra_criteria)
+	query_filters = [*base_filters, *(extra_filters or ())]
 	query = frappe.qb.get_query(
 		doctype,
 		fields=fields,
-		filters=base_filters,
+		filters=query_filters,
 		order_by=f"{order_field} {direction}, name {direction}",
 		limit=limit,
 		offset=start,
@@ -79,14 +83,14 @@ def paginate_query(
 	elif not is_filtered and start == 0 and len(rows) < limit:
 		total = len(rows)
 	else:
-		total = frappe.db.count(doctype, total_filters if total_filters is not None else base_filters)
+		total = frappe.db.count(doctype, base_filters)
 
 	def _count_filtered() -> int:
 		qb_table = table if table is not None else frappe.qb.DocType(doctype)
 		count_query = frappe.qb.get_query(
 			doctype,
 			fields=[Count(qb_table.name)],
-			filters=base_filters,
+			filters=query_filters,
 			ignore_permissions=ignore_permissions,
 		)
 		if extra_criteria:

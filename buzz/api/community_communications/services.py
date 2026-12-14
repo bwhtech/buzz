@@ -1,7 +1,7 @@
 from datetime import datetime
 
 import frappe
-from frappe.utils import get_fullname, today
+from frappe.utils import today
 
 from buzz.api.communications.exceptions import NoRecipients
 from buzz.api.communications.schemas import RecipientCount
@@ -22,7 +22,7 @@ from buzz.api.followers.services import count_emailable_followers
 from buzz.api.teams.exceptions import CannotEditTeam
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings
 from buzz.permissions import can_manage_members, has_team_access
-from buzz.users import user_full_names
+from buzz.users import user_full_name, user_full_names
 
 DOCTYPE = "Community Communication"
 DAILY_MANUAL_LIMIT = 5
@@ -59,7 +59,7 @@ def item_of(row, sent_by: str | None = None) -> CommunityCommunicationItem:
 		message=row.message or "",
 		exclude_registered=bool(row.exclude_registered),
 		recipient_count=row.recipient_count or 0,
-		sent_by=sent_by if sent_by is not None else get_fullname(row.owner),
+		sent_by=sent_by if sent_by is not None else user_full_name(row.owner),
 	)
 
 
@@ -89,7 +89,7 @@ def community_communications(team: str) -> CommunityCommunicationsResponse:
 		support_email=get_team_settings(team).support_email or None,
 		emailable_followers=count_emailable_followers(team, "announcements"),
 		automations=automation_settings(team),
-		communications=[item_of(row, sent_by=full_names.get(row.owner) or row.owner) for row in rows],
+		communications=[item_of(row, sent_by=full_names.get(row.owner) or row.owner or "") for row in rows],
 	)
 
 

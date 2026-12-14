@@ -144,14 +144,13 @@ def event_proposals(
 	page = paginate_query(
 		"Talk Proposal",
 		fields=["name", "title", "event", "status", "creation", "modified"],
-		base_filters=[["event", "=", event_id], *standard_filters],
+		base_filters=[["event", "=", event_id]],
+		extra_filters=standard_filters,
 		extra_criteria=extra_criteria,
-		is_filtered=bool(standard_filters or extra_criteria),
 		order=order,
 		start=start,
 		limit=limit,
 		table=proposal,
-		total_filters={"event": event_id},
 	)
 	rows = page.rows
 	speakers = speakers_by_proposal([row.name for row in rows])

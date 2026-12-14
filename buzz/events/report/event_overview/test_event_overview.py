@@ -85,3 +85,11 @@ class TestEventOverviewReport(IntegrationTestCase):
 		self.assertEqual(by_event[str(events[0])]["num_add_ons_sold"], 1)
 		self.assertEqual(by_event[str(events[4])]["num_tickets_sold"], 0)
 		self.assertIsNone(by_event[str(events[4])]["sales"])
+
+	def test_no_filters_reports_every_event(self):
+		event = str(BuzzEventFactory.create().name)
+
+		_columns, data = execute(None)
+
+		self.assertIn(event, {str(row["event"]) for row in get_data(None)})
+		self.assertIn(event, {str(row["event"]) for row in data})

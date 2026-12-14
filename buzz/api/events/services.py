@@ -426,9 +426,9 @@ def event_guests(
 	page = paginate_query(
 		"Event Ticket",
 		fields=["name", "attendee_name", "attendee_email", "ticket_type", "booking", "creation"],
-		base_filters=[["event", "=", event_id], ["docstatus", "=", 1], *standard_filters],
+		base_filters=[["event", "=", event_id], ["docstatus", "=", 1]],
+		extra_filters=standard_filters,
 		extra_criteria=extra_criteria,
-		is_filtered=bool(standard_filters or extra_criteria),
 		order=order,
 		start=start,
 		limit=limit,

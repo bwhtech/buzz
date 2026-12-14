@@ -2,7 +2,12 @@ import { refDebounced } from "@vueuse/core"
 import { useCall } from "frappe-ui"
 import { computed, type Ref, ref, type WatchSource, watch } from "vue"
 
-import { canLoadMore, mergePageRows } from "@/utils/pagedList"
+import {
+	canLoadMore,
+	mergePageRows,
+	nextOffsetAfterPage,
+	nextOffsetAfterRemoval,
+} from "@/utils/pagedList"
 
 export interface PagedListOptions<
 	TPage extends { has_next_page?: boolean },
@@ -19,7 +24,6 @@ export interface PagedListOptions<
 	}) => Record<string, string | number>
 	selectRows: (data: TPage) => TItem[]
 	clearOnReset?: boolean
-	advanceBy?: "pageSize" | "length"
 	stopOnError?: boolean
 }
 
@@ -31,6 +35,7 @@ export function usePagedList<
 	const debouncedSearch = refDebounced(options.search, 300)
 	const start = ref(0)
 	const items = ref<TItem[]>([]) as Ref<TItem[]>
+	let nextOffset = 0
 
 	const page = useCall<TPage, Record<string, string | number>>({
 		url: options.url,
@@ -42,7 +47,9 @@ export function usePagedList<
 			}),
 		refetch: true,
 		onSuccess: (data) => {
-			items.value = mergePageRows(items.value, options.selectRows(data), start.value)
+			const rows = options.selectRows(data)
+			items.value = mergePageRows(items.value, rows, start.value)
+			nextOffset = nextOffsetAfterPage(start.value, rows.length, options.pageSize)
 		},
 	})
 
@@ -50,6 +57,7 @@ export function usePagedList<
 	watch(
 		[debouncedSearch, ...(options.extraResetSources ?? [])],
 		() => {
+			nextOffset = 0
 			start.value = 0
 			if (options.clearOnReset) items.value = []
 		},
@@ -66,13 +74,22 @@ export function usePagedList<
 			)
 		)
 			return
-		start.value =
-			options.advanceBy === "length" ? items.value.length : start.value + options.pageSize
+		const target = Math.max(0, nextOffset)
+		if (target === start.value) page.reload()
+		else start.value = target
 	}
 
 	const reload = () => {
+		nextOffset = 0
 		if (start.value === 0) page.reload()
 		else start.value = 0
+	}
+
+	const updateItems = (updater: (rows: TItem[]) => TItem[]) => {
+		const before = items.value.length
+		items.value = updater(items.value)
+		const removed = Math.max(0, before - items.value.length)
+		if (removed) nextOffset = nextOffsetAfterRemoval(nextOffset, removed)
 	}
 
 	const lookup = useCall<TPage, Record<string, string | number>>({
@@ -86,6 +103,7 @@ export function usePagedList<
 
 	return {
 		items,
+		updateItems,
 		page,
 		loadMore,
 		reload,

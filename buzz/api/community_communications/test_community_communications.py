@@ -27,6 +27,7 @@ from buzz.api.community_communications.exceptions import (
 	CannotSendCommunityCommunication,
 	NotCancellable,
 )
+from buzz.api.community_communications.services import item_of
 from buzz.api.followers import email_unsubscribe
 from buzz.api.followers.exceptions import CannotViewFollowers
 from buzz.api.followers.services import UNSUBSCRIBE_METHOD
@@ -196,6 +197,35 @@ class TestManualSend(CommunityCommunicationsTestCase):
 		second = CommunityCommunicationFactory.create(team=self.team, dedupe_key="")
 		self.assertIsNone(first.reload().dedupe_key)
 		self.assertIsNone(second.reload().dedupe_key)
+
+
+class TestSenderName(CommunityCommunicationsTestCase):
+	def test_a_middle_name_reads_the_same_on_send_cancel_and_list(self):
+		sender = UserFactory.create_once("cc-middle-name@example.com")
+		sender.update({"first_name": "Ada", "middle_name": "Byron", "last_name": "Lovelace"})
+		sender.save(ignore_permissions=True)
+		BuzzTeamMembershipFactory.create(team=self.team, user=sender.name, team_role="Manager")
+		frappe.set_user(sender.name)
+
+		sent = send_communication(self.team, "Later", "<p>Soon</p>", add_days(now_datetime(), 1))
+		listed = get_community_communications(self.team).communications[0]
+		cancelled = cancel_communication(sent.name)
+
+		self.assertEqual({sent.sent_by, listed.sent_by, cancelled.sent_by}, {"Ada Byron Lovelace"})
+
+	def test_a_row_without_an_owner_has_no_sender(self):
+		for owner in ("", None):
+			with self.subTest(owner=owner):
+				row = CommunityCommunicationFactory.create(team=self.team)
+				frappe.db.set_value(DOCTYPE, row.name, "owner", owner, update_modified=False)
+				frappe.set_user(self.owner)
+
+				listed = get_community_communications(self.team).communications
+				self.assertEqual({item.sent_by for item in listed if item.name == row.name}, {""})
+				stored = frappe.get_doc(DOCTYPE, row.name)
+				stored.owner = owner
+				self.assertEqual(item_of(stored).sent_by, "")
+				frappe.set_user("Administrator")
 
 
 class TestPermissions(CommunityCommunicationsTestCase):

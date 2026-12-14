@@ -24,7 +24,7 @@ from buzz.events.doctype.event_check_in_zone.event_check_in_zone import create_d
 from buzz.events.doctype.event_template.event_template import TEMPLATE_FIELDS
 from buzz.permissions import SECTIONS, can_manage_members
 from buzz.ticketing.doctype.event_ticket_category.event_ticket_category import create_ticket_categories
-from buzz.utils import get_time_zone_label, only_if_app_installed
+from buzz.utils import build_event_datetimes, get_time_zone_label, only_if_app_installed
 
 # Top-level dashboard route segments (/b/<segment>) an event route must not shadow.
 RESERVED_EVENT_ROUTES = {
@@ -224,7 +224,7 @@ class BuzzEvent(Document):
 	def validate_dates(self):
 		self.validate_from_to_dates("start_date", "end_date")
 		if (
-			(not self.end_date or self.start_date == self.end_date)
+			(not self.end_date or getdate(self.start_date) == getdate(self.end_date))
 			and self.start_time
 			and self.end_time
 			and time_diff_in_seconds(self.end_time, self.start_time) <= 0
@@ -355,10 +355,11 @@ class BuzzEvent(Document):
 		self.save()
 
 	def _zoom_schedule_fields(self) -> dict:
+		start, end = build_event_datetimes(self)
 		return {
 			"date": self.start_date,
 			"start_time": self.start_time,
-			"duration": int(time_diff_in_seconds(self.end_time, self.start_time)),
+			"duration": int((end - start).total_seconds()),
 			"timezone": self.time_zone,
 		}
 
@@ -377,9 +378,8 @@ class BuzzEvent(Document):
 	def _update_zoom_record(self, doctype: str, name: str | None) -> None:
 		if not (name and self.has_schedule()):
 			return
-		if any(
-			self.has_value_changed(field) for field in ("start_date", "end_time", "start_time", "time_zone")
-		):
+		schedule_fields = ("start_date", "end_date", "end_time", "start_time", "time_zone")
+		if any(self.has_value_changed(field) for field in schedule_fields):
 			record = frappe.get_doc(doctype, name)
 			record.update(self._zoom_schedule_fields())
 			record.save()

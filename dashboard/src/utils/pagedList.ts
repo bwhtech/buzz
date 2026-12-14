@@ -29,3 +29,15 @@ export function canLoadMore(
 	if (loading || !hasNextPage) return false
 	return !stopOnError || !hasError
 }
+
+export function nextOffsetAfterPage(
+	start: number,
+	receivedCount: number,
+	pageSize: number,
+): number {
+	return start + (receivedCount || pageSize)
+}
+
+export function nextOffsetAfterRemoval(nextOffset: number, removedCount: number): number {
+	return Math.max(0, nextOffset - Math.max(0, removedCount))
+}
