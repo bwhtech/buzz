@@ -1155,13 +1155,6 @@ export interface RequestCounts {
 	seats_free: Record<string, number>
 }
 
-// buzz.api.booking.process_booking: a registration request is answered without payment.
-export interface RequestResponse {
-	booking_name: string
-	redirect_to: string
-	request_status: "Requested" | "Waitlisted"
-}
-
 // buzz.api.transactions: bookings that took, or are waiting on, money.
 export interface TransactionRow {
 	name: string

@@ -3,7 +3,6 @@
 
 import frappe
 from frappe import _
-from frappe.core.api.user_invitation import invite_by_email
 from frappe.model.document import Document
 
 from buzz.emails import is_full_document, send_message_email
@@ -121,14 +120,6 @@ class EventTicket(Document):
 			self.db_set("zoom_session_registration", registration.name)
 		except Exception:
 			frappe.log_error("Failed to create registration on Zoom")
-
-	def send_user_invitation(self):
-		invite_by_email(
-			emails=self.attendee_email,
-			roles=["Buzz User"],
-			redirect_to_path="/b/manage/events",
-			app_name="buzz",
-		)
 
 	def send_ticket_email(self, now: bool = False):
 		event_doc = frappe.get_cached_doc("Buzz Event", str(self.event))

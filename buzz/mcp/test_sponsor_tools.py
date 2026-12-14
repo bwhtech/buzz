@@ -70,6 +70,27 @@ class TestRegistrationBreakdown(McpToolTestCase):
 		self.assertEqual(counts, {"Frappe": 1, "Not answered": 1})
 		self.assertEqual(result["total"], 2)
 
+	def test_sorts_most_common_first_ties_alphabetically_and_unanswered_last(self):
+		EventBookingFactory.create(
+			event=self.event,
+			attendees=[
+				self.attendee(),
+				self.attendee(),
+				self.attendee(),
+				self.attendee("Zeta"),
+				self.attendee("Beta"),
+				self.attendee("Alpha"),
+				self.attendee("Alpha"),
+			],
+		).submit()
+
+		result = self.call(self.alice, "get_registration_breakdown", event=self.event, question="company")
+
+		self.assertEqual(
+			[(group["answer"], group["count"]) for group in result["groups"]],
+			[("Alpha", 2), ("Beta", 1), ("Zeta", 1), ("Not answered", 3)],
+		)
+
 
 class TestSponsorshipTools(McpToolTestCase):
 	def setUp(self):

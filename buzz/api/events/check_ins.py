@@ -6,6 +6,7 @@ from frappe.utils import getdate
 from buzz.api.events.schemas import CheckInDay, EventCheckInRow, EventCheckIns
 from buzz.api.events.services import ensure_event_team_access
 from buzz.api.filters.conditions import ListConditions, filter_field, is_blank
+from buzz.api.filters.pagination import clamp_page
 from buzz.api.filters.schemas import FilterField
 
 CHECK_INS_PAGE_SIZE = 50
@@ -36,11 +37,11 @@ class CheckInList:
 	def page(
 		self, start: int, limit: int, filters: str | None, date: str | None, search: str | None
 	) -> EventCheckIns:
-		limit = max(1, min(int(limit), 100))
+		start, limit, _ = clamp_page(start, limit)
 		fields = self.filter_fields()
 		query = self.filtered(self.filter_criteria(filters, fields), date, search)
 		# One row past the page says whether another page follows, without a count.
-		rows = self.with_details(query).limit(limit + 1).offset(max(0, int(start))).run(as_dict=True)
+		rows = self.with_details(query).limit(limit + 1).offset(start).run(as_dict=True)
 		return EventCheckIns(
 			check_ins=[EventCheckInRow(**row) for row in rows[:limit]],
 			has_next_page=len(rows) > limit,
