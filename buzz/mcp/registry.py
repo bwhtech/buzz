@@ -9,17 +9,29 @@ from buzz.permissions import EDIT, SECTIONS, WRITE_ROLES, my_team_names
 
 
 def tools_for_user() -> tuple[Tool, ...]:
-	"""Everyone gets the attendee tools; organizers get the read tools, and editors the write tools."""
+	"""Everyone gets the attendee tools; organizers get the read tools, and editors the write tools.
+
+	Sponsorship applicants also get the tool that pays for their own enquiry.
+	"""
 	user = frappe.session.user
 	if can_write_events(user):
 		return all_tools()
-	if runs_events(user):
-		return ATTENDEE_TOOLS + organizer_read_tools()
-	return ATTENDEE_TOOLS
+	tools = ATTENDEE_TOOLS + organizer_read_tools() if runs_events(user) else ATTENDEE_TOOLS
+	return tools + applicant_tools() if has_sponsorship_enquiry(user) else tools
 
 
 def all_tools() -> tuple[Tool, ...]:
-	return ATTENDEE_TOOLS + organizer_read_tools() + organizer_write_tools()
+	return ATTENDEE_TOOLS + organizer_read_tools() + organizer_write_tools() + applicant_tools()
+
+
+def applicant_tools() -> tuple[Tool, ...]:
+	from buzz.mcp.tools.sponsors import APPLICANT_TOOLS
+
+	return APPLICANT_TOOLS
+
+
+def has_sponsorship_enquiry(user: str) -> bool:
+	return bool(frappe.db.exists("Sponsorship Enquiry", {"owner": user}))
 
 
 def organizer_read_tools() -> tuple[Tool, ...]:

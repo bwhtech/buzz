@@ -24,7 +24,7 @@ class TestEventWriteTools(McpToolTestCase):
 
 	def test_create_event_for_own_team(self):
 		start_date = str(add_days(today(), 30))
-		created = self.write(
+		created = self.call(
 			self.alice, "create_event", team=self.team_a, title="Launch", start_date=start_date
 		)
 		event = frappe.get_doc("Buzz Event", created["name"])
@@ -34,19 +34,19 @@ class TestEventWriteTools(McpToolTestCase):
 
 	def test_update_event_keeps_fields_left_out(self):
 		start_date = frappe.db.get_value("Buzz Event", self.event_a, "start_date")
-		event = self.write(self.alice, "update_event", event=str(self.event_a), title="Renamed")
+		event = self.call(self.alice, "update_event", event=str(self.event_a), title="Renamed")
 		self.assertEqual(event["title"], "Renamed")
 		self.assertEqual(str(event["start_date"]), str(start_date))
 
 	def test_update_event_toggles_countdown(self):
-		shown = self.write(self.alice, "update_event", event=str(self.event_a), show_countdown=True)
+		shown = self.call(self.alice, "update_event", event=str(self.event_a), show_countdown=True)
 		self.assertTrue(shown["show_countdown"])
-		hidden = self.write(self.alice, "update_event", event=str(self.event_a), show_countdown=False)
+		hidden = self.call(self.alice, "update_event", event=str(self.event_a), show_countdown=False)
 		self.assertFalse(hidden["show_countdown"])
 
 	def test_details_editor_updates_event(self):
 		editor = BuzzEventCollaboratorFactory.create("accepted", event=self.event_a, details_access="Edit")
-		event = self.write(editor.user, "update_event", event=str(self.event_a), start_time="09:30:00")
+		event = self.call(editor.user, "update_event", event=str(self.event_a), start_time="09:30:00")
 		self.assertEqual(str(event["start_time"]), "9:30:00")
 
 	def test_ticketing_editor_creates_paid_tier(self):
@@ -119,7 +119,7 @@ class TestFormTools(McpToolTestCase):
 		state = self.call(
 			self.alice, "set_form_state", event=str(self.event_a), form_type="registration", closed=True
 		)
-		self.assertEqual((state["form"], state["closed"]), (self.form(), True))
+		self.assertEqual((state["name"], state["is_closed"]), (self.form(), True))
 
 	def test_set_registration_state_without_form_throws_form_not_available(self):
 		event = str(BuzzEventFactory.create(team=self.team_a).name)
@@ -131,7 +131,9 @@ class TestFormTools(McpToolTestCase):
 		for form_type in ("talk_proposal", "sponsorship", "feedback"):
 			with self.subTest(form_type=form_type):
 				arguments = {"event": str(self.event_a), "form_type": form_type}
-				self.assertTrue(self.call(self.alice, "set_form_state", **arguments, closed=True)["closed"])
+				self.assertTrue(
+					self.call(self.alice, "set_form_state", **arguments, closed=True)["is_closed"]
+				)
 				with self.assertRaisesRegex(frappe.ValidationError, "Publish the event"):
 					self.call(self.alice, "set_form_state", **arguments, closed=False)
 		frappe.db.set_value("Buzz Event", self.event_a, "is_published", 1)
@@ -140,7 +142,7 @@ class TestFormTools(McpToolTestCase):
 				state = self.call(
 					self.alice, "set_form_state", event=str(self.event_a), form_type=form_type, closed=False
 				)
-				self.assertFalse(state["closed"])
+				self.assertFalse(state["is_closed"])
 
 	def test_update_form_settings(self):
 		auto_close_at = f"{add_days(today(), 30)} 10:00:00"
@@ -201,7 +203,7 @@ class TestFormTools(McpToolTestCase):
 		state = self.call(
 			editor, "set_form_state", event=str(self.event_a), form_type="talk_proposal", closed=True
 		)
-		self.assertTrue(state["closed"])
+		self.assertTrue(state["is_closed"])
 		with self.assertRaises(CannotManageEvent):
 			self.call(
 				editor,

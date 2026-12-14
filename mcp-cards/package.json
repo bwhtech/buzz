@@ -1,0 +1,15 @@
+{
+	"name": "buzz-mcp-cards",
+	"private": true,
+	"type": "module",
+	"description": "Cards that MCP Apps hosts draw inline for Buzz tool results, built to buzz/mcp/cards/",
+	"scripts": {
+		"build": "tsc --noEmit && for card in event tickets form announcement sales sponsors; do CARD=$card vite build || exit 1; done",
+		"typecheck": "tsc --noEmit"
+	},
+	"devDependencies": {
+		"typescript": "^5.9.3",
+		"vite": "^8.1.7",
+		"vite-plugin-singlefile": "^2.3.4"
+	}
+}

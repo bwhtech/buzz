@@ -111,7 +111,7 @@ class TestAnnouncementTools(McpToolTestCase):
 		count = self.call(
 			self.alice, "count_announcement_recipients", event=str(self.event_a), audience="Guests"
 		)
-		self.assertEqual(count, {"count": 1})
+		self.assertEqual((count["count"], count["audience"], count["subject"]), (1, "Guests", None))
 
 	def test_changed_count_is_refused(self):
 		before = self.communications()
