@@ -7,6 +7,8 @@ from frappe.utils import add_days, today
 from buzz.api.checkin import checkin_ticket, undo_checkin
 from buzz.api.events import get_event, get_event_guests, services
 from buzz.api.events.exceptions import CannotManageEvent, EventNotFound, ZoneNotFound
+from buzz.api.events.guest_zones import zone_checkin_counts
+from buzz.events.doctype.event_check_in_zone.event_check_in_zone import enabled_zones
 from buzz.tests.factories import (
 	BuzzEventFactory,
 	BuzzFormFactory,
@@ -205,6 +207,67 @@ class TestGuestZones(GuestsTestCase):
 
 		with self.assertRaises(ZoneNotFound):
 			self.guests_as(self.owner, zone=self.lounge)
+
+
+class TestZoneCheckinCounts(GuestsTestCase):
+	def setUp(self):
+		super().setUp()
+		self.entrance = frappe.db.get_value("Event Check-in Zone", {"event": self.event, "is_default": 1})
+		self.badge = EventCheckinZoneFactory.create("once_per_event", event=self.event).name
+		self.ana, self.bo, self.cy = (
+			EventTicketFactory.create("submitted", event=self.event).name for _ in range(3)
+		)
+
+	def counts(self, zones=None) -> tuple[dict, int]:
+		return zone_checkin_counts(self.event, enabled_zones(self.event) if zones is None else zones)
+
+	def scan(self, ticket: str, zone: str, date: str | None = None, **values):
+		return EventCheckInFactory.create(
+			event=self.event, ticket=ticket, zone=zone, date=date or today(), **values
+		)
+
+	def test_a_daily_zone_counts_today_and_a_once_zone_counts_any_day(self):
+		yesterday = add_days(today(), -1)
+		self.scan(self.ana, self.entrance, yesterday)
+		self.scan(self.bo, self.entrance)
+		self.scan(self.ana, self.badge, yesterday)
+		self.scan(self.cy, self.badge)
+
+		self.assertEqual(self.counts(), ({self.entrance: 1, self.badge: 2}, 3))
+
+	def test_a_guest_in_several_zones_counts_once_in_the_total(self):
+		self.scan(self.ana, self.entrance)
+		self.scan(self.ana, self.badge)
+		self.scan(self.ana, self.entrance)
+
+		self.assertEqual(self.counts(), ({self.entrance: 1, self.badge: 1}, 1))
+
+	def test_cancelled_check_ins_and_tickets_do_not_count(self):
+		self.scan(self.ana, self.entrance, docstatus=0)
+		self.scan(self.bo, self.badge).cancel()
+		self.scan(self.cy, self.entrance)
+		frappe.db.set_value("Event Ticket", self.cy, "docstatus", 2)
+
+		self.assertEqual(self.counts(), ({}, 0))
+
+	def test_a_zone_without_check_ins_is_left_out(self):
+		self.scan(self.ana, self.badge)
+
+		self.assertEqual(self.counts(), ({self.badge: 1}, 1))
+
+	def test_counts_only_the_zones_asked_for(self):
+		self.scan(self.ana, self.entrance)
+		self.scan(self.bo, self.badge)
+		daily_only = [zone for zone in enabled_zones(self.event) if zone.name == self.entrance]
+		once_only = [zone for zone in enabled_zones(self.event) if zone.name == self.badge]
+
+		self.assertEqual(self.counts(daily_only), ({self.entrance: 1}, 1))
+		self.assertEqual(self.counts(once_only), ({self.badge: 1}, 1))
+
+	def test_no_zones_count_nothing(self):
+		self.scan(self.ana, self.entrance)
+
+		self.assertEqual(self.counts([]), ({}, 0))
 
 
 class TestGuestCustomFiltersAndCheckIn(GuestsTestCase):

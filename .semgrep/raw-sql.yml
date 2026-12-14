@@ -1,0 +1,15 @@
+rules:
+  - id: buzz-raw-sql
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Write queries with frappe.qb or frappe.get_all, not raw SQL. Patches may use raw SQL. If
+      Frappe has no API for the statement (for example SET SESSION), add
+      `# nosemgrep: buzz-raw-sql` and say why.
+    paths:
+      exclude: ["buzz/patches/**"]
+    pattern-either:
+      - pattern: frappe.db.sql(...)
+      - pattern: frappe.db.sql_list(...)
+      - pattern: frappe.db.sql_ddl(...)
+      - pattern: frappe.db.multisql(...)

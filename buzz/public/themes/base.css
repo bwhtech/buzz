@@ -251,6 +251,7 @@ body {
 /* The doubled class outranks Tailwind's .prose, which an island stylesheet adds after load. */
 .prose.prose {
 	max-width: none;
+	overflow-wrap: break-word;
 	color: inherit;
 	font-size: inherit;
 	line-height: inherit;

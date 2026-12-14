@@ -265,7 +265,8 @@ def start_capacity_transaction() -> None:
 	naming series alone fails every concurrent booking but one with "Record has changed since
 	last read". READ COMMITTED reads the latest committed rows once the lock is held.
 	"""
-	frappe.db.sql("SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED")
+	# Frappe has no API to set the isolation level.
+	frappe.db.sql("SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED")  # nosemgrep: buzz-raw-sql
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 

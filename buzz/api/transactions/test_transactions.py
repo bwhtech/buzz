@@ -16,6 +16,7 @@ from buzz.api.transactions import (
 	get_transaction_summary,
 )
 from buzz.api.transactions.exceptions import TransactionNotFound
+from buzz.api.transactions.summary import totals_by_payment_method
 from buzz.tests.base_test_cases import make_payment_gateway
 from buzz.tests.factories import (
 	AttendeeTicketAddOnFactory,
@@ -405,6 +406,131 @@ class TestTransactionSummary(TransactionsTestCase):
 
 		self.assertEqual(day.date, getdate(self.paid.creation))
 		self.assertEqual((day.currency, day.collected, day.bookings), ("INR", 2 * TICKET_PRICE, 1))
+
+
+class TestTotalsByPaymentMethod(TransactionsTestCase):
+	def setUp(self):
+		self.event = str(BuzzEventFactory.create(team=self.team).name)
+		self.inr = EventTicketTypeFactory.create(
+			event=self.event, prices=[{"currency": "INR", "price": TICKET_PRICE}]
+		).name
+		self.usd = EventTicketTypeFactory.create(
+			event=self.event, prices=[{"currency": "USD", "price": 30}]
+		).name
+
+	def totals(self) -> list[tuple]:
+		return [
+			(row.currency, row.payment_method, row.bookings, row.amount)
+			for row in totals_by_payment_method(self.event)
+		]
+
+	def pay(self, booking, gateway: str | None, creation: str | None = None) -> str:
+		payment = EventPaymentFactory.create(
+			"received",
+			reference_doctype="Event Booking",
+			reference_docname=booking.name,
+			payment_gateway=gateway,
+			amount=booking.total_amount,
+		)
+		if creation:
+			frappe.db.set_value("Event Payment", payment.name, "creation", creation, update_modified=False)
+		return payment.name
+
+	def approved_offline_booking(self, offline_payment_method: str | None):
+		booking = self.create_booking(
+			self.event,
+			ticket_type=self.inr,
+			submit=False,
+			payment_method="Offline",
+		)
+		frappe.db.set_value(
+			"Event Booking",
+			booking.name,
+			{"docstatus": 1, "offline_payment_method": offline_payment_method},
+		)
+		return booking
+
+	def other_paid_type(self) -> str:
+		return EventTicketTypeFactory.create(
+			event=self.other_event, prices=[{"currency": "INR", "price": TICKET_PRICE}]
+		).name
+
+	def test_the_latest_payment_names_the_method(self):
+		booking = self.create_booking(self.event, ticket_type=self.inr)
+		self.pay(booking, make_payment_gateway(), "2026-01-01 10:00:00")
+		latest = make_payment_gateway()
+		self.pay(booking, latest, "2026-01-02 10:00:00")
+
+		self.assertEqual(self.totals(), [("INR", latest, 1, TICKET_PRICE)])
+
+	def test_payments_made_at_the_same_moment_take_the_last_name(self):
+		booking = self.create_booking(self.event, ticket_type=self.inr)
+		first, second = make_payment_gateway(), make_payment_gateway()
+		self.pay(booking, first, "2026-01-01 10:00:00")
+		self.pay(booking, second, "2026-01-01 10:00:00")
+
+		self.assertEqual(self.totals(), [("INR", second, 1, TICKET_PRICE)])
+
+	def test_each_gateway_is_its_own_row(self):
+		first, second = make_payment_gateway(), make_payment_gateway()
+		self.pay(self.create_booking(self.event, ticket_type=self.inr, payment_method="Card"), first)
+		self.pay(self.create_booking(self.event, ticket_type=self.inr, payment_method="Card"), second)
+
+		self.assertCountEqual(
+			self.totals(), [("INR", first, 1, TICKET_PRICE), ("INR", second, 1, TICKET_PRICE)]
+		)
+
+	def test_without_a_payment_gateway_the_booking_method_is_used(self):
+		unpaid_gateway = self.create_booking(self.event, ticket_type=self.inr, payment_method="Card")
+		self.pay(unpaid_gateway, None)
+		self.create_booking(self.event, ticket_type=self.inr, payment_method="Card")
+
+		self.assertEqual(self.totals(), [("INR", "Card", 2, 2 * TICKET_PRICE)])
+
+	def test_offline_bookings_use_the_method_the_buyer_picked(self):
+		self.approved_offline_booking("UPI")
+		self.approved_offline_booking(None)
+		self.approved_offline_booking("")
+
+		self.assertEqual(
+			self.totals(), [("INR", "Offline", 2, 2 * TICKET_PRICE), ("INR", "UPI", 1, TICKET_PRICE)]
+		)
+
+	def test_an_offline_booking_ignores_its_gateway_payment(self):
+		booking = self.approved_offline_booking("UPI")
+		self.pay(booking, make_payment_gateway())
+
+		self.assertEqual(self.totals(), [("INR", "UPI", 1, TICKET_PRICE)])
+
+	def test_counts_only_submitted_paid_bookings_with_an_amount(self):
+		self.create_booking(self.event, ticket_type=self.inr, payment_method="Card")
+		self.create_booking(self.event, ticket_type=self.inr, payment_method="Card", submit=False)
+		self.create_booking(self.event, ticket_type=self.inr, payment_method="Card", payment_status="Unpaid")
+		self.create_booking(
+			self.event,
+			ticket_type=EventTicketTypeFactory.create(event=self.event).name,
+			payment_method="Card",
+		)
+		self.create_booking(self.other_event, ticket_type=self.other_paid_type(), payment_method="Card")
+
+		self.assertEqual(self.totals(), [("INR", "Card", 1, TICKET_PRICE)])
+
+	def test_orders_by_currency_then_largest_amount(self):
+		self.create_booking(self.event, ticket_type=self.usd, currency="USD", payment_method="Card")
+		self.create_booking(self.event, ticket_type=self.inr, payment_method="Card")
+		self.create_booking(self.event, ticket_type=self.inr, attendees=3, payment_method="Wallet")
+
+		self.assertEqual(
+			self.totals(),
+			[
+				("INR", "Wallet", 1, 3 * TICKET_PRICE),
+				("INR", "Card", 1, TICKET_PRICE),
+				("USD", "Card", 1, 30),
+			],
+		)
+
+	def test_an_event_without_paid_bookings_has_no_totals(self):
+		self.assertEqual(self.totals(), [])
 
 
 class TestPaymentDoctypePermissions(TransactionsTestCase):

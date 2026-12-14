@@ -2,7 +2,6 @@ from frappe.mcp.tools import DocumentName, ToolArguments
 from pydantic import Field
 
 from buzz.api.events import (
-	get_event,
 	get_event_guests,
 	get_event_registration_trend,
 	get_event_ticket_types,
@@ -14,7 +13,9 @@ from buzz.api.transactions import get_transaction_summary
 from buzz.mcp.tools import NoArguments, PageArguments, read_only_tool
 from buzz.mcp.tools.communications import COMMUNICATION_READ_TOOLS
 from buzz.mcp.tools.coupons import COUPON_READ_TOOLS
+from buzz.mcp.tools.events import event_overview
 from buzz.mcp.tools.forms import FORM_READ_TOOLS
+from buzz.mcp.tools.sponsors import SPONSOR_READ_TOOLS
 from buzz.mcp.tools.venues import VENUE_READ_TOOLS
 
 # Contact details stay out of bulk lists; get_guest returns them for one guest at a time.
@@ -69,7 +70,7 @@ GET_EVENT = read_only_tool(
 	name="get_event",
 	description="One event's details for its organizers. event: the event name from list_my_events.",
 	arguments=EventArguments,
-	handler=get_event,
+	handler=event_overview,
 )
 
 LIST_EVENT_GUESTS = read_only_tool(
@@ -160,4 +161,5 @@ ORGANIZER_READ_TOOLS = (
 	*COMMUNICATION_READ_TOOLS,
 	*VENUE_READ_TOOLS,
 	*COUPON_READ_TOOLS,
+	*SPONSOR_READ_TOOLS,
 )

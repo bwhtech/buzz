@@ -92,7 +92,8 @@ class RegistrationMigration:
 		here takes the cutoff itself."""
 		if not frappe.db.has_column("Buzz Event", "registrations_close_at"):
 			return None
-		rows = frappe.db.sql("select registrations_close_at from `tabBuzz Event` where name = %s", event)
+		table = frappe.qb.DocType("Buzz Event")
+		rows = frappe.qb.from_(table).select(table.registrations_close_at).where(table.name == event).run()
 		return rows[0][0]
 
 	def legacy_questions(self) -> dict[tuple, list]:
