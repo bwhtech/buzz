@@ -20,13 +20,13 @@ function logoMark(): HTMLElement {
 }
 
 // The small source line on top of every card, with the status on the right.
-export function caption(label: string, status?: Child): HTMLElement {
+export function caption(label: string, statusBadge?: Child): HTMLElement {
 	return h(
 		"header",
 		{ class: "caption" },
 		logoMark(),
 		h("span", {}, `Buzz · ${label}`),
-		status && h("span", { class: "status" }, status),
+		statusBadge && h("span", { class: "status" }, statusBadge),
 	)
 }
 
@@ -45,10 +45,10 @@ export function title(text: string): HTMLElement {
 
 // Label–value pairs; pairs with no value are left out.
 export function fields(pairs: [string, Child | Child[]][]): HTMLElement {
-	const list = h("dl", { class: "fields" })
+	const dl = h("dl", { class: "fields" })
 	for (const [label, value] of pairs)
-		if (value) list.append(h("dt", {}, label), h("dd", {}, ...[value].flat()))
-	return list
+		if (value) dl.append(h("dt", {}, label), h("dd", {}, ...[value].flat()))
+	return dl
 }
 
 // One list row: what it is on the left, its numbers or status on the right.
