@@ -14,7 +14,7 @@
 		{% macro clock(minutes, label) %}<time data-minutes="{{ minutes }}">{{ label }}</time>{% endmacro %}
 		{% macro time_range(row) %}{{ clock(row.start_minutes, row.start) }} – {{ clock(row.end_minutes, row.end) }}{% endmacro %}
 		{% macro talk_detail(row) %}
-		{% if row.abstract %}<div class="prose">{{ row.abstract | safe }}</div>{% endif %}
+		{% if row.abstract %}<div class="prose">{{ row.abstract | breakable_spaces | safe }}</div>{% endif %}
 		{% for person in row.people %}
 		<div class="schedule-person">
 			{{ avatar(person, "schedule-avatar is-large") }}
