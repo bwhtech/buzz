@@ -1,64 +1,58 @@
 import { connect, openLink, type Json } from "../shared/bridge"
 import {
+	caption,
+	fields,
 	footer,
 	h,
-	icon,
-	ICON_EXTERNAL,
-	ICON_LINK,
-	ICON_TAG,
+	item,
+	list,
 	mount,
 	onResult,
-	pill,
 	showLoading,
-	staggerAll,
-	titleBlock,
+	span,
+	status,
 } from "../shared/dom"
 import { formatMoney, plural } from "../shared/format"
 
-const STATUS_TONE: Record<string, string> = { Paid: "ok", "Payment Pending": "new" }
+const STATUS_TONE: Record<string, string> = {
+	Paid: "ok",
+	"Payment Pending": "warn",
+	Approved: "info",
+}
 
-function enquiryRow(enquiry: Json): HTMLElement {
+function enquiryItem(enquiry: Json): HTMLElement {
 	const price = enquiry.tier_price ? formatMoney(enquiry.tier_price, enquiry.tier_currency) : ""
-	return h(
-		"div",
-		{ class: "row" },
-		h(
-			"span",
-			{ class: "value stack" },
-			h("span", { class: "strong" }, enquiry.company_name),
-			h(
-				"span",
-				{ class: "meta" },
-				[enquiry.tier_title, price].filter(Boolean).join(" · ") || "No tier yet",
-			),
-		),
-		pill(enquiry.status, STATUS_TONE[enquiry.status] ?? ""),
+	const tier = [enquiry.tier_title, price].filter(Boolean).join(" ") || "No tier yet"
+	return item(
+		[span("strong", enquiry.company_name), span("muted", ` · ${tier}`)],
+		status(enquiry.status, STATUS_TONE[enquiry.status]),
 	)
 }
 
 // list_sponsorship_enquiries: one page of an event's enquiries.
 function renderEnquiries(page: Json) {
 	const enquiries: Json[] = page.enquiries ?? []
-	const rows = enquiries.map(enquiryRow)
-	staggerAll(rows, 60, 25)
-	const more =
-		page.matched > enquiries.length
-			? `Showing ${enquiries.length} of ${page.matched}.`
-			: "Newest first."
+	const total = page.total ?? enquiries.length
 	mount(
-		...titleBlock(
-			"Sponsor enquiries",
-			pill(plural(page.total ?? enquiries.length, "enquiry", "enquiries")),
-			page.event_title,
+		caption(
+			["Sponsor enquiries", page.event_title].filter(Boolean).join(" · "),
+			span("num", plural(total, "enquiry", "enquiries")),
 		),
-		rows.length ? h("div", { class: "rows" }, ...rows) : null,
-		footer(rows.length ? more : "No enquiries yet."),
+		list(enquiries.map(enquiryItem)),
+		footer(
+			!enquiries.length
+				? "No enquiries yet."
+				: page.matched > enquiries.length
+					? `Showing ${enquiries.length} of ${page.matched}`
+					: "",
+		),
 	)
 }
 
-function hostOf(url: string): string {
+function shortUrl(url: string): string {
 	try {
-		return new URL(url).host
+		const { host, pathname } = new URL(url)
+		return host + pathname
 	} catch {
 		return url
 	}
@@ -66,37 +60,17 @@ function hostOf(url: string): string {
 
 // create_sponsorship_payment_link: the checkout the applicant pays through.
 function renderLink(link: Json) {
-	const rows = [
-		h(
-			"div",
-			{ class: "row" },
-			icon(ICON_TAG),
-			h("span", { class: "value strong" }, link.tier_title),
-			h("span", { class: "num strong" }, formatMoney(link.amount, link.currency)),
-		),
-		h(
-			"div",
-			{ class: "row" },
-			icon(ICON_LINK),
-			h("span", { class: "value meta" }, hostOf(link.url)),
-		),
-	]
-	staggerAll(rows)
-	const pay = h(
-		"button",
-		{ class: "btn primary", type: "button" },
-		icon(ICON_EXTERNAL),
-		"Open checkout",
-	)
+	const pay = h("button", { class: "btn primary", type: "button" }, "Open checkout")
 	pay.addEventListener("click", () => openLink(link.url))
 	mount(
-		...titleBlock(
-			"Payment link",
-			pill("Ready", "ok"),
-			[link.company_name, link.event_title].filter(Boolean).join(" · "),
-		),
-		h("div", { class: "rows" }, ...rows),
-		footer("Nothing is charged until you pay at checkout.", pay),
+		caption(["Payment link", link.company_name].filter(Boolean).join(" · "), status("Ready", "ok")),
+		fields([
+			["Event", link.event_title],
+			["Tier", link.tier_title],
+			["Amount", span("strong num", formatMoney(link.amount, link.currency))],
+			["Link", span("soft", shortUrl(link.url))],
+		]),
+		footer("Charged only at checkout", pay),
 	)
 }
 

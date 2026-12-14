@@ -1,19 +1,18 @@
 import { callTool, connect, type Json } from "../shared/bridge"
 import {
 	actionButton,
+	caption,
+	fields,
 	footer,
 	h,
-	icon,
-	ICON_MAIL,
-	ICON_USERS,
 	mount,
 	onResult,
-	pill,
 	showLoading,
-	staggerAll,
-	titleBlock,
+	span,
+	status,
+	title,
 } from "../shared/dom"
-import { plural } from "../shared/format"
+import { formatCount, plural } from "../shared/format"
 
 const AUDIENCE_NOUN: Record<string, string> = {
 	Guests: "guest",
@@ -28,29 +27,12 @@ function audienceLabel(draft: Json): string {
 		: `All ${audience.toLowerCase()}`
 }
 
-function messageRows(draft: Json): HTMLElement[] {
-	return [
-		h(
-			"div",
-			{ class: "row" },
-			icon(ICON_USERS),
-			h("span", { class: "value" }, audienceLabel(draft)),
-		),
-		draft.subject &&
-			h(
-				"div",
-				{ class: "row" },
-				icon(ICON_MAIL),
-				h("span", { class: "value strong" }, draft.subject),
-			),
-		draft.message && h("div", { class: "row" }, h("p", { class: "value message" }, draft.message)),
-	].filter(Boolean) as HTMLElement[]
+function message(text: string | undefined): HTMLElement | null {
+	return text ? h("p", { class: "message" }, text) : null
 }
 
 // The count from count_announcement_recipients, with the draft it was asked for.
 function renderDraft(draft: Json) {
-	const rows = messageRows(draft)
-	staggerAll(rows)
 	const noun = AUDIENCE_NOUN[draft.audience] ?? "recipient"
 	const ready = draft.subject && draft.message && draft.count > 0
 	// Sending emails people, so it waits for the user's click, and the server refuses it
@@ -72,31 +54,32 @@ function renderDraft(draft: Json) {
 			renderSent,
 		)
 	const note = ready
-		? "Nothing is sent until you press Send."
+		? "Nothing goes out until you send"
 		: draft.count
-			? "Add a subject and message to send."
-			: "Nobody matches this audience."
+			? "Add a subject and message to send"
+			: "Nobody matches this audience"
 	mount(
-		...titleBlock("Announcement", pill(plural(draft.count, noun))),
-		h("div", { class: "rows" }, ...rows),
+		caption("Announcement", status("Draft")),
+		fields([
+			["To", [audienceLabel(draft), " · ", span("num", formatCount(draft.count ?? 0))]],
+			["Subject", draft.subject && span("strong", draft.subject)],
+		]),
+		message(draft.message),
 		footer(note, send || null),
 	)
 }
 
 // A sent or scheduled announcement from send_event_announcement.
 function renderSent(sent: Json) {
-	const rows = messageRows(sent)
-	staggerAll(rows)
-	const when = sent.scheduled_at
-		? `Scheduled for ${sent.scheduled_at}`
-		: sent.sent_by
-			? `Sent by ${sent.sent_by}`
-			: "Sent."
-	const badge = pill(sent.scheduled_at ? "Scheduled" : "Sent", "ok")
+	const recipients = plural(sent.recipient_count, "recipient")
+	const note = sent.scheduled_at
+		? `Goes to ${recipients} on ${sent.scheduled_at}`
+		: `Sent to ${recipients}${sent.sent_by ? ` by ${sent.sent_by}` : ""}`
 	mount(
-		...titleBlock("Announcement", badge, plural(sent.recipient_count, "recipient")),
-		h("div", { class: "rows" }, ...rows),
-		footer(when),
+		caption("Announcement", status(sent.scheduled_at ? "Scheduled" : "Sent", "ok")),
+		sent.subject ? title(sent.subject) : null,
+		message(sent.message),
+		footer(note),
 	)
 }
 

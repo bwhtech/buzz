@@ -1,16 +1,14 @@
 import { connect, type Json } from "../shared/bridge"
 import {
+	caption,
 	footer,
-	h,
-	icon,
-	ICON_TAG,
-	ICON_TICKET,
+	item,
+	list,
+	meter,
 	mount,
 	onResult,
-	pill,
 	showLoading,
-	staggerAll,
-	titleBlock,
+	span,
 } from "../shared/dom"
 import { formatCount, formatMoney, plural } from "../shared/format"
 
@@ -33,49 +31,28 @@ function priceLabel(prices: Json[] = []): string {
 	return paid.map((price) => formatMoney(price.price, price.currency)).join(" · ")
 }
 
-function tierRows(tier: Json): HTMLElement[] {
+function tierItem(tier: Json): HTMLElement {
 	const limit = tier.max_tickets_available
 	const sold = tier.tickets_sold ?? 0
-	const flags = [
-		!tier.is_published && "Unpublished",
-		tier.is_hidden && "Hidden",
-		tier.requires_approval && "Approval",
-	]
-	const head = h(
-		"div",
-		{ class: "row" },
-		icon(ICON_TICKET),
-		h("span", { class: "value strong" }, tier.title),
-		...flags.filter(Boolean).map((flag) => pill(flag as string)),
-		h("span", { class: "num strong" }, priceLabel(tier.prices)),
+	const details = [
+		priceLabel(tier.prices),
+		!tier.is_published && "unpublished",
+		tier.is_hidden && "hidden",
+		tier.requires_approval && "approval",
+	].filter(Boolean)
+	const count =
+		limit && sold >= limit
+			? span("warn", "Sold out")
+			: span("num", formatCount(sold), limit ? span("muted", `/${formatCount(limit)}`) : " sold")
+	return item(
+		[span("strong", tier.title), span("muted", ` · ${details.join(" · ")}`)],
+		limit ? meter(sold, limit) : null,
+		count,
 	)
-	const progress = limit
-		? h(
-				"div",
-				{ class: "bar" },
-				h("i", { style: `width:${Math.max(0, Math.min(100, (sold / limit) * 100))}%` }),
-			)
-		: null
-	const count = h(
-		"div",
-		{ class: "row" },
-		h(
-			"span",
-			{ class: "value stack" },
-			h(
-				"span",
-				{ class: "num" },
-				limit ? `${formatCount(sold)} of ${formatCount(limit)} sold` : `${formatCount(sold)} sold`,
-			),
-			progress,
-		),
-		h("span", { class: "meta" }, limit ? `Limit ${formatCount(limit)}` : "No limit"),
-	)
-	return [head, count]
 }
 
 function discountLabel(coupon: Json): string {
-	if (coupon.discount_type === "None") return "Access"
+	if (coupon.discount_type === "None") return "Access code"
 	if (coupon.discount_type === "Percentage") return `${coupon.discount_percentage}% off`
 	const amounts = (coupon.discount_amounts ?? []).map((amount: Json) =>
 		formatMoney(amount.price ?? amount.amount, amount.currency),
@@ -90,27 +67,18 @@ function scopeLabel(coupon: Json, titles: Map<string, string>): string {
 	return plural(names.length, "tier")
 }
 
-function couponRows(coupon: Json, titles: Map<string, string>): HTMLElement[] {
-	const status = coupon.status && coupon.status !== "Active" ? pill(coupon.status) : null
+function couponItem(coupon: Json, titles: Map<string, string>): HTMLElement {
 	const usage = coupon.usage_limit
-		? `Used ${formatCount(coupon.times_used ?? 0)} of ${formatCount(coupon.usage_limit)}`
-		: "No usage limit"
-	return [
-		h(
-			"div",
-			{ class: "row" },
-			icon(ICON_TAG),
-			h("span", { class: "value" }, h("span", { class: "code" }, coupon.code)),
-			status,
-			pill(discountLabel(coupon), "new"),
-		),
-		h(
-			"div",
-			{ class: "row" },
-			h("span", { class: "value" }, scopeLabel(coupon, titles)),
-			h("span", { class: "meta" }, usage),
-		),
-	]
+		? `${formatCount(coupon.times_used ?? 0)}/${formatCount(coupon.usage_limit)} used`
+		: `${formatCount(coupon.times_used ?? 0)} used`
+	return item(
+		[
+			span("code", coupon.code),
+			span("muted", ` · ${discountLabel(coupon)} · ${scopeLabel(coupon, titles)}`),
+		],
+		coupon.status && coupon.status !== "Active" ? span("muted", coupon.status) : null,
+		span("num soft", usage),
+	)
 }
 
 function render(data: Json) {
@@ -119,40 +87,24 @@ function render(data: Json) {
 	const titles = new Map<string, string>(
 		(data.ticket_types ?? []).map((tier: Json) => [tier.name, tier.title]),
 	)
-	const parts: (HTMLElement | null)[] = []
-	if (tiers.length)
-		parts.push(
-			h("div", { class: "section-label" }, tiers.length === 1 ? "Tier" : "Tiers"),
-			...tiers.flatMap(tierRows),
-		)
-	if (coupons.length)
-		parts.push(
-			h("div", { class: "section-label" }, coupons.length === 1 ? "Coupon" : "Coupons"),
-			...coupons.flatMap((coupon) => couponRows(coupon, titles)),
-		)
-	staggerAll(parts, 60, 20)
-	const counts = [
-		tiers.length && plural(tiers.length, "tier"),
-		coupons.length && plural(coupons.length, "coupon"),
-	]
-		.filter(Boolean)
-		.join(" · ")
 	const isCoupons = "coupons" in data || (coupons.length > 0 && !tiers.length)
-	const title = isCoupons ? "Coupons" : "Tickets"
-	const empty = isCoupons ? "No coupons yet." : "No ticket tiers yet."
-	const note = coupons.length
-		? "Buyers enter the code at checkout."
+	const sold = tiers.reduce((total, tier) => total + (tier.tickets_sold ?? 0), 0)
+	const label = isCoupons
+		? "Coupons"
+		: tiers.length === 1 && !data.ticket_types
+			? "Ticket tier"
+			: "Tickets"
+	const event = Array.isArray(data.ticket_types) && !isCoupons ? data.title : null
+	const summary = isCoupons
+		? plural(coupons.length, "coupon")
 		: tiers.length
-			? "Buyers pick a tier on the event page."
-			: empty
+			? `${formatCount(sold)} sold`
+			: null
+	const items = [...tiers.map(tierItem), ...coupons.map((coupon) => couponItem(coupon, titles))]
 	mount(
-		...titleBlock(
-			title,
-			counts ? pill(counts) : null,
-			Array.isArray(data.ticket_types) ? data.title : null,
-		),
-		...parts,
-		footer(note),
+		caption([label, event].filter(Boolean).join(" · "), summary && span("num", summary)),
+		list(items),
+		items.length ? null : footer(isCoupons ? "No coupons yet." : "No ticket tiers yet."),
 	)
 }
 

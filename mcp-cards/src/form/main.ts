@@ -1,52 +1,33 @@
 import { connect, toolName, type Json } from "../shared/bridge"
 import {
+	caption,
 	footer,
-	h,
-	icon,
-	ICON_CALENDAR,
-	ICON_LINK,
-	ICON_LIST,
-	ICON_MAIL,
-	ICON_PHONE,
-	ICON_TEXT,
+	item,
+	list,
 	mount,
 	onResult,
-	pill,
 	showLoading,
-	staggerAll,
-	titleBlock,
+	span,
+	status,
+	title,
 } from "../shared/dom"
-import { plural } from "../shared/format"
 
 const LAYOUT_TYPES = new Set(["Heading", "Paragraph", "Divider", "Page Break"])
-const ICON_FOR_TYPE: Record<string, string> = {
-	Email: ICON_MAIL,
-	URL: ICON_LINK,
-	Phone: ICON_PHONE,
-	Select: ICON_LIST,
-	"Multi Select": ICON_LIST,
-	Radio: ICON_LIST,
-	Date: ICON_CALENDAR,
-}
 
 // The question the tool just added or changed, so the card can mark it.
 let changed: string | null = null
 
-function questionRow(question: Json): HTMLElement {
-	const hidden = !question.enabled
+function questionItem(question: Json): HTMLElement {
 	const isNew = changed !== null && (question.fieldname === changed || question.label === changed)
-	const kind = question.is_standard ? "Standard" : question.fieldtype
-	return h(
-		"div",
-		{ class: "row" },
-		icon(ICON_FOR_TYPE[question.fieldtype] ?? ICON_TEXT),
-		h("span", { class: hidden ? "value meta" : isNew ? "value strong" : "value" }, question.label),
-		question.mandatory ? h("span", { class: "meta" }, "Required") : null,
-		hidden
-			? pill("Hidden")
-			: isNew
-				? pill(toolName() === "add_form_field" ? "New" : "Changed", "new")
-				: h("span", { class: "meta" }, kind ?? ""),
+	const kind = question.is_standard ? "Standard" : (question.fieldtype ?? "")
+	return item(
+		[
+			span(question.enabled ? (isNew ? "strong" : "") : "muted", question.label),
+			question.mandatory ? span("muted", " *") : null,
+		],
+		isNew
+			? span("dot warn", toolName() === "add_form_field" ? "Added" : "Changed")
+			: span("muted", question.enabled ? kind : "Hidden"),
 	)
 }
 
@@ -54,17 +35,12 @@ function render(form: Json) {
 	const questions = (form.questions ?? []).filter(
 		(question: Json) => !LAYOUT_TYPES.has(question.fieldtype),
 	)
-	const rows = questions.map(questionRow)
-	staggerAll(rows, 50, 20)
-	const shown = questions.filter((question: Json) => question.enabled).length
-	const badge = form.is_closed ? pill("Closed") : pill("Open", "ok")
-	const note = form.is_closed
-		? "The form is closed; nobody can submit it."
-		: "People can submit this form now."
+	const open = form.is_closed ? status("Closed") : status("Open", "ok")
 	mount(
-		...titleBlock(form.title, badge, plural(shown, "question")),
-		rows.length ? h("div", { class: "rows" }, ...rows) : null,
-		footer(note),
+		caption("Form", open),
+		title(form.title),
+		list(questions.map(questionItem)),
+		questions.length ? null : footer("No questions yet."),
 	)
 }
 

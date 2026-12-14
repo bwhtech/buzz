@@ -1,26 +1,24 @@
 import { connect, type Json } from "../shared/bridge"
 import {
+	caption,
 	footer,
 	h,
+	item,
+	list,
+	meter,
 	mount,
 	onResult,
-	pill,
 	showLoading,
+	span,
 	stagger,
-	staggerAll,
-	titleBlock,
 } from "../shared/dom"
 import { formatCount, formatMoney, plural } from "../shared/format"
 
 const CHART_DAYS = 30
+const TOP_GROUPS = 12
 
-function stat(label: string, figure: string): HTMLElement {
-	return h(
-		"div",
-		{ class: "stat" },
-		h("div", { class: "meta" }, label),
-		h("div", { class: "figure" }, figure),
-	)
+function figure(value: string, label: string): HTMLElement {
+	return h("span", {}, h("b", {}, value), span("muted", label))
 }
 
 // Daily bars, newest on the right; values are already summed per day.
@@ -28,7 +26,7 @@ function chart(values: number[]): SVGElement | null {
 	if (!values.some((value) => value > 0)) return null
 	const max = Math.max(...values)
 	const width = 300
-	const height = 72
+	const height = 56
 	const slot = width / values.length
 	const bars = values
 		.map((value, index) => {
@@ -43,7 +41,7 @@ function chart(values: number[]): SVGElement | null {
 	svg.setAttribute("aria-hidden", "true")
 	svg.setAttribute("fill", "currentColor")
 	svg.innerHTML = bars // numbers computed here, never tool text
-	return svg
+	return stagger(svg, 40)
 }
 
 function dailyTotals(rows: Json[], value: (row: Json) => number): number[] {
@@ -55,19 +53,13 @@ function dailyTotals(rows: Json[], value: (row: Json) => number): number[] {
 		.map(([, total]) => total)
 }
 
-function tierRows(tiers: Json[]): HTMLElement[] {
-	const max = Math.max(1, ...tiers.map((tier) => tier.count))
-	return tiers.map((tier) =>
-		h(
-			"div",
-			{ class: "row" },
-			h(
-				"span",
-				{ class: "value stack" },
-				h("span", {}, tier.ticket_type),
-				h("div", { class: "bar" }, h("i", { style: `width:${(tier.count / max) * 100}%` })),
-			),
-			h("span", { class: "num strong" }, formatCount(tier.count)),
+function countItems(groups: { label: string; count: number }[], withMeter: boolean) {
+	const max = Math.max(1, ...groups.map((group) => group.count))
+	return groups.map((group) =>
+		item(
+			group.label,
+			withMeter ? meter(group.count, max) : null,
+			span("num", formatCount(group.count)),
 		),
 	)
 }
@@ -76,76 +68,61 @@ function tierRows(tiers: Json[]): HTMLElement[] {
 function renderSales(summary: Json) {
 	const currencies: Json[] = summary.currencies ?? []
 	if (!currencies.length)
-		return mount(
-			...titleBlock("Sales", pill("No sales yet")),
-			footer("Paid bookings show up here."),
-		)
+		return mount(caption("Sales"), footer("No sales yet. Paid bookings show up here."))
 	const tickets = currencies.reduce((total, currency) => total + currency.tickets, 0)
-	const revenue = currencies
-		.map((currency) => formatMoney(currency.net, currency.currency))
-		.join(" · ")
-	const refunded = currencies.filter((currency) => currency.refunded > 0)
-	const stats = h(
-		"div",
-		{ class: "stats" },
-		stat("Tickets sold", formatCount(tickets)),
-		stat("Revenue", revenue),
-		refunded.length
-			? stat(
-					"Refunded",
-					refunded.map((currency) => formatMoney(currency.refunded, currency.currency)).join(" · "),
-				)
-			: null,
-	)
+	const bookings = currencies.reduce((total, currency) => total + currency.bookings, 0)
+	const money = (key: string) =>
+		currencies
+			.filter((currency) => currency[key] > 0)
+			.map((currency) => formatMoney(currency[key], currency.currency))
+			.join(" · ")
+	const refunded = money("refunded")
 	const graph =
 		currencies.length === 1 ? chart(dailyTotals(summary.daily ?? [], (row) => row.collected)) : null
-	staggerAll([stats, graph], 40, 60)
-	const bookings = currencies.reduce((total, currency) => total + currency.bookings, 0)
 	mount(
-		...titleBlock("Sales", pill(plural(bookings, "booking"))),
-		stats,
+		caption("Sales", span("num", plural(bookings, "booking"))),
+		h(
+			"div",
+			{ class: "figures" },
+			figure(money("net") || formatMoney(0, currencies[0].currency), "Net revenue"),
+			figure(formatCount(tickets), "Tickets"),
+			refunded ? figure(refunded, "Refunded") : null,
+		),
 		graph,
-		footer(graph ? `Collected per day, last ${CHART_DAYS} days.` : "Net of refunds."),
+		footer(graph ? `Collected per day, last ${CHART_DAYS} days` : "Net of refunds"),
 	)
 }
 
 // get_registration_trend: registrations per day and per tier.
 function renderTrend(trend: Json) {
-	const tiers: Json[] = (trend.by_ticket_type ?? []).filter((tier: Json) => tier.count > 0)
-	const graph = chart(dailyTotals(trend.per_day ?? [], (row) => row.count))
-	const rows = tierRows(tiers)
-	staggerAll(rows, 120, 30)
+	const tiers = (trend.by_ticket_type ?? [])
+		.filter((tier: Json) => tier.count > 0)
+		.map((tier: Json) => ({ label: tier.ticket_type, count: tier.count }))
 	mount(
-		...titleBlock("Registrations", pill(plural(trend.total ?? 0, "ticket"))),
-		graph && stagger(graph, 40),
-		rows.length ? h("div", { class: "rows" }, ...rows) : null,
-		footer(
-			!trend.total
-				? "No registrations yet."
-				: graph
-					? "Tickets per day and per tier."
-					: "Tickets per tier; none in recent days.",
-		),
+		caption("Registrations", span("num", plural(trend.total ?? 0, "ticket"))),
+		chart(dailyTotals(trend.per_day ?? [], (row) => row.count)),
+		list(countItems(tiers, false)),
+		trend.total ? null : footer("No registrations yet."),
 	)
 }
 
 // get_registration_breakdown: attendees grouped by one answer, such as their company.
 function renderBreakdown(breakdown: Json) {
-	const groups: Json[] = (breakdown.groups ?? []).map((group: Json) => ({
-		ticket_type: group.answer,
+	const groups = (breakdown.groups ?? []).map((group: Json) => ({
+		label: group.answer,
 		count: group.count,
 	}))
-	const rows = tierRows(groups.slice(0, 12))
-	staggerAll(rows, 60, 25)
-	const rest =
-		groups.length > 12 ? `Top 12 of ${groups.length} answers.` : "Confirmed attendees only."
+	const question = (breakdown.question ?? "answer").replaceAll("_", " ")
 	mount(
-		...titleBlock(
-			`By ${(breakdown.question ?? "answer").replaceAll("_", " ")}`,
-			pill(plural(breakdown.total ?? 0, "attendee")),
+		caption(`Attendees by ${question}`, span("num", plural(breakdown.total ?? 0, "attendee"))),
+		list(countItems(groups.slice(0, TOP_GROUPS), true)),
+		footer(
+			!groups.length
+				? "No confirmed attendees yet."
+				: groups.length > TOP_GROUPS
+					? `Top ${TOP_GROUPS} of ${groups.length} answers`
+					: "",
 		),
-		rows.length ? h("div", { class: "rows" }, ...rows) : null,
-		footer(rows.length ? rest : "No confirmed attendees yet."),
 	)
 }
 
