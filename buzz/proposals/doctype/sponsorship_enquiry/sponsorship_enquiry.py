@@ -120,6 +120,7 @@ class SponsorshipEnquiry(Document):
 
 	def after_insert(self):
 		notify_event_team(
+			"sponsorship_enquiry",
 			self.event,
 			_("{0} enquired about sponsoring {1}").format(
 				self.company_name, frappe.get_cached_value("Buzz Event", self.event, "title")

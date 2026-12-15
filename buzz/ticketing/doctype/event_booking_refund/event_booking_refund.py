@@ -102,6 +102,7 @@ class EventBookingRefund(Document):
 			)
 		if self.status in ("Processed", "Failed"):
 			booking.notify_team(
+				"refund_update",
 				frappe._("Refund processed for {0}: booking {1}")
 				if self.status == "Processed"
 				else frappe._("Refund failed for {0}: booking {1}"),

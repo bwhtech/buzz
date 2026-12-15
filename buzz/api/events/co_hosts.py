@@ -323,7 +323,7 @@ def notify_host_team(event: str, team: str, status: str) -> None:
 
 
 def notify_admins(team: str, event: str, subject: str, link: str) -> None:
-	notify_team(team, subject, "Buzz Event", event, link, roles=ADMIN_ROLES)
+	notify_team("co_host_update", team, subject, "Buzz Event", event, link, roles=ADMIN_ROLES, event=event)
 
 
 def team_label(team: str) -> str:

@@ -4,7 +4,7 @@ from frappe.utils import add_to_date, get_url, now_datetime
 
 from buzz.api.booking.requests import approve_request, decline_request, reopen_request, revoke_request
 from buzz.api.booking.test_requests import RequestTestCase
-from buzz.subscriptions import UPDATE_TYPE
+from buzz.subscriptions import INBOX_TYPES
 from buzz.tests.base_test_cases import (
 	CHARGED_PER_TICKET,
 	BookingRefundTestCase,
@@ -32,7 +32,7 @@ def owner_of(event: str) -> str:
 def links_heard(user: str, subject: str) -> list[str]:
 	"""Read from the log, not the inbox: factory events share an owner, whose inbox shows only
 	the latest notifications."""
-	filters = {"for_user": user, "subject": subject, "type": UPDATE_TYPE}
+	filters = {"for_user": user, "subject": subject, "type": ("in", INBOX_TYPES)}
 	return frappe.get_all("Notification Log", filters=filters, pluck="link")
 
 

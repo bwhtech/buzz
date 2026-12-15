@@ -52,6 +52,7 @@ class EventProposal(Document):
 		# No team owns a proposal for a new event, so the site's System Managers hear of it. The
 		# dashboard has no page for proposals yet, and Buzz never links people to Desk.
 		notify_users(
+			"event_proposal",
 			frappe.get_all(
 				"Has Role", filters={"role": "System Manager", "parenttype": "User"}, pluck="parent"
 			),
