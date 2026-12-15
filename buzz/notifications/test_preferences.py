@@ -2,7 +2,7 @@ import frappe
 
 from buzz.api.comments import add_comment
 from buzz.api.events import add_team_co_host
-from buzz.api.notifications import set_rule
+from buzz.api.notifications import reset_rules, set_rule
 from buzz.notifications.preferences import Preferences, save_rule
 from buzz.subscriptions import Subscriptions, notify_users
 from buzz.tests.base_test_cases import TeamPermissionTestCase
@@ -171,3 +171,13 @@ class TestSetRule(TeamPermissionTestCase):
 					set_rule(*scope, "", "off")
 			with self.assertRaises(frappe.ValidationError):
 				set_rule("", "", "no_such_kind", "off")
+
+	def test_a_reset_clears_only_that_scope(self):
+		with self.set_user(self.alice):
+			set_rule("", "", "talk_proposal", "off")
+			set_rule(EVENT, str(self.event_a), "", "inbox")
+			set_rule(EVENT, str(self.event_a), "talk_proposal", "email")
+			reset_rules(EVENT, str(self.event_a))
+		self.assertEqual(
+			frappe.get_all("Buzz Notification Rule", {"user": self.alice}, pluck="scope_doctype"), [""]
+		)
