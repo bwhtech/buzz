@@ -43,25 +43,28 @@ runs:
       with:
         node-version: "24"
 
+    # Restoring uv's wheel cache costs more than downloading frappe-bench's few wheels.
     - uses: astral-sh/setup-uv@v6
       with:
-        enable-cache: true
-        cache-dependency-glob: |
-          **/pyproject.toml
-          **/requirements*.txt
+        enable-cache: false
 
-    # Cached .debs instead of a live apt install: the Azure apt mirror can stall for minutes.
-    - name: Install the MariaDB client
-      uses: awalsh128/cache-apt-pkgs-action@v1.6.3
-      with:
-        packages: mariadb-client
+    # The runner image ships the MySQL client, which speaks to MariaDB. Callers and the
+    # test scripts use the mariadb names, so alias them. The MySQL 8 dump client asks
+    # information_schema for column statistics MariaDB lacks, so that is switched off.
+    - name: Alias the MariaDB client commands
+      shell: bash -e {0}
+      run: |
+        if ! command -v mariadb > /dev/null; then
+          mkdir -p "${RUNNER_TEMP}/dbshim"
+          ln -sf "$(command -v mysql)" "${RUNNER_TEMP}/dbshim/mariadb"
+          printf '#!/bin/sh\nexec mysqldump --column-statistics=0 "$@"\n' > "${RUNNER_TEMP}/dbshim/mariadb-dump"
+          chmod +x "${RUNNER_TEMP}/dbshim/mariadb-dump"
+          echo "${RUNNER_TEMP}/dbshim" >> "$GITHUB_PATH"
+        fi
 
     - name: Install bench
       shell: bash -e {0}
-      run: |
-        # The cache restores files without running ldconfig.
-        sudo ldconfig
-        uv tool install frappe-bench
+      run: uv tool install frappe-bench
 
     # Everything but buzz and optional extra apps is pinned to a commit, so the base
     # bench is shared across jobs until one of those commits moves.
@@ -157,7 +160,7 @@ runs:
         bench setup requirements --dev
 
     - name: Save the bench
-      if: steps.bench-cache.outputs.cache-hit != 'true' && inputs.save-cache == 'true' && (github.event_name == 'push' || steps.bench-cache.outputs.cache-matched-key == '')
+      if: steps.bench-cache.outputs.cache-hit != 'true' && inputs.save-cache == 'true' && (contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) || steps.bench-cache.outputs.cache-matched-key == '')
       uses: actions/cache/save@v4
       with:
         path: /home/runner/frappe-bench
@@ -255,6 +258,14 @@ runs:
           /home/runner/frappe-bench/sites/assets/assets-rtl.json
         key: ${{ steps.assets-key.outputs.key }}
 
+    # Frappe publishes its assets per commit, built in production mode. Only the other
+    # apps are built here; a missing or invalid archive means a full build.
+    - name: Install frappe's prebuilt assets
+      id: prebuilt
+      if: inputs.build-assets == 'true' && steps.assets-cache.outputs.cache-hit != 'true'
+      shell: bash -e {0}
+      run: bash "${GITHUB_ACTION_PATH}/prebuilt-assets.sh" "${{ inputs.frappe-branch || 'develop' }}"
+
     - name: Key the base site
       id: base-site-key
       shell: bash -e {0}
@@ -272,16 +283,20 @@ runs:
       with:
         path: /tmp/base-site.sql.gz
         key: ${{ steps.base-site-key.outputs.key }}
+        # An older snapshot is migrated forward instead of installing from scratch.
+        restore-keys: |
+          base-site-${{ runner.os }}-mariadb11.8-
 
     - name: Create site
       shell: bash -e {0}
       working-directory: /home/runner/frappe-bench
       env:
         BUILD_ASSETS: ${{ inputs.build-assets }}
-        # On a cache hit only buzz is built; the build overwrites its entries in assets.json.
-        BUILD_APP: ${{ steps.assets-cache.outputs.cache-hit == 'true' && 'buzz' || '' }}
+        # With the other apps' assets in place only buzz is built; the build overwrites its entries in assets.json.
+        BUILD_APP: ${{ (steps.assets-cache.outputs.cache-hit == 'true' || steps.prebuilt.outputs.ok == 'true') && 'buzz' || '' }}
         EXTRA_APP_URL: ${{ inputs.extra-app-url }}
         SITE: ${{ inputs.site-name }}
+        BASE_SITE_STALE: ${{ steps.base-site-cache.outputs.cache-hit != 'true' && steps.base-site-cache.outputs.cache-matched-key != '' && 'true' || 'false' }}
       run: |
         # The build is CPU-bound and the site is DB-bound; they share no state.
         build_pid=""
@@ -296,15 +311,37 @@ runs:
           SET GLOBAL innodb_flush_log_at_trx_commit = 0;
           SET GLOBAL sync_binlog = 0;"
 
-        if [ -f /tmp/base-site.sql.gz ]; then
+        dump_site() {
+          DB_NAME=$(jq -r .db_name "sites/$SITE/site_config.json")
+          mariadb-dump --host 127.0.0.1 --port 3306 -u root -proot --single-transaction --no-tablespaces "$DB_NAME" | gzip -1 > /tmp/base-site.sql.gz
+        }
+        fresh_install() {
+          bench new-site --db-root-password root --admin-password admin "$SITE"
+          bench --site "$SITE" install-app bwh_payments
+          dump_site
+        }
+        restore_sql() {
           gzip -dc /tmp/base-site.sql.gz > /tmp/base-site.sql
           bench new-site --db-root-password root --admin-password admin --source_sql /tmp/base-site.sql "$SITE"
           rm -f /tmp/base-site.sql
+        }
+
+        if [ -f /tmp/base-site.sql.gz ] && [ "$BASE_SITE_STALE" == "true" ]; then
+          # A snapshot from older frappe/bwh_payments commits: migrate it to the checked-out
+          # ones and dump it again so the next job finds an exact match.
+          restore_sql
+          if bench --site "$SITE" migrate --skip-search-index; then
+            dump_site
+          else
+            echo "Migrating the older base site failed; installing a fresh one."
+            bench drop-site --force --no-backup --db-root-password root "$SITE"
+            rm -f /tmp/base-site.sql.gz
+            fresh_install
+          fi
+        elif [ -f /tmp/base-site.sql.gz ]; then
+          restore_sql
         else
-          bench new-site --db-root-password root --admin-password admin "$SITE"
-          bench --site "$SITE" install-app bwh_payments
-          DB_NAME=$(jq -r .db_name "sites/$SITE/site_config.json")
-          mariadb-dump --host 127.0.0.1 --port 3306 -u root -proot --single-transaction --no-tablespaces "$DB_NAME" | gzip -1 > /tmp/base-site.sql.gz
+          fresh_install
         fi
 
         if [ -n "$EXTRA_APP_URL" ]; then
@@ -313,8 +350,9 @@ runs:
 
         bench --site "$SITE" install-app buzz
 
-        bench --site "$SITE" set-config allow_tests true
-        bench --site "$SITE" set-config host_name "http://$SITE:8000"
+        jq --arg host "http://$SITE:8000" '.allow_tests = true | .host_name = $host' \
+          "sites/$SITE/site_config.json" > "${RUNNER_TEMP}/site_config.json"
+        cat "${RUNNER_TEMP}/site_config.json" > "sites/$SITE/site_config.json"
 
         if [ -n "$build_pid" ] && ! wait "$build_pid"; then
           echo "Asset build failed:"
