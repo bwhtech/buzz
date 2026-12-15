@@ -5,7 +5,6 @@ import { useRoute } from "vue-router"
 
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventHeaderActions from "@/components/dashboard/events/EventHeaderActions.vue"
-import EventNotificationsMenu from "@/components/dashboard/events/EventNotificationsMenu.vue"
 import NotificationsButton from "@/components/dashboard/notifications/NotificationsButton.vue"
 import { useIsMobile } from "@/composables/useIsMobile"
 
@@ -43,7 +42,6 @@ const items = computed(() => [{ label: props.title || "Event" }, { label: props.
 			<template #suffix>
 				<slot />
 				<!-- Save and Discard need the room while there are unsaved edits. -->
-				<EventNotificationsMenu v-if="!dirty" :event="route.params.eventId as string" />
 				<NotificationsButton v-if="!dirty" />
 			</template>
 		</PageHeaderMobile>
