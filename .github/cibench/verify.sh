@@ -26,6 +26,7 @@ for name in ("assets.json", "assets-rtl.json"):
 assert not missing, missing[:5]
 PY
 sha256sum sites/assets/assets.json sites/assets/assets-rtl.json
+for f in assets assets-rtl; do echo "canonical $f $(jq -S -c . sites/assets/$f.json | sha256sum | cut -c1-16)"; done
 
 bench --site "$SITE" serve --port 8000 --noreload > "${RUNNER_TEMP}/serve.log" 2>&1 &
 SERVER=$!

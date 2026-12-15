@@ -356,10 +356,12 @@ runs:
         BASE_SITE_STALE: ${{ steps.base-site-cache.outputs.cache-hit != 'true' && steps.base-site-cache.outputs.cache-matched-key != '' && 'true' || 'false' }}
         ONE_CONFIG_EDIT: ${{ inputs.one-config-edit }}
       run: |
+        T0=$SECONDS
+        stamp() { echo "CIBENCH t+$((SECONDS-T0))s $1"; }
         # The build is CPU-bound and the site is DB-bound; they share no state.
         build_pid=""
         if [ "$BUILD_ASSETS" == "true" ]; then
-          CI=Yes bench build ${BUILD_APP:+--app "$BUILD_APP"} &> "${RUNNER_TEMP}/build.log" &
+          (CI=Yes bench build ${BUILD_APP:+--app "$BUILD_APP"} && stamp build-done) &> "${RUNNER_TEMP}/build.log" &
           build_pid=$!
         fi
 
@@ -405,7 +407,9 @@ runs:
           bench --site "$SITE" install-app "$(basename "$EXTRA_APP_URL" .git)"
         fi
 
+        stamp site-ready
         bench --site "$SITE" install-app buzz
+        stamp buzz-installed
 
         if [ "$ONE_CONFIG_EDIT" == "true" ]; then
           jq --arg host "http://$SITE:8000" '.allow_tests = true | .host_name = $host' \
@@ -415,12 +419,15 @@ runs:
           bench --site "$SITE" set-config allow_tests true
           bench --site "$SITE" set-config host_name "http://$SITE:8000"
         fi
+        stamp configured
 
         if [ -n "$build_pid" ] && ! wait "$build_pid"; then
           echo "Asset build failed:"
           cat "${RUNNER_TEMP}/build.log"
           exit 1
         fi
+        stamp all-done
+        grep CIBENCH "${RUNNER_TEMP}/build.log" || true
 
     - name: Save base site SQL
       if: steps.base-site-cache.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
