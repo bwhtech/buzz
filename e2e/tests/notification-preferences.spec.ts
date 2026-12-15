@@ -85,7 +85,11 @@ test("muting an event from its header silences it and no other event", async ({
 	const silenced = await proposeTalk(request, muted, `Muted talk ${stamp}`)
 	const heard = await proposeTalk(request, other, `Heard talk ${stamp}`)
 
-	await expect.poll(() => notificationsAbout(request, heard).then((rows) => rows.length)).toBe(1)
+	// A background job writes the inbox rows, and CI's workers are busy; the muted talk was
+	// queued first, so once this one lands, that one has been decided too.
+	await expect
+		.poll(() => notificationsAbout(request, heard).then((rows) => rows.length), { timeout: 30_000 })
+		.toBe(1)
 	expect(await notificationsAbout(request, silenced)).toHaveLength(0)
 	await request.dispose()
 })
