@@ -1,5 +1,7 @@
 {
  "seed": true,
+ "ns": "cibench-seed2-",
+ "frappe_sha": "f84afd07e3529128fd6f0ea5ff5626e5110157c9",
  "jobs": [
   {
    "variant": "baseline",
@@ -8,7 +10,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -18,7 +20,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -28,7 +30,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -38,7 +40,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "uv_cache": "false"
   },
@@ -49,7 +51,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "uv_cache": "false"
   },
@@ -60,7 +62,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "uv_cache": "false"
   },
@@ -71,7 +73,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "apt_skip": "true"
   },
@@ -82,7 +84,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "apt_skip": "true"
   },
@@ -93,7 +95,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "apt_skip": "true"
   },
@@ -104,7 +106,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "one_config": "true"
   },
@@ -115,7 +117,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "one_config": "true"
   },
@@ -126,7 +128,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "one_config": "true"
   },
@@ -137,7 +139,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -153,7 +155,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -169,7 +171,7 @@
    "miss": "",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -185,7 +187,7 @@
    "miss": "assets",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -195,7 +197,7 @@
    "miss": "assets",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -205,7 +207,7 @@
    "miss": "assets",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -215,7 +217,7 @@
    "miss": "assets",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true"
   },
@@ -226,7 +228,7 @@
    "miss": "assets",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true"
   },
@@ -237,7 +239,7 @@
    "miss": "assets",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true"
   },
@@ -248,7 +250,7 @@
    "miss": "assets",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -264,7 +266,7 @@
    "miss": "assets",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -280,7 +282,7 @@
    "miss": "assets",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -296,7 +298,7 @@
    "miss": "base-site",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -306,7 +308,7 @@
    "miss": "base-site",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -316,7 +318,7 @@
    "miss": "base-site",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -326,7 +328,7 @@
    "miss": "base-site",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "base_site_fallback": "true",
    "restore_prefix": "base-site-Linux-mariadb11.8-8f6d87dda39facce"
@@ -338,7 +340,7 @@
    "miss": "base-site",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "base_site_fallback": "true",
    "restore_prefix": "base-site-Linux-mariadb11.8-8f6d87dda39facce"
@@ -350,7 +352,7 @@
    "miss": "base-site",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "base_site_fallback": "true",
    "restore_prefix": "base-site-Linux-mariadb11.8-8f6d87dda39facce"
@@ -362,7 +364,7 @@
    "miss": "base-site",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "base_site_fallback": "true",
    "restore_prefix": "base-site-Linux-mariadb11.8-e2c0fb811b8a6580"
@@ -374,7 +376,7 @@
    "miss": "base-site",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "base_site_fallback": "true",
    "restore_prefix": "base-site-Linux-mariadb11.8-e2c0fb811b8a6580"
@@ -386,7 +388,7 @@
    "miss": "base-site",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "base_site_fallback": "true",
    "restore_prefix": "base-site-Linux-mariadb11.8-e2c0fb811b8a6580"
@@ -398,7 +400,7 @@
    "miss": "base-site",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -414,7 +416,7 @@
    "miss": "base-site",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -430,7 +432,7 @@
    "miss": "base-site",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -446,7 +448,7 @@
    "miss": "bench",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -456,7 +458,7 @@
    "miss": "bench",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -466,7 +468,7 @@
    "miss": "bench",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -476,7 +478,7 @@
    "miss": "bench",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -492,7 +494,7 @@
    "miss": "bench",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -508,7 +510,7 @@
    "miss": "bench",
    "build_assets": "true",
    "extra_app": "",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -524,7 +526,7 @@
    "miss": "",
    "build_assets": "false",
    "extra_app": "https://github.com/bwhtech/zoom_integration",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -534,7 +536,7 @@
    "miss": "",
    "build_assets": "false",
    "extra_app": "https://github.com/bwhtech/zoom_integration",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -544,7 +546,7 @@
    "miss": "",
    "build_assets": "false",
    "extra_app": "https://github.com/bwhtech/zoom_integration",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "baseline"
   },
   {
@@ -554,7 +556,7 @@
    "miss": "",
    "build_assets": "false",
    "extra_app": "https://github.com/bwhtech/zoom_integration",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -570,7 +572,7 @@
    "miss": "",
    "build_assets": "false",
    "extra_app": "https://github.com/bwhtech/zoom_integration",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",
@@ -586,7 +588,7 @@
    "miss": "",
    "build_assets": "false",
    "extra_app": "https://github.com/bwhtech/zoom_integration",
-   "ns": "cibench-seed-",
+   "ns": "cibench-seed2-",
    "action": "exp",
    "assets_prebuilt": "true",
    "base_site_fallback": "true",

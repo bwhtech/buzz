@@ -17,12 +17,16 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       seed: ${{ steps.plan.outputs.seed }}
+      frappe_sha: ${{ steps.plan.outputs.frappe_sha }}
+      ns: ${{ steps.plan.outputs.ns }}
     steps:
       - uses: actions/checkout@v4
       - id: plan
         run: |
           echo "matrix=$(jq -c '{include: .jobs}' .github/cibench/plan.json)" >> "$GITHUB_OUTPUT"
           echo "seed=$(jq -r '.seed' .github/cibench/plan.json)" >> "$GITHUB_OUTPUT"
+          echo "ns=$(jq -r '.ns' .github/cibench/plan.json)" >> "$GITHUB_OUTPUT"
+          echo "frappe_sha=$(jq -r '.frappe_sha' .github/cibench/plan.json)" >> "$GITHUB_OUTPUT"
 
   seed:
     name: seed caches
@@ -61,7 +65,8 @@ jobs:
         with:
           site-name: test_site
           build-assets: true
-          cache-ns: cibench-seed-
+          cache-ns: ${{ needs.plan.outputs.ns }}
+          pin-frappe-sha: ${{ needs.plan.outputs.frappe_sha }}
           save-cache: true
       - name: Sanity
         run: bash .github/cibench/verify.sh test_site true
@@ -115,6 +120,7 @@ jobs:
           cache-ns: ${{ matrix.ns }}
           cache-miss: ${{ matrix.miss }}
           cache-salt: ${{ github.run_id }}-${{ strategy.job-index }}
+          pin-frappe-sha: ${{ needs.plan.outputs.frappe_sha }}
 
       - name: Setup Bench
         if: matrix.action == 'exp'
@@ -127,6 +133,7 @@ jobs:
           cache-ns: ${{ matrix.ns }}
           cache-miss: ${{ matrix.miss }}
           cache-salt: ${{ github.run_id }}-${{ strategy.job-index }}
+          pin-frappe-sha: ${{ needs.plan.outputs.frappe_sha }}
           assets-prebuilt: ${{ matrix.assets_prebuilt || 'false' }}
           base-site-fallback: ${{ matrix.base_site_fallback || 'false' }}
           base-site-restore-prefix: ${{ matrix.restore_prefix || 'base-site-Linux-mariadb11.8-' }}

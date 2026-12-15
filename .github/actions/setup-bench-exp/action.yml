@@ -52,6 +52,10 @@ inputs:
     description: "Benchmark only: unique value that makes forced misses unique."
     required: false
     default: "none"
+  pin-frappe-sha:
+    description: "Benchmark only: frappe commit to build the seed bench at and to update cached benches to."
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -120,6 +124,8 @@ runs:
         CACHE_SALT: ${{ inputs.cache-salt }}
       run: |
         NS="${CACHE_NS}"
+        # With a namespace the key is frozen, so seeded caches stay valid while frappe moves.
+        h() { if [ -n "$NS" ]; then echo frozen; else sha256sum "$1" | cut -c1-16; fi; }
         miss() { case ",${CACHE_MISS}," in *",$1,"*) printf '%s' "${NS}miss-${CACHE_SALT}-";; *) printf '%s' "${NS}";; esac; }
         BRANCH_TAG="${FRAPPE_BRANCH:-develop}"
         {
@@ -129,7 +135,7 @@ runs:
           echo "frappe_factory_bot $FACTORY_BOT_COMMIT"
         } > "${RUNNER_TEMP}/bench-commits.txt"
         cat "${RUNNER_TEMP}/bench-commits.txt"
-        echo "key=$(miss bench)bench-${{ runner.os }}-py314-${BRANCH_TAG}-$(sha256sum "${RUNNER_TEMP}/bench-commits.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        echo "key=$(miss bench)bench-${{ runner.os }}-py314-${BRANCH_TAG}-$(h "${RUNNER_TEMP}/bench-commits.txt")" >> "$GITHUB_OUTPUT"
         echo "restore-prefix=bench-${{ runner.os }}-py314-${BRANCH_TAG}-" >> "$GITHUB_OUTPUT"
 
     - name: Restore the bench
@@ -174,7 +180,13 @@ runs:
       if: steps.bench-cache.outputs.cache-matched-key == ''
       shell: bash -e {0}
       working-directory: /home/runner/frappe-bench
+      env:
+        PIN_SHA: ${{ inputs.pin-frappe-sha }}
       run: |
+        if [ -n "$PIN_SHA" ]; then
+          git -C apps/frappe fetch --depth 1 https://github.com/frappe/frappe "$PIN_SHA"
+          git -C apps/frappe reset --hard FETCH_HEAD
+        fi
         # buzz lists bwhtech/bwh_payments in required_apps, so it must precede install-app.
         bench get-app --skip-assets --branch v1-stable https://github.com/bwhtech/bwh_payments
 
@@ -194,8 +206,9 @@ runs:
       working-directory: /home/runner/frappe-bench
       env:
         FRAPPE_BRANCH: ${{ inputs.frappe-branch }}
+        PIN_SHA: ${{ inputs.pin-frappe-sha }}
       run: |
-        git -C apps/frappe fetch --depth 1 https://github.com/frappe/frappe "${FRAPPE_BRANCH:-HEAD}"
+        git -C apps/frappe fetch --depth 1 https://github.com/frappe/frappe "${PIN_SHA:-${FRAPPE_BRANCH:-HEAD}}"
         git -C apps/frappe reset --hard FETCH_HEAD
         git -C apps/bwh_payments fetch --depth 1 https://github.com/bwhtech/bwh_payments v1-stable
         git -C apps/bwh_payments reset --hard FETCH_HEAD
@@ -293,13 +306,15 @@ runs:
         CACHE_SALT: ${{ inputs.cache-salt }}
       run: |
         NS="${CACHE_NS}"
+        # With a namespace the key is frozen, so seeded caches stay valid while frappe moves.
+        h() { if [ -n "$NS" ]; then echo frozen; else sha256sum "$1" | cut -c1-16; fi; }
         miss() { case ",${CACHE_MISS}," in *",$1,"*) printf '%s' "${NS}miss-${CACHE_SALT}-";; *) printf '%s' "${NS}";; esac; }
         # Every app but buzz is checked out at a fixed commit, so its built assets
         # stay the same until that commit moves.
         for app in */; do
           [ "$app" == "buzz/" ] || echo "$app $(git -C "$app" rev-parse HEAD)"
         done > "${RUNNER_TEMP}/app-commits.txt"
-        echo "key=$(miss assets)assets-$(sha256sum "${RUNNER_TEMP}/app-commits.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        echo "key=$(miss assets)assets-$(h "${RUNNER_TEMP}/app-commits.txt")" >> "$GITHUB_OUTPUT"
 
     - name: Restore the other apps' assets
       id: assets-cache
@@ -328,13 +343,15 @@ runs:
         CACHE_SALT: ${{ inputs.cache-salt }}
       run: |
         NS="${CACHE_NS}"
+        # With a namespace the key is frozen, so seeded caches stay valid while frappe moves.
+        h() { if [ -n "$NS" ]; then echo frozen; else sha256sum "$1" | cut -c1-16; fi; }
         miss() { case ",${CACHE_MISS}," in *",$1,"*) printf '%s' "${NS}miss-${CACHE_SALT}-";; *) printf '%s' "${NS}";; esac; }
         {
           echo "mariadb 11.8"
           echo "frappe $(git -C /home/runner/frappe-bench/apps/frappe rev-parse HEAD)"
           echo "bwh_payments $(git -C /home/runner/frappe-bench/apps/bwh_payments rev-parse HEAD)"
         } > "${RUNNER_TEMP}/base-site.txt"
-        echo "key=$(miss base-site)base-site-${{ runner.os }}-mariadb11.8-$(sha256sum "${RUNNER_TEMP}/base-site.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        echo "key=$(miss base-site)base-site-${{ runner.os }}-mariadb11.8-$(h "${RUNNER_TEMP}/base-site.txt")" >> "$GITHUB_OUTPUT"
 
     - name: Restore base site SQL
       id: base-site-cache
