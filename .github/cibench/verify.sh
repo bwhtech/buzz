@@ -9,6 +9,15 @@ bench --site "$SITE" execute frappe.db.get_single_value --args '["System Setting
 bench --site "$SITE" execute frappe.get_installed_apps
 jq -c '{allow_tests, host_name}' "sites/$SITE/site_config.json"
 
+# The base-site SQL (restored or freshly dumped) must load into an empty database.
+if [ -f /tmp/base-site.sql.gz ]; then
+  DB=(--host 127.0.0.1 --port 3306 -u root -proot)
+  mariadb "${DB[@]}" -e "DROP DATABASE IF EXISTS cibench_rt; CREATE DATABASE cibench_rt"
+  gzip -dc /tmp/base-site.sql.gz | mariadb "${DB[@]}" cibench_rt
+  echo "roundtrip tables: $(mariadb "${DB[@]}" -N -e 'SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = "cibench_rt"')"
+  echo "sql header: $(gzip -dc /tmp/base-site.sql.gz | head -2 | tr '\n' ' ' | cut -c1-120)"
+fi
+
 [ "$BUILD_ASSETS" == "true" ] || exit 0
 
 python3 -I - <<'PY'
