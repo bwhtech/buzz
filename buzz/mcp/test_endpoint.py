@@ -1,6 +1,7 @@
 from unittest.mock import patch
 
 import frappe
+from frappe.utils import add_days, today
 
 from buzz.mcp import registry
 from buzz.mcp.tools import NoArguments, read_only_tool, write_tool
@@ -81,6 +82,7 @@ class TestMcpEndpoint(McpTestCase):
 		self.assertTrue(result["isError"])
 
 	def test_cross_action_invalid_arguments_are_refused(self):
+		future_day = str(add_days(today(), 30))
 		cases = [
 			("get_my_buzz", {"resource": "booking"}),
 			("get_my_buzz", {"resource": "teams", "id": "team-1"}),
@@ -110,7 +112,7 @@ class TestMcpEndpoint(McpTestCase):
 					"schedule": {
 						"add_items": [
 							{
-								"date": "2027-01-14",
+								"date": future_day,
 								"start_time": "09:00:00",
 								"end_time": "10:00:00",
 								"duration_minutes": 60,
@@ -127,7 +129,7 @@ class TestMcpEndpoint(McpTestCase):
 					"schedule": {
 						"add_items": [
 							{
-								"date": "2027-01-14",
+								"date": future_day,
 								"start_time": "09:00:00",
 								"all_tracks": True,
 								"track": "Main Track",
@@ -161,7 +163,7 @@ class TestMcpEndpoint(McpTestCase):
 					"event": "1",
 					"form_type": "registration",
 					"closed": True,
-					"auto_close_at": "2027-01-14 10:00:00",
+					"auto_close_at": f"{future_day} 10:00:00",
 				},
 			),
 			("review_submissions", {"kind": "proposal", "id": "p-1", "decision": "decline", "message": "No"}),
