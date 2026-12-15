@@ -1,6 +1,6 @@
 import { type APIRequestContext, expect, test } from "@playwright/test"
 
-import { SETTINGS_EMAIL, SETTINGS_STATE_PATH } from "../data/user-settings"
+import { SETTINGS_STATE_PATH } from "../data/user-settings"
 import { createDoc, ensureEventHost, ensureTestTeam, getList } from "../helpers/frappe"
 
 interface NamedDoc {
@@ -41,12 +41,14 @@ async function proposeTalk(
 	return proposal.name
 }
 
+// Frappe shows each person only their own notifications, so `request` must be the member's.
+// No `for_user` filter: a user's name is a hash, not their email.
 async function notificationsAbout(
 	request: APIRequestContext,
 	proposal: string,
 ): Promise<NamedDoc[]> {
 	return getList<NamedDoc>(request, "Notification Log", {
-		filters: { for_user: SETTINGS_EMAIL, document_type: "Talk Proposal", document_name: proposal },
+		filters: { document_type: "Talk Proposal", document_name: proposal },
 	})
 }
 
