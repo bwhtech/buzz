@@ -51,7 +51,7 @@ async function notificationsAbout(
 }
 
 // The browser is a Manager on the shared test team, so it hears about the team's talks.
-// Administrator seeds and reads, since nobody is told about their own proposal.
+// An admin seeds the talks, since nobody is told about their own proposal.
 test.use({ storageState: SETTINGS_STATE_PATH })
 
 test("muting an event from its header silences it and no other event", async ({
@@ -85,11 +85,13 @@ test("muting an event from its header silences it and no other event", async ({
 	const silenced = await proposeTalk(request, muted, `Muted talk ${stamp}`)
 	const heard = await proposeTalk(request, other, `Heard talk ${stamp}`)
 
-	// A background job writes the inbox rows, and CI's workers are busy; the muted talk was
-	// queued first, so once this one lands, that one has been decided too.
+	// Read as the member: Frappe shows a notification only to its owner. A background job
+	// writes them; the muted talk was queued first, so once this one lands, that one is decided.
 	await expect
-		.poll(() => notificationsAbout(request, heard).then((rows) => rows.length), { timeout: 30_000 })
+		.poll(() => notificationsAbout(page.request, heard).then((rows) => rows.length), {
+			timeout: 30_000,
+		})
 		.toBe(1)
-	expect(await notificationsAbout(request, silenced)).toHaveLength(0)
+	expect(await notificationsAbout(page.request, silenced)).toHaveLength(0)
 	await request.dispose()
 })
