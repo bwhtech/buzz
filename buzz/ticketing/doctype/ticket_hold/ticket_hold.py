@@ -75,7 +75,9 @@ def delete_expired_holds() -> None:
 		return
 	filters = {"hold_token": ("in", hold_tokens), "status": "Payment Pending", "docstatus": 0}
 	for name in frappe.get_all("Event Booking", filters=filters, pluck="name"):
-		frappe.get_doc("Event Booking", name).notify_team(_("Payment window lapsed for {0}: booking {1}"))
+		frappe.get_doc("Event Booking", name).notify_team(
+			"payment_window_lapsed", _("Payment window lapsed for {0}: booking {1}")
+		)
 
 
 def live_hold_expiry(hold_token: str | None):

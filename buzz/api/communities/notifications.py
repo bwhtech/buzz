@@ -3,7 +3,6 @@ from frappe import _
 from frappe.utils import format_datetime, get_email_addresses, get_url
 
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings
-from buzz.permissions import WRITE_ROLES, team_members
 from buzz.subscriptions import notify_team
 from buzz.users import email_of
 
@@ -95,9 +94,18 @@ def notify_submitted(request) -> None:
 	submitter_team = submitting_team(request)
 	subject = _("{0} submitted {1}").format(submitter_team, request.event_title)
 	review_url = get_url(f"/b/manage/communities/{request.community}/calendar")
+	email_users = notify_team(
+		"community_submission",
+		request.community,
+		subject,
+		request.doctype,
+		request.name,
+		review_url,
+		sends_email=True,
+	)
 	send_email(
 		request,
-		team_members(request.community, WRITE_ROLES),
+		email_users,
 		subject,
 		"community_event_submitted",
 		reply_to=email_of(request.submitted_by),
@@ -106,8 +114,6 @@ def notify_submitted(request) -> None:
 		team_name=submitter_team,
 		review_url=review_url,
 	)
-	# The email above is their copy, so the inbox row sends none.
-	notify_team(request.community, subject, request.doctype, request.name, review_url, email=False)
 
 
 def notify_reviewed(request) -> None:

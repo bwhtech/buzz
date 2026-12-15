@@ -135,8 +135,22 @@ def notify_mentioned_members(comment, members: list[str] | None = None) -> set[s
 	args = note_email_args(comment.reference_doctype, comment.reference_name, comment.owner, comment.content)
 	subject = _("{0} mentioned you on {1}").format(args["author"], args["record_title"])
 	link = dashboard_url(comment.reference_doctype, comment.reference_name, activity=comment.name)
+	email_users = notify_users(
+		"mention",
+		list(mentioned),
+		subject,
+		comment.reference_doctype,
+		comment.reference_name,
+		link,
+		event=frappe.db.get_value(comment.reference_doctype, comment.reference_name, "event"),
+		sends_email=True,
+		from_user=comment.owner,
+		source_doctype=comment.doctype,
+		source_name=comment.name,
+		email_content=snippet_of(comment),
+	)
 	# Administrator is on teams too, but its address is a placeholder.
-	if recipients := sorted(get_email_addresses(mentioned - set(frappe.STANDARD_USERS))):
+	if recipients := sorted(get_email_addresses(set(email_users) - set(frappe.STANDARD_USERS))):
 		frappe.sendmail(
 			recipients=recipients,
 			subject=subject,
@@ -147,18 +161,6 @@ def notify_mentioned_members(comment, members: list[str] | None = None) -> set[s
 			reference_doctype=comment.reference_doctype,
 			reference_name=comment.reference_name,
 		)
-	notify_users(
-		list(mentioned),
-		subject,
-		comment.reference_doctype,
-		comment.reference_name,
-		link,
-		email=False,
-		from_user=comment.owner,
-		source_doctype=comment.doctype,
-		source_name=comment.name,
-		email_content=snippet_of(comment),
-	)
 	return mentioned
 
 

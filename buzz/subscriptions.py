@@ -5,14 +5,17 @@ from frappe.desk.doctype.notification_log.notification_log import enqueue_create
 from frappe.model.document import Document
 from frappe.utils import get_url
 
+from buzz.notifications.preferences import Preferences
 from buzz.permissions import DOCTYPE_SECTION, WRITE_ROLES, event_users, team_members
 
 DOCTYPE = "Buzz Notification Subscription"
 NOTIFICATION_TYPE = "Buzz Activity"
 UPDATE_TYPE = "Buzz Update"
-# For news Buzz already emails in its own words, so Frappe sends none (`notification_skip_email_types`).
+# Frappe emails neither of these (`notification_skip_email_types`): an inbox-only row, or news
+# Buzz already emailed in its own words.
 INBOX_ONLY_TYPE = "Buzz Inbox"
-INBOX_TYPES = (NOTIFICATION_TYPE, UPDATE_TYPE, INBOX_ONLY_TYPE)
+MENTION_TYPE = "Buzz Mention"
+INBOX_TYPES = (NOTIFICATION_TYPE, UPDATE_TYPE, INBOX_ONLY_TYPE, MENTION_TYPE)
 DEFAULT_LINK = "/b/manage"
 
 
@@ -86,15 +89,16 @@ class Subscriptions:
 		content: str | None = None,
 		skip: set[str] = frozenset(),
 	) -> None:
-		"""`source` is the note or email that caused it. Frappe drops `from_user` itself and
-		emails each user unless they turned this type off."""
+		"""`source` is the note or email that caused it. Frappe drops `from_user` itself."""
+		doctype, name = self.reference["reference_doctype"], self.reference["reference_name"]
 		notify_users(
+			"record_activity",
 			[user for user in self.users() if user not in skip],
 			subject,
-			self.reference["reference_doctype"],
-			self.reference["reference_name"],
+			doctype,
+			name,
 			link,
-			type=NOTIFICATION_TYPE,
+			event=frappe.db.get_value(doctype, name, "event"),
 			from_user=from_user,
 			source_doctype=source.doctype,
 			source_name=source.name,
@@ -103,53 +107,82 @@ class Subscriptions:
 
 
 def notify_users(
+	kind: str,
 	users: list[str],
 	subject: str,
 	doctype: str,
 	name: str,
 	link: str | None = None,
-	email: bool = True,
+	event: str | int | None = None,
+	team: str | None = None,
+	sends_email: bool = False,
 	**fields,
-) -> None:
-	"""Puts a notification in each user's Buzz inbox. With `email`, Frappe also emails it
-	unless they turned this type off; leave it off when Buzz already emailed them."""
+) -> list[str]:
+	"""Puts a `kind` notification in the Buzz inbox of each user whose rules let it through
+	(`buzz.notifications.preferences`), and has Frappe email those who chose email. With
+	`sends_email` the caller emails them itself: it gets them back, and Frappe sends none."""
 	link = dashboard_link(link)
 	if frappe.flags.seeding_playground or not users:  # Demo data is nobody's news.
-		return
-	# Frappe v16 looks recipients up by email only, which is not always the user's name (e.g. Administrator).
-	emails = frappe.get_all("User", filters={"name": ("in", users)}, pluck="email")
-	if not emails:
-		return
-	enqueue_create_notification(
-		emails,
-		{
-			"type": UPDATE_TYPE if email else INBOX_ONLY_TYPE,
-			"subject": subject,
-			"document_type": doctype,
-			"document_name": name,
-			# Frappe's email links to it as is, so it must carry the host.
-			"link": link,
-			# Frappe skips the sender, so a job or webhook run as Administrator must not be one.
-			"from_user": None if frappe.session.user in frappe.STANDARD_USERS else frappe.session.user,
-			**fields,
-		},
-	)
+		return []
+	email_users, inbox_users = Preferences(kind, event, team).split(users)
+	for recipients, delivery in ((email_users, "email"), (inbox_users, "inbox")):
+		# Frappe v16 looks recipients up by email only, which is not always the user's name (e.g. Administrator).
+		if emails := frappe.get_all("User", filters={"name": ("in", recipients)}, pluck="email"):
+			enqueue_create_notification(
+				emails,
+				{
+					"type": log_type(kind, delivery, sends_email),
+					"subject": subject,
+					"document_type": doctype,
+					"document_name": name,
+					# Frappe's email links to it as is, so it must carry the host.
+					"link": link,
+					# Frappe skips the sender, so a job or webhook run as Administrator must not be one.
+					"from_user": None
+					if frappe.session.user in frappe.STANDARD_USERS
+					else frappe.session.user,
+					**fields,
+				},
+			)
+	return email_users
+
+
+def log_type(kind: str, delivery: str, sends_email: bool) -> str:
+	"""Frappe emails a log unless its type is in `notification_skip_email_types`."""
+	if kind == "mention":
+		return MENTION_TYPE
+	if delivery == "inbox" or sends_email:
+		return INBOX_ONLY_TYPE
+	return NOTIFICATION_TYPE if kind == "record_activity" else UPDATE_TYPE
 
 
 def notify_team(
+	kind: str,
 	team: str | None,
 	subject: str,
 	doctype: str,
 	name: str,
 	link: str | None = None,
 	roles=WRITE_ROLES,
-	email: bool = True,
-) -> None:
+	event: str | int | None = None,
+	sends_email: bool = False,
+) -> list[str]:
 	"""Tells the members of `team` who can act on it, Managers and up by default."""
-	notify_users(team_members(team, roles), subject, doctype, name, link, email=email)
+	return notify_users(
+		kind,
+		team_members(team, roles),
+		subject,
+		doctype,
+		name,
+		link,
+		event=event,
+		team=team,
+		sends_email=sends_email,
+	)
 
 
 def notify_event_team(
+	kind: str,
 	event: str,
 	subject: str,
 	doctype: str,
@@ -159,11 +192,13 @@ def notify_event_team(
 ) -> None:
 	"""Tells everyone on `event` who can act on `section`: its team, co-hosts and collaborators."""
 	notify_users(
+		kind,
 		event_users(event, section=section or DOCTYPE_SECTION.get(doctype)),
 		subject,
 		doctype,
 		name,
 		link,
+		event=event,
 	)
 
 
