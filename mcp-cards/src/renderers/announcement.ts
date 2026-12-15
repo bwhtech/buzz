@@ -1,17 +1,5 @@
-import { callTool, connect, type Json } from "../shared/bridge"
-import {
-	actionButton,
-	caption,
-	fields,
-	footer,
-	h,
-	mount,
-	onResult,
-	showLoading,
-	span,
-	status,
-	title,
-} from "../shared/dom"
+import { callTool, type Json } from "../shared/bridge"
+import { actionButton, caption, fields, footer, h, mount, span, status, title } from "../shared/dom"
 import { formatCount, plural } from "../shared/format"
 
 const AUDIENCE_NOUN: Record<string, string> = {
@@ -31,8 +19,7 @@ function message(text: string | undefined): HTMLElement | null {
 	return text ? h("p", { class: "message" }, text) : null
 }
 
-// The count from count_announcement_recipients, with the draft it was asked for.
-function renderDraft(draft: Json) {
+export function renderAnnouncementDraft(draft: Json) {
 	const noun = AUDIENCE_NOUN[draft.audience] ?? "recipient"
 	const ready = draft.subject && draft.message && draft.count > 0
 	// Sending emails people, so it waits for the user's click, and the server refuses it
@@ -43,7 +30,7 @@ function renderDraft(draft: Json) {
 			`Send to ${plural(draft.count, noun)}`,
 			"Sending…",
 			() =>
-				callTool("send_event_announcement", {
+				callTool("send_announcement", {
 					event: draft.event,
 					audience: draft.audience,
 					filters: draft.filters,
@@ -51,7 +38,7 @@ function renderDraft(draft: Json) {
 					message: draft.message,
 					expected_recipient_count: draft.count,
 				}),
-			renderSent,
+			renderAnnouncementSent,
 		)
 	const note = ready
 		? "Nothing goes out until you send"
@@ -69,8 +56,7 @@ function renderDraft(draft: Json) {
 	)
 }
 
-// A sent or scheduled announcement from send_event_announcement.
-function renderSent(sent: Json) {
+export function renderAnnouncementSent(sent: Json) {
 	const recipients = plural(sent.recipient_count, "recipient")
 	const note = sent.scheduled_at
 		? `Goes to ${recipients} on ${sent.scheduled_at}`
@@ -82,10 +68,3 @@ function renderSent(sent: Json) {
 		footer(note),
 	)
 }
-
-showLoading("Counting recipients…")
-connect("buzz-announcement-card", {
-	onInput: (args) =>
-		showLoading(args.expected_recipient_count ? "Sending announcement…" : "Counting recipients…"),
-	onResult: onResult((data) => ("recipient_count" in data ? renderSent(data) : renderDraft(data))),
-})

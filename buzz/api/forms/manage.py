@@ -4,10 +4,11 @@ import frappe
 from frappe import _
 
 from buzz.api.events.exceptions import CannotManageEvent
-from buzz.api.events.services import set_registration_state
+from buzz.api.events.services import get_event_doc, set_registration_state
 from buzz.api.forms.exceptions import FormNotAvailable
 from buzz.api.proposals.services import set_proposal_state
 from buzz.events.doctype.buzz_form.form_types import (
+	ATTENDEE_FORM_DOCTYPE,
 	EVENT_FEEDBACK_FORM_DOCTYPE,
 	REGISTRATION_FORM_DOCTYPE,
 	SPONSORSHIP_FORM_DOCTYPE,
@@ -26,6 +27,7 @@ FORM_DOCTYPE_BY_TYPE = {
 	"sponsorship": SPONSORSHIP_FORM_DOCTYPE,
 	"feedback": EVENT_FEEDBACK_FORM_DOCTYPE,
 }
+ALL_FORM_DOCTYPES = {**FORM_DOCTYPE_BY_TYPE, "attendee": ATTENDEE_FORM_DOCTYPE}
 FORM_SUMMARY_FIELDS = ("name", "form_doctype", "title", "route", "publish", "auto_close_at")
 FORM_SETTING_FIELDS = (
 	"title",
@@ -87,6 +89,18 @@ def form_summary(form) -> dict:
 
 def get_form(form: str) -> dict:
 	return form_detail(load_form(form, "read"))
+
+
+def resolve_form_name(event: str, form_type: str, ptype: str = "read") -> str:
+	"""Resolve an event's form name by type after verifying event existence and section access."""
+	doc = get_event_doc(event)
+	form_doctype = ALL_FORM_DOCTYPES[form_type]
+	if not can_access_form(str(doc.name), form_doctype, ptype):
+		CannotManageEvent.throw()
+	form = event_form(str(doc.name), form_doctype)
+	if not form:
+		FormNotAvailable.throw()
+	return str(form.name)
 
 
 def form_detail(doc: "BuzzForm") -> dict:

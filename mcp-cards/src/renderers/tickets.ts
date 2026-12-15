@@ -1,23 +1,18 @@
-import { connect, type Json } from "../shared/bridge"
-import {
-	caption,
-	footer,
-	item,
-	list,
-	meter,
-	mount,
-	onResult,
-	showLoading,
-	span,
-} from "../shared/dom"
+import { type Json } from "../shared/bridge"
+import { caption, footer, item, list, meter, mount, span } from "../shared/dom"
 import { formatCount, formatMoney, plural } from "../shared/format"
 
-// One card for every ticket and coupon tool: a list carries `ticket_types` and `coupons`,
-// a single tier carries `prices`, and a single coupon carries `code`.
 function tiersOf(data: Json): Json[] {
 	if (Array.isArray(data.ticket_types))
-		return data.ticket_types.filter((tier: Json) => "max_tickets_available" in tier)
+		return data.ticket_types.filter(
+			(tier: Json) => typeof tier === "object" && tier !== null && "max_tickets_available" in tier,
+		)
 	return data.prices ? [data] : []
+}
+
+function addOnsOf(data: Json): Json[] {
+	if (Array.isArray(data.add_ons)) return data.add_ons
+	return "user_selects_option" in data ? [data] : []
 }
 
 function couponsOf(data: Json): Json[] {
@@ -81,41 +76,60 @@ function couponItem(coupon: Json, titles: Map<string, string>): HTMLElement {
 	)
 }
 
-function render(data: Json) {
-	const tiers = tiersOf(data)
-	const coupons = couponsOf(data)
-	const titles = new Map<string, string>(
-		(data.ticket_types ?? []).map((tier: Json) => [tier.name, tier.title]),
+function addOnScope(addOn: Json, titles: Map<string, string>): string {
+	const types: string[] = addOn.ticket_types ?? []
+	if (!types.length) return "All tiers"
+	const names = types.map((name) => titles.get(name))
+	if (names.every(Boolean)) return `${names.join(", ")} only`
+	return plural(names.length, "tier")
+}
+
+function addOnItem(addOn: Json, titles: Map<string, string>): HTMLElement {
+	const price =
+		addOn.price > 0 && addOn.currency ? formatMoney(addOn.price, addOn.currency) : "Free"
+	const choices = (addOn.options ?? []).length ? addOn.options.join(", ") : null
+	const details = [price, choices, addOnScope(addOn, titles)].filter(Boolean)
+	return item(
+		[span("strong", addOn.title), span("muted", ` · ${details.join(" · ")}`)],
+		addOn.enabled === false ? span("muted", "Disabled") : null,
 	)
-	const isCoupons = "coupons" in data || (coupons.length > 0 && !tiers.length)
+}
+
+export function renderTickets(data: Json) {
+	const tiers = tiersOf(data)
+	const addOns = addOnsOf(data)
+	const coupons = couponsOf(data)
+	const titles = new Map<string, string>(tiers.map((tier: Json) => [tier.name, tier.title]))
+	const isCoupons = "coupons" in data || (coupons.length > 0 && !tiers.length && !addOns.length)
+	const isSingleAddOn = "user_selects_option" in data && !Array.isArray(data.ticket_types)
 	const sold = tiers.reduce((total, tier) => total + (tier.tickets_sold ?? 0), 0)
 	const label = isCoupons
 		? "Coupons"
-		: tiers.length === 1 && !data.ticket_types
-			? "Ticket tier"
-			: "Tickets"
+		: isSingleAddOn
+			? "Add-on"
+			: tiers.length === 1 && !data.ticket_types
+				? "Ticket tier"
+				: "Tickets"
 	const event = Array.isArray(data.ticket_types) && !isCoupons ? data.title : null
 	const summary = isCoupons
 		? plural(coupons.length, "coupon")
-		: tiers.length
-			? `${formatCount(sold)} sold`
-			: null
-	const items = [...tiers.map(tierItem), ...coupons.map((coupon) => couponItem(coupon, titles))]
+		: isSingleAddOn
+			? null
+			: tiers.length || addOns.length
+				? [
+						tiers.length ? `${formatCount(sold)} sold` : "",
+						addOns.length ? plural(addOns.length, "add-on") : "",
+					]
+						.filter(Boolean)
+						.join(" · ")
+				: null
+	const items = [
+		...tiers.map(tierItem),
+		...addOns.map((addOn) => addOnItem(addOn, titles)),
+		...coupons.map((coupon) => couponItem(coupon, titles)),
+	]
 	mount(
 		caption([label, event].filter(Boolean).join(" · "), summary && span("num", summary)),
 		list(items) ?? footer(isCoupons ? "No coupons yet." : "No ticket tiers yet."),
 	)
 }
-
-showLoading("Loading tickets…")
-connect("buzz-tickets-card", {
-	onInput: (args) =>
-		showLoading(
-			args.code
-				? `Saving coupon ${args.code}…`
-				: args.title
-					? `Saving ${args.title}…`
-					: "Loading tickets…",
-		),
-	onResult: onResult(render),
-})

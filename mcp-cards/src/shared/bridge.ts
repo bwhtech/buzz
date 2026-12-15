@@ -16,7 +16,6 @@ export interface ToolResult {
 export interface HostContext {
 	theme?: "light" | "dark"
 	styles?: { variables?: Record<string, string | undefined>; css?: { fonts?: string } }
-	toolInfo?: { tool?: { name?: string } }
 }
 
 export interface CardHandlers {
@@ -110,11 +109,6 @@ export async function connect(name: string, handlers: CardHandlers): Promise<voi
 	applyTheme(hostContext)
 	post({ method: "ui/notifications/initialized", params: {} })
 	reportSize()
-}
-
-// The tool whose call opened this card, when the host says.
-export function toolName(): string | undefined {
-	return hostContext.toolInfo?.tool?.name
 }
 
 // A refused or failed call comes back as an error result, so cards handle one shape.

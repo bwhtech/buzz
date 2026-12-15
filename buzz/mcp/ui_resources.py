@@ -1,118 +1,58 @@
-"""Cards that MCP Apps hosts draw inline for a tool's result.
+"""Unified MCP Apps card served as a UI resource for Buzz tool results.
 
-Each card is one self-contained HTML file in `buzz/mcp/cards/`. A tool names its card in
-`_meta.ui.resourceUri`; the host reads the card with `resources/read` and sends it the tool's
-result. Hosts without MCP Apps ignore `_meta` and show the text result.
+One self-contained HTML file (`buzz/mcp/cards/card.html`) renders inline views for events,
+venues, tickets, add-ons, coupons, schedules, forms, sales, sponsors and announcements.
+Tools name it in `_meta.ui.resourceUri`. Hosts without MCP Apps ignore `_meta` and show the text result.
 """
 
-from dataclasses import dataclass
 from pathlib import Path
 
-import frappe
 from frappe.mcp.protocol import INVALID_PARAMS, McpError
 from frappe.mcp.tools import Tool
 
 UI_EXTENSION = "io.modelcontextprotocol/ui"
 UI_MIME_TYPE = "text/html;profile=mcp-app"
-CARDS_FOLDER = Path(__file__).parent / "cards"
-
-
-@dataclass(frozen=True)
-class Card:
-	slug: str
-	name: str
-	description: str
-	tools: tuple[str, ...]
-
-	@property
-	def uri(self) -> str:
-		return f"ui://buzz/{self.slug}.html"
-
-	def listing(self) -> dict:
-		return {"uri": self.uri, "name": self.name, "description": self.description, "mimeType": UI_MIME_TYPE}
-
-	def contents(self) -> dict:
-		html = (CARDS_FOLDER / f"{self.slug}.html").read_text(encoding="utf-8")
-		# Cards inline their fonts, images and scripts, so the host's default CSP is enough.
-		return {
-			"uri": self.uri,
-			"mimeType": UI_MIME_TYPE,
-			"text": html,
-			"_meta": {"ui": {"prefersBorder": False}},
-		}
-
-
-CARDS = (
-	Card(
-		slug="event",
-		name="Event",
-		description="An event's date, venue, team and ticket tiers, with a Publish button while it is a draft.",
-		tools=("create_event", "get_event", "update_event"),
-	),
-	Card(
-		slug="tickets",
-		name="Tickets and coupons",
-		description="An event's ticket tiers with prices and sales, and its coupons.",
-		tools=(
-			"list_ticket_types",
-			"create_ticket_type",
-			"update_ticket_type",
-			"list_event_coupons",
-			"create_coupon",
-			"update_coupon",
-		),
-	),
-	Card(
-		slug="form",
-		name="Form",
-		description="A form's questions and whether it is open.",
-		tools=(
-			"get_form",
-			"add_form_field",
-			"update_form_field",
-			"remove_form_field",
-			"set_form_state",
-			"update_form_settings",
-		),
-	),
-	Card(
-		slug="announcement",
-		name="Announcement",
-		description="An announcement's audience, recipient count and draft, with a Send button.",
-		tools=("count_announcement_recipients", "send_event_announcement"),
-	),
-	Card(
-		slug="sales",
-		name="Sales",
-		description="Tickets sold and money collected, per day and per tier, or attendees by one answer.",
-		tools=("get_sales_summary", "get_registration_trend", "get_registration_breakdown"),
-	),
-	Card(
-		slug="sponsors",
-		name="Sponsors",
-		description="An event's sponsorship enquiries, or the payment link for one.",
-		tools=("list_sponsorship_enquiries", "create_sponsorship_payment_link"),
-	),
+CARD_PATH = Path(__file__).parent / "cards" / "card.html"
+CARD_URI = "ui://buzz/card.html"
+CARD_TOOLS = frozenset(
+	{"get_event_view", "manage_event", "manage_ticketing", "manage_form", "send_announcement"}
 )
-CARD_FOR_TOOL = {tool: card for card in CARDS for tool in card.tools}
-CARD_BY_URI = {card.uri: card for card in CARDS}
+CARD_LISTING = {
+	"uri": CARD_URI,
+	"name": "Buzz",
+	"description": (
+		"Inline Buzz card for events, venues, tickets, add-ons, coupons, schedules, "
+		"forms, sales, sponsors and announcements."
+	),
+	"mimeType": UI_MIME_TYPE,
+}
+
+
+def card_contents() -> dict:
+	html = CARD_PATH.read_text(encoding="utf-8")
+	# The card inlines its fonts, images and scripts, so the host's default CSP is enough.
+	return {
+		"uri": CARD_URI,
+		"mimeType": UI_MIME_TYPE,
+		"text": html,
+		"_meta": {"ui": {"prefersBorder": False}},
+	}
 
 
 def list_resources() -> dict:
-	return {"resources": [card.listing() for card in CARDS]}
+	return {"resources": [CARD_LISTING]}
 
 
 def read_resource(uri: object) -> dict:
-	if not isinstance(uri, str) or uri not in CARD_BY_URI:
+	if uri != CARD_URI:
 		raise McpError(INVALID_PARAMS, "Unknown resource: {0}".format(uri))
-	return {"contents": [CARD_BY_URI[uri].contents()]}
+	return {"contents": [card_contents()]}
 
 
 def tool_definition(tool: Tool) -> dict:
 	"""The tool's definition, naming its card when it has one."""
 	definition = tool.definition()
-	card = CARD_FOR_TOOL.get(tool.name)
-	if card:
+	if tool.name in CARD_TOOLS:
 		# Hosts built before `ui.resourceUri` read the flat key.
-		definition["_meta"] = {"ui": {"resourceUri": card.uri}, "ui/resourceUri": card.uri}
+		definition["_meta"] = {"ui": {"resourceUri": CARD_URI}, "ui/resourceUri": CARD_URI}
 	return definition

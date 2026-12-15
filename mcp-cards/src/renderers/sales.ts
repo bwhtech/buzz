@@ -1,17 +1,5 @@
-import { connect, type Json } from "../shared/bridge"
-import {
-	caption,
-	footer,
-	h,
-	item,
-	list,
-	meter,
-	mount,
-	onResult,
-	showLoading,
-	span,
-	stagger,
-} from "../shared/dom"
+import { type Json } from "../shared/bridge"
+import { caption, footer, h, item, list, meter, mount, span, stagger } from "../shared/dom"
 import { formatCount, formatMoney, plural } from "../shared/format"
 
 const CHART_DAYS = 30
@@ -21,7 +9,6 @@ function figure(value: string, label: string): HTMLElement {
 	return h("span", {}, h("b", {}, value), span("muted", label))
 }
 
-// Daily bars, newest on the right; values are already summed per day.
 function chart(values: number[]): SVGElement | null {
 	if (!values.some((value) => value > 0)) return null
 	const max = Math.max(...values)
@@ -64,8 +51,7 @@ function countItems(groups: { label: string; count: number }[], withMeter: boole
 	)
 }
 
-// get_sales_summary: money collected, per currency.
-function renderSales(summary: Json) {
+export function renderSales(summary: Json) {
 	const currencies: Json[] = summary.currencies ?? []
 	if (!currencies.length)
 		return mount(caption("Sales"), footer("No sales yet. Paid bookings show up here."))
@@ -93,8 +79,7 @@ function renderSales(summary: Json) {
 	)
 }
 
-// get_registration_trend: registrations per day and per tier.
-function renderTrend(trend: Json) {
+export function renderTrend(trend: Json) {
 	const tiers = (trend.by_ticket_type ?? [])
 		.filter((tier: Json) => tier.count > 0)
 		.map((tier: Json) => ({ label: tier.ticket_type, count: tier.count }))
@@ -106,8 +91,7 @@ function renderTrend(trend: Json) {
 	)
 }
 
-// get_registration_breakdown: attendees grouped by one answer, such as their company.
-function renderBreakdown(breakdown: Json) {
+export function renderBreakdown(breakdown: Json) {
 	const groups = (breakdown.groups ?? []).map((group: Json) => ({
 		label: group.answer,
 		count: group.count,
@@ -119,12 +103,3 @@ function renderBreakdown(breakdown: Json) {
 		footer(groups.length > TOP_GROUPS ? `Top ${TOP_GROUPS} of ${groups.length} answers` : ""),
 	)
 }
-
-showLoading("Loading sales…")
-connect("buzz-sales-card", {
-	onResult: onResult((data) => {
-		if ("groups" in data) renderBreakdown(data)
-		else if ("per_day" in data) renderTrend(data)
-		else renderSales(data)
-	}),
-})

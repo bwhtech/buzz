@@ -4,60 +4,34 @@ from frappe.mcp.tools import Tool
 from frappe.permissions import SYSTEM_USER_ROLE
 from frappe.query_builder import Criterion
 
-from buzz.mcp.tools.attendee import ATTENDEE_TOOLS
+from buzz.mcp.tools.my import ATTENDEE_TOOLS
 from buzz.permissions import EDIT, SECTIONS, WRITE_ROLES, my_team_names
 
 
 def tools_for_user() -> tuple[Tool, ...]:
-	"""Everyone gets the attendee tools; organizers get the read tools, and editors the write tools.
-
-	Sponsorship applicants also get the tool that pays for their own enquiry.
-	"""
+	"""Everyone gets get_my_buzz; organizers get read views/records, and editors get write tools."""
 	user = frappe.session.user
 	if can_write_events(user):
 		return all_tools()
-	tools = ATTENDEE_TOOLS + organizer_read_tools() if runs_events(user) else ATTENDEE_TOOLS
-	return tools + applicant_tools() if has_sponsorship_enquiry(user) else tools
+	return ATTENDEE_TOOLS + organizer_read_tools() if runs_events(user) else ATTENDEE_TOOLS
 
 
 def all_tools() -> tuple[Tool, ...]:
-	return ATTENDEE_TOOLS + organizer_read_tools() + organizer_write_tools() + applicant_tools()
-
-
-def applicant_tools() -> tuple[Tool, ...]:
-	from buzz.mcp.tools.sponsors import APPLICANT_TOOLS
-
-	return APPLICANT_TOOLS
-
-
-def has_sponsorship_enquiry(user: str) -> bool:
-	return bool(frappe.db.exists("Sponsorship Enquiry", {"owner": user}))
+	return ATTENDEE_TOOLS + organizer_read_tools() + organizer_write_tools()
 
 
 def organizer_read_tools() -> tuple[Tool, ...]:
-	from buzz.mcp.tools.organizer import ORGANIZER_READ_TOOLS
+	from buzz.mcp.tools.read import ORGANIZER_READ_TOOLS
 
 	return ORGANIZER_READ_TOOLS
 
 
 def organizer_write_tools() -> tuple[Tool, ...]:
-	from buzz.mcp.tools.communications import COMMUNICATION_WRITE_TOOLS
-	from buzz.mcp.tools.coupons import COUPON_WRITE_TOOLS
+	from buzz.mcp.tools.actions import ACTION_WRITE_TOOLS
 	from buzz.mcp.tools.events import EVENT_WRITE_TOOLS
 	from buzz.mcp.tools.forms import FORM_WRITE_TOOLS
-	from buzz.mcp.tools.guests import GUEST_WRITE_TOOLS
-	from buzz.mcp.tools.proposals import PROPOSAL_WRITE_TOOLS
-	from buzz.mcp.tools.venues import VENUE_WRITE_TOOLS
 
-	return (
-		EVENT_WRITE_TOOLS
-		+ FORM_WRITE_TOOLS
-		+ GUEST_WRITE_TOOLS
-		+ PROPOSAL_WRITE_TOOLS
-		+ COMMUNICATION_WRITE_TOOLS
-		+ VENUE_WRITE_TOOLS
-		+ COUPON_WRITE_TOOLS
-	)
+	return EVENT_WRITE_TOOLS + FORM_WRITE_TOOLS + ACTION_WRITE_TOOLS
 
 
 def runs_events(user: str) -> bool:
