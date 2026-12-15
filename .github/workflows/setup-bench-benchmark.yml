@@ -1,0 +1,138 @@
+name: Setup Bench benchmark
+
+on:
+  push:
+    branches:
+      - "ci-bench/**"
+  workflow_dispatch:
+
+concurrency:
+  group: setup-bench-benchmark
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-slim
+    timeout-minutes: 2
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      seed: ${{ steps.plan.outputs.seed }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        run: |
+          echo "matrix=$(jq -c '{include: .jobs}' .github/cibench/plan.json)" >> "$GITHUB_OUTPUT"
+          echo "seed=$(jq -r '.seed' .github/cibench/plan.json)" >> "$GITHUB_OUTPUT"
+
+  seed:
+    name: seed caches
+    needs: plan
+    if: needs.plan.outputs.seed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONWARNINGS: ignore
+    services:
+      redis-cache:
+        image: redis:alpine
+        ports:
+          - 13000:6379
+      redis-queue:
+        image: redis:alpine
+        ports:
+          - 11000:6379
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=2s --health-retries=3
+          --tmpfs=/var/lib/mysql:rw,noexec,nosuid,size=2g
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          filter: blob:none
+      - name: Setup Bench
+        uses: ./.github/actions/setup-bench-baseline
+        with:
+          site-name: test_site
+          build-assets: true
+          cache-ns: cibench-seed-
+          save-cache: true
+      - name: Sanity
+        run: bash .github/cibench/verify.sh test_site true
+
+  bench:
+    name: ${{ matrix.variant }} / ${{ matrix.scenario }} / r${{ matrix.repeat }}
+    needs: [plan, seed]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.seed.result == 'success' || needs.seed.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PYTHONWARNINGS: ignore
+    services:
+      redis-cache:
+        image: redis:alpine
+        ports:
+          - 13000:6379
+      redis-queue:
+        image: redis:alpine
+        ports:
+          - 11000:6379
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=2s --health-retries=3
+          --tmpfs=/var/lib/mysql:rw,noexec,nosuid,size=2g
+    steps:
+      - name: Clone
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          filter: blob:none
+
+      - name: Setup Bench
+        if: matrix.action == 'baseline'
+        uses: ./.github/actions/setup-bench-baseline
+        with:
+          site-name: test_site
+          build-assets: ${{ matrix.build_assets }}
+          extra-app-url: ${{ matrix.extra_app }}
+          save-cache: false
+          cache-ns: ${{ matrix.ns }}
+          cache-miss: ${{ matrix.miss }}
+          cache-salt: ${{ github.run_id }}-${{ strategy.job-index }}
+
+      - name: Setup Bench
+        if: matrix.action == 'exp'
+        uses: ./.github/actions/setup-bench-exp
+        with:
+          site-name: test_site
+          build-assets: ${{ matrix.build_assets }}
+          extra-app-url: ${{ matrix.extra_app }}
+          save-cache: false
+          cache-ns: ${{ matrix.ns }}
+          cache-miss: ${{ matrix.miss }}
+          cache-salt: ${{ github.run_id }}-${{ strategy.job-index }}
+          assets-prebuilt: ${{ matrix.assets_prebuilt || 'false' }}
+          base-site-fallback: ${{ matrix.base_site_fallback || 'false' }}
+          base-site-restore-prefix: ${{ matrix.restore_prefix || 'base-site-Linux-mariadb11.8-' }}
+          apt-skip: ${{ matrix.apt_skip || 'false' }}
+          uv-cache: ${{ matrix.uv_cache || 'true' }}
+          one-config-edit: ${{ matrix.one_config || 'false' }}
+
+      - name: Sanity
+        run: bash .github/cibench/verify.sh test_site ${{ matrix.build_assets }}

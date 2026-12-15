@@ -1,0 +1,42 @@
+{
+ "seed": true,
+ "jobs": [
+  {
+   "variant": "baseline",
+   "scenario": "warm",
+   "repeat": 1,
+   "miss": "",
+   "build_assets": "true",
+   "extra_app": "",
+   "ns": "cibench-seed-",
+   "action": "baseline"
+  },
+  {
+   "variant": "combined",
+   "scenario": "warm",
+   "repeat": 1,
+   "miss": "",
+   "build_assets": "true",
+   "extra_app": "",
+   "ns": "cibench-seed-",
+   "action": "exp",
+   "assets_prebuilt": "true",
+   "base_site_fallback": "true",
+   "restore_prefix": "base-site-Linux-mariadb11.8-8f6d87dda39facce",
+   "apt_skip": "true",
+   "one_config": "true",
+   "uv_cache": "false"
+  },
+  {
+   "variant": "prebuilt-assets",
+   "scenario": "assets-miss",
+   "repeat": 1,
+   "miss": "assets",
+   "build_assets": "true",
+   "extra_app": "",
+   "ns": "cibench-seed-",
+   "action": "exp",
+   "assets_prebuilt": "true"
+  }
+ ]
+}
