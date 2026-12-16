@@ -31,13 +31,18 @@ async function exportGuests() {
 	exporting.value = true
 	try {
 		const guests = await fetchAll()
+		// A column per question anyone answered; a guest who skipped it gets a blank cell.
+		const questions = [
+			...new Set(guests.flatMap((guest) => guest.answers.map((answer) => answer.label))),
+		]
 		downloadCsv(`${props.title || "guests"}.csv`, [
-			["Name", "Email", "Ticket type", "Registered at"],
+			["Name", "Email", "Ticket type", "Registered at", ...questions],
 			...guests.map((guest) => [
 				guest.attendee_name,
 				guest.attendee_email,
 				guest.ticket_type,
 				guest.registered_at,
+				...questions.map((q) => guest.answers.find((a) => a.label === q)?.value),
 			]),
 		])
 	} catch {
