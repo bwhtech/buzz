@@ -51,10 +51,10 @@ export default defineConfig({
 	],
 	resolve: {
 		alias: {
-			"@": path.resolve(__dirname, "src"),
+			"@": path.resolve(import.meta.dirname, "src"),
 			// TypeScript shared with the app's own bundles (bench build), e.g. the event banner.
-			"@public": path.resolve(__dirname, "../buzz/public"),
-			"tailwind.config.js": path.resolve(__dirname, "tailwind.config.js"),
+			"@public": path.resolve(import.meta.dirname, "../buzz/public"),
+			"tailwind.config.js": path.resolve(import.meta.dirname, "tailwind.config.js"),
 		},
 	},
 	optimizeDeps: {

@@ -20,11 +20,11 @@ export default defineConfig({
 	publicDir: false,
 	resolve: {
 		alias: {
-			"@": path.resolve(__dirname, "src"),
-			"@public": path.resolve(__dirname, "../buzz/public"),
-			"tailwind.config.js": path.resolve(__dirname, "tailwind.config.js"),
+			"@": path.resolve(import.meta.dirname, "src"),
+			"@public": path.resolve(import.meta.dirname, "../buzz/public"),
+			"tailwind.config.js": path.resolve(import.meta.dirname, "tailwind.config.js"),
 			// frappe-ui's Button imports RouterLink for its `route` prop; islands never route.
-			"vue-router": path.resolve(__dirname, "src/islands/routerStub.ts"),
+			"vue-router": path.resolve(import.meta.dirname, "src/islands/routerStub.ts"),
 		},
 	},
 	css: {
@@ -36,6 +36,8 @@ export default defineConfig({
 		outDir: "../buzz/public/islands",
 		emptyOutDir: true,
 		manifest: true,
-		rollupOptions: { input: { islands: path.resolve(__dirname, "src/islands/main.ts") } },
+		rolldownOptions: {
+			input: { islands: path.resolve(import.meta.dirname, "src/islands/main.ts") },
+		},
 	},
 })

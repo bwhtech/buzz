@@ -58,7 +58,7 @@ const dateLabel = (row: { key: string; date: string }) =>
 		<template v-for="(row, index) in rows" :key="row.key">
 			<div
 				class="flex min-h-12 items-center gap-2 px-3.5"
-				:class="index && 'border-t border-outline-gray-1'"
+				:class="index > 0 && 'border-t border-outline-gray-1'"
 			>
 				<span class="flex-1 text-base text-ink-gray-9">{{ row.label }}</span>
 				<button
