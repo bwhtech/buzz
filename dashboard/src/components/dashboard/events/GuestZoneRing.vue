@@ -31,7 +31,14 @@ const CIRCUMFERENCE = 2 * Math.PI * 7
 					<span class="lucide-check size-3" aria-hidden="true" />
 				</span>
 				<svg v-else viewBox="0 0 18 18" class="size-4 -rotate-90" aria-hidden="true">
-					<circle cx="9" cy="9" r="7" fill="none" stroke-width="2.5" class="stroke-outline-gray-2" />
+					<circle
+						cx="9"
+						cy="9"
+						r="7"
+						fill="none"
+						stroke-width="2.5"
+						class="stroke-outline-gray-2"
+					/>
 					<circle
 						v-if="progress"
 						cx="9"

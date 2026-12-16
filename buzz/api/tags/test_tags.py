@@ -151,7 +151,8 @@ class TestGuestTags(TeamPermissionTestCase):
 		everyone = self.guests_as_alice()
 		tagged = self.guests_as_alice(filters=json.dumps([["tags", "in", [self.vip]]]))
 
-		self.assertEqual([tag.name for tag in everyone.tags], [self.vip])
+		# The team's guest tags; other tests may have added more to the same team.
+		self.assertIn(self.vip, [tag.name for tag in everyone.tags])
 		self.assertTrue(everyone.can_tag)
 		by_name = {guest.name: guest for guest in everyone.guests}
 		self.assertEqual([tag.name for tag in by_name[self.ticket].tags], [self.vip])
