@@ -20,6 +20,7 @@ import router from "./router"
 import { initSocket } from "./socket"
 import { captureLongFrames, loadPosthog } from "./telemetry"
 import translationPlugin from "./translation"
+import { reloadForNewBuild } from "./utils/staleBuild"
 
 import "./index.css"
 
@@ -55,6 +56,10 @@ const bootData =
 				.then(({ data }) => Object.assign(window, data))
 				.catch(() => {})
 		: Promise.resolve()
+
+// Covers async components too (dialogs, the rich text editor). Deferred, so a failed page
+// load reloads through router.onError into the page being opened.
+window.addEventListener("vite:preloadError", () => setTimeout(() => reloadForNewBuild()))
 
 const socket = initSocket()
 app.config.globalProperties.$socket = socket

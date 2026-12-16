@@ -9,6 +9,7 @@ import {
 import { loadUser, userResource } from "@/data/user"
 import type { EventAccess } from "@/types"
 import { firstEventPath } from "@/utils/managerNavigation"
+import { isStaleBuildError, reloadForNewBuild } from "@/utils/staleBuild"
 
 const APP_NAME = "Buzz"
 
@@ -412,6 +413,11 @@ router.afterEach((to, from) => {
 	if (to.path === from.path) return
 	const title = to.meta.title as string | undefined
 	document.title = title ? `${__(title)} | ${APP_NAME}` : APP_NAME
+})
+
+// Into the page being opened: the address bar still shows the one being left.
+router.onError((error, to) => {
+	if (isStaleBuildError(error)) reloadForNewBuild(router.resolve(to).href)
 })
 
 export default router
