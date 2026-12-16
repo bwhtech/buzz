@@ -5,6 +5,7 @@ from pydantic import Field
 
 from buzz.api.filters.schemas import FilterField
 from buzz.api.schemas import APIRequest, APIResponse
+from buzz.api.tags.schemas import TagItem
 from buzz.events.doctype.event_venue.details import VenueDetails
 
 
@@ -173,6 +174,7 @@ class EventGuest(APIResponse):
 	booking: str | None = None
 	# Ticket answers first, then the booking's.
 	answers: list[GuestAnswer] = Field(default_factory=list)
+	tags: list[TagItem] = Field(default_factory=list)
 
 
 class GuestTicketType(APIResponse):
@@ -215,6 +217,10 @@ class EventGuestsResponse(APIResponse):
 	filter_fields: list[FilterField]
 	# The event's enabled check-in zones, default first.
 	zones: list[ZoneOption] = Field(default_factory=list)
+	# The team's guest tags, which the guest drawer offers, and the team it makes new ones in.
+	team: str | None = None
+	tags: list[TagItem] = Field(default_factory=list)
+	can_tag: bool = False
 
 
 class DailyRegistrations(APIResponse):
