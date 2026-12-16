@@ -2,7 +2,8 @@
 import { Avatar, Badge, Tooltip } from "frappe-ui"
 import { computed } from "vue"
 
-import GuestZoneDots from "@/components/dashboard/events/GuestZoneDots.vue"
+import { tagColorClasses } from "@/components/common/tags/tagColors"
+import GuestZoneRing from "@/components/dashboard/events/GuestZoneRing.vue"
 import type { EventGuest } from "@/types"
 
 const props = defineProps<{
@@ -25,6 +26,9 @@ const VISIBLE_ADD_ONS = 2
 const label = (addOn: EventGuest["add_ons"][number]) =>
 	addOn.value ? `${addOn.title}: ${addOn.value}` : addOn.title
 
+// Tags are thin colour bars beside the name; the drawer spells them out.
+const tagLabels = computed(() => props.guest.tags.map((tag) => tag.label).join(", "))
+
 const shown = computed(() => props.guest.add_ons.slice(0, VISIBLE_ADD_ONS))
 const hidden = computed(() => props.guest.add_ons.slice(VISIBLE_ADD_ONS))
 </script>
@@ -44,6 +48,20 @@ const hidden = computed(() => props.guest.add_ons.slice(VISIBLE_ADD_ONS))
 				 belongs beside the name rather than under it. -->
 			<span class="flex min-w-0 flex-1 items-baseline gap-2">
 				<span class="truncate text-base font-medium text-ink-gray-9">{{ name }}</span>
+				<Tooltip v-if="guest.tags.length" :text="tagLabels">
+					<span
+						role="img"
+						class="flex shrink-0 gap-0.5 self-center"
+						:aria-label="`Tags: ${tagLabels}`"
+					>
+						<span
+							v-for="tag in guest.tags"
+							:key="tag.name"
+							class="h-3 w-1 rounded-[1px]"
+							:class="tagColorClasses(tag.color).dot"
+						/>
+					</span>
+				</Tooltip>
 				<span v-if="guest.attendee_email" class="truncate text-base text-ink-gray-5">
 					{{ guest.attendee_email }}
 				</span>
@@ -63,7 +81,7 @@ const hidden = computed(() => props.guest.add_ons.slice(VISIBLE_ADD_ONS))
 				<Badge v-if="guest.ticket_type" variant="subtle" :label="guest.ticket_type" />
 			</span>
 
-			<GuestZoneDots v-if="guest.zones?.length" :zones="guest.zones" />
+			<GuestZoneRing v-if="guest.zones?.length" :zones="guest.zones" />
 		</button>
 	</li>
 </template>

@@ -9,23 +9,49 @@ const props = defineProps<{ zones: ZoneStatus[] }>()
 
 const checkedIn = computed(() => props.zones.filter((zone) => zone.checked_in_at).length)
 const allowed = computed(() => props.zones.filter((zone) => zone.allowed).length)
+const progress = computed(() => (allowed.value ? checkedIn.value / allowed.value : 0))
 
 const summary = computed(() =>
 	props.zones.map((zone) => `${zone.title}: ${status(zone)}`).join(", "),
 )
+
+// The ring fills as the guest checks in to the zones on their ticket, and turns into a
+// tick once all are done. A ring, not dots, so it never reads as the row's tag squares.
+const CIRCUMFERENCE = 2 * Math.PI * 7
 </script>
 
 <template>
-	<!-- One dot per enabled zone, so a glance down the list shows who has been where. -->
 	<HoverCard :hover-delay="150" side="bottom" align="end">
 		<template #trigger>
-			<span class="flex shrink-0 gap-1 p-1" role="img" :aria-label="summary">
+			<span class="grid size-6 shrink-0 place-items-center" role="img" :aria-label="summary">
 				<span
-					v-for="zone in zones"
-					:key="zone.name"
-					class="size-2 rounded-full transition-colors duration-200 ease-out"
-					:class="dotClass(zone)"
-				/>
+					v-if="allowed && progress === 1"
+					class="grid size-4 place-items-center rounded-full bg-surface-green-6 text-ink-white"
+				>
+					<span class="lucide-check size-3" aria-hidden="true" />
+				</span>
+				<svg v-else viewBox="0 0 18 18" class="size-4 -rotate-90" aria-hidden="true">
+					<circle
+						cx="9"
+						cy="9"
+						r="7"
+						fill="none"
+						stroke-width="2.5"
+						class="stroke-outline-gray-2"
+					/>
+					<circle
+						v-if="progress"
+						cx="9"
+						cy="9"
+						r="7"
+						fill="none"
+						stroke-width="2.5"
+						stroke-linecap="round"
+						class="stroke-[var(--surface-green-6)] transition-[stroke-dashoffset] duration-300 ease-out motion-reduce:transition-none"
+						:stroke-dasharray="CIRCUMFERENCE"
+						:stroke-dashoffset="CIRCUMFERENCE * (1 - progress)"
+					/>
+				</svg>
 			</span>
 		</template>
 

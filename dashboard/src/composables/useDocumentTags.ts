@@ -1,5 +1,5 @@
 import { toast, useCall } from "frappe-ui"
-import { computed, ref, watch } from "vue"
+import { type Ref, computed, ref, watch } from "vue"
 
 import type { FrappeError, TagColor, TagItem } from "@/types"
 
@@ -14,6 +14,15 @@ type DocumentTagsSource = {
 const errorText = (error: unknown) =>
 	(error as FrappeError).messages?.[0] ?? "Could not update tags"
 
+// Tags made in this session, per team and doctype. Shared, so a tag made in one drawer is
+// offered in the next record's before the page reloads its options.
+const createdByTeam = new Map<string, Ref<TagItem[]>>()
+const createdTagsFor = (team: string, documentType: string) => {
+	const key = `${team}\u0000${documentType}`
+	if (!createdByTeam.has(key)) createdByTeam.set(key, ref([]))
+	return createdByTeam.get(key)!
+}
+
 // A record's tags, applied at once and shown before the server answers.
 export function useDocumentTags(source: DocumentTagsSource, onChanged: () => void) {
 	const appliedTags = ref<TagItem[]>([])
@@ -24,8 +33,7 @@ export function useDocumentTags(source: DocumentTagsSource, onChanged: () => voi
 	)
 	const appliedNames = computed(() => appliedTags.value.map((tag) => tag.name))
 
-	// Tags made here show in the menu before the parent reloads its options.
-	const createdTags = ref<TagItem[]>([])
+	const createdTags = createdTagsFor(source.team, source.documentType)
 	const options = computed(() => {
 		const known = new Map([...source.options, ...createdTags.value].map((tag) => [tag.name, tag]))
 		return [...known.values()]

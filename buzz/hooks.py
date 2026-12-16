@@ -207,7 +207,13 @@ for _doctype in booking_metadata_doctypes:
 		)
 
 # Records a Buzz Tag can be applied to; deleting one also removes its tags.
-taggable_doctypes = ["Event Sponsor", "Buzz Event", "Talk Proposal", "Buzz Team Membership"]
+taggable_doctypes = [
+	"Event Sponsor",
+	"Buzz Event",
+	"Talk Proposal",
+	"Buzz Team Membership",
+	"Event Ticket",
+]
 for _doctype in taggable_doctypes:
 	doc_events.setdefault(_doctype, {}).setdefault("on_trash", []).append(
 		"buzz.events.doctype.buzz_tag.buzz_tag.delete_tag_links"

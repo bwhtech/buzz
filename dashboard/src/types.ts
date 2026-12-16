@@ -400,6 +400,7 @@ export interface EventGuest {
 	booking: string | null
 	// Ticket answers first, then the booking's.
 	answers: GuestAnswer[]
+	tags: TagItem[]
 }
 
 export interface GuestAnswer {
@@ -488,6 +489,10 @@ export interface EventGuests {
 	has_next_page: boolean
 	filter_fields: FilterField[]
 	zones: GuestZone[]
+	// The team's guest tags, which the guest drawer offers, and the team it makes new ones in.
+	team: string | null
+	tags: TagItem[]
+	can_tag: boolean
 }
 
 export interface EventCheckIn {

@@ -1,5 +1,8 @@
+import json
+
 import frappe
 
+from buzz.api.events import get_event_guests
 from buzz.api.tags import create_tag, desk, set_tags
 from buzz.api.tags.exceptions import EmptyTagLabel, NotTaggable
 from buzz.tests.base_test_cases import TeamPermissionTestCase
@@ -7,6 +10,7 @@ from buzz.tests.factories import (
 	BuzzTagFactory,
 	BuzzTeamMembershipFactory,
 	EventSponsorFactory,
+	EventTicketFactory,
 	UserFactory,
 )
 
@@ -124,6 +128,52 @@ class TestSetTags(TeamPermissionTestCase):
 
 		frappe.delete_doc("Event Sponsor", self.sponsor)
 		self.assertFalse(frappe.db.exists("Buzz Tag Link", {"document_name": self.sponsor}))
+
+
+class TestGuestTags(TeamPermissionTestCase):
+	def setUp(self):
+		super().setUp()
+		# Bob organizes team B's events, so his role may write tickets; this one he holds as a guest.
+		self.ticket = EventTicketFactory.create(
+			"submitted", event=self.event_a, attendee_email="perm-bob@example.com"
+		).name
+		self.untagged = EventTicketFactory.create("submitted", event=self.event_a).name
+		self.vip = BuzzTagFactory.create(team=self.team_a, document_type="Event Ticket").name
+
+	def guests_as_alice(self, **arguments):
+		with self.set_user(self.alice):
+			return get_event_guests(str(self.event_a), **arguments)
+
+	def test_organizer_tags_a_guest_and_filters_the_list_by_it(self):
+		with self.set_user(self.alice):
+			set_tags("Event Ticket", self.ticket, [self.vip])
+
+		everyone = self.guests_as_alice()
+		tagged = self.guests_as_alice(filters=json.dumps([["tags", "in", [self.vip]]]))
+
+		# The team's guest tags; other tests may have added more to the same team.
+		self.assertIn(self.vip, [tag.name for tag in everyone.tags])
+		self.assertTrue(everyone.can_tag)
+		by_name = {guest.name: guest for guest in everyone.guests}
+		self.assertEqual([tag.name for tag in by_name[self.ticket].tags], [self.vip])
+		self.assertEqual(by_name[self.untagged].tags, [])
+		self.assertEqual([guest.name for guest in tagged.guests], [self.ticket])
+
+	def test_guest_cannot_change_the_tags_on_their_own_ticket(self):
+		with self.set_user(self.alice):
+			set_tags("Event Ticket", self.ticket, [self.vip])
+		self.assertTrue(self.has_permission_as(self.bob, "write", "Event Ticket", self.ticket))
+
+		with self.set_user(self.bob), self.assertRaises(frappe.PermissionError):
+			set_tags("Event Ticket", self.ticket, [])
+
+		self.assertTrue(frappe.db.exists("Buzz Tag Link", {"document_name": self.ticket}))
+
+	def test_guest_tag_labels_stay_off_the_ticket_the_guest_can_read(self):
+		with self.set_user(self.alice):
+			set_tags("Event Ticket", self.ticket, [self.vip])
+
+		self.assertFalse(frappe.db.get_value("Event Ticket", self.ticket, "_user_tags"))
 
 
 class TestDeskTags(TeamPermissionTestCase):
