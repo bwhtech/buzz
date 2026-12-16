@@ -28,7 +28,7 @@
   },
   "homepage": "https://github.com/BuildWithHussain/buzz#readme",
   "devDependencies": {
-    "@playwright/test": "^1.57.0",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^25.0.8",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0"

@@ -35,12 +35,13 @@ setup("authenticate", async ({ page }) => {
 
 	// Navigate to app to load frappe context and get CSRF token
 	await page.goto("/app")
-	await page.waitForLoadState("networkidle")
 
 	// Wait for frappe to initialize and extract CSRF token
-	const csrfToken = await page.evaluate(() => {
-		return (window as Window & { frappe?: { csrf_token?: string } }).frappe?.csrf_token
-	})
+	const csrfToken = await page
+		.waitForFunction(
+			() => (window as Window & { frappe?: { csrf_token?: string } }).frappe?.csrf_token,
+		)
+		.then((handle) => handle.jsonValue())
 
 	if (csrfToken) {
 		// Save CSRF token to file for API helpers to use
