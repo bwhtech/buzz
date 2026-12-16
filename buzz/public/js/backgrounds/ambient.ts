@@ -118,7 +118,7 @@ export const ascii: Scene = (random) => {
 		const accent = dark
 			? mixHex(colors.accent, "#ffffff", 0.15)
 			: mixHex(colors.accent, colors.ink, 0.25)
-		const font = `500 8.5px "JetBrains Mono", ui-monospace, monospace`
+		const font = `500 8.5px ui-monospace, monospace`
 		const top = ASCII_RAMP.length - 1
 		// Alpha follows density, so it is baked per glyph and the loop never changes canvas state.
 		const alpha = (index: number) => (dark ? 0.16 : 0.2) + (index / top) * 0.62

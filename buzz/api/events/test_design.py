@@ -65,12 +65,12 @@ class TestEventDesign(IntegrationTestCase):
 				{
 					"background_family": "minimal",
 					"background_style": "solid",
-					"typography": [{"role": "Title", "font_family": "Fraunces", "font_size": "46px"}],
+					"typography": [{"role": "Title", "font_family": "Newsreader", "font_size": "46px"}],
 				}
 			),
 		)
 		self.assertEqual(design["background_family"], "minimal")
-		self.assertEqual(design["typography"][0]["font_family"], "Fraunces")
+		self.assertEqual(design["typography"][0]["font_family"], "Newsreader")
 		self.assertEqual(frappe.db.count("Buzz Theme", {"name": ["like", f"Event Design {self.event}%"]}), 1)
 
 	def test_out_of_bounds_designs_are_rejected(self):

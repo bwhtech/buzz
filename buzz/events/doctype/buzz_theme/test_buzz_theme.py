@@ -80,11 +80,11 @@ class TestBuzzTheme(IntegrationTestCase):
 
 	def test_title_font_and_size_are_theme_choices(self):
 		theme = BuzzThemeFactory.build()
-		set_token(theme, "font-title", "Georgia")
+		set_token(theme, "font-title", "Newsreader")
 		set_token(theme, "title-size", "32px")
 		theme.insert()
 		css = theme_css(theme.name)
-		self.assertIn("--font-title: Georgia, serif;", css)
+		self.assertIn("--font-title: Newsreader, Georgia, serif;", css)
 		self.assertIn("--title-size: 32px;", css)
 
 	def test_font_stacks_survive_autoescape(self):
@@ -99,29 +99,29 @@ class TestBuzzTheme(IntegrationTestCase):
 
 class TestBuzzThemeDesign(IntegrationTestCase):
 	def test_typography_rows_stay_out_of_the_classic_css(self):
-		theme = BuzzThemeFactory.build(typography=[{"role": "Title", "font_family": "Fraunces"}])
-		set_token(theme, "font-title", "Georgia")
+		theme = BuzzThemeFactory.build(typography=[{"role": "Title", "font_family": "Press Start 2P"}])
+		set_token(theme, "font-title", "Newsreader")
 		theme.insert()
 		css = theme_css(theme.name)
 		self.assertNotIn("--type-", css)
-		self.assertNotIn("--font-title: Fraunces", css)
-		self.assertIn("--font-title: Georgia, serif;", css)
+		self.assertNotIn("--font-title: Press Start", css)
+		self.assertIn("--font-title: Newsreader, Georgia, serif;", css)
 
 	def test_typography_rows_emit_their_groups(self):
 		theme = BuzzThemeFactory.build(
 			typography=[
-				{"role": "Title", "font_family": "Fraunces", "font_weight": "600", "font_size": "46px"},
-				{"role": "Highlight", "font_family": "JetBrains Mono", "text_transform": "uppercase"},
+				{"role": "Title", "font_family": "Newsreader", "font_weight": "600", "font_size": "46px"},
+				{"role": "Highlight", "font_family": "Press Start 2P", "text_transform": "uppercase"},
 			]
 		)
-		set_token(theme, "font-title", "Georgia")
+		set_token(theme, "font-title", "League Gothic")
 		theme.insert()
 		css = theme_css(theme.name, typography=True)
-		self.assertIn("--type-title-family: Fraunces, Georgia, serif;", css)
+		self.assertIn("--type-title-family: Newsreader, Georgia, serif;", css)
 		self.assertIn("--type-title-weight: 600;", css)
 		self.assertIn("--type-highlight-transform: uppercase;", css)
 		# Title stands in for the classic tokens too, after them so it wins
-		self.assertGreater(css.index("--font-title: Fraunces"), css.index("--font-title: Georgia"))
+		self.assertGreater(css.index("--font-title: Newsreader"), css.index("--font-title: League Gothic"))
 		self.assertIn("--title-size: 46px;", css)
 
 	def test_measures_out_of_range_are_rejected(self):
@@ -165,9 +165,8 @@ class TestBuzzThemeDesign(IntegrationTestCase):
 			background_style="ascii",
 			palette="amber",
 			typography=[
-				{"role": "Title", "font_family": "Playfair Display"},
+				{"role": "Title", "font_family": "Press Start 2P"},
 				{"role": "Display", "font_family": "League Gothic"},
-				{"role": "Body", "font_family": "Georgia"},
 			],
 		)
 		design = theme_design(theme.name)
@@ -176,7 +175,7 @@ class TestBuzzThemeDesign(IntegrationTestCase):
 		)
 		self.assertEqual(
 			design["fonts_url"],
-			"https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..800;1,400..800&display=swap",
+			"https://fonts.googleapis.com/css2?family=Press+Start+2P:wght@400&display=swap",
 		)
 
 	def test_design_without_typography_loads_no_fonts(self):

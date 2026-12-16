@@ -55,32 +55,19 @@ export function paletteSeeds(palette: string | null | undefined): [string, strin
 }
 
 export const FONT_STACKS: Record<string, string> = {
-	"League Gothic": "League Gothic, Impact, sans-serif",
 	Inter: "Inter, Inter Fallback, system-ui, sans-serif",
 	Newsreader: "Newsreader, Georgia, serif",
-	System: "system-ui, sans-serif",
-	Georgia: "Georgia, serif",
-	Monospace: "ui-monospace, monospace",
-	Fraunces: "Fraunces, Georgia, serif",
-	"Playfair Display": "Playfair Display, Georgia, serif",
-	"Instrument Serif": "Instrument Serif, Georgia, serif",
-	"Space Grotesk": "Space Grotesk, Inter, system-ui, sans-serif",
-	Syne: "Syne, Inter, system-ui, sans-serif",
-	Silkscreen: "Silkscreen, ui-monospace, monospace",
-	"JetBrains Mono": "JetBrains Mono, ui-monospace, monospace",
+	"League Gothic": "League Gothic, Impact, sans-serif",
+	"Bebas Neue": "Bebas Neue, League Gothic, Impact, sans-serif",
+	"Press Start 2P": String.raw`Press Start \32 P, ui-monospace, monospace`,
 }
 
-/** Google Fonts axis spec per font; League Gothic ships with Buzz and the rest are system fonts. */
+/** Google Fonts axis spec per font; League Gothic ships with Buzz. */
 export const GOOGLE_FONT_FAMILIES: Record<string, string> = {
 	Inter: "ital,wght@0,300..800;1,300..800",
 	Newsreader: "ital,wght@0,300..800;1,300..800",
-	Fraunces: "ital,wght@0,300..800;1,300..800",
-	"Playfair Display": "ital,wght@0,400..800;1,400..800",
-	"Instrument Serif": "ital@0;1",
-	"Space Grotesk": "wght@300..700",
-	Syne: "wght@400..800",
-	Silkscreen: "wght@400;700",
-	"JetBrains Mono": "ital,wght@0,300..800;1,300..800",
+	"Bebas Neue": "wght@400",
+	"Press Start 2P": "wght@400",
 }
 
 /** One Google Fonts stylesheet for `families`, as typography.py's fonts_url builds it. */
@@ -158,74 +145,60 @@ export const PAIRINGS: Record<string, { name: string; rows: TypographyRow[] }> =
 	editorial: {
 		name: "Editorial",
 		rows: [
-			row("Title", "Instrument Serif", {
-				font_weight: "400",
-				font_size: "56px",
-				letter_spacing: "-0.025em",
-				line_height: "1.04",
-			}),
-			row("Display", "Instrument Serif", { font_weight: "400", font_size: "24px" }),
-			row("Body", "Inter", { line_height: "1.65" }),
-			row("Highlight", "JetBrains Mono", { ...CAPS, font_size: "11px", letter_spacing: "0.1em" }),
-		],
-	},
-	tech: {
-		name: "Modern",
-		rows: [
-			row("Title", "Space Grotesk", {
-				font_weight: "700",
-				font_size: "44px",
+			row("Title", "Newsreader", {
+				font_weight: "500",
+				font_size: "52px",
 				letter_spacing: "-0.02em",
 				line_height: "1.06",
 			}),
-			row("Display", "Space Grotesk", { font_weight: "600" }),
-			row("Body", "Inter"),
-			row("Highlight", "JetBrains Mono", { ...CAPS, font_weight: "500", font_size: "11px" }),
+			row("Display", "Newsreader", { font_weight: "400", font_size: "24px" }),
+			row("Body", "Inter", { line_height: "1.65" }),
+			row("Highlight", "Inter", { ...CAPS, font_weight: "500", font_size: "11px", letter_spacing: "0.1em" }),
 		],
 	},
-	warm: {
-		name: "Warm Serif",
+	modern: {
+		name: "Modern",
 		rows: [
-			row("Title", "Fraunces", {
-				font_weight: "600",
-				font_size: "46px",
-				letter_spacing: "-0.01em",
-				line_height: "1.08",
-			}),
-			row("Display", "Fraunces", { font_weight: "600" }),
-			row("Body", "Inter"),
-			row("Highlight", "Inter"),
-		],
-	},
-	mono: {
-		name: "Mono",
-		rows: [
-			row("Title", "JetBrains Mono", {
-				font_weight: "600",
-				font_size: "38px",
+			row("Title", "Inter", {
+				font_weight: "700",
+				font_size: "44px",
 				letter_spacing: "-0.03em",
-				line_height: "1.1",
+				line_height: "1.06",
 			}),
-			row("Display", "JetBrains Mono", { font_weight: "600" }),
+			row("Display", "Inter", { font_weight: "600" }),
 			row("Body", "Inter"),
-			row("Highlight", "JetBrains Mono", { ...CAPS, font_size: "11px" }),
+			row("Highlight", "Inter", { ...CAPS, font_weight: "500", font_size: "11px" }),
+		],
+	},
+	poster: {
+		name: "Poster",
+		rows: [
+			row("Title", "Bebas Neue", {
+				font_weight: "400",
+				font_size: "56px",
+				letter_spacing: "0.01em",
+				line_height: "1",
+			}),
+			row("Display", "Inter", { font_weight: "600" }),
+			row("Body", "Inter"),
+			row("Highlight", "Inter", { ...CAPS, font_weight: "500", font_size: "11px" }),
 		],
 	},
 	arcade: {
 		name: "Arcade",
 		rows: [
-			row("Title", "Silkscreen", {
+			row("Title", "Press Start 2P", {
 				font_weight: "400",
-				font_size: "38px",
-				letter_spacing: "0.01em",
-				line_height: "1.12",
+				font_size: "26px",
+				letter_spacing: "0em",
+				line_height: "1.4",
 				text_transform: "uppercase",
 			}),
-			row("Display", "Space Grotesk", { font_weight: "700" }),
-			row("Body", "Space Grotesk"),
-			row("Highlight", "Silkscreen", {
+			row("Display", "Inter", { font_weight: "700" }),
+			row("Body", "Inter"),
+			row("Highlight", "Press Start 2P", {
 				font_size: "10px",
-				letter_spacing: "0.06em",
+				letter_spacing: "0em",
 				text_transform: "uppercase",
 			}),
 		],

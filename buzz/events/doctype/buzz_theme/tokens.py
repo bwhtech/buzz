@@ -26,32 +26,19 @@ REQUIRED_TOKENS = {
 
 # Fonts are picked by name, never typed: a free-text stack is a way out of the CSS rule.
 FONT_STACKS = {
-	"League Gothic": "League Gothic, Impact, sans-serif",
 	"Inter": "Inter, Inter Fallback, system-ui, sans-serif",
 	"Newsreader": "Newsreader, Georgia, serif",
-	"System": "system-ui, sans-serif",
-	"Georgia": "Georgia, serif",
-	"Monospace": "ui-monospace, monospace",
-	"Fraunces": "Fraunces, Georgia, serif",
-	"Playfair Display": "Playfair Display, Georgia, serif",
-	"Instrument Serif": "Instrument Serif, Georgia, serif",
-	"Space Grotesk": "Space Grotesk, Inter, system-ui, sans-serif",
-	"Syne": "Syne, Inter, system-ui, sans-serif",
-	"Silkscreen": "Silkscreen, ui-monospace, monospace",
-	"JetBrains Mono": "JetBrains Mono, ui-monospace, monospace",
+	"League Gothic": "League Gothic, Impact, sans-serif",
+	"Bebas Neue": "Bebas Neue, League Gothic, Impact, sans-serif",
+	"Press Start 2P": r"Press Start \32 P, ui-monospace, monospace",
 }
 
-# Each font's Google Fonts axis spec; League Gothic ships with Buzz and the rest are system fonts.
+# Each font's Google Fonts axis spec; League Gothic ships with Buzz.
 GOOGLE_FONT_FAMILIES = {
 	"Inter": "ital,wght@0,300..800;1,300..800",
 	"Newsreader": "ital,wght@0,300..800;1,300..800",
-	"Fraunces": "ital,wght@0,300..800;1,300..800",
-	"Playfair Display": "ital,wght@0,400..800;1,400..800",
-	"Instrument Serif": "ital@0;1",
-	"Space Grotesk": "wght@300..700",
-	"Syne": "wght@400..800",
-	"Silkscreen": "wght@400;700",
-	"JetBrains Mono": "ital,wght@0,300..800;1,300..800",
+	"Bebas Neue": "wght@400",
+	"Press Start 2P": "wght@400",
 }
 
 TOKEN_NAME = re.compile(r"^[a-z][a-z0-9-]*$")

@@ -188,7 +188,7 @@ class TestEventPageRender(IntegrationTestCase):
 			"buzz-stage-root",
 			"buzz-theme-design",
 			"event_design.css",
-			"family=Fraunces",
+			"family=Press+Start+2P",
 			"--type-",
 		):
 			self.assertNotIn(marker, html)
@@ -199,8 +199,8 @@ class TestEventPageRender(IntegrationTestCase):
 			html = render(self.route)
 		self.assertIn('<div class="buzz-stage-root" aria-hidden="true"></div>', html)
 		self.assertIn("/assets/buzz/themes/event_design.css", html)
-		self.assertIn("https://fonts.googleapis.com/css2?family=Fraunces:", html)
-		self.assertIn("--type-title-family: Fraunces, Georgia, serif;", html)
+		self.assertIn("https://fonts.googleapis.com/css2?family=Press+Start+2P:", html)
+		self.assertIn(r"--type-title-family: Press Start \32 P, ui-monospace, monospace;", html)
 		design = re.search(r'<script type="application/json" id="buzz-theme-design">(.*?)</script>', html)
 		self.assertEqual(json.loads(design.group(1))["style"], "ascii")
 
@@ -210,13 +210,13 @@ class TestEventPageRender(IntegrationTestCase):
 			html = render(self.route)
 		design = re.search(r'id="buzz-theme-design">(.*?)</script>', html)
 		self.assertEqual(json.loads(design.group(1))["family"], "minimal")
-		self.assertNotIn("fonts.googleapis.com/css2?family=Fraunces", html)
+		self.assertNotIn("fonts.googleapis.com/css2?family=Press+Start+2P", html)
 
 	def designed_theme(self) -> str:
 		return BuzzThemeFactory.create(
 			background_family="Ambient",
 			background_style="ascii",
-			typography=[{"role": "Title", "font_family": "Fraunces"}],
+			typography=[{"role": "Title", "font_family": "Press Start 2P"}],
 		).name
 
 	def set_event(self, values: dict):

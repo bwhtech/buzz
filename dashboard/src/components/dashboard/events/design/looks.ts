@@ -36,7 +36,7 @@ export const LOOKS: Look[] = [
 		family: "ambient",
 		style: "ascii",
 		palette: "emerald",
-		pairing: "mono",
+		pairing: "arcade",
 		mode: "dark",
 	},
 ]

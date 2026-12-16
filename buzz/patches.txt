@@ -60,6 +60,7 @@ buzz.patches.add_performance_indexes
 buzz.patches.add_remaining_api_indexes
 buzz.patches.split_payments_access_from_ticketing
 buzz.patches.email_buzz_updates
+buzz.patches.remap_retired_theme_fonts
 
 [post_fixture_sync]
 buzz.patches.move_schedule_to_buzz_schedule
