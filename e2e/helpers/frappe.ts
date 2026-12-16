@@ -283,6 +283,21 @@ export async function ensureTestTeam(request: APIRequestContext): Promise<string
 	return team.name
 }
 
+export const TEST_CATEGORY_NAME = "E2E Test Category"
+
+/**
+ * Create the event category the fixtures share. The auth setup calls this once: the setup
+ * projects run in parallel, and each creating it on demand raced to a duplicate-entry error.
+ */
+export async function ensureTestCategory(request: APIRequestContext): Promise<void> {
+	if (await docExists(request, "Event Category", TEST_CATEGORY_NAME)) return
+	await createDoc(request, "Event Category", {
+		name: TEST_CATEGORY_NAME,
+		enabled: 1,
+		slug: "e2e-test-category",
+	})
+}
+
 /**
  * Return the Event Host a fixture links its event to, creating it on first run.
  *

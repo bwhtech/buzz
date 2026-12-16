@@ -3,7 +3,7 @@ import * as path from "path"
 
 import { test as setup, expect } from "@playwright/test"
 
-import { ensureTestTeam } from "../helpers/frappe"
+import { ensureTestCategory, ensureTestTeam } from "../helpers/frappe"
 
 const authFile = "e2e/.auth/user.json"
 const csrfFile = "e2e/.auth/csrf.json"
@@ -58,4 +58,6 @@ setup("authenticate", async ({ page }) => {
 	// Every fixture stamps this team on the documents it creates.
 	const team = await ensureTestTeam(page.request)
 	console.log(`👥 Using team ${team} for the test user`)
+
+	await ensureTestCategory(page.request)
 })
