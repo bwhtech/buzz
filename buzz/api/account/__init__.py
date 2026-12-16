@@ -1,8 +1,10 @@
+from datetime import date
+
 import frappe
 from frappe.translate import get_all_translations
 from frappe.utils.caching import redis_cache
 
-from buzz.api.account.exceptions import UnknownLanguage, UnknownTimezone
+from buzz.api.account.exceptions import InvalidWhatsNewRelease, UnknownLanguage, UnknownTimezone
 from buzz.api.account.schemas import GuestInfoResponse, LanguageOption, UserInfoResponse
 from buzz.api.account.services import accepted_timezones, get_request_language
 from buzz.api.onboarding.services import needs_onboarding
@@ -52,6 +54,7 @@ def get_user_info() -> UserInfoResponse | GuestInfoResponse:
 		language=user.language,
 		time_zone=user.time_zone,
 		needs_onboarding=needs_onboarding(user.name, user_doc=user),
+		whats_new_seen=user.get("buzz_whats_new_seen") or None,
 	)
 
 
@@ -79,6 +82,22 @@ def update_user_timezone(time_zone: str) -> None:
 		UnknownTimezone.throw(time_zone=time_zone)
 
 	frappe.db.set_value("User", frappe.session.user, "time_zone", time_zone)
+
+
+# Not guest-whitelisted: every guest shares the one `Guest` User.
+@frappe.whitelist(methods=["POST"])
+def mark_whats_new_seen(release: str) -> None:
+	try:
+		date.fromisoformat(release)
+	except ValueError:
+		InvalidWhatsNewRelease.throw(release=release)
+	if len(release) != 10:
+		InvalidWhatsNewRelease.throw(release=release)
+
+	# Only moves forward, so a tab left open on an older build cannot bring back a seen release.
+	seen = frappe.db.get_value("User", frappe.session.user, "buzz_whats_new_seen") or ""
+	if release > seen:
+		frappe.db.set_value("User", frappe.session.user, "buzz_whats_new_seen", release)
 
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method

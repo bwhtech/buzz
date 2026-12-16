@@ -11,3 +11,8 @@ class UnknownLanguage(BuzzAPIError):
 class UnknownTimezone(BuzzAPIError):
 	title = _lt("Timezone Not Available")
 	message = _lt("{time_zone} is not a recognised timezone.")
+
+
+class InvalidWhatsNewRelease(BuzzAPIError):
+	title = _lt("Invalid Release")
+	message = _lt("{release} is not a release date in YYYY-MM-DD form.")
