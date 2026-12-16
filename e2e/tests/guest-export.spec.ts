@@ -123,11 +123,9 @@ test.describe("Guest list CSV export with form answers", () => {
 			additional_fields: [{ label: "Company", fieldname: "company", value: "Acme" }],
 			docstatus: 1,
 		})
-		const answer = (value: string) => ({ ...tshirt, value })
-
 		// Ben's answer is free text that a spreadsheet would run; Cy answered nothing.
 		for (const [who, fields] of [
-			["ben", [answer("=1+1")]],
+			["ben", [{ ...tshirt, value: "=1+1" }]],
 			["cy", []],
 		] as const) {
 			await createDoc(request, "Event Ticket", {

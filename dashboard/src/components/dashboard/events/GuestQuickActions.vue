@@ -37,18 +37,13 @@ async function exportGuests() {
 		]
 		downloadCsv(`${props.title || "guests"}.csv`, [
 			["Name", "Email", "Ticket type", "Registered at", ...questions],
-			...guests.map((guest) => {
-				const answers = Object.fromEntries(
-					guest.answers.map((answer) => [answer.label, answer.value]),
-				)
-				return [
-					guest.attendee_name,
-					guest.attendee_email,
-					guest.ticket_type,
-					guest.registered_at,
-					...questions.map((question) => answers[question]),
-				]
-			}),
+			...guests.map((guest) => [
+				guest.attendee_name,
+				guest.attendee_email,
+				guest.ticket_type,
+				guest.registered_at,
+				...questions.map((q) => guest.answers.find((a) => a.label === q)?.value),
+			]),
 		])
 	} catch {
 		toast.error("Could not export the guest list. Try again.")
