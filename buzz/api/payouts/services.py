@@ -4,7 +4,6 @@ from frappe import _
 
 from buzz.api.payouts.exceptions import (
 	GatewayNotSplitCapable,
-	GatewayRequired,
 	NotTeamOwner,
 	SplitPaymentsDisabled,
 )
@@ -17,33 +16,27 @@ from buzz.users import email_of
 PAYEE_DOCTYPE = "Buzz Team"
 
 
-def resolve_gateway(gateway: str | None) -> str:
-	"""The split gateway to onboard on: the one asked for, else the default, else the only one."""
+def resolve_gateway() -> str:
+	"""The split gateway to onboard on: the default, else the first that can split.
+
+	Only PayU splits today. A gateway choice comes with a second split gateway."""
 	split_gateways = payments.get_split_gateways()
-	if gateway:
-		if gateway not in split_gateways:
-			GatewayNotSplitCapable.throw()
-		return gateway
-	default = frappe.get_cached_value("Buzz Settings", "Buzz Settings", "default_payment_gateway")
-	if default in split_gateways:
-		return default
-	if len(split_gateways) == 1:
-		return split_gateways[0]
 	if not split_gateways:
 		GatewayNotSplitCapable.throw()
-	GatewayRequired.throw(gateways=", ".join(split_gateways))
+	default = frappe.get_cached_value("Buzz Settings", "Buzz Settings", "default_payment_gateway")
+	return default if default in split_gateways else split_gateways[0]
 
 
 class PayoutService:
 	"""A team's payout account. Owner only: it decides where the team's money goes."""
 
-	def __init__(self, team: str, gateway: str | None = None):
+	def __init__(self, team: str):
 		if not split_payments_enabled():
 			SplitPaymentsDisabled.throw()
 		if team_role_of(frappe.session.user, team) != "Owner":
 			NotTeamOwner.throw()
 		self.team = team
-		self.gateway = resolve_gateway(gateway)
+		self.gateway = resolve_gateway()
 
 	def account(self) -> PayoutAccount | None:
 		return self.respond(payments.get_linked_account(self.gateway, PAYEE_DOCTYPE, self.team))

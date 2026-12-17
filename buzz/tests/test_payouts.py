@@ -202,7 +202,7 @@ class TestSwitchOff(SplitPaymentsTestCase):
 				kwargs = self.sendmail.call_args.kwargs
 				message = kwargs["args"]["message"]
 				self.assertIn(admin, kwargs["recipients"])
-				self.assertNotIn(frappe.db.get_value("User", "Administrator", "email"), kwargs["recipients"])
+				self.assertIn(frappe.db.get_value("User", "Administrator", "email"), kwargs["recipients"])
 				self.assertIn(frappe.get_meta(SETTINGS).get_label(field), message)
 				self.assertIn(str(old), message)
 				self.assertIn(str(after), message)
@@ -232,6 +232,14 @@ class TestSwitchOff(SplitPaymentsTestCase):
 					frappe.db.get_value("Buzz Event", self.event, "disable_split_payments"), expected
 				)
 				frappe.db.set_value("Buzz Event", self.event, "disable_split_payments", 0)
+
+	def test_the_event_opt_out_is_refused_even_without_permission_checks(self):
+		with self.set_user(self.owner):
+			event = frappe.get_doc("Buzz Event", self.event)
+			event.disable_split_payments = 1
+
+			with self.assertRaises(frappe.PermissionError):
+				event.save(ignore_permissions=True)
 
 	def make_system_user(self) -> str:
 		user = UserFactory.create_once("split-admin@example.com")

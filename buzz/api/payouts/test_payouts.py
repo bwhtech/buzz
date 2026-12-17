@@ -7,7 +7,6 @@ from bwh_payments import testing as payment_testing
 from buzz.api.payouts import get_payout_account, refresh_payout_account, submit_payout_account
 from buzz.api.payouts.exceptions import (
 	GatewayNotSplitCapable,
-	GatewayRequired,
 	NotTeamOwner,
 	SplitPaymentsDisabled,
 )
@@ -80,31 +79,24 @@ class TestGatewayResolution(PayoutApiTestCase):
 	def test_gateway_resolution(self):
 		other_split = "Other Split Gateway"
 		cases = (
-			("the default is split-capable", self.gateway, [other_split, self.gateway], None, self.gateway),
-			("one split gateway, not the default", self.other_gateway, [self.gateway], None, self.gateway),
-			("explicit", self.gateway, [other_split, self.gateway], other_split, other_split),
+			("the default is split-capable", self.gateway, [other_split, self.gateway], self.gateway),
+			("the default cannot split", self.other_gateway, [self.gateway], self.gateway),
 		)
-		for label, default, split_gateways, asked, expected in cases:
+		for label, default, split_gateways, expected in cases:
 			with (
 				self.subTest(label),
 				patch("bwh_payments.api.get_split_gateways", return_value=split_gateways),
 			):
 				self.set_split_settings(default_payment_gateway=default)
 
-				self.assertEqual(resolve_gateway(asked), expected)
+				self.assertEqual(resolve_gateway(), expected)
 
-	def test_a_gateway_that_cannot_split_is_refused(self):
-		with self.assertRaises(GatewayNotSplitCapable):
-			resolve_gateway(self.other_gateway)
-
-	def test_two_split_gateways_and_no_default_need_a_choice(self):
-		self.set_split_settings(default_payment_gateway=self.other_gateway)
-
+	def test_no_split_gateway_is_refused(self):
 		with (
-			patch("bwh_payments.api.get_split_gateways", return_value=[self.gateway, "Other Split Gateway"]),
-			self.assertRaisesRegex(GatewayRequired, "Choose a payout gateway"),
+			patch("bwh_payments.api.get_split_gateways", return_value=[]),
+			self.assertRaises(GatewayNotSplitCapable),
 		):
-			resolve_gateway(None)
+			resolve_gateway()
 
 
 class TestPayoutAccount(PayoutApiTestCase):

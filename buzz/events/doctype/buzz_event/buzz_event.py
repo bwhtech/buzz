@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.model.naming import append_number_if_name_exists
-from frappe.utils.data import get_datetime, getdate, time_diff_in_seconds, today
+from frappe.utils.data import cint, get_datetime, getdate, time_diff_in_seconds, today
 from frappe.website.utils import cleanup_page_name
 
 from buzz import telemetry
@@ -147,6 +147,7 @@ class BuzzEvent(Document):
 		self.validate_linked_co_host_changes()
 		self.validate_external_links()
 		self.validate_topics()
+		self.validate_split_opt_out()
 		self.set_time_zone_label()
 
 	def clear_unused_location(self):
@@ -229,6 +230,17 @@ class BuzzEvent(Document):
 		# computed at event start so DST zones get the abbreviation in effect then
 		event_start = get_datetime(f"{self.start_date} {self.start_time}")
 		self.time_zone_label = get_time_zone_label(self.time_zone, event_start)
+
+	def validate_split_opt_out(self):
+		"""The opt-out sends the team's share to the platform, so only a System Manager may change it.
+		Checked here as well as by permlevel, which `ignore_permissions` skips."""
+		before = self.get_doc_before_save()
+		if cint(self.disable_split_payments) == cint(before and before.disable_split_payments):
+			return
+		if "System Manager" not in frappe.get_roles():
+			frappe.throw(
+				_("Only a System Manager can change Disable Split Payments."), frappe.PermissionError
+			)
 
 	def validate_dates(self):
 		self.validate_from_to_dates("start_date", "end_date")

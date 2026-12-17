@@ -14,8 +14,3 @@ class NotTeamOwner(NotPermitted):
 class GatewayNotSplitCapable(BuzzAPIError):
 	title = _lt("Gateway Not Supported")
 	message = _lt("This payment gateway cannot split payments.")
-
-
-class GatewayRequired(BuzzAPIError):
-	title = _lt("Choose a Gateway")
-	message = _lt("Choose a payout gateway: {gateways}")

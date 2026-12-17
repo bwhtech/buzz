@@ -134,6 +134,7 @@ def get_payment_link(
 		currency,
 		payment_gateway,
 		redirect_to=redirect_to,
+		# Left out when empty, so a site without splits calls bwh_payments exactly as before.
 		**({"splits": splits} if splits else {}),
 		**(get_customer_details() if customer is None else customer),
 	)

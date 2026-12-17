@@ -7,7 +7,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import escape_html
 
-from buzz.emails import send_message_email
+from buzz.emails import notify_by_email
 
 LISTING_FIELDS = ("list_on_buzz_events", "buzz_events_url", "buzz_events_api_key", "buzz_events_api_secret")
 SPLIT_FIELDS = ("enable_split_payments", "platform_fee_percent", "payout_hold_days")
@@ -107,7 +107,7 @@ class BuzzSettings(Document):
 
 	def alert_split_settings_change(self):
 		"""Money moves by these settings, so every System User hears about a change."""
-		before = self.get_doc_before_save()
+		before = self.get_doc_before_save() or frappe._dict()
 		changes = [
 			(field, before.get(field), self.get(field))
 			for field in SPLIT_FIELDS
@@ -115,7 +115,7 @@ class BuzzSettings(Document):
 		]
 		recipients = frappe.get_all(
 			"User",
-			{"enabled": 1, "user_type": "System User", "name": ("not in", ("Administrator", "Guest"))},
+			{"enabled": 1, "user_type": "System User", "name": ("!=", "Guest")},
 			pluck="email",
 		)
 		if not (changes and recipients):
@@ -126,12 +126,11 @@ class BuzzSettings(Document):
 			f"<tr><td>{escape_html(meta.get_label(field))}</td><td>{old}</td><td>{new}</td></tr>"
 			for field, old, new in changes
 		)
-		send_message_email(
+		notify_by_email(
 			_("Split payment settings changed"),
 			f"<p>{escape_html(frappe.session.user)} changed the split payment settings at {self.modified}.</p>"
 			f"<table><tr><th>Setting</th><th>Old</th><th>New</th></tr>{rows}</table>",
 			recipients=recipients,
-			subject=_("Split payment settings changed"),
 		)
 
 	def validate_app_logos(self):
