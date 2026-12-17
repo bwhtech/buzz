@@ -20,13 +20,25 @@ def apply_site_context(context, preferred_theme: str | None = None):
 	context.update(SiteHeader().as_context())
 	# Event pages skip frappe-web.bundle.js, which other apps' web scripts expect
 	context.update(body_class="event-page", web_include_js=["website_script.js"], web_include_icons=[])
-	# Frappe's own navbar and footer need its website CSS and JS, which these pages otherwise skip
-	context.needs_frappe_website_assets = (
-		context.get("navbar_template") != BUZZ_NAVBAR or context.get("footer_template") != BUZZ_FOOTER
+	context.needs_frappe_website_assets = needs_frappe_website_assets(
+		context.get("navbar_template"), context.get("footer_template")
 	)
 	theme = resolve_theme(preferred_theme, frappe.db.get_single_value("Buzz Settings", "event_page_theme"))
 	context.theme_css = theme_css(theme) if theme else ""
 	context.default_mode = frappe.db.get_value("Buzz Theme", theme, "color_scheme") if theme else "dark"
+
+
+def needs_frappe_website_assets(navbar_template: str | None, footer_template: str | None) -> bool:
+	"""Frappe's own navbar and footer need its website CSS and JS, which event pages otherwise skip.
+	A site's own (non-standard) web template carries its styles, so it needs neither."""
+	return any(
+		not template
+		or (
+			template not in (BUZZ_NAVBAR, BUZZ_FOOTER)
+			and frappe.db.get_value("Web Template", template, "standard")
+		)
+		for template in (navbar_template, footer_template)
+	)
 
 
 def vary_on_accept():
