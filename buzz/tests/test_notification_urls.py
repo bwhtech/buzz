@@ -57,10 +57,10 @@ class TestNotificationLinks(IntegrationTestCase):
 	def test_a_desk_link_is_refused(self):
 		for link in ("/app", "/app/event-proposal/1", get_url("/app/buzz-event/1")):
 			with self.subTest(link=link), self.assertRaises(ValueError):
-				notify_users([self.user], "Desk link", "Talk Proposal", "1", link)
+				notify_users("refund_update", [self.user], "Desk link", "Talk Proposal", "1", link)
 
 	def test_a_notification_without_a_link_opens_the_dashboard(self):
-		notify_users([self.user], "No link given", "Talk Proposal", "1")
+		notify_users("refund_update", [self.user], "No link given", "Talk Proposal", "1")
 
 		link = frappe.db.get_value(
 			"Notification Log", {"for_user": self.user, "subject": "No link given"}, "link"

@@ -1,4 +1,4 @@
-// The browser twin of buzz/api/forms/conditions.py; logic_cases.json keeps the two in step.
+// The browser twin of buzz/api/forms/conditions.py.
 
 export type Condition = [string, string, unknown]
 

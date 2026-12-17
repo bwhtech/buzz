@@ -272,7 +272,7 @@ class TestInbox(PlaygroundTestCase):
 			booking.submit()
 
 		subjects = self.emails_of(self.sandbox)
-		# The attendee's confirmation and ticket, and the organizer's new-booking alert.
-		self.assertEqual(len(subjects), 3)
+		# The attendee's confirmation and ticket. The organizer hears of a booking in the inbox only.
+		self.assertEqual(len(subjects), 2)
 		self.assertTrue(any("ticket" in subject.lower() for subject in subjects))
-		self.assertIn(f"New booking for Frontend Meetup: booking {booking.name}", subjects)
+		self.assertNotIn(f"New booking for Frontend Meetup: booking {booking.name}", subjects)

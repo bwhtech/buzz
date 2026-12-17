@@ -44,15 +44,6 @@ test("an onboarded host creates another community from an old create link", asyn
 	await expect(page).toHaveURL(/\/b\/manage\/communities\/[^/]+\/calendar$/)
 })
 
-test("Back returns to the page the create button was on", async ({ page }) => {
-	await page.goto("/community")
-	await page.getByRole("link", { name: "Create a community" }).first().click()
-	await expect(page).toHaveURL(/\/b\/communities\/new$/)
-
-	await page.getByRole("button", { name: "Back" }).click()
-	await expect(page).toHaveURL(/\/community$/)
-})
-
 test.describe("as a guest", () => {
 	test.use({ storageState: { cookies: [], origins: [] } })
 

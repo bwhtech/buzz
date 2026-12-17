@@ -23,7 +23,11 @@ def expiring_date(value: str) -> bool:
 	if not match:
 		return False
 	year, month, day = (int(part) for part in match.groups())
-	return date.today() <= date(year, month, day) and year < FAR_FUTURE_YEAR
+	try:
+		parsed = date(year, month, day)
+	except ValueError:
+		return False  # Not a real date, e.g. a deliberately invalid input in a validation test.
+	return date.today() <= parsed and year < FAR_FUTURE_YEAR
 
 
 class TestTestConventions(UnitTestCase):

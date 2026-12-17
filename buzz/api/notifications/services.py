@@ -1,8 +1,11 @@
 import frappe
 
 from buzz.api.notifications.schemas import Notification
+from buzz.buzz.doctype.buzz_notification_rule.buzz_notification_rule import is_staff
 from buzz.comments import RECORD_PREFIXES
-from buzz.subscriptions import INBOX_ONLY_TYPE, INBOX_TYPES
+from buzz.notifications.kinds import KINDS
+from buzz.notifications.preferences import RULE, Preferences
+from buzz.subscriptions import INBOX_TYPES, MENTION_TYPE
 
 LIMIT = 50
 LOG_FIELDS = [
@@ -130,7 +133,7 @@ class Records:
 def kind_of(log) -> str:
 	if not log.source_doctype:
 		return "update"
-	return "mention" if log.type == INBOX_ONLY_TYPE else "comment"
+	return "mention" if log.type == MENTION_TYPE else "comment"
 
 
 def rows_by_name(doctype: str, names: list[str], fields: list[str]) -> dict:
@@ -138,3 +141,49 @@ def rows_by_name(doctype: str, names: list[str], fields: list[str]) -> dict:
 		return {}
 	rows = frappe.get_all(doctype, filters={"name": ("in", names)}, fields=["name", *fields])
 	return {str(row.name): row for row in rows}
+
+
+class NotificationSettings:
+	"""One user's notification rules on one scope: a team, an event, or everywhere."""
+
+	def __init__(self, user: str, scope_doctype: str = "", scope_name: str = ""):
+		if scope_doctype and not is_staff(user, scope_doctype, scope_name):
+			frappe.throw(frappe._("You do not work on {0}.").format(scope_name), frappe.PermissionError)
+		self.user, self.scope = user, (scope_doctype or "", str(scope_name or ""))
+
+	def as_dict(self) -> dict:
+		kinds = [kind for kind in KINDS.values() if self.shows(kind)]
+		rules = self.rules()
+		return {
+			"kinds": [
+				{"key": kind.key, "label": frappe._(kind.label), "group": frappe._(kind.group)}
+				for kind in kinds
+			],
+			"rules": rules,
+			"inherited": {kind.key: self.inherited(kind.key, rules) for kind in kinds},
+		}
+
+	def shows(self, kind) -> bool:
+		if kind.key == "event_proposal":
+			return not self.scope[0] and "System Manager" in frappe.get_roles(self.user)
+		return True
+
+	def rules(self) -> dict[str, str]:
+		doctype, name = self.scope
+		rows = frappe.get_all(
+			RULE,
+			filters={"user": self.user, "scope_doctype": doctype, "scope_name": name},
+			fields=["kind", "delivery"],
+		)
+		return {row.kind: row.delivery for row in rows}
+
+	def inherited(self, kind: str, rules: dict[str, str]) -> str:
+		"""What `kind` gets here without its own rule: this scope's rule for every kind, or the
+		wider scopes'."""
+		doctype, name = self.scope
+		if every_kind := rules.get(""):
+			return every_kind
+		if not doctype:
+			return KINDS[kind].default
+		scope = {"event": name} if doctype == "Buzz Event" else {"team": name}
+		return Preferences(kind, **scope).delivery([self.user], inherited=True)[self.user]

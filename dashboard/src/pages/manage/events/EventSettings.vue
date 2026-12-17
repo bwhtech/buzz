@@ -8,6 +8,7 @@ import EventFormsPanel from "@/components/dashboard/events/EventFormsPanel.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
 import EventThemeSetting from "@/components/dashboard/events/EventThemeSetting.vue"
 import SettingsSectionSkeleton from "@/components/dashboard/events/SettingsSectionSkeleton.vue"
+import NotificationRules from "@/components/settings/NotificationRules.vue"
 import { useArchiveEvent, useCanWriteEvent, useEventDoc } from "@/data/events"
 import { teams, teamsLoaded } from "@/data/teams"
 import { canManageMembers } from "@/utils/teamRoles"
@@ -115,6 +116,18 @@ async function unarchive() {
 			<h2 class="text-lg font-semibold text-ink-gray-9">{{ __("Appearance") }}</h2>
 			<div class="overflow-hidden rounded-6 border border-outline-gray-2">
 				<EventThemeSetting :event="eventId" :disabled="!canWrite.data?.has_permission" />
+			</div>
+		</section>
+
+		<section class="space-y-3">
+			<div class="space-y-1">
+				<h2 class="text-lg font-semibold text-ink-gray-9">{{ __("Your notifications") }}</h2>
+				<p class="text-p-sm text-ink-gray-6">
+					{{ __("Only for you, on this event. Your teammates keep their own.") }}
+				</p>
+			</div>
+			<div class="rounded-5 border border-outline-gray-2 p-4">
+				<NotificationRules scope-doctype="Buzz Event" :scope-name="eventId" folded />
 			</div>
 		</section>
 

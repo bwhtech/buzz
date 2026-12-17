@@ -190,6 +190,7 @@ class TalkProposal(Document):
 		telemetry.capture("talk_proposal_submitted", {"speakers": telemetry.count_bucket(len(self.speakers))})
 		event_title = frappe.get_cached_value("Buzz Event", self.event, "title")
 		notify_event_team(
+			"talk_proposal",
 			self.event,
 			_("New talk proposal for {0}: {1}").format(event_title, self.title),
 			self.doctype,

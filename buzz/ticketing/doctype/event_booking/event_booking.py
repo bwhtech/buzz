@@ -392,7 +392,7 @@ class EventBooking(Document):
 		release_hold(self.hold_token)
 		self.capture_confirmed()
 		if self.is_self_service_booking():
-			self.notify_team(_("New booking for {0}: booking {1}"))
+			self.notify_team("new_booking", _("New booking for {0}: booking {1}"))
 		if frappe.in_test:
 			self.send_confirmation_email_safely()
 			return
@@ -643,9 +643,10 @@ class EventBooking(Document):
 			return True
 		return not has_section_permission(self.event, "guests", "write", frappe.session.user)
 
-	def notify_team(self, subject: str, section: str | None = None) -> None:
+	def notify_team(self, kind: str, subject: str, section: str | None = None) -> None:
 		"""`subject` takes the event's title, then the booking's name. `section` defaults to guests."""
 		notify_event_team(
+			kind,
 			self.event,
 			subject.format(frappe.get_cached_value("Buzz Event", self.event, "title"), self.name),
 			self.doctype,

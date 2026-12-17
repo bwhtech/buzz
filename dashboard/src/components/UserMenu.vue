@@ -12,13 +12,14 @@ import {
 	type DropdownOptions,
 	type TabButtonValue,
 } from "frappe-ui"
-import { computed, defineAsyncComponent, inject } from "vue"
+import { computed, defineAsyncComponent, inject, ref } from "vue"
 
 import {
 	openUserSettings,
 	userSettingsMounted,
 	userSettingsOpen,
 } from "@/composables/useUserSettings"
+import { canShowWhatsNew, hasUnseenWhatsNew, openWhatsNew } from "@/composables/useWhatsNew"
 import { session } from "@/data/session"
 
 // hideTrigger: the sheet opens from elsewhere, through v-model:sheet-open.
@@ -38,6 +39,9 @@ const { colorScheme, setColorScheme } = useColorScheme()
 const UserSettingsDialog = defineAsyncComponent(() => import("@/components/UserSettingsDialog.vue"))
 const sheetOpen = defineModel<boolean>("sheetOpen", { default: false })
 
+const UNREAD_DOT =
+	"absolute -right-0.5 -top-0.5 size-2 rounded-full bg-surface-gray-9 shadow-[0_0_0_2px_var(--surface-sidebar)]"
+
 const NEW_ISSUE_URL = "https://github.com/bwhtech/buzz/issues/new"
 
 const themes = [
@@ -49,6 +53,18 @@ const themes = [
 const themeTabs = [...themes]
 const setTheme = (value: TabButtonValue) =>
 	setColorScheme(value as (typeof themes)[number]["value"])
+
+// The dialog waits for the sheet to leave, so the two never stack.
+const whatsNewRequested = ref(false)
+function requestWhatsNew() {
+	whatsNewRequested.value = true
+	sheetOpen.value = false
+}
+function afterSheetLeave() {
+	if (!whatsNewRequested.value) return
+	whatsNewRequested.value = false
+	openWhatsNew("user-menu")
+}
 
 const reportIssue = () => window.open(NEW_ISSUE_URL, "_blank", "noopener")
 const logOut = () => session.logout.fetch()
@@ -76,6 +92,12 @@ const menu = computed<DropdownOptions>(() => [
 				label: __("Settings"),
 				icon: "lucide-settings",
 				onClick: openUserSettings,
+			},
+			{
+				label: __("What's new"),
+				icon: "lucide-sparkles",
+				condition: () => canShowWhatsNew.value,
+				onClick: () => openWhatsNew("user-menu"),
 			},
 			{
 				label: __("Theme"),
@@ -114,10 +136,13 @@ const menu = computed<DropdownOptions>(() => [
 			data-testid="account-menu"
 			@click="sheetOpen = true"
 		>
-			<Avatar :image="session.userImage ?? undefined" :label="session.fullName" size="md" />
+			<span class="relative">
+				<Avatar :image="session.userImage ?? undefined" :label="session.fullName" size="md" />
+				<span v-if="hasUnseenWhatsNew" :class="UNREAD_DOT" />
+			</span>
 		</Button>
 
-		<BottomSheet v-model:open="sheetOpen">
+		<BottomSheet v-model:open="sheetOpen" @after-leave="afterSheetLeave">
 			<div class="flex items-center gap-3 px-5 pb-4">
 				<Avatar :image="session.userImage ?? undefined" :label="session.fullName" size="2xl" />
 				<div class="min-w-0">
@@ -135,6 +160,19 @@ const menu = computed<DropdownOptions>(() => [
 					:label="__('Settings')"
 					@click="((sheetOpen = false), openUserSettings())"
 				/>
+				<Button
+					v-if="canShowWhatsNew"
+					class="w-full !justify-start"
+					variant="ghost"
+					size="lg"
+					icon-left="lucide-sparkles"
+					:label="__('What\'s new')"
+					@click="requestWhatsNew"
+				>
+					<template v-if="hasUnseenWhatsNew" #suffix>
+						<span class="ml-auto size-2 rounded-full bg-surface-gray-9" aria-hidden="true" />
+					</template>
+				</Button>
 				<!-- Matches the ghost Buttons around it: ItemListRow's own text is lighter and thinner. -->
 				<ItemListRow size="lg">
 					<template #prefix>
@@ -182,7 +220,10 @@ const menu = computed<DropdownOptions>(() => [
 				:class="{ 'bg-surface-gray-2': isOpen }"
 			>
 				<Tooltip :text="session.fullName" side="right" :disabled="!isCollapsed">
-					<Avatar :image="session.userImage ?? undefined" :label="session.fullName" size="lg" />
+					<span class="relative shrink-0">
+						<Avatar :image="session.userImage ?? undefined" :label="session.fullName" size="lg" />
+						<span v-if="hasUnseenWhatsNew" :class="UNREAD_DOT" />
+					</span>
 				</Tooltip>
 				<span
 					class="flex min-w-0 flex-col text-left transition-opacity duration-150 ease-out"

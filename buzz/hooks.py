@@ -207,7 +207,13 @@ for _doctype in booking_metadata_doctypes:
 		)
 
 # Records a Buzz Tag can be applied to; deleting one also removes its tags.
-taggable_doctypes = ["Event Sponsor", "Buzz Event", "Talk Proposal", "Buzz Team Membership"]
+taggable_doctypes = [
+	"Event Sponsor",
+	"Buzz Event",
+	"Talk Proposal",
+	"Buzz Team Membership",
+	"Event Ticket",
+]
 for _doctype in taggable_doctypes:
 	doc_events.setdefault(_doctype, {}).setdefault("on_trash", []).append(
 		"buzz.events.doctype.buzz_tag.buzz_tag.delete_tag_links"
@@ -222,12 +228,16 @@ doc_events["Communication"] = {"after_insert": "buzz.comments.notify_team_of_ema
 doc_events["OAuth Client"] = {"before_validate": "buzz.mcp.token_scope.open_to_every_user"}
 doc_events["Email Queue"] = {"after_insert": "buzz.playground.inbox.capture_email"}
 doc_events.setdefault("Buzz Team", {})["after_insert"] = "buzz.playground.demo_data.seed_community_requests"
-doc_events["Buzz Team"]["on_trash"] = (
+doc_events["Buzz Team"]["on_trash"] = [
 	"buzz.events.doctype.community_follower.community_follower.delete_team_followers"
-)
-doc_events["User"]["on_trash"] = (
+]
+doc_events["User"]["on_trash"] = [
 	"buzz.events.doctype.community_follower.community_follower.delete_user_follows"
-)
+]
+for _doctype in ("Buzz Event", "Buzz Team", "User"):
+	doc_events[_doctype]["on_trash"].append(
+		"buzz.buzz.doctype.buzz_notification_rule.buzz_notification_rule.delete_rules"
+	)
 for _event in ("on_update", "on_trash"):
 	doc_events.setdefault("Language", {}).setdefault(_event, []).append(
 		"buzz.api.account.clear_enabled_languages_cache"
@@ -238,8 +248,8 @@ for _event in ("on_update", "on_trash"):
 	doc_events.setdefault("Payment Gateway Profile", {}).setdefault(_event, []).append(
 		"buzz.payments.clear_payment_gateway_caches"
 	)
-# Inbox rows for news Buzz already emails, such as mentions, must not send a second email.
-notification_skip_email_types = ["Buzz Inbox"]
+# Inbox-only rows, and news Buzz already emails itself such as mentions, send no Frappe email.
+notification_skip_email_types = ["Buzz Inbox", "Buzz Mention"]
 extend_doctype_class = {"Comment": ["buzz.comments.TeamComment"]}
 
 fixtures = [
@@ -250,7 +260,7 @@ fixtures = [
 	{"dt": "Buzz Schedule Track", "filters": {"is_standard": 1}},
 	{
 		"dt": "Notification Type",
-		"filters": {"name": ["in", ["Buzz Activity", "Buzz Update", "Buzz Inbox"]]},
+		"filters": {"name": ["in", ["Buzz Activity", "Buzz Update", "Buzz Inbox", "Buzz Mention"]]},
 	},
 ]
 
@@ -265,6 +275,7 @@ ignore_links_on_delete = [
 	"Ticket Cancellation Request",
 	"Ticket Add-on Value",
 	"Buzz Notification Subscription",
+	"Buzz Notification Rule",
 	"Community Follower",
 ]
 

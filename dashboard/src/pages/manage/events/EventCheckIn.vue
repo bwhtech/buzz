@@ -151,6 +151,9 @@ const { height: dayBarHeight } = useElementSize(dayBar, undefined, { box: "borde
 		:guest="guest"
 		:has-previous="false"
 		:has-next="false"
+		:team="guestLookup.data?.team ?? null"
+		:tag-options="guestLookup.data?.tags ?? []"
+		:can-tag="Boolean(guestLookup.data?.can_tag)"
 		@changed="onGuestChanged"
 	/>
 </template>

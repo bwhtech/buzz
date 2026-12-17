@@ -41,9 +41,12 @@ from buzz.api.filters.conditions import (
 	filter_field,
 	form_questions_by_doctype,
 	question_fields,
+	tags_field,
 )
 from buzz.api.filters.pagination import paginate_query
 from buzz.api.filters.schemas import FilterField
+from buzz.api.tags.schemas import TagItem
+from buzz.api.tags.services import tags_by_document, team_tags
 from buzz.events.countdown import event_countdown
 from buzz.events.doctype.buzz_event.buzz_event import RESERVED_EVENT_ROUTES, BuzzEvent
 from buzz.events.doctype.buzz_form.form_types import (
@@ -403,7 +406,8 @@ def event_guests(
 	counts_by_type = registrations_by_type(event_id)
 	total = sum(counts_by_type.values())
 	ticket_types = ticket_types_of(event_id)
-	filter_fields, answer_parents = guest_filter_fields(event_id, ticket_types=ticket_types)
+	guest_tags = team_tags(doc.team, "Event Ticket")
+	filter_fields, answer_parents = guest_filter_fields(event_id, ticket_types=ticket_types, tags=guest_tags)
 	ticket_table = frappe.qb.DocType("Event Ticket")
 	standard_filters, extra_criteria = GuestConditions(
 		event_id, filter_fields, answer_parents
@@ -444,6 +448,7 @@ def event_guests(
 	by_ticket = add_ons_by_ticket(ticket_names)
 	ticket_answers, booking_answers = guest_answers_by_parent(ticket_names, booking_names)
 	type_titles = {row.name: row.title for row in ticket_types}
+	ticket_tags = tags_by_document("Event Ticket", ticket_names)
 
 	for ticket in tickets:
 		ticket["zones"] = guest_zones.statuses(ticket.name, ticket.ticket_type)
@@ -457,6 +462,7 @@ def event_guests(
 			add_ons=by_ticket.get(ticket.name, []),
 			checked_in_at=active_arrivals.get(ticket.name),
 			answers=ticket_answers.get(ticket.name, []) + booking_answers.get(ticket.booking, []),
+			tags=ticket_tags.get(ticket.name, []),
 		)
 		for ticket in tickets
 	]
@@ -477,13 +483,16 @@ def event_guests(
 		has_next_page=page.has_next_page,
 		filter_fields=filter_fields,
 		zones=guest_zones.options(counts_by_type),
+		team=doc.team,
+		tags=guest_tags,
+		can_tag=has_section_permission(event_id, "guests", "write", team=doc.team or ""),
 	)
 
 
 def guest_filter_fields(
-	event: str, ticket_types: list[GuestTicketType] | None = None
+	event: str, ticket_types: list[GuestTicketType] | None = None, tags: list[TagItem] | None = None
 ) -> tuple[list[FilterField], dict]:
-	"""Ticket type, then the event's ticket and booking questions.
+	"""Ticket type, check-in, the team's guest tags, then the event's ticket and booking questions.
 
 	Booking questions are answered once per booking, so they filter a ticket through the
 	booking it belongs to. A fieldname asked on both keeps the ticket question.
@@ -499,9 +508,15 @@ def guest_filter_fields(
 	fields = [
 		filter_field("ticket_type", _("Ticket type"), "Link", ticket_type_options),
 		filter_field(CHECKED_IN_KEY, _("Checked in"), "Check", [("1", _("Yes")), ("0", _("No"))]),
+		tags_field(tags if tags is not None else guest_tags_of(event)),
 		*question_fields(questions.values()),
 	]
 	return fields, answer_parents
+
+
+def guest_tags_of(event: str) -> list[TagItem]:
+	"""Guest tags are the team's, shared by all its events."""
+	return team_tags(frappe.get_cached_value("Buzz Event", event, "team"), "Event Ticket")
 
 
 TREND_DAYS = 14

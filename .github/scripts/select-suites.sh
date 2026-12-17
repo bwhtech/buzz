@@ -8,8 +8,8 @@ set -euo pipefail
 
 # Changes the Python suite cannot reach: the dashboard SPA, browser tests, docs.
 BACKEND_UNREACHABLE='^(dashboard/|e2e/|playwright\.config\.ts$|docs/|.*\.md$|\.oxlintrc\.json$|\.oxfmtrc\.json$|\.github/workflows/(checks|ui-tests|pr-[a-z-]+)\.yml$)'
-# Changes the browser suite cannot reach: Python and dashboard unit tests, docs.
-UI_UNREACHABLE='^(buzz/.*/test_[^/]*\.py$|buzz/tests/|dashboard/src/.*\.test\.ts$|docs/|.*\.md$|\.github/workflows/(checks|ci|pr-[a-z-]+)\.yml$|\.github/scripts/run-sharded-tests\.sh$)'
+# Changes the browser suite cannot reach: Python tests, docs.
+UI_UNREACHABLE='^(buzz/.*/test_[^/]*\.py$|buzz/tests/|docs/|.*\.md$|\.github/workflows/(checks|ci|pr-[a-z-]+)\.yml$|\.github/scripts/run-sharded-tests\.sh$)'
 # Changes dashboard checks cannot reach: pure Python/JSON/template files, docs, backend/linter workflows.
 DASHBOARD_UNREACHABLE='^(buzz/.*\.(py|json|html|css)$|docs/|.*\.md$|\.github/workflows/(ci|linter|pr-[a-z-]+|backport|version-bump)\.yml$|\.github/scripts/run-sharded-tests\.sh$|\.semgrep.*)'
 

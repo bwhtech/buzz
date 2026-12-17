@@ -274,11 +274,11 @@ class TestDelegatesHearWhatTheyCanActOn(DelegatesTestMixin, RequestTestCase):
 			miss=["payments"],
 		)
 		name = self.process_as_booker(self.booking_request()).booking_name
-		self.assertHeard(
-			f"New booking for {self.event.title}: booking {name}",
-			hear=["guests", "co-manager"],
-			miss=["payments"],
-		)
+		subject = f"New booking for {self.event.title}: booking {name}"
+		self.assertHeard(subject, hear=["guests", "co-manager"], miss=["payments"])
+		# A booking reaches the inbox only, unless the member asked for its email.
+		types = frappe.get_all("Notification Log", filters={"subject": subject}, pluck="type", distinct=True)
+		self.assertEqual(types, ["Buzz Inbox"])
 		TicketCancellationRequestFactory.create(booking=name)
 		self.assertHeard(
 			f"Cancellation requested for {self.event.title}: booking {name}",

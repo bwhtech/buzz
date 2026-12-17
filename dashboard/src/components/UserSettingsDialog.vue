@@ -21,6 +21,7 @@ import { computed, reactive, ref, watch } from "vue"
 
 import AvatarUploader from "@/components/common/AvatarUploader.vue"
 import TeamsPanel from "@/components/dashboard/teams/TeamsPanel.vue"
+import NotificationRules from "@/components/settings/NotificationRules.vue"
 import PasswordSection from "@/components/settings/PasswordSection.vue"
 import PreferencesPanel from "@/components/settings/PreferencesPanel.vue"
 import { session } from "@/data/session"
@@ -178,6 +179,13 @@ async function save(fields: Partial<Profile> = { ...form }) {
 					</template>
 					{{ __("Preferences") }}
 				</SettingsNavItem>
+
+				<SettingsNavItem value="notifications">
+					<template #prefix>
+						<span class="lucide-bell size-4" />
+					</template>
+					{{ __("Notifications") }}
+				</SettingsNavItem>
 			</SettingsNavGroup>
 
 			<SettingsNavGroup :label="__('Team Management')">
@@ -239,6 +247,18 @@ async function save(fields: Partial<Profile> = { ...form }) {
 
 			<SettingsPanel value="preferences">
 				<PreferencesPanel :open="open" />
+			</SettingsPanel>
+
+			<SettingsPanel value="notifications">
+				<SettingsHeader
+					:title="__('Notifications')"
+					:description="
+						__('What reaches your inbox and your email. Teams and events can override this.')
+					"
+				/>
+				<SettingsBody>
+					<div class="pt-6"><NotificationRules v-if="open" /></div>
+				</SettingsBody>
 			</SettingsPanel>
 
 			<SettingsPanel value="teams">

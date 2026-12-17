@@ -399,6 +399,7 @@ const guestFromScan = (result: ValidationResult): EventGuest => {
 			zones: [],
 			booking: null,
 			answers: [],
+			tags: [],
 		}
 	const statuses = result.zones ?? base.zones
 	return {

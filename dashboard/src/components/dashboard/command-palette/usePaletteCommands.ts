@@ -2,6 +2,7 @@ import { useColorScheme } from "frappe-ui"
 import { computed } from "vue"
 
 import { openUserSettings } from "@/composables/useUserSettings"
+import { canShowWhatsNew, openWhatsNew } from "@/composables/useWhatsNew"
 import { session } from "@/data/session"
 import { teamLabel, teams } from "@/data/teams"
 import { managerNavigation } from "@/utils/managerNavigation"
@@ -45,6 +46,17 @@ export function usePaletteCommands() {
 			keywords: ["profile", "preferences"],
 			run: openUserSettings,
 		},
+		...(canShowWhatsNew.value
+			? [
+					{
+						id: "command:whats-new",
+						label: __("What's new"),
+						icon: "lucide-sparkles",
+						keywords: ["changelog", "updates", "release"],
+						run: () => openWhatsNew("command-palette"),
+					},
+				]
+			: []),
 		{
 			id: "command:check-in",
 			label: __("Check-in"),

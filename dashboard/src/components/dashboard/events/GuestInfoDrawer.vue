@@ -12,17 +12,22 @@ import {
 	DrawerNavBar,
 	DrawerTitle,
 } from "@/components/common/drawer"
+import TagEditor from "@/components/common/tags/TagEditor.vue"
 import RecordActivity from "@/components/dashboard/comments/RecordActivity.vue"
 import GuestAnswers from "@/components/dashboard/events/GuestAnswers.vue"
 import GuestZones from "@/components/dashboard/events/GuestZones.vue"
 import type { EmailAttachmentChoice } from "@/data/comments"
-import type { EventGuest, GuestAddOn, ZoneStatus } from "@/types"
+import type { EventGuest, GuestAddOn, TagItem, ZoneStatus } from "@/types"
 import { serverErrorMessage } from "@/utils/serverError"
 
 const props = defineProps<{
 	guest: EventGuest | null
 	hasPrevious: boolean
 	hasNext: boolean
+	// The team's guest tags, and whether this user may change a guest's.
+	team: string | null
+	tagOptions: TagItem[]
+	canTag: boolean
 }>()
 
 const open = defineModel<boolean>("open", { required: true })
@@ -160,6 +165,20 @@ const actions = computed(() => {
 					</div>
 
 					<dl class="space-y-3 text-base">
+						<DetailRow v-if="team" wrap label="Tags" icon="lucide-tags">
+							<TagEditor
+								v-if="canTag || guest.tags.length"
+								:team="team"
+								document-type="Event Ticket"
+								:document-name="guest.name"
+								:tags="guest.tags"
+								:options="tagOptions"
+								:disabled="!canTag"
+								@changed="emit('changed', guest.name)"
+							/>
+							<span v-else class="text-ink-gray-5">—</span>
+						</DetailRow>
+
 						<DetailRow wrap label="Ticket type" icon="lucide-ticket">
 							<Badge
 								v-if="guest.ticket_type"

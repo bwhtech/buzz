@@ -4,6 +4,7 @@ import { Avatar, Button, Tooltip, dayjsLocal, useDoc } from "frappe-ui"
 import { computed } from "vue"
 import { useRoute } from "vue-router"
 
+import EventNotificationsMenu from "@/components/dashboard/events/EventNotificationsMenu.vue"
 import { useEventDoc } from "@/data/events"
 import { editedAgo } from "@/utils/dateLabels"
 import { eventPath } from "@/utils/eventUrl"
@@ -45,6 +46,7 @@ const teamRoute = computed(() =>
 		<Tooltip v-if="modified" :text="`Last edited on ${editedExact}`">
 			<span class="px-1 text-sm tabular-nums text-ink-gray-4">Edited {{ editedLabel }}</span>
 		</Tooltip>
+		<EventNotificationsMenu :event="route.params.eventId as string" :button-size="buttonSize" />
 		<Button
 			v-if="eventPage"
 			variant="ghost"

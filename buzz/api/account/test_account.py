@@ -9,10 +9,11 @@ from buzz.api.account import (
 	get_enabled_languages,
 	get_translations,
 	get_user_info,
+	mark_whats_new_seen,
 	update_user_language,
 	update_user_timezone,
 )
-from buzz.api.account.exceptions import UnknownLanguage, UnknownTimezone
+from buzz.api.account.exceptions import InvalidWhatsNewRelease, UnknownLanguage, UnknownTimezone
 from buzz.api.account.services import get_default_language
 
 
@@ -86,6 +87,7 @@ class TestGetUserInfo(LanguageTestCase):
 				"language",
 				"time_zone",
 				"needs_onboarding",
+				"whats_new_seen",
 			},
 		)
 		self.assertTrue(info["is_logged_in"])
@@ -162,6 +164,38 @@ class TestTimezones(IntegrationTestCase):
 		original = frappe.db.get_value("User", "Administrator", "time_zone")
 		self.addCleanup(frappe.db.set_value, "User", "Administrator", "time_zone", original)
 		frappe.db.set_value("User", "Administrator", "time_zone", time_zone)
+
+
+class TestWhatsNewSeen(IntegrationTestCase):
+	def setUp(self):
+		original = frappe.db.get_value("User", "Administrator", "buzz_whats_new_seen")
+		self.addCleanup(frappe.db.set_value, "User", "Administrator", "buzz_whats_new_seen", original)
+		frappe.db.set_value("User", "Administrator", "buzz_whats_new_seen", None)
+
+	def test_user_info_carries_the_seen_release(self):
+		mark_whats_new_seen("2026-12-15")
+
+		self.assertEqual(get_user_info().whats_new_seen, "2026-12-15")
+
+	def test_seen_release_only_moves_forward(self):
+		mark_whats_new_seen("2026-12-15")
+		mark_whats_new_seen("2026-11-01")
+
+		self.assertEqual(self.seen(), "2026-12-15")
+
+	def test_rejects_anything_but_a_calendar_date(self):
+		for release in ("2026-13-01", "20261215", "2026-W01-1", "latest", "2026-12-15'; --"):
+			with self.subTest(release=release), self.assertRaises(InvalidWhatsNewRelease):
+				mark_whats_new_seen(release)
+
+		self.assertIsNone(self.seen())
+
+	def test_stays_closed_to_guests(self):
+		self.assertIn(mark_whats_new_seen, frappe.whitelisted)
+		self.assertNotIn(mark_whats_new_seen, frappe.guest_methods)
+
+	def seen(self) -> str | None:
+		return frappe.db.get_value("User", "Administrator", "buzz_whats_new_seen")
 
 
 class TestGetTranslations(LanguageTestCase):

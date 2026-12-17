@@ -98,7 +98,12 @@ class TestNotifications(TeamPermissionTestCase):
 
 	def test_lists_an_update_with_its_subject(self):
 		notify_users(
-			[self.alice], "New talk proposal: Scaling Postgres", "Talk Proposal", self.first, "/b/manage"
+			"talk_proposal",
+			[self.alice],
+			"New talk proposal: Scaling Postgres",
+			"Talk Proposal",
+			self.first,
+			"/b/manage",
 		)
 
 		(update,) = [entry for entry in self.notifications_as(self.alice) if entry.kind == "update"]
@@ -128,7 +133,7 @@ class TestNotifications(TeamPermissionTestCase):
 
 	def test_an_update_is_emailed_unless_the_user_turned_updates_off(self):
 		def emails_after_an_update() -> int:
-			notify_users([self.alice], "Refund failed", "Talk Proposal", self.first)
+			notify_users("refund_update", [self.alice], "Refund failed", "Talk Proposal", self.first)
 			return frappe.db.count(
 				"Email Queue Recipient", {"recipient": email_of(self.alice), "creation": (">=", self.started)}
 			)
@@ -154,7 +159,7 @@ class TestNotifications(TeamPermissionTestCase):
 			("Talk Proposal", gone),
 		)
 		for doctype, name in records:
-			notify_users([self.alice], f"Update on {name}", doctype, name)
+			notify_users("refund_update", [self.alice], f"Update on {name}", doctype, name)
 
 		with self.set_user(self.alice):
 			titles = {
@@ -174,7 +179,7 @@ class TestNotifications(TeamPermissionTestCase):
 
 	def test_an_update_sent_as_administrator_still_reaches_administrator(self):
 		with self.set_user("Administrator"):
-			notify_users(["Administrator"], "Refund failed", "Talk Proposal", self.first)
+			notify_users("refund_update", ["Administrator"], "Refund failed", "Talk Proposal", self.first)
 		log = {"for_user": "Administrator", "subject": "Refund failed", "document_name": self.first}
 		self.assertIsNone(frappe.db.get_value("Notification Log", log, "from_user"))
 		self.assertTrue(frappe.db.exists("Notification Log", log))

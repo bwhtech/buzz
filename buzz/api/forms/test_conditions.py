@@ -7,7 +7,6 @@ from frappe.tests import UnitTestCase
 from buzz.api.forms.answers import CustomAnswers
 from buzz.api.forms.conditions import FormLogic, condition_matches
 
-# Shared with dashboard/src/utils/formLogic.test.ts, so both evaluators agree.
 CASES = json.loads((Path(__file__).parent / "logic_cases.json").read_text())
 
 
