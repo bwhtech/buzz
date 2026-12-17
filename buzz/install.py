@@ -72,6 +72,20 @@ USER_ONBOARDING_CUSTOM_FIELDS = {
 	],
 }
 
+# The newest What's New release (YYYY-MM-DD) the user has seen. Blank means none yet.
+USER_WHATS_NEW_CUSTOM_FIELDS = {
+	"User": [
+		{
+			"fieldname": "buzz_whats_new_seen",
+			"label": "Buzz What's New Seen",
+			"fieldtype": "Data",
+			"insert_after": "buzz_onboarding_status",
+			"read_only": 1,
+			"hidden": 1,
+		},
+	],
+}
+
 ZOOM_INTEGRATION_CUSTOM_FIELDS = {
 	"Buzz Event": [
 		{
@@ -207,6 +221,7 @@ def create_custom_fields():
 
 	_create_custom_fields(USER_INVITATION_CUSTOM_FIELDS, ignore_validate=True)
 	_create_custom_fields(USER_ONBOARDING_CUSTOM_FIELDS, ignore_validate=True)
+	_create_custom_fields(USER_WHATS_NEW_CUSTOM_FIELDS, ignore_validate=True)
 
 	if "zoom_integration" in installed_apps:
 		create_zoom_integration_custom_fields()

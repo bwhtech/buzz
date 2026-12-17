@@ -16,6 +16,7 @@ import CommandPaletteDialog from "@/components/dashboard/command-palette/Command
 import { paletteOpen } from "@/components/dashboard/command-palette/paletteOpen"
 import ManagerSidebarHeader from "@/components/dashboard/ManagerSidebarHeader.vue"
 import NotificationsPanel from "@/components/dashboard/notifications/NotificationsPanel.vue"
+import WhatsNewCard from "@/components/dashboard/whats-new/WhatsNewCard.vue"
 import WorkspaceOpening from "@/components/dashboard/WorkspaceOpening.vue"
 import UserMenu from "@/components/UserMenu.vue"
 import { openingTeam } from "@/composables/useWorkspaceOpening"
@@ -147,6 +148,7 @@ watch(headerKey, (key, previous) => {
 				</div>
 
 				<div class="mt-auto flex flex-col gap-2 px-2 py-2">
+					<WhatsNewCard />
 					<NotificationsPanel />
 					<SidebarItem
 						:label="discoverEvents.label"

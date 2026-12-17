@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { usePageMeta } from "frappe-ui"
-import { computed, watch } from "vue"
+import { computed, defineAsyncComponent, watch } from "vue"
 import { useRoute } from "vue-router"
 
 import { useIsMobile } from "@/composables/useIsMobile"
+import { whatsNewMounted, whatsNewOpen } from "@/composables/useWhatsNew"
 import { finishOpening, openingTeam } from "@/composables/useWorkspaceOpening"
 import { useEventAccess, useEventDoc } from "@/data/events"
 import { useRequestCounts } from "@/data/requests"
@@ -13,6 +14,9 @@ import ManagerDesktopShell from "@/layouts/ManagerDesktopShell.vue"
 import ManagerMobileShell from "@/layouts/ManagerMobileShell.vue"
 import NotFound from "@/pages/NotFound.vue"
 import { managerNavigation, type Workspace } from "@/utils/managerNavigation"
+
+// Loaded on first open, so its code stays out of every manager page.
+const WhatsNew = defineAsyncComponent(() => import("@/components/dashboard/whats-new/WhatsNew.vue"))
 
 const route = useRoute()
 const isMobile = useIsMobile()
@@ -96,4 +100,5 @@ const items = computed(() =>
 	<NotFound v-if="teamDenied" />
 	<ManagerMobileShell v-else-if="isMobile" :items="items" :show-discover="!workspace" />
 	<ManagerDesktopShell v-else :items="items" :workspace="workspace" />
+	<WhatsNew v-if="whatsNewMounted" v-model:open="whatsNewOpen" />
 </template>

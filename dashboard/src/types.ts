@@ -138,6 +138,7 @@ export interface UserInfo {
 	language?: string | null
 	time_zone?: string | null
 	needs_onboarding?: boolean
+	whats_new_seen?: string | null
 }
 
 export interface EmailAttachment {
