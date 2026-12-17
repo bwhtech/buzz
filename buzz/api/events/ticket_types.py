@@ -328,3 +328,33 @@ def ticket_type_detail(doc) -> TicketTypeItem:
 	name = str(doc.name)
 	row = next(row for row in ticket_type_rows(doc.event) if str(row.name) == name)
 	return ticket_type_item(row, tickets_sold_by_type(doc.event), tickets_sold_by_currency([name]))
+
+
+ADD_ON_EDITABLE_FIELDS = ("title", "description", "price", "currency", "enabled")
+
+
+def create_add_on(event: str, title: str, **fields) -> AddOnItem:
+	"""Create an event ticket add-on in the ticketing section."""
+	manageable_event(event, "ticketing")
+	doc = frappe.new_doc("Ticket Add-on", event=str(event), title=title)
+	return save_add_on(doc, fields)
+
+
+def update_add_on(add_on: str, **fields) -> AddOnItem:
+	"""Update the given fields of a ticket add-on and keep the rest; None leaves as is."""
+	doc = frappe.get_doc("Ticket Add-on", add_on)
+	manageable_event(str(doc.event), "ticketing")
+	return save_add_on(doc, fields)
+
+
+def save_add_on(doc, fields: dict) -> AddOnItem:
+	changes = {field: fields[field] for field in ADD_ON_EDITABLE_FIELDS if fields.get(field) is not None}
+	if fields.get("options") is not None:
+		cleaned = [option.strip() for option in fields["options"] if option.strip()]
+		changes["user_selects_option"] = 1 if cleaned else 0
+		changes["options"] = "\n".join(cleaned)
+	if fields.get("ticket_types") is not None:
+		changes["ticket_types"] = [{"ticket_type": str(tt)} for tt in fields["ticket_types"]]
+	doc.update(changes)
+	doc.save()
+	return next(item for item in add_on_items(str(doc.event)) if str(item.name) == str(doc.name))

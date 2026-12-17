@@ -1,16 +1,5 @@
-import { callTool, connect, openLink, type Json } from "../shared/bridge"
-import {
-	actionButton,
-	caption,
-	fields,
-	footer,
-	h,
-	mount,
-	onResult,
-	showLoading,
-	status,
-	title,
-} from "../shared/dom"
+import { callTool, openLink, type Json } from "../shared/bridge"
+import { actionButton, caption, fields, footer, h, mount, status, title } from "../shared/dom"
 import { formatDate, formatTimeRange, plural, timeZoneLabel } from "../shared/format"
 
 function whenLabel(event: Json): string {
@@ -49,13 +38,13 @@ function eventFooter(event: Json): HTMLElement | null {
 		actionButton(
 			"Publish",
 			"Publishing…",
-			() => callTool("update_event", { event: event.name, is_published: true }),
-			render,
+			() => callTool("manage_event", { action: "update", event: event.name, is_published: true }),
+			renderEvent,
 		)
 	return footer("Hidden until published", link, publish || null)
 }
 
-function render(event: Json) {
+export function renderEvent(event: Json) {
 	const live = event.is_published ? status("Live", "ok") : status("Draft")
 	mount(
 		caption(["Event", event.team_name].filter(Boolean).join(" · "), live),
@@ -69,8 +58,13 @@ function render(event: Json) {
 	)
 }
 
-showLoading("Loading event…")
-connect("buzz-event-card", {
-	onInput: (args) => showLoading(args.title ? `Setting up ${args.title}…` : "Loading event…"),
-	onResult: onResult(render),
-})
+export function renderVenue(venue: Json) {
+	mount(
+		caption("Venue", status("Saved", "ok")),
+		title(venue.venue_name),
+		fields([
+			["Address", venue.address],
+			["City", venue.city],
+		]),
+	)
+}

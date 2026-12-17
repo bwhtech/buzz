@@ -1,23 +1,9 @@
-import { connect, toolName, type Json } from "../shared/bridge"
-import {
-	caption,
-	footer,
-	item,
-	list,
-	mount,
-	onResult,
-	showLoading,
-	span,
-	status,
-	title,
-} from "../shared/dom"
+import { type Json } from "../shared/bridge"
+import { caption, footer, item, list, mount, span, status, title } from "../shared/dom"
 
 const LAYOUT_TYPES = new Set(["Heading", "Paragraph", "Divider", "Page Break"])
 
-// The question the tool just added or changed, so the card can mark it.
-let changed: string | null = null
-
-function questionItem(question: Json): HTMLElement {
+function questionItem(question: Json, changed: string | null, action: string | null): HTMLElement {
 	const isNew = changed !== null && (question.fieldname === changed || question.label === changed)
 	const kind = question.is_standard ? "Standard" : (question.fieldtype ?? "")
 	return item(
@@ -26,12 +12,12 @@ function questionItem(question: Json): HTMLElement {
 			question.mandatory ? span("muted", " *") : null,
 		],
 		isNew
-			? span("dot warn", toolName() === "add_form_field" ? "Added" : "Changed")
+			? span("dot warn", action === "add_field" ? "Added" : "Changed")
 			: span("muted", question.enabled ? kind : "Hidden"),
 	)
 }
 
-function render(form: Json) {
+export function renderForm(form: Json, changed: string | null, action: string | null) {
 	const questions = (form.questions ?? []).filter(
 		(question: Json) => !LAYOUT_TYPES.has(question.fieldtype),
 	)
@@ -39,15 +25,7 @@ function render(form: Json) {
 	mount(
 		caption("Form", open),
 		title(form.title),
-		list(questions.map(questionItem)) ?? footer("No questions yet."),
+		list(questions.map((question: Json) => questionItem(question, changed, action))) ??
+			footer("No questions yet."),
 	)
 }
-
-showLoading("Loading form…")
-connect("buzz-form-card", {
-	onInput: (args) => {
-		changed = args.fieldname ?? args.label ?? null
-		showLoading("Updating form…")
-	},
-	onResult: onResult(render),
-})

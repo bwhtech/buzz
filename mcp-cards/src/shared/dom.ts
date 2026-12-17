@@ -25,7 +25,7 @@ export function caption(label: string, statusBadge?: Child): HTMLElement {
 		"header",
 		{ class: "caption" },
 		logoMark(),
-		h("span", {}, `Buzz · ${label}`),
+		h("span", { class: "label" }, `Buzz · ${label}`),
 		statusBadge && h("span", { class: "status" }, statusBadge),
 	)
 }

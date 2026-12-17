@@ -2,9 +2,9 @@
 	"name": "buzz-mcp-cards",
 	"private": true,
 	"type": "module",
-	"description": "Cards that MCP Apps hosts draw inline for Buzz tool results, built to buzz/mcp/cards/",
+	"description": "Unified card that MCP Apps hosts draw inline for Buzz tool results, built to buzz/mcp/cards/card.html",
 	"scripts": {
-		"build": "tsc --noEmit && for card in event tickets form announcement sales sponsors; do CARD=$card vite build || exit 1; done",
+		"build": "tsc --noEmit && vite build",
 		"typecheck": "tsc --noEmit"
 	},
 	"devDependencies": {

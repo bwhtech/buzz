@@ -1,17 +1,5 @@
-import { connect, type Json } from "../shared/bridge"
-import {
-	caption,
-	footer,
-	h,
-	item,
-	list,
-	meter,
-	mount,
-	onResult,
-	showLoading,
-	span,
-	stagger,
-} from "../shared/dom"
+import { type Json } from "../shared/bridge"
+import { caption, footer, h, item, list, meter, mount, span, stagger } from "../shared/dom"
 import { formatCount, formatMoney, plural } from "../shared/format"
 
 const CHART_DAYS = 30
@@ -21,7 +9,6 @@ function figure(value: string, label: string): HTMLElement {
 	return h("span", {}, h("b", {}, value), span("muted", label))
 }
 
-// Daily bars, newest on the right; values are already summed per day.
 function chart(values: number[]): SVGElement | null {
 	if (!values.some((value) => value > 0)) return null
 	const max = Math.max(...values)
@@ -44,12 +31,34 @@ function chart(values: number[]): SVGElement | null {
 	return stagger(svg, 40)
 }
 
-function dailyTotals(rows: Json[], value: (row: Json) => number): number[] {
+function dateAxis(since: string, days: number): string[] {
+	const start = new Date(`${since}T00:00:00Z`).getTime()
+	return Array.from({ length: days }, (_, index) =>
+		new Date(start + index * 86_400_000).toISOString().slice(0, 10),
+	)
+}
+
+function daysAgo(days: number): string {
+	const day = new Date()
+	day.setDate(day.getDate() - days)
+	return [day.getFullYear(), day.getMonth() + 1, day.getDate()]
+		.map((part) => String(part).padStart(2, "0"))
+		.join("-")
+}
+
+function dailyTotals(
+	rows: Json[],
+	value: (row: Json) => number,
+	since?: string,
+	days?: number,
+): number[] {
 	const byDate = new Map<string, number>()
+	// Quiet days are left out of the rows, so the axis is laid out first and filled in.
+	if (since && days) for (const day of dateAxis(since, days)) byDate.set(day, 0)
 	for (const row of rows) byDate.set(row.date, (byDate.get(row.date) ?? 0) + value(row))
 	return [...byDate.entries()]
 		.toSorted(([a], [b]) => a.localeCompare(b))
-		.slice(-CHART_DAYS)
+		.slice(-(days ?? CHART_DAYS))
 		.map(([, total]) => total)
 }
 
@@ -64,8 +73,7 @@ function countItems(groups: { label: string; count: number }[], withMeter: boole
 	)
 }
 
-// get_sales_summary: money collected, per currency.
-function renderSales(summary: Json) {
+export function renderSales(summary: Json) {
 	const currencies: Json[] = summary.currencies ?? []
 	if (!currencies.length)
 		return mount(caption("Sales"), footer("No sales yet. Paid bookings show up here."))
@@ -78,7 +86,16 @@ function renderSales(summary: Json) {
 			.join(" · ")
 	const refunded = money("refunded")
 	const graph =
-		currencies.length === 1 ? chart(dailyTotals(summary.daily ?? [], (row) => row.collected)) : null
+		currencies.length === 1
+			? chart(
+					dailyTotals(
+						summary.daily ?? [],
+						(row) => row.collected,
+						daysAgo(CHART_DAYS - 1),
+						CHART_DAYS,
+					),
+				)
+			: null
 	mount(
 		caption("Sales", span("num", plural(bookings, "booking"))),
 		h(
@@ -93,21 +110,19 @@ function renderSales(summary: Json) {
 	)
 }
 
-// get_registration_trend: registrations per day and per tier.
-function renderTrend(trend: Json) {
+export function renderTrend(trend: Json) {
 	const tiers = (trend.by_ticket_type ?? [])
 		.filter((tier: Json) => tier.count > 0)
 		.map((tier: Json) => ({ label: tier.ticket_type, count: tier.count }))
 	mount(
 		caption("Registrations", span("num", plural(trend.total ?? 0, "ticket"))),
-		chart(dailyTotals(trend.per_day ?? [], (row) => row.count)),
+		chart(dailyTotals(trend.per_day ?? [], (row) => row.count, trend.since, trend.days)),
 		list(countItems(tiers, false)),
 		trend.total ? null : footer("No registrations yet."),
 	)
 }
 
-// get_registration_breakdown: attendees grouped by one answer, such as their company.
-function renderBreakdown(breakdown: Json) {
+export function renderBreakdown(breakdown: Json) {
 	const groups = (breakdown.groups ?? []).map((group: Json) => ({
 		label: group.answer,
 		count: group.count,
@@ -119,12 +134,3 @@ function renderBreakdown(breakdown: Json) {
 		footer(groups.length > TOP_GROUPS ? `Top ${TOP_GROUPS} of ${groups.length} answers` : ""),
 	)
 }
-
-showLoading("Loading sales…")
-connect("buzz-sales-card", {
-	onResult: onResult((data) => {
-		if ("groups" in data) renderBreakdown(data)
-		else if ("per_day" in data) renderTrend(data)
-		else renderSales(data)
-	}),
-})
