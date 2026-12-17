@@ -73,6 +73,7 @@
   "payments_tab",
   "section_break_owtc",
   "payment_gateways",
+  "disable_split_payments",
   "tax_settings_section",
   "apply_tax",
   "tax_inclusive",
@@ -471,6 +472,14 @@
    "fieldtype": "Table",
    "label": "Payment Gateways",
    "options": "Event Payment Gateway"
+  },
+  {
+   "default": "0",
+   "description": "Collect this event's payments in full instead of paying the organizer team its share. Only a System Manager can change this.",
+   "fieldname": "disable_split_payments",
+   "fieldtype": "Check",
+   "label": "Disable Split Payments",
+   "permlevel": 1
   },
   {
    "fieldname": "tax_settings_section",

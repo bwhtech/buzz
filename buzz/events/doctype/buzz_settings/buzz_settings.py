@@ -2,10 +2,15 @@
 # For license information, please see license.txt
 
 import frappe
+from bwh_payments import api as payments
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import escape_html
+
+from buzz.emails import send_message_email
 
 LISTING_FIELDS = ("list_on_buzz_events", "buzz_events_url", "buzz_events_api_key", "buzz_events_api_secret")
+SPLIT_FIELDS = ("enable_split_payments", "platform_fee_percent", "payout_hold_days")
 
 
 class BuzzSettings(Document):
@@ -36,6 +41,7 @@ class BuzzSettings(Document):
 		default_ticket_email_template: DF.Link | None
 		enable_communities: DF.Check
 		enable_onboarding: DF.Check
+		enable_split_payments: DF.Check
 		event_page_theme: DF.Link | None
 		event_proposal_banner_title: DF.Data | None
 		event_proposal_success_message: DF.MarkdownEditor | None
@@ -48,6 +54,8 @@ class BuzzSettings(Document):
 		mcp_calls_per_day: DF.Int
 		mcp_calls_per_hour: DF.Int
 		mcp_requests_per_minute: DF.Int
+		payout_hold_days: DF.Int
+		platform_fee_percent: DF.Percent
 		show_hosting_banner: DF.Check
 		support_email: DF.Data | None
 	# end: auto-generated types
@@ -57,8 +65,10 @@ class BuzzSettings(Document):
 		self.validate_transfer_days()
 		self.validate_app_logos()
 		self.validate_buzz_events_url()
+		self.validate_split_payments()
 
 	def on_update(self):
+		self.alert_split_settings_change()
 		listing_changed = any(self.has_value_changed(field) for field in LISTING_FIELDS)
 		if self.list_on_buzz_events and listing_changed:
 			self.enqueue_sync()
@@ -83,6 +93,46 @@ class BuzzSettings(Document):
 		# The API secret travels in a header, so it must not go over plain HTTP.
 		if self.list_on_buzz_events and not (self.buzz_events_url or "").startswith("https://"):
 			frappe.throw(_("The buzz.events URL must start with https://."))
+
+	def validate_split_payments(self):
+		if not self.enable_split_payments:
+			return
+		if not payments.get_split_gateways():
+			frappe.throw(_("Enable a payment gateway that can split payments first."))
+		# `mandatory_depends_on` only runs in the browser.
+		if self.platform_fee_percent is None or not 0 <= self.platform_fee_percent <= 100:
+			frappe.throw(_("The platform fee must be between 0 and 100 percent."))
+		if self.payout_hold_days is None:
+			frappe.throw(_("Set the payout hold in days."))
+
+	def alert_split_settings_change(self):
+		"""Money moves by these settings, so every System User hears about a change."""
+		before = self.get_doc_before_save()
+		changes = [
+			(field, before.get(field), self.get(field))
+			for field in SPLIT_FIELDS
+			if self.has_value_changed(field)
+		]
+		recipients = frappe.get_all(
+			"User",
+			{"enabled": 1, "user_type": "System User", "name": ("not in", ("Administrator", "Guest"))},
+			pluck="email",
+		)
+		if not (changes and recipients):
+			return
+
+		meta = frappe.get_meta(self.doctype)
+		rows = "".join(
+			f"<tr><td>{escape_html(meta.get_label(field))}</td><td>{old}</td><td>{new}</td></tr>"
+			for field, old, new in changes
+		)
+		send_message_email(
+			_("Split payment settings changed"),
+			f"<p>{escape_html(frappe.session.user)} changed the split payment settings at {self.modified}.</p>"
+			f"<table><tr><th>Setting</th><th>Old</th><th>New</th></tr>{rows}</table>",
+			recipients=recipients,
+			subject=_("Split payment settings changed"),
+		)
 
 	def validate_app_logos(self):
 		if bool(self.app_logo) != bool(self.app_logo_dark):
