@@ -4,6 +4,8 @@ from frappe import _
 from frappe.utils import get_email_address
 from frappe.utils.caching import redis_cache
 
+from buzz.payouts import get_payout_splits
+
 # Their checkout needs the shopper's phone number.
 GATEWAYS_NEEDING_PHONE = ("PayU Gateway Settings",)
 
@@ -69,6 +71,7 @@ def get_payment_link_for_booking(
 		payment_gateway,
 		redirect_to=redirect_to,
 		customer=get_buyer_details(booking_doc),
+		event=booking_doc.event,
 	)
 
 
@@ -103,6 +106,7 @@ def get_payment_link_for_sponsorship(
 		price.currency,
 		payment_gateway,
 		redirect_to,
+		event=tier_doc.event,
 	)
 
 
@@ -114,10 +118,15 @@ def get_payment_link(
 	payment_gateway: str,
 	redirect_to: str = "/events",
 	customer: dict | None = None,
+	event: str | None = None,
 ) -> str:
-	"""Open a checkout and return its URL. bwh_payments brings the shopper back to `redirect_to`."""
+	"""Open a checkout and return its URL. bwh_payments brings the shopper back to `redirect_to`.
+
+	With `event`, the event team's share is split off when the payout settings allow it.
+	"""
 	payments.validate_currency(payment_gateway, currency)
 	payment = record_payment(reference_doctype, reference_docname, amount, currency, payment_gateway)
+	splits = event and get_payout_splits(event, amount, currency, payment_gateway)
 	payment_request = payments.create_payment(
 		reference_doctype,
 		reference_docname,
@@ -125,6 +134,7 @@ def get_payment_link(
 		currency,
 		payment_gateway,
 		redirect_to=redirect_to,
+		**({"splits": splits} if splits else {}),
 		**(get_customer_details() if customer is None else customer),
 	)
 	payment.db_set({"payment_request": payment_request.name, "order_id": payment_request.order_ref})

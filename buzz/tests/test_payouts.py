@@ -5,19 +5,23 @@ import frappe
 from bwh_payments import api as payments
 from bwh_payments import testing as payment_testing
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_to_date, now_datetime
 
-from buzz.payments import get_buyer_details, get_payment_link_for_booking
+from buzz.payments import get_buyer_details, get_payment_link, get_payment_link_for_booking
+from buzz.payouts import get_payout_splits
+from buzz.tests.base_test_cases import make_payment_gateway
 from buzz.tests.factories import (
 	BuzzEventFactory,
 	BuzzTeamFactory,
 	EventBookingFactory,
 	EventTicketTypeFactory,
+	SponsorshipEnquiryFactory,
+	SponsorshipTierFactory,
 	UserFactory,
 )
 
 TICKET_PRICE = 1000
 SETTINGS = "Buzz Settings"
-SPLIT_FIELDS = ("enable_split_payments", "platform_fee_percent", "payout_hold_days")
 
 
 class SplitPaymentsTestCase(IntegrationTestCase):
@@ -32,8 +36,10 @@ class SplitPaymentsTestCase(IntegrationTestCase):
 		cls.gateway = payment_testing.configure_split_test_gateway()
 		cls.owner = UserFactory.create_once("payout-owner@example.com").name
 		cls.team = BuzzTeamFactory.create_owned_by(cls.owner).name
+		cls.other_gateway = make_payment_gateway()
 		cls.event = BuzzEventFactory.create(
-			team=cls.team, payment_gateways=[{"payment_gateway": cls.gateway}]
+			team=cls.team,
+			payment_gateways=[{"payment_gateway": cls.gateway}, {"payment_gateway": cls.other_gateway}],
 		).name
 		cls.ticket_type = EventTicketTypeFactory.create(
 			event=cls.event, prices=[{"currency": "INR", "price": TICKET_PRICE}]
@@ -64,11 +70,43 @@ class SplitPaymentsTestCase(IntegrationTestCase):
 			attendees=[{"ticket_type": self.ticket_type, "first_name": "Asha", "email": "asha@example.com"}],
 		)
 
+	def check_out(self, booking, payment_gateway: str | None = None):
+		"""Open the checkout. The event offers two gateways, and the order they come back in is not fixed."""
+		return get_payment_link_for_booking(booking.name, payment_gateway=payment_gateway or self.gateway)
+
+	def pay_for_booking(self, booking):
+		"""The shopper pays, as on their return from the gateway. Returns the payment request."""
+		self.check_out(booking)
+		request = self.last_request(booking)
+		payment_testing.pay(request.name)
+		return request
+
+	def refund_booking(self, booking, amount: float, status: str = "Processed"):
+		payment_testing.set_next_refund_status("Pending")
+		booking.refund(amount=amount)
+		refund = frappe.get_last_doc("Event Booking Refund", {"booking": booking.name})
+		payment_testing.send_refund_webhook(refund.gateway_refund, status)
+
 	def create_active_account(self) -> str:
 		return payment_testing.create_test_linked_account("Buzz Team", self.team)
 
 	def last_request(self, booking):
 		return frappe.get_last_doc("Gateway Payment Request", {"ref_docname": booking.name})
+
+	def splits_of(self, request) -> list:
+		return frappe.get_all(
+			"Gateway Payment Split",
+			filters={"parent": request.name},
+			fields=["linked_account", "amount", "hold_days", "status"],
+		)
+
+	def given_back(self, request) -> float:
+		"""What the team has paid back through Processed refunds, as the refunds record it."""
+		rows = frappe.get_all(
+			"Gateway Refund", {"payment_request": request.name, "status": "Processed"}, pluck="split_refunds"
+		)
+		minor = sum(share["amount_minor"] for row in rows for share in frappe.parse_json(row or "[]"))
+		return payments.from_minor_units(minor, "INR")
 
 
 class TestSwitchOff(SplitPaymentsTestCase):
@@ -76,7 +114,7 @@ class TestSwitchOff(SplitPaymentsTestCase):
 		self.create_active_account()
 		booking = self.create_booking()
 
-		get_payment_link_for_booking(booking.name)
+		self.check_out(booking)
 
 		request = self.last_request(booking)
 		_url, form = request.get_gateway_settings().build_checkout_form(request)
@@ -94,7 +132,7 @@ class TestSwitchOff(SplitPaymentsTestCase):
 		booking = self.create_booking()
 
 		with patch("buzz.payments.payments.create_payment", wraps=payments.create_payment) as create_payment:
-			get_payment_link_for_booking(booking.name)
+			self.check_out(booking)
 
 		create_payment.assert_called_once_with(
 			"Event Booking",
@@ -199,3 +237,108 @@ class TestSwitchOff(SplitPaymentsTestCase):
 		user = UserFactory.create_once("split-admin@example.com")
 		frappe.db.set_value("User", user.name, {"user_type": "System User", "enabled": 1})
 		return user.email
+
+
+class TestPayoutSplits(SplitPaymentsTestCase):
+	def setUp(self):
+		super().setUp()
+		self.set_split_settings(enable_split_payments=1, platform_fee_percent=10, payout_hold_days=2)
+		self.account = self.create_active_account()
+
+	def test_a_booking_on_the_split_gateway_splits_the_payee_share(self):
+		booking = self.create_booking()
+
+		self.check_out(booking)
+
+		(split,) = self.splits_of(self.last_request(booking))
+		self.assertEqual((split.linked_account, split.amount, split.hold_days), (self.account, 900, 2))
+
+	def test_a_non_split_gateway_collects_in_full(self):
+		booking = self.create_booking()
+
+		self.check_out(booking, self.other_gateway)
+
+		self.assertEqual(self.splits_of(self.last_request(booking)), [])
+
+	def test_the_event_opt_out_collects_in_full(self):
+		frappe.db.set_value("Buzz Event", self.event, "disable_split_payments", 1)
+		self.addCleanup(frappe.db.set_value, "Buzz Event", self.event, "disable_split_payments", 0)
+		booking = self.create_booking()
+
+		self.check_out(booking)
+
+		self.assertEqual(self.splits_of(self.last_request(booking)), [])
+
+	def test_no_account_or_usd_collects_in_full(self):
+		cases = (("pending account", "Pending", "INR"), ("usd", "Active", "USD"))
+		for label, status, currency in cases:
+			with self.subTest(label):
+				frappe.db.set_value("Gateway Linked Account", self.account, "status", status)
+
+				self.assertEqual(get_payout_splits(self.event, TICKET_PRICE, currency, self.gateway), [])
+
+	def test_fee_bounds_and_rounding(self):
+		cases = (
+			("0%", 0, TICKET_PRICE, 1000),
+			("100%", 100, TICKET_PRICE, None),
+			("2.5%", 2.5, 999.99, 974.99),
+		)
+		for label, fee, amount, payee in cases:
+			with self.subTest(label):
+				self.set_split_settings(platform_fee_percent=fee)
+
+				splits = get_payout_splits(self.event, amount, "INR", self.gateway)
+
+				self.assertEqual([split["amount"] for split in splits], [payee] if payee else [])
+
+	def test_a_sponsorship_splits_too(self):
+		tier = SponsorshipTierFactory.create(event=self.event, prices=[{"currency": "INR", "price": 5000}])
+		enquiry = SponsorshipEnquiryFactory.create(event=self.event, tier=tier.name)
+		customer = {"customer_email": "sponsor@example.com", "customer_phone": "9876543210"}
+
+		get_payment_link(
+			"Sponsorship Enquiry",
+			enquiry.name,
+			5000,
+			"INR",
+			self.gateway,
+			event=self.event,
+			customer=customer,
+		)
+
+		request = frappe.get_last_doc("Gateway Payment Request", {"ref_docname": enquiry.name})
+		self.assertEqual([split.amount for split in self.splits_of(request)], [4500])
+
+	def test_hold_zero_releases_and_then_refunds_are_refused_with_the_payout_message(self):
+		self.set_split_settings(payout_hold_days=0)
+		booking = self.create_booking()
+
+		request = self.pay_for_booking(booking)
+
+		self.assertEqual([split.status for split in self.splits_of(request)], ["Settled"])
+		with self.assertRaisesRegex(frappe.ValidationError, "already been paid out"):
+			booking.refund(amount=100)
+
+	def test_partial_and_full_refund_before_release(self):
+		booking = self.create_booking()
+		request = self.pay_for_booking(booking)
+		booking.reload()
+
+		self.refund_booking(booking, 300)
+		self.assertEqual(self.given_back(request), 270)
+
+		self.refund_booking(booking, 700)
+		self.assertEqual(self.given_back(request), 900)
+
+	def test_switch_off_after_payment_still_releases_and_refunds(self):
+		released, refunded = self.create_booking(), self.create_booking()
+		released_request = self.pay_for_booking(released)
+		refunded_request = self.pay_for_booking(refunded)
+		self.set_split_settings(enable_split_payments=0)
+
+		self.refund_booking(refunded.reload(), TICKET_PRICE)
+		with self.freeze_time(add_to_date(now_datetime(), days=3)):
+			frappe.get_doc("Gateway Payment Request", released_request.name).update_splits()
+
+		self.assertEqual([split.status for split in self.splits_of(released_request)], ["Settled"])
+		self.assertEqual(self.given_back(refunded_request), 900)

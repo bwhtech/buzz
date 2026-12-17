@@ -776,7 +776,10 @@ class EventBooking(Document):
 				"tickets": [{"ticket": ticket} for ticket in tickets or []],
 			}
 		).insert()
-		gateway_refund = payments.refund(payment.payment_request, flt(amount), reference=refund.name)
+		try:
+			gateway_refund = payments.refund(payment.payment_request, flt(amount), reference=refund.name)
+		except payments.SplitAlreadySettledError:
+			frappe.throw(_("This payment has already been paid out to you. Refund the attendee directly."))
 		frappe.db.set_value("Event Booking Refund", refund.name, "refund_id", gateway_refund.refund_id)
 
 		return frappe.db.get_value("Event Booking Refund", refund.name, "status")
