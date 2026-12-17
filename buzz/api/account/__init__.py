@@ -87,11 +87,12 @@ def update_user_timezone(time_zone: str) -> None:
 # Not guest-whitelisted: every guest shares the one `Guest` User.
 @frappe.whitelist(methods=["POST"])
 def mark_whats_new_seen(release: str) -> None:
+	# Round-trip so only YYYY-MM-DD passes: fromisoformat also takes week dates like 2026-W01-1.
 	try:
-		date.fromisoformat(release)
-	except ValueError:
-		InvalidWhatsNewRelease.throw(release=release)
-	if len(release) != 10:
+		valid = date.fromisoformat(release).isoformat() == release
+	except (TypeError, ValueError):
+		valid = False
+	if not valid:
 		InvalidWhatsNewRelease.throw(release=release)
 
 	# Only moves forward, so a tab left open on an older build cannot bring back a seen release.

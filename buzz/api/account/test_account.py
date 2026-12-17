@@ -184,7 +184,7 @@ class TestWhatsNewSeen(IntegrationTestCase):
 		self.assertEqual(self.seen(), "2026-12-15")
 
 	def test_rejects_anything_but_a_calendar_date(self):
-		for release in ("2026-13-01", "20261215", "latest", "2026-12-15'; --"):
+		for release in ("2026-13-01", "20261215", "2026-W01-1", "latest", "2026-12-15'; --"):
 			with self.subTest(release=release), self.assertRaises(InvalidWhatsNewRelease):
 				mark_whats_new_seen(release)
 
