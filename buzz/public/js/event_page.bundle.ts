@@ -1,7 +1,8 @@
 import { bannerPattern } from "./event_banner"
 import { EventCountdown } from "./event_countdown"
+import { mountEventMobile } from "./event_mobile"
 import { EventSchedule } from "./event_schedule"
-import { mountVenueMaps } from "./venue_map"
+import { mountVenueMaps, mountVenuePinMap } from "./venue_map"
 
 // The public page's theme tokens, so each theme colours the same rings its own way.
 const PAGE_COLOURS = { line: "var(--border)", surface: "var(--surface)" }
@@ -30,3 +31,24 @@ if (!customElements.get("event-countdown")) customElements.define("event-countdo
 if (!customElements.get("event-schedule")) customElements.define("event-schedule", EventSchedule)
 
 mountVenueMaps()
+mountVenuePinMap()
+mountEventMobile()
+
+// Tabs follow the URL hash, so #speakers links straight to that tab.
+const tabs = [...document.querySelectorAll<HTMLInputElement>('input.tab-input[name="tab"]')]
+const syncTabFromHash = () => {
+	const key = location.hash.slice(1)
+	const linkedTab = tabs.find((tab) => tab.id === `tab-${key}`)
+	if (linkedTab) linkedTab.checked = true
+}
+syncTabFromHash()
+addEventListener("hashchange", syncTabFromHash)
+for (const tab of tabs) {
+	tab.addEventListener("change", () => {
+		history.replaceState(
+			null,
+			"",
+			tab === tabs[0] ? location.pathname + location.search : `#${tab.id.slice(4)}`,
+		)
+	})
+}

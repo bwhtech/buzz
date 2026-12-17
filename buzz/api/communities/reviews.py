@@ -24,14 +24,12 @@ class CommunityReview:
 		return cls(doc.community), doc
 
 	def queue(self) -> CommunityQueue:
-		return CommunityQueue(
-			pending=sorted(
-				request_rows(community=self.community, status="Pending"),
-				key=lambda row: row.creation,
-				reverse=True,
-			),
-			approved=request_rows(community=self.community, status="Approved"),
+		rows = request_rows(community=self.community, status=("Pending", "Approved"))
+		pending = sorted(
+			(row for row in rows if row.status == "Pending"), key=lambda row: row.creation, reverse=True
 		)
+		approved = [row for row in rows if row.status == "Approved"]
+		return CommunityQueue(pending=pending, approved=approved)
 
 	def review(self, request, status: str, note: str | None = None) -> None:
 		if request.status != "Pending":
@@ -58,3 +56,8 @@ class CommunityReview:
 	def set_status(self, request, status: str, note: str | None = None) -> None:
 		request.update({"status": status, "reviewed_by": frappe.session.user, "review_note": note})
 		request.save(ignore_permissions=True)
+		if status == "Approved":
+			# Imported here: community_communications reaches back into this package.
+			from buzz.api.community_communications.automations import on_community_event_approved
+
+			on_community_event_approved(request)

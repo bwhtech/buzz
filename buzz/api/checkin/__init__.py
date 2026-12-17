@@ -1,4 +1,7 @@
+from pathlib import Path
+
 import frappe
+from werkzeug.wrappers import Response
 
 from buzz.api.checkin.schemas import CheckinEvent, CheckinResponse
 from buzz.api.checkin.services import CheckinService, checkin_events, ensure_can_check_in
@@ -39,3 +42,15 @@ def get_checkin_guests(
 	"""The guest list, for someone who can check its guests in."""
 	ensure_can_check_in(event)
 	return event_guests(event, search, start=start, limit=limit, checked_in=checked_in, zone=zone)
+
+
+# nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"])
+def service_worker() -> Response:
+	"""The check-in app's service worker. A worker controls only the paths under where it is
+	served, so /assets cannot reach /b/check-in; this header lets it."""
+	return Response(
+		Path(frappe.get_app_path("buzz", "public", "checkin-sw.js")).read_text(),
+		mimetype="text/javascript",
+		headers={"Service-Worker-Allowed": "/b/check-in", "Cache-Control": "no-cache"},
+	)

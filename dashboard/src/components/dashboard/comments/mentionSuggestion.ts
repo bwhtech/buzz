@@ -7,7 +7,7 @@ import MentionList, { type MentionItem } from "./MentionList.vue"
 
 const toItem = (member: TeamMember): MentionItem => ({
 	id: member.user,
-	label: member.full_name || member.user,
+	label: member.full_name || member.email || member.user,
 	image: member.user_image,
 	role: member.team_role,
 })

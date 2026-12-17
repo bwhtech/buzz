@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { call, toast } from "frappe-ui"
+import { toast } from "frappe-ui"
 import { computed, ref } from "vue"
 
 import QuickActionsRail, {
 	type QuickAction,
 } from "@/components/dashboard/events/QuickActionsRail.vue"
-import ProposalsDialog from "@/components/dashboard/proposals/ProposalsDialog.vue"
+import SubmissionStateDialog from "@/components/dashboard/events/SubmissionStateDialog.vue"
 import type { EventProposals, ProposalListItem } from "@/types"
 import { downloadCsv } from "@/utils/csv"
+import { fetchAllPages } from "@/utils/fetchAllPages"
 
 const props = defineProps<{
 	event: string
@@ -24,21 +25,12 @@ const emit = defineEmits<{ changed: [] }>()
 const dialogOpen = ref(false)
 const exporting = ref(false)
 
-// The list is paged, so the export walks it: a hundred at a time until the server says
-// there is no next page.
-async function fetchAll(): Promise<ProposalListItem[]> {
-	const all: ProposalListItem[] = []
-	for (let start = 0; ; start += 100) {
-		const page: EventProposals = await call("buzz.api.proposals.get_event_proposals", {
-			event: props.event,
-			...props.query,
-			start,
-			limit: 100,
-		})
-		all.push(...page.proposals)
-		if (!page.has_next_page) return all
-	}
-}
+const fetchAll = () =>
+	fetchAllPages<ProposalListItem, EventProposals>(
+		"buzz.api.proposals.get_event_proposals",
+		{ event: props.event, ...props.query },
+		(page) => page.proposals,
+	)
 
 const speakerNames = (proposal: ProposalListItem) =>
 	proposal.speakers.map((speaker) => [speaker.first_name, speaker.last_name].join(" ").trim())
@@ -91,8 +83,9 @@ const actions = computed<QuickAction[]>(() =>
 		@toggle="dialogOpen = true"
 	/>
 
-	<ProposalsDialog
+	<SubmissionStateDialog
 		v-model="dialogOpen"
+		kind="proposals"
 		:event="event"
 		:closed="closed"
 		@changed="emit('changed')"

@@ -53,7 +53,7 @@ type EventShellDoc = {
 	is_published: 0 | 1
 	theme: string | null
 	route: string | null
-	start_date?: string
+	start_date?: string | null
 	start_time?: string | null
 	end_time?: string | null
 	time_zone_label?: string | null
@@ -212,9 +212,9 @@ export function useArchiveEvent() {
 	})
 }
 
-/** Drop a co-host from the event. The Event Host record itself is left alone. */
+/** Drop a co-host: a manual one by `host`, a linked team by `team`. */
 export function useRemoveCoHost() {
-	return useCall<null, { event: string; host: string }>({
+	return useCall<null, { event: string; host?: string; team?: string; email?: string }>({
 		url: "/api/v2/method/buzz.api.events.remove_co_host",
 		method: "POST",
 		immediate: false,

@@ -1,0 +1,142 @@
+/* The landing page's "Built on Buzz" cards: a title, a hint and a small made-up screen that
+   plays a moment of the feature on hover (or once in view on touch screens). */
+.why-buzz-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+	gap: 16px;
+}
+
+.why-buzz-card {
+	display: flex;
+	flex-direction: column;
+	overflow: hidden;
+	border-radius: 20px;
+	background: var(--surface);
+}
+
+.why-buzz-text {
+	padding: 20px 20px 0;
+}
+
+.why-buzz-title {
+	color: var(--ink-strong);
+	font-size: 16px;
+	font-weight: 600;
+	letter-spacing: -0.01em;
+}
+
+.why-buzz-hint {
+	margin-top: 4px;
+	color: var(--ink-muted);
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+/* The screen hangs off the card's bottom edge and fades out before it. */
+.why-buzz-demo {
+	height: 150px;
+	margin-top: 16px;
+	-webkit-mask-image: linear-gradient(#000 55%, transparent);
+	mask-image: linear-gradient(#000 55%, transparent);
+}
+
+/* One staggered entrance once the grid scrolls in. The script sets "waiting", so without it
+   the cards simply show. Fill mode backwards leaves no transform pinned afterwards. */
+.why-buzz[data-entrance="waiting"] .why-buzz-card {
+	opacity: 0;
+}
+
+.why-buzz[data-entrance="entered"] .why-buzz-card {
+	animation: why-buzz-enter 400ms var(--ease-out) backwards;
+	animation-delay: calc(var(--i) * 55ms);
+}
+
+@keyframes why-buzz-enter {
+	from {
+		opacity: 0;
+		transform: translateY(12px) scale(0.985);
+	}
+}
+
+.feature-art {
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: 100%;
+	height: 150px;
+	color: var(--ink-muted);
+	font-size: 12px;
+	line-height: 1.35;
+}
+
+.feature-art b {
+	color: var(--ink-strong);
+	font-weight: 600;
+}
+
+.feature-art small {
+	display: block;
+	color: var(--ink-muted);
+	font-size: 11px;
+}
+
+.feature-art .panel {
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--page-bg);
+	box-shadow: 0 2px 8px rgb(0 0 0 / 0.04);
+}
+
+.feature-art .success-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	width: max-content;
+	padding: 4px 10px;
+	border-radius: 99px;
+	background: var(--surface-green-2);
+	color: var(--ink-green-7);
+	font-weight: 500;
+}
+
+/* Idle and played text share one grid cell and crossfade, so numbers never shift the layout. */
+.feature-art .swap {
+	display: inline-grid;
+	font-variant-numeric: tabular-nums;
+}
+
+.feature-art .swap > * {
+	grid-area: 1 / 1;
+	transition: opacity 200ms ease, filter 200ms ease, transform 200ms var(--ease-out);
+}
+
+.feature-art .swap > [data-played] {
+	opacity: 0;
+	filter: blur(2px);
+	transform: translateY(4px);
+}
+
+[data-play] .feature-art .swap > [data-idle] {
+	opacity: 0;
+	filter: blur(2px);
+	transform: translateY(-4px);
+}
+
+[data-play] .feature-art .swap > [data-played] {
+	opacity: 1;
+	filter: none;
+	transform: none;
+	transition-delay: var(--swap-delay, 0ms);
+}
+
+/* Reduced motion keeps the fades and drops the travel. */
+@media (prefers-reduced-motion: reduce) {
+	.why-buzz *,
+	.why-buzz[data-entrance="entered"] .why-buzz-card {
+		animation: none !important;
+	}
+
+	.feature-art :is(.stub, .talk, .pay-rows-inner, .mail-card, .mail-sent, .bars span, .reply, .checkin-pill, .swap > *) {
+		transition-property: opacity, filter !important;
+	}
+}

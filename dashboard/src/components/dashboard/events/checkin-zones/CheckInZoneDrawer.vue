@@ -1,14 +1,5 @@
 <script setup lang="ts">
-import {
-	Button,
-	ErrorMessage,
-	FormLabel,
-	Switch,
-	TabButtons,
-	TextInput,
-	dialog,
-	toast,
-} from "frappe-ui"
+import { Button, ErrorMessage, FormLabel, TabButtons, TextInput, dialog, toast } from "frappe-ui"
 import { computed, reactive, ref, watch } from "vue"
 
 import {
@@ -18,6 +9,9 @@ import {
 	DrawerDescription,
 	DrawerTitle,
 } from "@/components/common/drawer"
+import { TAG_COLORS, nextUnusedColor, tagColorClasses } from "@/components/common/tags/tagColors"
+import EnabledAlert from "@/components/dashboard/EnabledAlert.vue"
+import type { TagColor } from "@/types"
 import { serverErrorMessage } from "@/utils/serverError"
 
 import {
@@ -39,8 +33,8 @@ const emit = defineEmits<{ saved: [] }>()
 
 const form = reactive({
 	title: "",
+	color: "gray" as TagColor,
 	repeat_rule: REPEAT_RULES[0] as RepeatRule,
-	enabled: true,
 	ticket_types: [] as string[],
 })
 const errorMessage = ref("")
@@ -48,6 +42,20 @@ const errorMessage = ref("")
 const isNew = computed(() => !props.zone)
 const isDefault = computed(() => !!props.zone?.is_default)
 const isSaving = computed(() => props.zones.insert.loading || props.zones.setValue.loading)
+// The opened zone is a snapshot; read the reloaded row so the alert follows a toggle.
+const shownZone = computed(
+	() => props.zones.data?.find((row) => row.name === props.zone?.name) ?? props.zone,
+)
+const zoneSetValue = {
+	submit: (values: Record<string, 0 | 1>) =>
+		props.zones.setValue.submit({ ...values, name: props.zone?.name ?? "" }),
+	get error() {
+		return props.zones.setValue.error
+	},
+	get loading() {
+		return props.zones.setValue.loading
+	},
+}
 
 const repeatRuleOptions = REPEAT_RULES.map((rule) => ({ label: __(rule), value: rule }))
 const repeatRuleHelp = computed(() =>
@@ -56,13 +64,20 @@ const repeatRuleHelp = computed(() =>
 		: __("A guest can check in here again each day of the event."),
 )
 
+// A new zone takes a colour no other zone has yet, so zones tell apart in the feed.
+const unusedColor = () =>
+	nextUnusedColor(
+		(props.zones.data ?? []).map((row) => row.color),
+		"gray",
+	)
+
 watch(open, (opened) => {
 	if (!opened) return
 	errorMessage.value = ""
 	Object.assign(form, {
 		title: props.zone?.title ?? "",
+		color: props.zone?.color ?? unusedColor(),
 		repeat_rule: props.zone?.repeat_rule ?? REPEAT_RULES[0],
-		enabled: props.zone ? !!props.zone.enabled : true,
 		ticket_types: props.zone?.ticket_types.map((row) => row.ticket_type) ?? [],
 	})
 })
@@ -77,13 +92,13 @@ async function save() {
 	if (!form.title.trim() || isSaving.value) return
 	const values = {
 		title: form.title.trim(),
+		color: form.color,
 		repeat_rule: form.repeat_rule,
-		enabled: form.enabled ? (1 as const) : (0 as const),
 		ticket_types: form.ticket_types.map((ticket_type) => ({ ticket_type })),
 	}
 	const request = props.zone
 		? props.zones.setValue.submit({ ...values, name: props.zone.name })
-		: props.zones.insert.submit({ ...values, event: props.event })
+		: props.zones.insert.submit({ ...values, event: props.event, enabled: 1 })
 	await request.catch(() => null)
 	const error = props.zone ? props.zones.setValue.error : props.zones.insert.error
 	if (error) return (errorMessage.value = serverErrorMessage(error))
@@ -115,29 +130,60 @@ async function remove() {
 
 <template>
 	<Drawer v-model:open="open" swipe-direction="right">
-		<DrawerContent>
-			<div
-				class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-outline-gray-1 pl-5 pr-2.5"
-			>
-				<DrawerTitle class="text-lg font-semibold text-ink-gray-9">
+		<DrawerContent :close-on-outside-click="!isNew">
+			<div class="flex items-center gap-1 p-4 pb-0">
+				<DrawerCloseButton />
+				<DrawerTitle class="ml-1 truncate text-lg font-semibold text-ink-gray-9">
 					{{ isNew ? __("Add zone") : __("Edit zone") }}
 				</DrawerTitle>
 				<DrawerDescription class="sr-only">
 					{{ __("A zone is a place at the venue where guests are checked in.") }}
 				</DrawerDescription>
-				<DrawerCloseButton />
 			</div>
 
 			<div
-				class="flex flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-5"
+				class="flex flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-4"
 				@keydown.meta.enter.prevent="save"
 				@keydown.ctrl.enter.prevent="save"
 			>
+				<EnabledAlert
+					v-if="shownZone"
+					noun="Zone"
+					:enabled="!!shownZone.enabled"
+					:editable="!isDefault"
+					field="enabled"
+					:set-value="zoneSetValue"
+					@changed="emit('saved')"
+				/>
+
 				<TextInput
 					v-model="form.title"
 					:label="__('Name')"
 					:placeholder="__('e.g. Lunch, Workshop room')"
 				/>
+
+				<div class="flex flex-col gap-1.5">
+					<FormLabel :label="__('Colour')" />
+					<div role="radiogroup" :aria-label="__('Colour')" class="flex flex-wrap gap-1">
+						<button
+							v-for="color in TAG_COLORS"
+							:key="color"
+							type="button"
+							role="radio"
+							:aria-checked="form.color === color"
+							:aria-label="__(color)"
+							:title="__(color)"
+							class="flex size-7 items-center justify-center rounded-full transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-outline-gray-4 active:scale-[0.94]"
+							:class="form.color === color && 'ring-2 ring-outline-gray-3'"
+							@click="form.color = color"
+						>
+							<span class="size-4 rounded-full" :class="tagColorClasses(color).dot" />
+						</button>
+					</div>
+					<span class="text-p-xs text-ink-gray-5">
+						{{ __("Marks the zone in the check-in list.") }}
+					</span>
+				</div>
 
 				<div class="flex flex-col gap-1.5">
 					<FormLabel :label="__('Repeat rule')" />
@@ -165,19 +211,6 @@ async function remove() {
 								: __("Every ticket can check in here. Pick some to limit the zone.")
 						}}
 					</span>
-				</div>
-
-				<div class="border-t border-outline-gray-1 pt-4">
-					<Switch
-						v-model="form.enabled"
-						:label="__('Enabled')"
-						:description="
-							isDefault
-								? __('The default zone can be renamed but not turned off.')
-								: __('Turned-off zones are hidden from the check-in page.')
-						"
-						:disabled="isDefault"
-					/>
 				</div>
 
 				<ErrorMessage :message="errorMessage" />

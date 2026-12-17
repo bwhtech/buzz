@@ -1,6 +1,20 @@
 {% extends "templates/base.html" %}
 
-{% block meta_block %}{% endblock %}
+{% block meta_block %}{% autoescape true %}
+	{%- for name, content in page_meta_tags or () %}
+	<meta {% if name.startswith(("og:", "article:", "profile:", "fb:")) %}property{% else %}name{% endif %}="{{ name }}" content="{{ content }}">
+	{%- endfor %}
+	{%- if meta and meta.url %}
+	<link rel="canonical" href="{{ meta.url }}">
+	{%- endif %}
+	{%- if markdown_url %}
+	<link rel="alternate" type="text/markdown" href="{{ markdown_url }}">
+	{%- endif %}
+	<link rel="alternate" type="application/rss+xml" title="{{ _('{0} Events').format(brand.name) }}" href="/events.xml">
+	{%- for item in ([structured_data] if structured_data is mapping else structured_data or []) %}
+	<script type="application/ld+json">{{ item | tojson }}</script>
+	{%- endfor %}
+{% endautoescape %}{% endblock %}
 
 {% block head %}{% autoescape true %}
 	<script>

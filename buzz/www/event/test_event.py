@@ -1,8 +1,12 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
+from frappe.website.utils import cleanup_page_name
 
 from buzz.events.doctype.buzz_team.buzz_team import create_personal_team_for
+from buzz.events.doctype.event_venue.city_page import city_routes
 from buzz.tests.factories import (
 	AdditionalEventPageFactory,
 	BuzzEventFactory,
@@ -12,6 +16,8 @@ from buzz.tests.factories import (
 	BuzzTeamFactory,
 	EventHostFactory,
 	EventTalkFactory,
+	EventTopicFactory,
+	EventVenueFactory,
 	SpeakerProfileFactory,
 	UserFactory,
 )
@@ -211,9 +217,14 @@ class TestEventPage(IntegrationTestCase):
 		self.assertTrue(meta["image"].endswith("/files/banner.png"))
 		self.assertEqual(meta["card"], "summary_large_image")
 
-	def test_no_image_uses_summary_card(self):
-		self.set_event({"meta_image": "", "banner_image": "", "card_image": ""})
+	def test_no_image_uses_buzz_fallback_and_summary_when_missing(self):
+		self.set_event({"meta_image": "", "og_image": "", "banner_image": "", "card_image": ""})
 		meta = self.context()["meta"]
+		self.assertTrue(meta["image"].endswith("/assets/buzz/images/og/buzz.png"))
+		self.assertEqual(meta["card"], "summary_large_image")
+
+		with patch("buzz.events.default_og_image.resolve_static_path", return_value=None):
+			meta = self.context()["meta"]
 		self.assertEqual((meta["image"], meta["card"]), ("", "summary"))
 
 	def test_online_event_links_the_page_not_the_join_link(self):
@@ -224,6 +235,19 @@ class TestEventPage(IntegrationTestCase):
 	def test_no_offer_when_registrations_are_closed(self):
 		BuzzFormFactory.set_registration_cutoff(self.event, f"{add_days(today(), -30)} 00:00:00")
 		self.assertNotIn("offers", self.context()["structured_data"])
+
+	def test_links_its_topics_and_city(self):
+		topic = EventTopicFactory.create(is_published=1)
+		venue = EventVenueFactory.create(team=self.team, city=f"Linkpur {frappe.generate_hash(length=6)}")
+		city_routes.clear_cache()
+		event = self.create_event(medium="In Person", venue=venue.name, topics=[{"topic": topic.name}])
+
+		context = EventPage(event.route).as_context()
+
+		self.assertEqual(context["event_topics"], [{"name": topic.name, "url": f"/{topic.route}"}])
+		self.assertEqual(
+			context["city_link"], {"name": venue.city, "url": f"/{cleanup_page_name(venue.city)}"}
+		)
 
 	def set_event(self, values: dict):
 		frappe.db.set_value("Buzz Event", self.event, values)

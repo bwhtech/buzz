@@ -7,15 +7,22 @@ import frappe
 GOOGLE_MAPS_HOSTS = {"www.google.com", "maps.google.com"}
 IFRAME_SOURCE = re.compile(r"""src\s*=\s*["']([^"']+)["']""", re.IGNORECASE)
 GOOGLE_PLACE_EMBED_URL = "https://www.google.com/maps/embed/v1/place"
-MAP_SPAN_DEGREES = 0.01
 
 
 def venue_map_url(venue) -> str | None:
+	"""A Google Maps embed for the venue, when it has one."""
 	if place_url := google_place_url(venue.google_place_id):
 		return place_url
 	if venue.type == "Embed Google Maps":
 		return google_maps_url(venue.google_maps_embed_code)
-	return open_street_map_url(venue.latitude, venue.longitude)
+	return None
+
+
+def venue_map_center(venue) -> list[float] | None:
+	"""The [longitude, latitude] the event page centres its own map on, when Google has none."""
+	if venue.type == "Embed Google Maps" or not (venue.latitude and venue.longitude):
+		return None
+	return [venue.longitude, venue.latitude]
 
 
 def google_maps_embed_api_key() -> str | None:
@@ -42,22 +49,3 @@ def google_maps_url(embed_code: str | None) -> str | None:
 	):
 		return url
 	return None
-
-
-def open_street_map_url(latitude: float | None, longitude: float | None) -> str | None:
-	if not (latitude and longitude):
-		return None
-	box = [
-		longitude - MAP_SPAN_DEGREES,
-		latitude - MAP_SPAN_DEGREES,
-		longitude + MAP_SPAN_DEGREES,
-		latitude + MAP_SPAN_DEGREES,
-	]
-	query = urlencode(
-		{
-			"bbox": ",".join([str(edge) for edge in box]),
-			"layer": "mapnik",
-			"marker": f"{latitude},{longitude}",
-		}
-	)
-	return f"https://www.openstreetmap.org/export/embed.html?{query}"

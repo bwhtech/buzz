@@ -11,7 +11,17 @@ from buzz.tests.factories import (
 	BuzzTeamFactory,
 	EmailTemplateFactory,
 	SponsorshipEnquiryFactory,
+	UserFactory,
 )
+
+
+def pitch_decks(sendmail) -> list[dict]:
+	"""The team's own notification is mailed too; the pitch deck is the one about the enquiry."""
+	return [
+		call.kwargs
+		for call in sendmail.call_args_list
+		if call.kwargs.get("reference_doctype") == "Sponsorship Enquiry"
+	]
 
 
 class TestSponsorshipEnquiryEmail(IntegrationTestCase):
@@ -20,9 +30,11 @@ class TestSponsorshipEnquiryEmail(IntegrationTestCase):
 		BuzzTeamFactory.set_settings(event.team, {"auto_send_pitch_deck": 0})
 
 		with patch("frappe.sendmail") as sendmail:
-			SponsorshipEnquiryFactory.create(event=event.name).send_pitch_deck()
+			SponsorshipEnquiryFactory.create(
+				event=event.name, contact_email="enquirer@example.com"
+			).send_pitch_deck()
 
-		sendmail.assert_not_called()
+		self.assertEqual(pitch_decks(sendmail), [])
 
 	def test_uses_event_settings(self):
 		event = BuzzEventFactory.create(
@@ -85,10 +97,10 @@ class TestSponsorshipEnquiryEmail(IntegrationTestCase):
 	def email_sent_on_enquiry(self, event) -> dict:
 		"""The `after_insert` hook sends the pitch deck."""
 		with patch("frappe.sendmail") as sendmail:
-			SponsorshipEnquiryFactory.create(event=event.name)
+			SponsorshipEnquiryFactory.create(event=event.name, contact_email="enquirer@example.com")
 
-		sendmail.assert_called_once()
-		return sendmail.call_args[1]
+		[pitch_deck] = pitch_decks(sendmail)
+		return pitch_deck
 
 
 class TestSponsorshipApprovalNotification(IntegrationTestCase):
@@ -98,7 +110,7 @@ class TestSponsorshipApprovalNotification(IntegrationTestCase):
 		cls.event = BuzzEventFactory.create().name
 
 	def test_an_account_holder_is_sent_to_their_dashboard(self):
-		enquiry = self.create_enquiry()
+		enquiry = self.create_enquiry(owner=UserFactory.create_once("enquirer-owner@example.com").name)
 
 		message = self.approval_email(enquiry)["args"]["message"]
 

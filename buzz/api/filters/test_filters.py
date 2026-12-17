@@ -1,6 +1,7 @@
 import json
 
 import frappe
+from frappe.query_builder import Criterion
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
 
@@ -11,6 +12,7 @@ from buzz.tests.factories import BuzzEventFactory, SponsorshipEnquiryFactory
 QUESTIONS = [
 	frappe._dict(fieldname="booth", label="Needs a booth", fieldtype="Check"),
 	frappe._dict(fieldname="size", label="Company size", fieldtype="Select", options="11-50\n200+"),
+	frappe._dict(fieldname="level", label="Level", fieldtype="Radio", options="Beginner\nAdvanced"),
 	frappe._dict(
 		fieldname="interests", label="Interested in", fieldtype="Multi Select", options="Talk\nSwag"
 	),
@@ -33,6 +35,7 @@ class TestListConditions(IntegrationTestCase):
 			"Approval Pending",
 			booth="1",
 			size="200+",
+			level="Advanced",
 			interests=json.dumps(["Talk", "Swag"]),
 			source="Twitter",
 			attendees="12",
@@ -42,6 +45,7 @@ class TestListConditions(IntegrationTestCase):
 			"Paid",
 			booth="0",
 			size="11-50",
+			level="Beginner",
 			interests=json.dumps(["Swag"]),
 			source="Newsletter",
 			attendees="3",
@@ -71,6 +75,10 @@ class TestListConditions(IntegrationTestCase):
 	def test_select_is_and_is_not(self):
 		self.assertEqual(self.matching(["size", "in", ["200+"]]), {self.yes})
 		self.assertEqual(self.matching(["size", "not in", ["200+"]]), {self.no, self.blank})
+
+	def test_single_choice_is_and_is_not(self):
+		self.assertEqual(self.matching(["level", "in", ["Advanced"]]), {self.yes})
+		self.assertEqual(self.matching(["level", "not in", ["Advanced"]]), {self.no, self.blank})
 
 	def test_multi_select_includes_and_excludes(self):
 		self.assertEqual(self.matching(["interests", "like", ["Talk"]]), {self.yes})
@@ -137,3 +145,53 @@ class TestAnswersSavedAsText(IntegrationTestCase):
 		field, operator, names = self.conditions(["booth", "in", ["1"]], answer_parents=answer_parents)[0]
 		self.assertEqual((field, operator), ("booking", "in"))
 		self.assertIn(self.ticked, names)
+
+	def test_qb_criteria_matches_python_string_answers(self):
+		table = frappe.qb.DocType("Sponsorship Enquiry")
+		for triple, expected in (
+			(["booth", "in", ["1"]], True),
+			(["interests", "like", ["Talk"]], True),
+			(["interests", "not like", ["Talk"]], False),
+		):
+			standard_filters, exists_criteria = ListConditions(
+				"Sponsorship Enquiry", self.fields
+			).split_qb_criteria(json.dumps([triple]), table)
+			query = frappe.qb.get_query(
+				"Sponsorship Enquiry",
+				fields=["name"],
+				filters=[["name", "=", self.ticked], *standard_filters],
+				ignore_permissions=True,
+			)
+			if exists_criteria:
+				query = query.where(Criterion.all(exists_criteria))
+			matched = set(query.run(pluck=True))
+			self.assertEqual(self.ticked in matched, expected)
+
+
+class TestListConditionsQB(TestListConditions):
+	"""Every filter rule produces the same matches via correlated EXISTS criteria."""
+
+	def matching(self, *triples) -> set[str]:
+		fields = [filter_field("status", "Status", "Select", [("Paid", "Paid")]), *question_fields(QUESTIONS)]
+		table = frappe.qb.DocType("Sponsorship Enquiry")
+		standard_filters, exists_criteria = ListConditions("Sponsorship Enquiry", fields).split_qb_criteria(
+			json.dumps(triples), table
+		)
+		query = frappe.qb.get_query(
+			"Sponsorship Enquiry",
+			fields=["name"],
+			filters=[["event", "=", self.event], *standard_filters],
+			ignore_permissions=True,
+		)
+		if exists_criteria:
+			query = query.where(Criterion.all(exists_criteria))
+		return set(query.run(pluck=True))
+
+	def test_standard_not_in(self):
+		self.assertEqual(self.matching(["status", "not in", ["Paid"]]), {self.yes})
+
+	def test_numeric_filter_ignores_non_numeric_answers(self):
+		bad = self.enquiry("Paid", attendees="abc")
+		self.addCleanup(frappe.delete_doc, "Sponsorship Enquiry", bad, force=True, ignore_permissions=True)
+		self.assertNotIn(bad, self.matching(["attendees", "<", "1"]))
+		self.assertNotIn(bad, self.matching(["attendees", ">", "-1"]))

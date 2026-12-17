@@ -12,6 +12,7 @@ from buzz.tests.factories import (
 	EventTicketFactory,
 	UserFactory,
 )
+from buzz.users import email_of
 
 
 class TestGetMyEvents(IntegrationTestCase):
@@ -48,7 +49,7 @@ class TestGetMyEvents(IntegrationTestCase):
 
 	def test_ignores_a_draft_ticket(self):
 		event = self.create_team_event(self.other_team)
-		EventTicketFactory.create(event=event, attendee_email=self.host_user)
+		EventTicketFactory.create(event=event, attendee_email=email_of(self.host_user))
 
 		self.assertNotIn(event, self.all_events_of(self.host_user))
 
@@ -189,8 +190,8 @@ class TestGetMyEvents(IntegrationTestCase):
 	def create_team_event(self, team: str, *traits: str, **overrides) -> str:
 		return str(BuzzEventFactory.create(*traits, team=team, **overrides).name)
 
-	def submit_ticket(self, event: str, email: str):
-		EventTicketFactory.create("submitted", event=event, attendee_email=email)
+	def submit_ticket(self, event: str, user: str):
+		EventTicketFactory.create("submitted", event=event, attendee_email=email_of(user))
 
 	def names_in(self, events: list[dict]) -> list[str]:
 		return [event["name"] for event in events]

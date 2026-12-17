@@ -19,6 +19,7 @@
   "details_access",
   "guests_access",
   "ticketing_access",
+  "payments_access",
   "column_break_access",
   "talks_access",
   "sponsors_access",
@@ -126,6 +127,13 @@
    "options": "\nView\nEdit"
   },
   {
+   "fieldname": "payments_access",
+   "fieldtype": "Select",
+   "label": "Payments",
+   "options": "\nView\nEdit",
+   "description": "Transactions, payments and refunds"
+  },
+  {
    "fieldname": "column_break_access",
    "fieldtype": "Column Break"
   },
@@ -151,7 +159,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-19 10:00:00",
+ "modified": "2026-11-30 10:00:00",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Event Collaborator",

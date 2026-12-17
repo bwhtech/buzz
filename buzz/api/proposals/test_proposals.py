@@ -1,6 +1,6 @@
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, today
+from frappe.utils import add_days, get_user_by_email, today
 from frappe.utils.data import cstr
 from frappe.utils.response import json_handler
 
@@ -14,9 +14,10 @@ class TestGetMyProposals(IntegrationTestCase):
 		super().setUpClass()
 		cls.start_date = add_days(today(), 30)
 		cls.event = str(BuzzEventFactory.create(start_date=cls.start_date, end_date=cls.start_date).name)
-		cls.speaker_user = UserFactory.create_once("speaker-api@example.com").name
+		cls.speaker_email = "speaker-api@example.com"
+		cls.speaker_user = UserFactory.create_once(cls.speaker_email).name
 		cls.other_user = UserFactory.create_once("other-api@example.com").name
-		cls.guest_proposal = TalkProposalFactory.create_as_guest(cls.event, cls.speaker_user).name
+		cls.guest_proposal = TalkProposalFactory.create_as_guest(cls.event, cls.speaker_email).name
 
 	def test_returns_guest_submitted_proposal_for_speaker(self):
 		self.assertIn(self.guest_proposal, self.listed_names(self.speaker_user))
@@ -40,7 +41,7 @@ class TestGetMyProposals(IntegrationTestCase):
 		self.assertEqual(row["status"], "Review Pending")
 		self.assertEqual(
 			row["speakers"],
-			[{"first_name": "Speaker", "last_name": None, "email": self.speaker_user}],
+			[{"first_name": "Speaker", "last_name": None, "email": self.speaker_email}],
 		)
 
 	def test_speakers_keep_their_row_order(self):
@@ -93,12 +94,13 @@ class TestAcceptProposal(IntegrationTestCase):
 		super().setUpClass()
 		cls.manager = UserFactory.create_once("accept-manager@example.com").name
 		cls.outsider = UserFactory.create_once("accept-outsider@example.com").name
-		cls.speaker = UserFactory.create_once("accept-speaker@example.com").name
+		cls.speaker_email = "accept-speaker@example.com"
+		cls.speaker = UserFactory.create_once(cls.speaker_email).name
 		team = BuzzTeamFactory.create_owned_by(cls.manager).name
 		cls.event = str(BuzzEventFactory.create(team=team).name)
 
 	def setUp(self):
-		self.proposal = TalkProposalFactory.create_as_guest(self.event, self.speaker).name
+		self.proposal = TalkProposalFactory.create_as_guest(self.event, self.speaker_email).name
 
 	def test_accepting_creates_the_talk_and_sets_the_status(self):
 		with self.set_user(self.manager):
@@ -121,7 +123,7 @@ class TestAcceptProposal(IntegrationTestCase):
 		with self.set_user(self.manager):
 			accept_proposal(proposal)
 
-		self.assertTrue(frappe.db.exists("Speaker Profile", {"user": email}))
+		self.assertTrue(frappe.db.exists("Speaker Profile", {"user": get_user_by_email(email)}))
 
 	def test_accepting_twice_reuses_the_talk_rather_than_duplicating_it(self):
 		with self.set_user(self.manager):

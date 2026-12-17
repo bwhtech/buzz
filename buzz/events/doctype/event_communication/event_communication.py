@@ -7,6 +7,7 @@ from frappe.model.document import Document
 from buzz.api.communications.exceptions import NoRecipients
 from buzz.api.communications.services import recipients_of
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
+from buzz.users import email_of
 
 
 class EventCommunication(Document):
@@ -25,7 +26,7 @@ class EventCommunication(Document):
 			raw_html=True,
 			add_css=False,
 			# No team support address yet: replies reach whoever pressed Send.
-			reply_to=get_event_team_settings(self.event).support_email or self.owner,
+			reply_to=get_event_team_settings(self.event).support_email or email_of(self.owner),
 			reference_doctype=self.doctype,
 			reference_name=self.name,
 			send_after=self.scheduled_at,

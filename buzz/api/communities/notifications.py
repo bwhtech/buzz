@@ -1,26 +1,22 @@
 import frappe
 from frappe import _
-from frappe.utils import format_datetime, get_url
+from frappe.utils import format_datetime, get_email_addresses, get_url
 
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings
-from buzz.permissions import WRITE_ROLES
-
-
-def community_managers(community: str) -> list[str]:
-	filters = {"team": community, "enabled": 1, "team_role": ["in", list(WRITE_ROLES)]}
-	return frappe.get_all("Buzz Team Membership", filters=filters, pluck="user")
+from buzz.subscriptions import notify_team
+from buzz.users import email_of
 
 
 def community_contact(community: str) -> str | None:
 	"""Where a submitter's reply goes: the community's support email, else its owner."""
 	owner = {"team": community, "enabled": 1, "team_role": "Owner"}
-	return get_team_settings(community).support_email or frappe.db.get_value(
-		"Buzz Team Membership", owner, "user"
+	return get_team_settings(community).support_email or email_of(
+		frappe.db.get_value("Buzz Team Membership", owner, "user")
 	)
 
 
 def team_name(team: str) -> str:
-	return frappe.db.get_value("Buzz Team", team, "team_name")
+	return frappe.get_cached_value("Buzz Team", team, "team_name")
 
 
 def submitting_team(request) -> str:
@@ -42,23 +38,37 @@ def external_event(request) -> dict | None:
 
 
 def send_email(
-	request, recipients: list[str], subject: str, template: str, reply_to: str | None = None, **args
+	request,
+	recipients: list[str],
+	subject: str,
+	template: str,
+	reply_to: str | None = None,
+	community_name: str | None = None,
+	event_doc=None,
+	**args,
 ) -> None:
 	# Administrator and Guest have no inbox; mail to them only fails.
-	recipients = [user for user in recipients if user not in frappe.STANDARD_USERS]
+	recipients = sorted(
+		get_email_addresses((user for user in recipients if user not in frappe.STANDARD_USERS), enabled=None)
+	)
 	if not recipients:
 		return
+	resolved_event_doc = (
+		event_doc
+		if event_doc is not None
+		else (frappe.get_cached_doc("Buzz Event", str(request.event)) if request.event else None)
+	)
 	frappe.sendmail(
 		recipients=recipients,
-		reply_to=None if reply_to in frappe.STANDARD_USERS else reply_to,
+		reply_to=reply_to,
 		subject=subject,
 		template=template,
 		raw_html=True,
 		add_css=False,
 		args={
 			"event_title": request.event_title,
-			"community_name": team_name(request.community),
-			"event_doc": frappe.get_cached_doc("Buzz Event", request.event) if request.event else None,
+			"community_name": community_name or team_name(request.community),
+			"event_doc": resolved_event_doc,
 			"external_event": external_event(request),
 			**args,
 		},
@@ -69,22 +79,40 @@ def send_email(
 
 def notify_submitted(request) -> None:
 	"""Tells the submitter it arrived, and the community's managers it needs a review."""
+	comm_name = team_name(request.community)
+	event_doc = frappe.get_cached_doc("Buzz Event", str(request.event)) if request.event else None
 	if request.submitted_by:
 		send_email(
 			request,
 			[request.submitted_by],
-			_("{0} was sent to {1}").format(request.event_title, team_name(request.community)),
+			_("{0} was sent to {1}").format(request.event_title, comm_name),
 			"community_event_received",
 			reply_to=community_contact(request.community),
+			community_name=comm_name,
+			event_doc=event_doc,
 		)
+	submitter_team = submitting_team(request)
+	subject = _("{0} submitted {1}").format(submitter_team, request.event_title)
+	review_url = get_url(f"/b/manage/communities/{request.community}/calendar")
+	email_users = notify_team(
+		"community_submission",
+		request.community,
+		subject,
+		request.doctype,
+		request.name,
+		review_url,
+		sends_email=True,
+	)
 	send_email(
 		request,
-		community_managers(request.community),
-		_("{0} submitted {1}").format(submitting_team(request), request.event_title),
+		email_users,
+		subject,
 		"community_event_submitted",
-		reply_to=request.submitted_by,
-		team_name=submitting_team(request),
-		review_url=get_url(f"/b/manage/communities/{request.community}/calendar"),
+		reply_to=email_of(request.submitted_by),
+		community_name=comm_name,
+		event_doc=event_doc,
+		team_name=submitter_team,
+		review_url=review_url,
 	)
 
 
@@ -93,13 +121,14 @@ def notify_reviewed(request) -> None:
 	if not request.submitted_by:
 		return
 	approved = request.status == "Approved"
-	community_route = frappe.db.get_value("Buzz Team", request.community, "route")
+	comm = frappe.get_cached_value("Buzz Team", request.community, ["route", "team_name"], as_dict=True) or {}
 	send_email(
 		request,
 		[request.submitted_by],
 		(_("{0} was approved") if approved else _("{0} was not approved")).format(request.event_title),
 		"community_event_approved" if approved else "community_event_rejected",
 		reply_to=community_contact(request.community),
-		community_url=get_url(f"/{community_route}"),
+		community_name=comm.get("team_name"),
+		community_url=get_url(f"/{comm['route']}") if comm.get("route") else None,
 		review_note=request.review_note,
 	)

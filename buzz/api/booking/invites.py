@@ -1,3 +1,4 @@
+from functools import cached_property
 from typing import TYPE_CHECKING
 
 import frappe
@@ -13,6 +14,7 @@ from buzz.api.events.services import manageable_event
 from buzz.api.imports.sponsors import normalize
 from buzz.api.imports.spreadsheet import Spreadsheet
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
+from buzz.users import users_by_email
 
 if TYPE_CHECKING:
 	from buzz.ticketing.doctype.event_booking.event_booking import EventBooking
@@ -69,13 +71,54 @@ class InviteService:
 
 	def each_new_guest(self, rows: list[InviteRequest], act) -> list[InviteOutcome]:
 		"""Runs `act` once per new email; repeats are dropped, existing guests reported as skipped."""
-		outcomes, seen = [], set()
+		unique_rows, seen = [], set()
 		for row in rows:
 			row.email = row.email.lower()
 			if row.email in seen:
 				continue
 			seen.add(row.email)
-			outcomes.append(self.skipped(row.email) or act(row))
+			unique_rows.append(row)
+		if not unique_rows:
+			return []
+		emails = [row.email for row in unique_rows]
+		event = str(self.event.name)
+		registered = {
+			email.lower()
+			for email in frappe.get_all(
+				"Event Ticket",
+				filters={"event": event, "attendee_email": ["in", emails], "docstatus": 1},
+				pluck="attendee_email",
+			)
+			if email
+		}
+		remaining = [email for email in emails if email not in registered]
+		# An invite is a draft booking for the invitee's user, whose ID is not their email.
+		email_by_user = {row.name: email for email, row in users_by_email(remaining).items()}
+		already_invited = (
+			{
+				email_by_user[user]
+				for user in frappe.get_all(
+					"Event Booking",
+					filters={
+						"event": event,
+						"user": ["in", list(email_by_user)],
+						"docstatus": 0,
+						"status": ["in", list(OPEN)],
+					},
+					pluck="user",
+				)
+			}
+			if email_by_user
+			else set()
+		)
+		outcomes = []
+		for row in unique_rows:
+			if row.email in registered:
+				outcomes.append(InviteOutcome(email=row.email, status="registered"))
+			elif row.email in already_invited:
+				outcomes.append(InviteOutcome(email=row.email, status="already invited"))
+			else:
+				outcomes.append(act(row))
 		return outcomes
 
 	def read_sheet(self, file_url: str | None, text: str | None) -> list[InviteSheetRow]:
@@ -91,19 +134,13 @@ class InviteService:
 			TooManyInvites.throw(limit=INVITE_LIMIT)
 		return [InviteRequest.model_validate(row) for row in invites]
 
-	def skipped(self, email: str) -> InviteOutcome | None:
-		event = self.event.name
-		if frappe.db.exists("Event Ticket", {"event": event, "attendee_email": email, "docstatus": 1}):
-			return InviteOutcome(email=email, status="registered")
-		if frappe.db.exists(
-			"Event Booking", {"event": event, "user": email, "docstatus": 0, "status": ("in", OPEN)}
-		):
-			return InviteOutcome(email=email, status="already invited")
-		return None
+	@cached_property
+	def host_name(self) -> str:
+		return get_fullname(frappe.session.user)
 
 	def invite(self, row: InviteRequest, message: str | None) -> InviteOutcome:
 		booking = self.create_booking(row)
-		send_invite_email(booking, message)
+		send_invite_email(booking, message, event_title=self.event.title, host=self.host_name)
 		return InviteOutcome(email=row.email, status="invited", booking=booking.name)
 
 	def add_one(self, row: InviteRequest) -> InviteOutcome:
@@ -153,17 +190,22 @@ def invited_user(email: str, full_name: str) -> str:
 		frappe.flags.in_import = importing
 
 
-def send_invite_email(booking: "EventBooking", message: str | None) -> None:
+def send_invite_email(
+	booking: "EventBooking",
+	message: str | None,
+	event_title: str | None = None,
+	host: str | None = None,
+) -> None:
 	accept_url = get_url(f"/b/invite/{booking.name}?token={get_booking_access_token(booking.name)}")
-	event_title = frappe.get_cached_value("Buzz Event", booking.event, "title")
+	resolved_title = event_title or frappe.get_cached_value("Buzz Event", str(booking.event), "title")
 	booking.send_booking_email(
 		template=None,
 		builtin="booking_invite",
-		subject=_("You're invited to {0}").format(event_title),
+		subject=_("You're invited to {0}").format(resolved_title),
 		always=True,
 		accept_url=accept_url,
 		message=(message or "").strip() or None,
-		host=get_fullname(frappe.session.user),
+		host=host or get_fullname(frappe.session.user),
 	)
 
 

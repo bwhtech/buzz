@@ -1,0 +1,19 @@
+{# The event row on /discover and /events: a 2:1 thumbnail beside the date, title and place.
+   Import `with context` so it sees `_`; themes/discover.css styles it inside .discover-page. #}
+{% macro discover_card(event) %}{% autoescape true %}
+<a class="discover-event" href="{{ event.url }}"{% if event.is_external %} target="_blank" rel="noopener"{% endif %}>
+	<span class="discover-event-media">{% if event.image %}<img src="{{ event.image }}" loading="lazy" alt="">{% else %}<event-banner seed="{{ event.title }}"></event-banner>{% endif %}</span>
+	<span class="discover-event-body">
+		<span class="discover-event-when">
+			{% if event.is_live %}<span class="event-card-live"><span class="live-dot"></span>{{ _("Live") }}</span>{% if event.until_label %}<span>{{ event.until_label }}</span>{% endif %}
+			{% else %}<span>{{ event.date_label }}</span>{% endif %}
+		</span>
+		<span class="discover-event-title" title="{{ event.title }}" dir="auto">{{ event.title }}</span>
+		{% if event.place %}
+		<span class="discover-event-meta">
+			<span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true">{% if event.is_online %}<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>{% else %}<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>{% endif %}</svg><span dir="auto">{{ event.place }}</span></span>
+		</span>
+		{% endif %}
+	</span>
+</a>
+{% endautoescape %}{% endmacro %}

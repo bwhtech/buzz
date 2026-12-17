@@ -53,8 +53,6 @@ def profile_owner(team) -> frappe._dict | None:
 	"""The owner whose profile shows this team, while that profile is public."""
 	if not (team.is_personal and personal_teams_enabled()):
 		return None
-	if not frappe.db.exists("Buzz Event", {"team": team.name, "is_published": 1}):
-		return None
 	owner = personal_team_owner(team.name)
 	return owner if owner and owner.username else None
 

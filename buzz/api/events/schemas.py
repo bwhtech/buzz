@@ -5,6 +5,7 @@ from pydantic import Field
 
 from buzz.api.filters.schemas import FilterField
 from buzz.api.schemas import APIRequest, APIResponse
+from buzz.api.tags.schemas import TagItem
 from buzz.events.doctype.event_venue.details import VenueDetails
 
 
@@ -26,7 +27,7 @@ class MyEvent(APIResponse):
 	name: str
 	title: str
 	route: str | None = None
-	start_date: date
+	start_date: date | None = None
 	end_date: date | None = None
 	start_time: timedelta | None = None
 	end_time: timedelta | None = None
@@ -36,6 +37,7 @@ class MyEvent(APIResponse):
 	# An external calendar row has no Buzz state to archive, so it reads as published.
 	is_published: bool = True
 	is_host: bool
+	is_co_host: bool = False
 	is_attendee: bool
 	team: str | None = None
 	team_name: str | None = None
@@ -48,11 +50,52 @@ class MyEventsResponse(APIResponse):
 
 
 class EventHostRef(APIResponse):
-	"""One name under "Hosted by" — the event's team, or one of its co-hosts."""
+	"""One name under "Hosted by" — the event's team, or one of its co-hosts.
+
+	`host` names an Event Host for a manual co-host, an email for an invitation, else a Buzz Team.
+	"""
 
 	host: str
 	label: str
 	logo: str | None = None
+	kind: Literal["manual", "team", "person", "email"] = "team"
+	status: Literal["Accepted", "Pending", "Declined"] = "Accepted"
+	url: str | None = None
+	# Section -> View | Edit | None for a linked co-host; left empty on public pages.
+	access: dict[str, str | None] = Field(default_factory=dict)
+
+
+class CoHostCandidate(APIResponse):
+	team: str
+	label: str
+	logo: str | None = None
+	kind: Literal["team", "person"]
+	subtitle: str | None = None
+	# The caller runs this team, so adding it skips the request.
+	managed: bool = False
+
+
+class CoHostInvite(APIResponse):
+	"""What the invite page shows before the person answers."""
+
+	event_title: str
+	host_name: str
+	inviter: str
+	email: str
+	has_account: bool
+
+
+class CoHostedEvent(APIResponse):
+	"""An event a team co-hosts or is asked to, with what the host lets it manage."""
+
+	event: str
+	title: str
+	route: str | None = None
+	start_date: date | None = None
+	end_date: date | None = None
+	host: EventHostRef | None = None
+	status: Literal["Accepted", "Pending"]
+	access: dict[str, str | None] = Field(default_factory=dict)
 
 
 class EventExternalLink(APIResponse):
@@ -74,7 +117,7 @@ class EventDetail(APIResponse):
 	route: str | None = None
 	team: str | None = None
 	modified: datetime
-	start_date: date
+	start_date: date | None = None
 	end_date: date | None = None
 	start_time: timedelta | None = None
 	end_time: timedelta | None = None
@@ -103,6 +146,11 @@ class GuestAddOn(APIResponse):
 	value: str | None = None
 
 
+class GuestAnswer(APIResponse):
+	label: str
+	value: str
+
+
 class ZoneStatus(APIResponse):
 	name: str
 	title: str
@@ -123,6 +171,10 @@ class EventGuest(APIResponse):
 	checked_in_at: datetime | None = None
 	# Where the guest stands at each enabled zone, default first.
 	zones: list[ZoneStatus] = Field(default_factory=list)
+	booking: str | None = None
+	# Ticket answers first, then the booking's.
+	answers: list[GuestAnswer] = Field(default_factory=list)
+	tags: list[TagItem] = Field(default_factory=list)
 
 
 class GuestTicketType(APIResponse):
@@ -135,6 +187,7 @@ class GuestTicketType(APIResponse):
 class ZoneOption(APIResponse):
 	name: str
 	title: str
+	color: str = "gray"
 	is_default: bool = False
 	# Guests checked in at the zone, out of the tickets it lets in.
 	checked_in: int = 0
@@ -147,6 +200,8 @@ class EventGuestsResponse(APIResponse):
 	start_date: date | None = None
 	start_time: timedelta | None = None
 	end_date: date | None = None
+	end_time: timedelta | None = None
+	is_live: bool = False
 	venue: str | None = None
 	route: str | None = None
 	# Everyone registered, then everyone the current search matches — the second is the
@@ -162,6 +217,10 @@ class EventGuestsResponse(APIResponse):
 	filter_fields: list[FilterField]
 	# The event's enabled check-in zones, default first.
 	zones: list[ZoneOption] = Field(default_factory=list)
+	# The team's guest tags, which the guest drawer offers, and the team it makes new ones in.
+	team: str | None = None
+	tags: list[TagItem] = Field(default_factory=list)
+	can_tag: bool = False
 
 
 class DailyRegistrations(APIResponse):
@@ -196,9 +255,9 @@ class RouteAvailability(APIResponse):
 class NewEvent(APIRequest):
 	team: str
 	title: str
-	start_date: date
-	start_time: timedelta
-	end_time: timedelta
+	start_date: date | None = None
+	start_time: timedelta | None = None
+	end_time: timedelta | None = None
 	end_date: date | None = None
 	about: str | None = None
 	banner_image: str | None = None
@@ -351,6 +410,70 @@ class EventCoupons(APIResponse):
 	title: str
 	can_write: bool
 	registration_link: str | None
+	# The last day a coupon can run to.
+	end_date: date | None
 	coupons: list[CouponItem]
 	ticket_types: list[CouponTicketType]
 	discounted: list[CurrencyAmount]
+
+
+class EventCheckInRow(APIResponse):
+	"""One scan: a ticket let in at a zone."""
+
+	name: str
+	ticket: str
+	attendee_name: str | None = None
+	attendee_email: str | None = None
+	ticket_type: str | None = None
+	zone: str | None = None
+	zone_title: str | None = None
+	zone_color: str | None = None
+	date: date
+	checked_in_at: datetime
+	# Who scanned the ticket in.
+	checked_in_by: str | None = None
+
+
+class CheckInDay(APIResponse):
+	date: date
+	count: int
+
+
+class CheckInArrivals(APIResponse):
+	# A slot's start as "09:15", and guests whose first scan that day fell in its 15 minutes.
+	time: str
+	count: int
+
+
+class EventCheckIns(APIResponse):
+	check_ins: list[EventCheckInRow]
+	has_next_page: bool = False
+	# Every day with a scan, newest first, so the list can be narrowed to one.
+	days: list[CheckInDay] = Field(default_factory=list)
+	filter_fields: list[FilterField] = Field(default_factory=list)
+
+
+class ZoneSummary(APIResponse):
+	name: str
+	title: str
+	color: str = "gray"
+	is_default: bool = False
+	# Tickets the zone lets in, and how many of them checked in over the chosen days.
+	eligible: int = 0
+	checked_in: int = 0
+	# Guests checked in on each day with a scan here, oldest first.
+	days: list[CheckInDay] = Field(default_factory=list)
+
+
+class CheckInSummary(APIResponse):
+	title: str | None = None
+	start_date: date | None = None
+	end_date: date | None = None
+	total: int
+	# Guests checked in at any zone over the chosen days.
+	checked_in: int
+	zones: list[ZoneSummary]
+	# Guests checked in on each day with a scan, oldest first, days outside the event too.
+	days: list[CheckInDay] = Field(default_factory=list)
+	# Today's arrivals every 15 minutes, up to now; None when today is not an event day.
+	arrivals: list[CheckInArrivals] | None = None

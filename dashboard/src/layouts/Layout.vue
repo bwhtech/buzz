@@ -3,14 +3,17 @@
 		class="min-h-dvh bg-surface-base text-ink-gray-8"
 		:class="{ 'h-dvh overflow-hidden': fullBleed }"
 	>
-		<template v-if="routerReady && !fullBleed && !siteHeaderHidden">
+		<template v-if="routerReady && !fullBleed && !siteHeaderHidden && meta.siteHeader !== false">
 			<SiteHeader />
 		</template>
 		<div :class="contentClass">
 			<template v-if="!routerReady">
 				<ManagerShellPlaceholder v-if="fullBleed" />
 			</template>
-			<LoginRequired v-else-if="requires_auth && !session.isLoggedIn" />
+			<LoginRequired
+				v-else-if="requires_auth && !session.isLoggedIn"
+				:message="meta.loginMessage as string | undefined"
+			/>
 			<slot v-else></slot>
 		</div>
 	</div>

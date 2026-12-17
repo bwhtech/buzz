@@ -1,46 +1,12 @@
 {% extends "buzz/templates/event_page/layout.html" %}
 
-{% block title %}{% autoescape true %}{{ title }}{% endautoescape %}{% endblock %}
+{% block title %}{% autoescape true %}{{ meta.title }} · {{ brand.name }}{% endautoescape %}{% endblock %}
 
 {% block meta_block %}{% autoescape true %}
-	<meta name="description" content="{{ meta.description }}">
-	<meta property="og:type" content="website">
-	<meta property="og:site_name" content="{{ brand.name }}">
-	<meta property="og:title" content="{{ meta.title }}">
-	<meta property="og:description" content="{{ meta.description }}">
-	<meta property="og:url" content="{{ meta.url }}">
-	{% if meta.image %}<meta property="og:image" content="{{ meta.image }}">{% endif %}
-	{% if meta.image_size %}
-	<meta property="og:image:width" content="{{ meta.image_size[0] }}">
-	<meta property="og:image:height" content="{{ meta.image_size[1] }}">
-	{% endif %}
-	<meta name="twitter:card" content="{{ meta.card }}">
-	<meta name="twitter:title" content="{{ meta.title }}">
-	<meta name="twitter:description" content="{{ meta.description }}">
-	{% if meta.image %}<meta name="twitter:image" content="{{ meta.image }}">{% endif %}
-	<link rel="canonical" href="{{ meta.url }}">
+	{{ super() }}
 	<link rel="stylesheet" href="/assets/buzz/themes/team.css">
 	<link rel="stylesheet" href="/assets/buzz/themes/event_card.css">
 	<link rel="stylesheet" href="/assets/buzz/themes/team_map.css">
-	{# A community just created on /community grows out of the create form. Runs before the
-	   first render, as pagereveal needs; see dashboard/src/islands/create-community/reveal.ts. #}
-	<script>
-		(() => {
-			const created = JSON.parse(sessionStorage.getItem("buzz:community-created") || "null")
-			if (!created?.from || matchMedia("(prefers-reduced-motion: reduce)").matches) return
-			const style = document.createElement("style")
-			style.textContent = "@view-transition { navigation: auto; } ::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }"
-			document.head.append(style)
-			addEventListener("pagereveal", (event) => {
-				event.viewTransition?.ready.then(() =>
-					document.documentElement.animate(
-						{ clipPath: [`inset(${created.from} round 12px)`, "inset(0px 0px 0px 0px round 0px)"] },
-						{ duration: 520, easing: "cubic-bezier(0.23, 1, 0.32, 1)", pseudoElement: "::view-transition-new(root)" },
-					),
-				)
-			}, { once: true })
-		})()
-	</script>
 {% endautoescape %}{% endblock %}
 
 {% block content %}{% autoescape true %}
@@ -59,8 +25,10 @@
 			{% if doc.logo %}<img class="team-logo" src="{{ doc.logo }}" alt="">{% else %}<span class="team-logo" aria-hidden="true">{{ doc.team_name[:1] | upper }}</span>{% endif %}
 			<div class="team-identity-text">
 				<h1 class="event-title">{{ doc.team_name }}</h1>
-				<p class="team-stats">{% if events_hosted == 1 %}{{ _("1 event hosted") }}{% else %}{{ _("{0} events hosted").format(events_hosted) }}{% endif %}</p>
+				<p class="team-stats">{% if events_hosted == 1 %}{{ _("1 event hosted") }}{% else %}{{ _("{0} events hosted").format(events_hosted) }}{% endif %}{% if can_follow %} · <span data-follower-count>{% if follower_count == 1 %}{{ _("1 follower") }}{% else %}{{ _("{0} followers").format(follower_count) }}{% endif %}</span>{% endif %}</p>
 			</div>
+			{% if can_follow or doc.accept_community_submissions %}
+			<div class="team-actions">
 			{% if doc.accept_community_submissions %}
 			{% set event_action = _("Add Event") if is_organizer else _("Submit Event") %}
 			{% if is_guest %}
@@ -68,6 +36,18 @@
 			{% else %}
 			<button type="button" class="es-button team-event-action" data-variant="subtle" data-size="md" data-island="add-event" data-island-inline data-props='{{ {"community": doc.name, "canReview": is_organizer, "isPublicPage": true} | tojson }}'><span class="icon lucide-plus" aria-hidden="true"></span>{{ event_action }}</button>
 			{% endif %}
+			{% endif %}
+			{% if can_follow %}
+			{% if is_guest %}
+			{# Signing in returns here with ?follow=1, and the island below follows on load. #}
+			{% set follow_next = "/" ~ doc.route ~ "?follow=1" %}
+			<a class="es-button team-follow-action" data-variant="solid" data-size="md" href="/b/login?redirect-to={{ follow_next | urlencode }}" data-island="login" data-props='{{ {"next": follow_next} | tojson }}'>{{ _("Follow") }}</a>
+			{% else %}
+			{# The server's label matches the island's, so nothing moves when it mounts. #}
+			<button type="button" class="es-button team-follow-action" data-variant="{{ 'subtle' if is_following else 'solid' }}" data-size="md" data-island="follow-community" data-island-inline{% if auto_follow %} data-island-auto{% endif %} data-props='{{ {"team": doc.name, "teamName": doc.team_name, "isFollowing": is_following, "isMuted": is_muted, "followerCount": follower_count, "preferences": follow_preferences, "autoFollow": auto_follow} | tojson }}'>{% if not is_following %}{{ _("Follow") }}{% elif is_muted %}{{ _("Muted") }}{% else %}{{ _("Following") }}{% endif %}</button>
+			{% endif %}
+			{% endif %}
+			</div>
 			{% endif %}
 		</header>
 
@@ -96,7 +76,7 @@
 				<section class="team-about">
 					<h2 class="label">{{ _("About") }}</h2>
 					{% if doc.short_description %}<p class="team-tagline">{{ doc.short_description }}</p>{% endif %}
-					{% if doc.about %}<div class="prose">{{ doc.about | safe }}</div>{% endif %}
+					{% if doc.about %}<div class="prose">{{ doc.about | replace("&nbsp;", " ") | safe }}</div>{% endif %}
 					{% if links %}
 					<ul class="host-list team-links">
 						{% for link in links %}

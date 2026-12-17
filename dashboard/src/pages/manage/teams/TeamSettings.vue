@@ -4,9 +4,11 @@ import { computed, ref } from "vue"
 import { useRoute, useRouter } from "vue-router"
 
 import SaveActions from "@/components/dashboard/teams/SaveActions.vue"
+import TeamAutomationsSettings from "@/components/dashboard/teams/settings/TeamAutomationsSettings.vue"
 import TeamDisplaySettings from "@/components/dashboard/teams/settings/TeamDisplaySettings.vue"
 import TeamOptionsSettings from "@/components/dashboard/teams/settings/TeamOptionsSettings.vue"
 import TeamPageHeader from "@/components/dashboard/teams/TeamPageHeader.vue"
+import NotificationRules from "@/components/settings/NotificationRules.vue"
 import { useIsMobile } from "@/composables/useIsMobile"
 import { useSaveShortcut } from "@/composables/useSaveShortcut"
 import { useTeamSettings } from "@/composables/useTeamSettings"
@@ -20,6 +22,8 @@ useSaveShortcut(settings.save, () => settings.isDirty)
 const sections = [
 	{ value: "display", label: "Display", icon: "lucide-palette" },
 	{ value: "options", label: "Options", icon: "lucide-sliders-horizontal" },
+	{ value: "automations", label: "Emails", icon: "lucide-mail" },
+	{ value: "notifications", label: "My notifications", icon: "lucide-bell" },
 ]
 
 const router = useRouter()
@@ -110,6 +114,20 @@ const sectionLabel = computed(() => sections.find((item) => item.value === secti
 				:class="showSection ? isMobile && 'enter-from-right' : 'hidden'"
 			>
 				<TeamOptionsSettings :settings="settings" />
+			</TabPanel>
+			<TabPanel
+				value="automations"
+				class="min-w-0 flex-1 focus:outline-none"
+				:class="showSection ? isMobile && 'enter-from-right' : 'hidden'"
+			>
+				<TeamAutomationsSettings :team="settings.overview.data.name" />
+			</TabPanel>
+			<TabPanel
+				value="notifications"
+				class="min-w-0 flex-1 focus:outline-none"
+				:class="showSection ? isMobile && 'enter-from-right' : 'hidden'"
+			>
+				<NotificationRules scope-doctype="Buzz Team" :scope-name="settings.overview.data.name" />
 			</TabPanel>
 		</Tabs>
 	</div>

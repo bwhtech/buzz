@@ -140,7 +140,6 @@
 	font-weight: 600;
 }
 
-.team-map-pin:hover .team-map-pin-tooltip,
 .team-map-pin:focus-visible .team-map-pin-tooltip,
 .team-map-pin[data-highlighted] .team-map-pin-tooltip {
 	opacity: 1;
@@ -188,6 +187,11 @@
 	transition:
 		background-color 150ms ease,
 		color 150ms ease;
+}
+
+.team-map-controls button:disabled {
+	opacity: 0.4;
+	cursor: default;
 }
 
 .team-map-controls button[aria-pressed="true"] {
@@ -332,6 +336,10 @@ button.calendar-day {
 }
 
 @media (hover: hover) and (pointer: fine) {
+	.team-map-pin:hover .team-map-pin-tooltip {
+		opacity: 1;
+	}
+
 	button.calendar-day:hover {
 		background: var(--surface-raised);
 	}

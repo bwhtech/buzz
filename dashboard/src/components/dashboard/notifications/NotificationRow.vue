@@ -10,6 +10,8 @@ const emit = defineEmits<{ open: [] }>()
 const KIND = {
 	comment: { icon: "lucide-message-square", verb: "commented" },
 	reply: { icon: "lucide-reply", verb: "replied" },
+	mention: { icon: "lucide-at-sign", verb: "mentioned you" },
+	update: { icon: "lucide-bell", verb: "updated" },
 }
 
 const kind = computed(() => KIND[props.notification.kind])
@@ -25,8 +27,9 @@ const age = computed(() => {
 })
 
 const summary = computed(() => {
-	const { actor, snippet, event_title } = props.notification
-	if (snippet) return `${actor}: ${snippet}`
+	const { actor, snippet, event_title, kind: k } = props.notification
+	// An update is the system's own news, so it has no speaker to name.
+	if (snippet) return k === "update" || !actor ? snippet : `${actor}: ${snippet}`
 	return [`${actor} ${kind.value.verb}`, event_title].filter(Boolean).join(" · ")
 })
 </script>
@@ -34,13 +37,13 @@ const summary = computed(() => {
 <template>
 	<button
 		type="button"
-		class="flex w-full items-start gap-3 rounded-[10px] px-3 py-2.5 text-left transition-[background-color,transform] duration-150 ease-out hover:bg-surface-gray-2 focus-visible:outline-none focus-visible:focus-ring active:scale-[0.99]"
+		class="flex w-full items-start gap-3 rounded-[10px] px-3 py-2.5 text-left transition-[background-color,transform] duration-150 ease-out hover:bg-surface-gray-2 active:scale-[0.99]"
 		@click="emit('open')"
 	>
 		<span class="relative size-8 shrink-0">
 			<Avatar
 				:image="notification.actor_image ?? undefined"
-				:label="notification.actor"
+				:label="notification.actor || notification.title || 'Buzz'"
 				size="xl"
 			/>
 			<span

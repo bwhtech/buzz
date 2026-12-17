@@ -29,6 +29,8 @@ from buzz.api.communities.exceptions import (
 from buzz.api.teams import get_team_events
 from buzz.events.doctype.buzz_team.team_page import TeamPage
 from buzz.tests.factories import BuzzEventFactory, BuzzTeamFactory, BuzzTeamMembershipFactory, UserFactory
+from buzz.tests.utils import inbox, mute_outgoing_email
+from buzz.users import email_of
 
 SENDMAIL = "buzz.api.communities.notifications.frappe.sendmail"
 
@@ -120,14 +122,24 @@ class TestSubmitting(CommunityTestCase):
 
 		self.assertEqual(
 			self.emails(),
-			[([self.organiser], "community_event_received"), ([self.curator], "community_event_submitted")],
+			[
+				([email_of(self.organiser)], "community_event_received"),
+				([email_of(self.curator)], "community_event_submitted"),
+			],
 		)
+
+	def test_the_community_managers_also_see_it_in_their_inbox_without_a_second_email(self):
+		mute_outgoing_email(self)  # Frappe emails a notification only through an outgoing account.
+		self.submit()
+
+		self.assertIn(("update", f"Chapter Builders submitted {self.event_title}"), inbox(self.curator))
+		self.assertEqual(len(self.emails()), 2)
 
 	def test_replies_reach_the_other_side(self):
 		self.submit()
 
 		received, submitted = (call.kwargs["reply_to"] for call in self.sendmail.call_args_list)
-		self.assertEqual((received, submitted), (self.curator, self.organiser))
+		self.assertEqual((received, submitted), (email_of(self.curator), email_of(self.organiser)))
 
 	def test_administrator_is_never_emailed(self):
 		BuzzTeamMembershipFactory.create(team=self.community, user="Administrator", team_role="Manager")
@@ -182,7 +194,7 @@ class TestReviewing(CommunityTestCase):
 
 		self.assertEqual(self.status_of(request), "Approved")
 		self.assertIn(self.event_title, self.page_titles())
-		self.assertEqual(self.sendmail.call_args.kwargs["recipients"], [self.organiser])
+		self.assertEqual(self.sendmail.call_args.kwargs["recipients"], [email_of(self.organiser)])
 
 	def test_pending_and_rejected_events_stay_off_the_page(self):
 		self.submit()
@@ -290,7 +302,10 @@ class TestReviewing(CommunityTestCase):
 		self.assertEqual([row.event_title for row in pending], ["Rust Meetup"])
 		self.assertEqual(
 			self.emails(),
-			[([self.viewer], "community_event_received"), ([self.curator], "community_event_submitted")],
+			[
+				([email_of(self.viewer)], "community_event_received"),
+				([email_of(self.curator)], "community_event_submitted"),
+			],
 		)
 
 	def test_an_external_event_link_must_be_http(self):
@@ -317,8 +332,8 @@ class TestReviewing(CommunityTestCase):
 			"event_title": "Rust Meetup",
 			"host": "Rustaceans",
 			"event_location": "WeWork, Bengaluru",
-			"start_datetime": "2026-12-01 18:00:00",
-			"end_datetime": "2026-12-01 20:00:00",
+			"start_datetime": f"{add_days(today(), 30)} 18:00:00",
+			"end_datetime": f"{add_days(today(), 30)} 20:00:00",
 			"event_url": "https://lu.ma/rust",
 		}
 		self.review(add_external_event, self.community, event)

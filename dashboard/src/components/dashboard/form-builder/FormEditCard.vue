@@ -1,11 +1,21 @@
+<script lang="ts">
+// The loaded card's exact height, so the placeholder and the card swap without a shift.
+export const FORM_CARD_SKELETON = "h-[194.6px] w-full rounded-5"
+</script>
+
 <script setup lang="ts">
 import { Badge, Button, Skeleton, useDoc } from "frappe-ui"
 import { computed } from "vue"
 import { useRoute } from "vue-router"
 
-import type { BuzzFormDoc } from "@/components/dashboard/form-builder/useFormBuilder"
+import { type BuzzFormDoc, isPastCutoff } from "@/components/dashboard/form-builder/useFormBuilder"
 
-const props = defineProps<{ form: string }>()
+// `closed` is the server's answer when the caller has it: a registration form also
+// closes once its event ends. Without it, the form's own switch and cutoff decide.
+// undefined, not false, when absent: a boolean prop otherwise reads false and hides the fallback.
+const props = withDefaults(defineProps<{ form: string; closed?: boolean }>(), {
+	closed: undefined,
+})
 
 const route = useRoute()
 const doc = useDoc<BuzzFormDoc>({ doctype: "Buzz Form", name: props.form })
@@ -14,6 +24,12 @@ const editRoute = computed(() => ({
 	name: "event-form",
 	params: { eventId: route.params.eventId as string, formName: props.form },
 }))
+
+const isClosed = computed(() => {
+	if (props.closed !== undefined) return props.closed
+	const form = doc.doc
+	return !form?.publish || isPastCutoff(form)
+})
 
 const TALL_FIELDTYPES = ["Small Text", "Text", "Long Text", "Text Editor", "Markdown Editor"]
 
@@ -52,10 +68,7 @@ const questions = computed(() =>
 		<div class="flex items-center justify-between gap-2 border-t border-outline-gray-1 px-3 py-2.5">
 			<div class="min-w-0 space-y-1">
 				<p class="truncate text-p-sm font-medium text-ink-gray-9">{{ doc.doc.title }}</p>
-				<Badge
-					:theme="doc.doc.publish ? 'green' : 'gray'"
-					:label="doc.doc.publish ? 'Live' : 'Draft'"
-				/>
+				<Badge :theme="isClosed ? 'red' : 'green'" :label="isClosed ? 'Closed' : 'Live'" />
 			</div>
 			<Button
 				class="shrink-0 after:absolute after:inset-0"
@@ -67,5 +80,5 @@ const questions = computed(() =>
 			/>
 		</div>
 	</div>
-	<Skeleton v-else-if="doc.loading" class="h-[11.5rem] w-full rounded-5" />
+	<Skeleton v-else-if="!doc.error" :class="FORM_CARD_SKELETON" />
 </template>

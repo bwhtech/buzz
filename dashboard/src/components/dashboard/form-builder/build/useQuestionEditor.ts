@@ -62,6 +62,14 @@ function moveParagraphText(question: FormQuestion, fieldtype: string) {
 	}
 }
 
+function convert(question: FormQuestion, fieldtype: string) {
+	moveParagraphText(question, fieldtype)
+	if (question.label === fieldType(question.fieldtype).label)
+		question.label = fieldType(fieldtype).label
+	if (CHOICE_TYPES.includes(fieldtype) && !question.options) question.options = DEFAULT_OPTIONS
+	question.fieldtype = fieldtype
+}
+
 export function useQuestionEditor(questions: () => FormQuestion[], rules: () => LogicRule[]) {
 	const selected = ref<FormQuestion | null>(null)
 	// On a phone, settings open as a sheet only when asked for, so tapping a label edits it.
@@ -125,14 +133,6 @@ export function useQuestionEditor(questions: () => FormQuestion[], rules: () => 
 		const from = indexOf(question)
 		const [row] = questions().splice(from, 1)
 		questions().splice(to > from ? to - 1 : to, 0, row)
-	}
-
-	function convert(question: FormQuestion, fieldtype: string) {
-		moveParagraphText(question, fieldtype)
-		if (question.label === fieldType(question.fieldtype).label)
-			question.label = fieldType(fieldtype).label
-		if (CHOICE_TYPES.includes(fieldtype) && !question.options) question.options = DEFAULT_OPTIONS
-		question.fieldtype = fieldtype
 	}
 
 	return {

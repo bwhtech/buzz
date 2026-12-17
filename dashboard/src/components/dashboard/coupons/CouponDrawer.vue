@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Alert, Button, ErrorMessage, dayjsLocal, toast, useDoc, useNewDoc } from "frappe-ui"
 import { computed, ref, watch } from "vue"
+import { useRouter } from "vue-router"
 
 import {
 	Drawer,
@@ -9,9 +10,12 @@ import {
 	DrawerDescription,
 	DrawerTitle,
 } from "@/components/common/drawer"
+import EnabledAlert from "@/components/dashboard/EnabledAlert.vue"
 import { keepLastValue } from "@/components/dashboard/sponsorships/helpers"
+import { useDrawerDraft } from "@/composables/useFormDraft"
 import { useIsMobile } from "@/composables/useIsMobile"
 import type { CouponItem, CouponTicketType } from "@/types"
+import { CouponAvailability } from "@/utils/couponAvailability"
 import {
 	type CouponValues,
 	blankCouponValues,
@@ -34,6 +38,7 @@ const props = defineProps<{
 	// The type a new coupon starts on.
 	newCouponType?: CouponValues["coupon_type"]
 	ticketTypes: CouponTicketType[]
+	eventEndDate: string | null
 	canWrite: boolean
 }>()
 const open = defineModel<boolean>("open", { required: true })
@@ -47,15 +52,54 @@ const step = ref<1 | 2>(1)
 const draft = ref<CouponValues>(blankCouponValues())
 const savedValues = computed(() => (props.coupon ? couponValuesOf(props.coupon) : null))
 
+const availability = computed(() => new CouponAvailability(props.ticketTypes))
+const router = useRouter()
+
+// The preview waits for a picked type, so step 1 has the whole width for the choice.
+const showPreview = computed(() => !isMobile.value && step.value === 2)
+const freeEventAlert = computed(() => {
+	const description = availability.value.freeEventMessage
+	if (step.value !== 1 || !description) return null
+	const nothingAllowed = !availability.value.firstAllowedType
+	return {
+		theme: nothingAllowed ? ("amber" as const) : ("blue" as const),
+		title: nothingAllowed ? "Nothing to create yet" : "This event is free",
+		description,
+		primaryAction: {
+			label: "Add a paid ticket type",
+			variant: "outline" as const,
+			theme: "gray" as const,
+			onClick: () => {
+				router.push({ name: "event-tickets", params: { eventId: props.event } })
+			},
+		},
+	}
+})
+const canContinue = computed(() => availability.value.allowsType(draft.value.coupon_type))
+
+// A new coupon starts on a type the event allows, so Continue never leads to a form
+// that can't save.
+function startingType() {
+	const wanted = props.newCouponType ?? "Promo Code"
+	if (availability.value.allowsType(wanted)) return wanted
+	return availability.value.firstAllowedType ?? wanted
+}
+
 // A fresh copy each time: sharing savedValues' object would let edits change it too.
-const resetDraft = () =>
-	(draft.value = props.coupon
-		? couponValuesOf(props.coupon)
-		: blankCouponValues(props.newCouponType))
+const baselineValues = () =>
+	props.coupon ? couponValuesOf(props.coupon) : blankCouponValues(startingType())
+const resetDraft = () => (draft.value = baselineValues())
+
+const storedDraft = useDrawerDraft(
+	() => open.value && (props.coupon ? `coupon:${props.coupon.name}` : `coupon:new:${props.event}`),
+	draft,
+	baselineValues,
+)
 
 watch(open, (opened) => {
 	if (!opened) return
 	resetDraft()
+	storedDraft.restore()
 	showValidationError.value = false
 	step.value = isNew.value ? 1 : 2
 })
@@ -100,34 +144,19 @@ const typeSummary = computed(() =>
 // A coupon someone has used keeps its type, so past receipts still read true.
 const canChangeType = computed(() => props.canWrite && !shownCoupon.value?.times_used)
 
-const statusAlert = computed(() => {
+const couponStatus = computed(() => {
 	const coupon = shownCoupon.value
-	if (!coupon) return null
-	if (!coupon.enabled)
-		return { theme: "gray" as const, title: "Coupon is disabled", action: "Enable" }
-	if (coupon.status === "Used up")
-		return { theme: "amber" as const, title: "All redemptions used", action: "Disable" }
-	if (coupon.status === "Ended")
-		return { theme: "gray" as const, title: "Coupon has ended", action: "Disable" }
+	if (!coupon) return undefined
+	if (!coupon.enabled) return { theme: "gray" as const, title: "Coupon is disabled" }
+	if (coupon.status === "Used up") return { theme: "amber" as const, title: "No uses left" }
+	if (coupon.status === "Ended") return { theme: "gray" as const, title: "Coupon has ended" }
 	if (coupon.status === "Scheduled")
 		return {
 			theme: "blue" as const,
 			title: `Goes live on ${dayjsLocal(coupon.starts_on ?? undefined).format("D MMM YYYY")}`,
-			action: "Disable",
 		}
-	return { theme: "green" as const, title: "Coupon is active", action: "Disable" }
+	return { theme: "green" as const, title: "Coupon is active" }
 })
-
-async function toggleEnabled() {
-	const enabling = !shownCoupon.value?.enabled
-	await couponDoc.setValue.submit({ enabled: enabling ? 1 : 0 }).catch(() => null)
-	if (couponDoc.setValue.error) {
-		toast.error(serverErrorMessage(couponDoc.setValue.error))
-		return
-	}
-	toast.success(enabling ? "Coupon enabled" : "Coupon disabled")
-	emit("changed")
-}
 
 async function create() {
 	if (creator.loading) return
@@ -142,6 +171,7 @@ async function create() {
 	}
 	toast.success("Coupon created")
 	emit("changed")
+	storedDraft.clear()
 	open.value = false
 }
 
@@ -159,6 +189,7 @@ async function saveChanges() {
 		return
 	}
 	toast.success("Coupon updated")
+	storedDraft.clear()
 	emit("changed")
 }
 
@@ -167,13 +198,18 @@ function goBack() {
 	if (step.value === 2 && isNew.value) step.value = 1
 	else if (step.value === 1 && !isNew.value) step.value = 2
 	else if (hasChanges.value) resetDraft()
-	else open.value = false
+	else closeAndDiscard()
+}
+
+function closeAndDiscard() {
+	storedDraft.clear()
+	open.value = false
 }
 </script>
 
 <template>
 	<Drawer v-model:open="open" swipe-direction="right">
-		<DrawerContent size="2xl">
+		<DrawerContent size="2xl" :close-on-outside-click="!isNew">
 			<div class="flex items-center gap-1 p-4 pb-2">
 				<DrawerCloseButton />
 				<DrawerTitle class="ml-1 truncate text-lg font-semibold text-ink-gray-9">{{
@@ -197,34 +233,36 @@ function goBack() {
 			</div>
 
 			<div class="flex min-h-0 flex-1">
-				<aside
-					v-if="!isMobile"
-					class="w-[360px] shrink-0 overflow-y-auto border-r border-outline-gray-1 bg-surface-gray-1 p-5"
+				<!-- Slides in from the drawer's edge once a type is picked; leaves faster. -->
+				<Transition
+					enter-active-class="transition-[opacity,transform] duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-opacity"
+					enter-from-class="opacity-0 -translate-x-4 motion-reduce:translate-x-0"
+					leave-active-class="transition-opacity duration-100 ease-out"
+					leave-to-class="opacity-0"
 				>
-					<AccessCodePreview
-						v-if="draft.coupon_type === 'Access Code'"
-						:values="draft"
-						:ticket-types="ticketTypes"
-					/>
-					<CouponCheckoutPreview v-else :values="draft" :ticket-types="ticketTypes" />
-				</aside>
+					<aside
+						v-if="showPreview"
+						class="w-[360px] shrink-0 overflow-y-auto border-r border-outline-gray-1 bg-surface-gray-1 p-5"
+					>
+						<AccessCodePreview
+							v-if="draft.coupon_type === 'Access Code'"
+							:values="draft"
+							:ticket-types="ticketTypes"
+						/>
+						<CouponCheckoutPreview v-else :values="draft" :ticket-types="ticketTypes" />
+					</aside>
+				</Transition>
 				<div class="flex min-w-0 flex-1 flex-col">
 					<div class="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain p-4">
-						<Alert
-							v-if="!isNew && statusAlert"
-							:theme="statusAlert.theme"
-							:title="statusAlert.title"
-							:primary-action="
-								canWrite
-									? {
-											label: statusAlert.action,
-											variant: 'outline',
-											theme: 'gray',
-											loading: couponDoc.setValue.loading,
-											onClick: toggleEnabled,
-										}
-									: undefined
-							"
+						<EnabledAlert
+							v-if="!isNew && shownCoupon"
+							noun="Coupon"
+							:enabled="!!shownCoupon.enabled"
+							:editable="canWrite"
+							field="enabled"
+							:status="couponStatus"
+							:set-value="couponDoc.setValue"
+							@changed="emit('changed')"
 						/>
 
 						<!-- A short crossfade so the step swap doesn't jump; the exit is quicker than the entry. -->
@@ -235,11 +273,15 @@ function goBack() {
 							leave-active-class="transition-opacity duration-100 ease-out"
 							leave-to-class="opacity-0"
 						>
-							<CouponTypeStep
-								v-if="step === 1"
-								v-model:coupon-type="draft.coupon_type"
-								v-model:discount-type="draft.discount_type"
-							/>
+							<div v-if="step === 1" class="flex flex-col gap-6">
+								<Alert v-if="freeEventAlert" v-bind="freeEventAlert" />
+								<CouponTypeStep
+									v-model:coupon-type="draft.coupon_type"
+									v-model:discount-type="draft.discount_type"
+									:availability="availability"
+									:columns="3"
+								/>
+							</div>
 
 							<div v-else class="flex flex-col gap-6">
 								<div class="flex items-center gap-3 rounded-4 bg-surface-gray-1 py-2 pl-3 pr-1.5">
@@ -251,7 +293,12 @@ function goBack() {
 									<span class="flex-1 text-sm text-ink-gray-8">{{ typeSummary }}</span>
 									<Button v-if="canChangeType" variant="ghost" label="Change" @click="step = 1" />
 								</div>
-								<CouponForm v-model="draft" :ticket-types="ticketTypes" :disabled="!canWrite" />
+								<CouponForm
+									v-model="draft"
+									:ticket-types="ticketTypes"
+									:event-end-date="eventEndDate"
+									:disabled="!canWrite"
+								/>
 							</div>
 						</Transition>
 					</div>
@@ -292,6 +339,7 @@ function goBack() {
 										size="md"
 										variant="solid"
 										label="Continue"
+										:disabled="!canContinue"
 										@click="step = 2"
 									/>
 									<Button

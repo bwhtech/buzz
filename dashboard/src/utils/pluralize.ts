@@ -14,15 +14,3 @@ export function pluralize(count: number, singular: string, plural?: string | nul
 
 	return `${count.toLocaleString()} ${word}`
 }
-
-/**
- * Get just the pluralized word without the count
- * @param {number} count - The count to determine singular/plural
- * @param {string} singular - The singular form of the word
- * @param {string} plural - The plural form of the word (optional, defaults to singular + 's')
- * @returns {string} The correctly pluralized word without count
- */
-export function pluralizeWord(count: number, singular: string, plural?: string | null): string {
-	const pluralForm = plural || `${singular}s`
-	return count === 1 ? singular : pluralForm
-}

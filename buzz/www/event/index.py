@@ -10,16 +10,19 @@ from frappe.utils import (
 	getdate,
 	nowdate,
 )
+from frappe.website.utils import cleanup_page_name
 
 from buzz.api.booking.services import are_registrations_closed
-from buzz.api.events.services import co_hosts_of, primary_host_of, registration_link
+from buzz.api.events.co_hosts import co_hosts_of, primary_host_of
+from buzz.api.events.services import registration_link
 from buzz.events.countdown import event_countdown
-from buzz.events.doctype.buzz_team.buzz_team import personal_team_owner, personal_teams_enabled
+from buzz.events.doctype.buzz_team.buzz_team import host_page_url
 from buzz.events.doctype.event_venue.details import VenueLocation, venue_details
 from buzz.events.doctype.sponsorship_tier.sponsorship_tier import default_price
 from buzz.events.online_meeting import OnlineMeeting
 from buzz.utils import datetime_in_time_zone, format_gmt_offset, get_time_zone_label
 from buzz.www.event.banner_color import banner_color
+from buzz.www.event.calendar_links import CalendarLinks
 from buzz.www.event.date_range import (
 	RANGE_SEPARATOR,
 	EventDateRange,
@@ -32,8 +35,8 @@ from buzz.www.event.link_icons import LINK_ICON_PATHS
 from buzz.www.event.meta import EventMeta, event_time_zone
 from buzz.www.event.public_schedule import PublicSchedule, speaker_summary
 from buzz.www.event.registration import ProposalCard, RegistrationCard
-from buzz.www.event.venue_map import venue_map_url
-from buzz.www.site_header import apply_site_context
+from buzz.www.event.venue_map import venue_map_center, venue_map_url
+from buzz.www.site_header import apply_site_context, vary_on_accept
 
 no_cache = 1
 
@@ -41,6 +44,7 @@ no_cache = 1
 def get_context(context):
 	page = EventPage(frappe.form_dict.event_route)
 	apply_site_context(context, page.event.theme)
+	vary_on_accept()
 	context.update(page.as_context())
 
 
@@ -61,19 +65,6 @@ def public_links(rows) -> list[dict]:
 	]
 
 
-def host_page_url(team: str | None) -> str | None:
-	"""A personal team links to its owner's profile, any other team to its published page."""
-	if not team:
-		return None
-	row = frappe.db.get_value("Buzz Team", team, ["is_personal", "is_published", "route"], as_dict=True)
-	if not row:
-		return None
-	if row.is_personal:
-		owner = personal_team_owner(team)
-		return f"/@{owner.username}" if owner and owner.username and personal_teams_enabled() else None
-	return f"/{row.route}" if row.is_published and row.route else None
-
-
 def format_full_date(date) -> str:
 	pattern = "EEEE, d MMMM" if date.year == getdate(nowdate()).year else "EEEE, d MMMM y"
 	return format_date(date, pattern)
@@ -85,11 +76,11 @@ def not_found():
 
 class EventPage:
 	def __init__(self, route: str):
-		# get_doc skips the team permission hooks, which would hide every event from a Guest
+		# get_cached_doc skips the team permission hooks, which would hide every event from a Guest
 		name = frappe.db.get_value("Buzz Event", {"route": route, "is_published": 1})
 		if not name:
 			not_found()
-		self.event = frappe.get_doc("Buzz Event", name)
+		self.event = frappe.get_cached_doc("Buzz Event", str(name))
 
 	def as_context(self) -> dict:
 		context = {
@@ -106,6 +97,8 @@ class EventPage:
 			"speakers": self.speakers,
 			"sponsor_tiers": self.sponsor_tiers,
 			"venue": self.venue(),
+			"event_topics": self.topics(),
+			"city_link": self.city_link(),
 			# Only the service is named; the link itself goes to guests once they register.
 			"online_label": OnlineMeeting(self.event).label,
 			"register_url": registration_link(self.event),
@@ -114,6 +107,10 @@ class EventPage:
 			"proposal_card": ProposalCard(self.event).as_dict(),
 			"countdown": event_countdown(self.event) if self.event.show_countdown else None,
 			"manage_url": self.manage_url(),
+			"calendar_links": CalendarLinks.for_event(self.event),
+			"schedule_summary": self.schedule_summary(),
+			"schedule_url": self.schedule_url,
+			"markdown_url": f"/events/{self.event.route}.md",
 		}
 		meta = EventMeta(self.event, context)
 		return context | {"meta": meta.as_dict(), "structured_data": meta.structured_data()}
@@ -147,12 +144,14 @@ class EventPage:
 		)
 
 	def event_date(self) -> dict:
+		if not self.event.start_date:
+			return {"month": "", "day": "", "full_date": _("Date to be announced"), "time_range": ""}
 		start_date = getdate(self.event.start_date)
 		return {
 			"month": format_date(start_date, "MMM"),
 			"day": start_date.day,
 			"full_date": format_full_date(start_date),
-			"time_range": join_parts([self.time_range(), self.timezone_label], " "),
+			"time_range": join_parts([self.time_range(), self.event.start_time and self.timezone_label], " "),
 		}
 
 	def time_range(self) -> str:
@@ -180,13 +179,13 @@ class EventPage:
 
 	@property
 	def start_datetime(self):
-		return get_datetime(f"{self.event.start_date} {self.event.start_time or '00:00:00'}")
+		return get_datetime(f"{self.event.start_date or nowdate()} {self.event.start_time or '00:00:00'}")
 
 	def hosts(self) -> list:
 		# The hosting team links to its public page, or a personal team to its owner's profile.
 		primary = primary_host_of(self.event.team)
 		hosts = [frappe._dict(primary.__json__(), url=host_page_url(self.event.team))] if primary else []
-		return hosts + [frappe._dict(host.__json__(), url=None) for host in co_hosts_of(self.event.name)]
+		return hosts + [frappe._dict(host.__json__()) for host in co_hosts_of(self.event.name, public=True)]
 
 	def links(self) -> list[dict]:
 		return public_links(self.event.external_links)
@@ -199,9 +198,19 @@ class EventPage:
 	def schedule(self) -> list[dict]:
 		return self.public_schedule.days
 
+	def schedule_summary(self) -> str | None:
+		days = self.schedule
+		sessions = sum(len(day["rows"]) for day in days)
+		if not sessions:
+			return None
+		count = _("1 session") if sessions == 1 else _("{0} sessions").format(sessions)
+		return _("{0} across {1} days").format(count, len(days)) if len(days) > 1 else count
+
 	@cached_property
 	def speakers(self) -> list[dict]:
 		profiles = [row.speaker for row in self.event.featured_speakers]
+		if not profiles:
+			return []
 		rows = frappe.get_all(
 			"Speaker Profile",
 			filters={"name": ["in", profiles]},
@@ -214,15 +223,17 @@ class EventPage:
 	def sponsor_tiers(self) -> list[dict]:
 		sponsors = frappe.get_all(
 			"Event Sponsor",
-			filters={"event": self.event.name},
+			filters={"event": str(self.event.name)},
 			fields=["company_name", "company_logo", "website", "tier"],
 			order_by="creation",
 		)
+		if not sponsors:
+			return []
 		for sponsor in sponsors:
 			sponsor.website = web_url(sponsor.website)
 		tiers = frappe.get_all(
 			"Sponsorship Tier",
-			filters={"event": self.event.name},
+			filters={"event": str(self.event.name)},
 			fields=["name", "title", {"prices": ["price"]}],
 			order_by="creation asc",
 		)
@@ -247,15 +258,39 @@ class EventPage:
 			"address": details.address,
 			"link": details.map_link,
 			"map_url": None,
+			"map_center": None,
 			"locations": [],
 			"dot_map": None,
 		}
 		if not details.has_multiple_locations:
-			return venue | {"map_url": self.venue_map_url()}
+			return venue | {"place": details.locations[0].__json__()} | self.venue_map()
 		return venue | LocationsMap(details.locations).as_context()
 
-	def venue_map_url(self) -> str | None:
-		return venue_map_url(frappe.get_cached_doc("Event Venue", self.event.venue))
+	def topics(self) -> list[dict]:
+		from buzz.www.events import enabled_topics, topic_page_url
+
+		names = {row.topic for row in self.event.topics}
+		return [
+			{"name": topic.name, "url": topic_page_url(topic)}
+			for topic in enabled_topics()
+			if topic.name in names
+		]
+
+	def city_link(self) -> dict | None:
+		from buzz.events.doctype.event_venue.city_page import city_routes
+
+		if self.event.medium == "Online" or not self.event.venue:
+			return None
+		city = frappe.get_cached_doc("Event Venue", self.event.venue).city
+		route = city and cleanup_page_name(city)
+		return {"name": city, "url": f"/{route}"} if route and city_routes().get(route) == city else None
+
+	def venue_map(self) -> dict:
+		# A Google embed when the venue has one, else our own map in the site's theme
+		doc = frappe.get_cached_doc("Event Venue", self.event.venue)
+		if map_url := venue_map_url(doc):
+			return {"map_url": map_url}
+		return {"map_center": venue_map_center(doc)}
 
 
 class LocationsMap:

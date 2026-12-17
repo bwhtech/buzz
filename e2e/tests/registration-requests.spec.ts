@@ -36,24 +36,22 @@ test("guest requests a free ticket, the organizer approves it, and the booking i
 	await bookingPage.submit()
 
 	await expect(guestPage).toHaveURL(/\/booking-success\/.+/)
-	await expect(guestPage.getByText("Request received").first()).toBeVisible({ timeout: 30000 })
+	await expect(guestPage.getByText("You have already registered").first()).toBeVisible({
+		timeout: 30000,
+	})
 	const successUrl = guestPage.url()
 
 	// The request holds no ticket, yet its event is in the guest's feed with the same notice.
 	const booking = new URL(successUrl).pathname.split("/").pop()
 	await guestPage.goto(`/b/manage/events?booking=${booking}`)
-	await expect(guestPage.getByRole("dialog").getByText("Request received")).toBeVisible({
+	await expect(guestPage.getByRole("dialog").getByText("You have already registered")).toBeVisible({
 		timeout: 15000,
 	})
 	await guestPage.goto(successUrl)
 
-	// The registration page counts the request and shows the mode the ticket type flag implies.
-	await page.goto(`/b/manage/events/${eventId}/registrations`)
-	await expect(page.getByRole("link", { name: /Waiting for review/ })).toContainText("1")
+	// The approvals page shows the mode the ticket type flag implies, above the queue.
+	await page.goto(`/b/manage/events/${eventId}/approvals`)
 	await expect(page.getByRole("radio", { name: /Review some tickets/ })).toBeChecked()
-
-	await page.getByRole("link", { name: /Waiting for review/ }).click()
-	await expect(page).toHaveURL(/\/approvals$/)
 	await page.getByRole("button", { name: `Open ${REQUESTER.name} E2E` }).click()
 	await page.getByRole("button", { name: "Approve", exact: true }).click()
 	await expect(page.getByText(/^Approved /).first()).toBeVisible()
@@ -63,7 +61,7 @@ test("guest requests a free ticket, the organizer approves it, and the booking i
 		await guestPage.reload()
 		await expect(guestPage.getByText("Add to calendar").first()).toBeVisible({ timeout: 2000 })
 	}).toPass({ timeout: 20000 })
-	await expect(guestPage.getByText("Request received")).toHaveCount(0)
+	await expect(guestPage.getByText("You have already registered")).toHaveCount(0)
 	await guestContext.close()
 })
 
@@ -98,7 +96,7 @@ test("approving a paid request offers Pay now, which leads to payment", async ({
 		await guestPage.goto(`/b/manage/events?booking=${booking}`)
 		await expect(drawer.getByRole("button", { name: "Pay now" })).toBeVisible({ timeout: 8000 })
 	}).toPass({ timeout: 40000 })
-	await expect(drawer.getByText("You're approved")).toBeVisible()
+	await expect(drawer.getByText("Payment pending")).toBeVisible()
 
 	// The gateway is stubbed: the test asserts the request and the redirect, not a live checkout.
 	const checkoutPath = "/b/checkout-stub"

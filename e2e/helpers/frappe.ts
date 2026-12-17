@@ -1,6 +1,6 @@
 import * as fs from "fs"
 
-import { APIRequestContext } from "@playwright/test"
+import { APIRequestContext, APIResponse } from "@playwright/test"
 
 /**
  * Frappe API response wrapper.
@@ -43,6 +43,22 @@ function getCsrfToken(): string {
 	return ""
 }
 
+const DEADLOCK_ATTEMPTS = 5
+
+/**
+ * Send a write, repeating it while MariaDB reports a deadlock (1213) or a snapshot
+ * conflict (1020). Frappe raises both as QueryDeadlockError and rolls the whole request
+ * back, so a repeat is safe. Parallel setup projects hit these on shared tables.
+ */
+async function sendWrite(send: () => Promise<APIResponse>): Promise<APIResponse> {
+	for (let attempt = 1; ; attempt++) {
+		const response = await send()
+		if (response.ok() || attempt === DEADLOCK_ATTEMPTS) return response
+		if (!(await response.text()).includes("QueryDeadlockError")) return response
+		await new Promise((resolve) => setTimeout(resolve, attempt * 250 * (1 + Math.random())))
+	}
+}
+
 /**
  * Create a new document via Frappe REST API.
  */
@@ -53,13 +69,15 @@ export async function createDoc<T = Record<string, unknown>>(
 ): Promise<T> {
 	const csrfToken = getCsrfToken()
 
-	const response = await request.post(`/api/resource/${doctype}`, {
-		data: doc,
-		headers: {
-			"Content-Type": "application/json",
-			...(csrfToken ? { "X-Frappe-CSRF-Token": csrfToken } : {}),
-		},
-	})
+	const response = await sendWrite(() =>
+		request.post(`/api/resource/${doctype}`, {
+			data: doc,
+			headers: {
+				"Content-Type": "application/json",
+				...(csrfToken ? { "X-Frappe-CSRF-Token": csrfToken } : {}),
+			},
+		}),
+	)
 
 	if (!response.ok()) {
 		const error = await response.text()
@@ -100,13 +118,15 @@ export async function updateDoc<T = Record<string, unknown>>(
 ): Promise<T> {
 	const csrfToken = getCsrfToken()
 
-	const response = await request.put(`/api/resource/${doctype}/${encodeURIComponent(name)}`, {
-		data: updates,
-		headers: {
-			"Content-Type": "application/json",
-			...(csrfToken ? { "X-Frappe-CSRF-Token": csrfToken } : {}),
-		},
-	})
+	const response = await sendWrite(() =>
+		request.put(`/api/resource/${doctype}/${encodeURIComponent(name)}`, {
+			data: updates,
+			headers: {
+				"Content-Type": "application/json",
+				...(csrfToken ? { "X-Frappe-CSRF-Token": csrfToken } : {}),
+			},
+		}),
+	)
 
 	if (!response.ok()) {
 		const error = await response.text()
@@ -127,9 +147,11 @@ export async function deleteDoc(
 ): Promise<void> {
 	const csrfToken = getCsrfToken()
 
-	const response = await request.delete(`/api/resource/${doctype}/${encodeURIComponent(name)}`, {
-		headers: csrfToken ? { "X-Frappe-CSRF-Token": csrfToken } : {},
-	})
+	const response = await sendWrite(() =>
+		request.delete(`/api/resource/${doctype}/${encodeURIComponent(name)}`, {
+			headers: csrfToken ? { "X-Frappe-CSRF-Token": csrfToken } : {},
+		}),
+	)
 
 	if (!response.ok()) {
 		const error = await response.text()
@@ -147,13 +169,15 @@ export async function callMethod<T = unknown>(
 ): Promise<T> {
 	const csrfToken = getCsrfToken()
 
-	const response = await request.post(`/api/method/${method}`, {
-		data: args,
-		headers: {
-			"Content-Type": "application/json",
-			...(csrfToken ? { "X-Frappe-CSRF-Token": csrfToken } : {}),
-		},
-	})
+	const response = await sendWrite(() =>
+		request.post(`/api/method/${method}`, {
+			data: args,
+			headers: {
+				"Content-Type": "application/json",
+				...(csrfToken ? { "X-Frappe-CSRF-Token": csrfToken } : {}),
+			},
+		}),
+	)
 
 	if (!response.ok()) {
 		const error = await response.text()
@@ -201,6 +225,21 @@ export async function getList<T = Record<string, unknown>>(
 
 	const result = await response.json()
 	return result.data as T[]
+}
+
+/**
+ * The ID of the user with this email, or undefined. Frappe v17 names new users by a random
+ * hash, so an email is never a User docname to pass to getDoc, updateDoc or a User link.
+ */
+export async function userId(
+	request: APIRequestContext,
+	email: string,
+): Promise<string | undefined> {
+	const [user] = await getList<{ name: string }>(request, "User", {
+		filters: { email: ["=", email.toLowerCase()] },
+		limit: 1,
+	})
+	return user?.name
 }
 
 /**

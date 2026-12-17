@@ -1,0 +1,4 @@
+{#- Body of the reminder email; community_communication.html wraps it at send time. -#}
+<p style="margin:0 0 16px;font-size:20px;font-weight:600;color:#171717">Happening in {{ days }} day{{ "" if days == 1 else "s" }}</p>
+<p style="margin:0"><strong style="color:#171717">{{ event_title | e }}</strong> by {{ team_name | e }} is coming up. There is still time to register.</p>
+{% if event_url %}{% with button_url=event_url, button_label="Register" %}{% include "buzz/templates/emails/_button.html" %}{% endwith %}{% endif %}

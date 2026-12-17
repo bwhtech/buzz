@@ -1,22 +1,14 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"extends": ["../.oxlintrc.json"],
 	"plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "vue"],
-	"categories": {
-		"correctness": "error",
-		"suspicious": "warn"
-	},
 	"env": {
 		"browser": true,
-		"es2024": true
+		"es2024": true,
+		"node": false,
+		"jquery": false
 	},
 	"rules": {
-		"no-underscore-dangle": "off",
-		"no-case-declarations": "error",
-		"no-empty": "error",
-		"no-fallthrough": "error",
-		"no-prototype-builtins": "error",
-		"no-redeclare": "error",
-		"no-regex-spaces": "error",
 		"import/no-unassigned-import": "off",
 		"vue/component-definition-name-casing": "error",
 		"vue/next-tick-style": "error",

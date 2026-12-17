@@ -39,8 +39,13 @@ export function useTicketTypeOrganizer(
 		return deleted.has(key) ? "" : key
 	}
 
+	// Enabled ticket types lead each group; the sort is stable, so the server order holds within.
+	const inGroup = (key: string) =>
+		ticketTypes.value
+			.filter((row) => categoryOf(row) === key)
+			.toSorted((a, b) => Number(b.is_published) - Number(a.is_published))
+
 	const groups = computed<TicketTypeGroup[]>(() => {
-		const inGroup = (key: string) => ticketTypes.value.filter((row) => categoryOf(row) === key)
 		const categorized = categories.value.map((category) => ({
 			key: category.name,
 			category,
@@ -49,9 +54,10 @@ export function useTicketTypeOrganizer(
 		}))
 		const uncategorized = inGroup("")
 		if (!uncategorized.length && !dragging.value) return categorized
+		// Uncategorized is pinned first: it holds ticket types that have no group yet.
 		return [
-			...categorized,
 			{ key: "", category: null, title: "Uncategorized", ticketTypes: uncategorized },
+			...categorized,
 		]
 	})
 

@@ -16,8 +16,11 @@ const checkedInAt = computed(() =>
 	props.guest.checked_in_at ? dayjsLocal(props.guest.checked_in_at).format("h:mm A") : null,
 )
 
+// A guest without a name is already shown by email; don't print it twice.
 const detail = computed(() =>
-	[props.guest.ticket_type, props.guest.attendee_email].filter(Boolean).join(" · "),
+	[props.guest.ticket_type, props.guest.attendee_name && props.guest.attendee_email]
+		.filter(Boolean)
+		.join(" · "),
 )
 </script>
 
@@ -32,7 +35,13 @@ const detail = computed(() =>
 			:aria-label="`Open ${name}`"
 			@click="emit('open')"
 		>
-			<span class="truncate text-base font-semibold text-ink-gray-9">{{ name }}</span>
+			<!-- Names identify the guest, so they wrap to two lines before truncating. -->
+			<span
+				class="line-clamp-2 text-base font-semibold text-ink-gray-9 [overflow-wrap:anywhere]"
+				dir="auto"
+				:title="name"
+				>{{ name }}</span
+			>
 			<Transition
 				mode="out-in"
 				enter-from-class="opacity-0"

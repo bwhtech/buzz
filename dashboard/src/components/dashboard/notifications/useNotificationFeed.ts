@@ -6,12 +6,6 @@ import { useMarkAllAsRead, useMarkAsRead, useNotifications } from "@/data/notifi
 import { useSocket } from "@/socket"
 import type { NotificationItem } from "@/types"
 
-// Links are absolute and carry the router base.
-function routeOf(link: string) {
-	const url = new URL(link, window.location.origin)
-	return url.pathname.replace(/^\/b(?=\/)/, "") + url.search
-}
-
 const ignore = () => {}
 
 export const useNotificationFeed = createSharedComposable(() => {
@@ -48,7 +42,13 @@ export const useNotificationFeed = createSharedComposable(() => {
 
 	function openNotification(item: NotificationItem) {
 		if (!item.read) markRead(item)
-		if (item.link) router.push(routeOf(item.link))
+		if (!item.link) return
+		// Links are absolute. Only the dashboard's own pages, under its /b base, open; never Desk.
+		const url = new URL(item.link, window.location.origin)
+		if (url.origin !== window.location.origin) return
+		if (url.pathname === "/b" || url.pathname.startsWith("/b/")) {
+			router.push((url.pathname.slice(2) || "/") + url.search + url.hash)
+		}
 	}
 
 	return { notifications, marking, markingAll, items, unreadCount, markAllRead, openNotification }

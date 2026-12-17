@@ -31,28 +31,16 @@ test.describe("Coupons", () => {
 	}) => {
 		await openBookingForm(page)
 		await expect(automaticDiscount(page)).toBeVisible()
-		await expect(
-			summary(page)
-				.getByText(/₹100$/)
-				.first(),
-		).toBeVisible()
+		await expect(summary(page).getByText(/₹100$/).first()).toBeVisible()
 
 		await applyCode(page, "E2EPROMO")
 		await expect(summary(page).locator("dt", { hasText: "Discount · E2EPROMO" })).toBeVisible()
 		await expect(automaticDiscount(page)).toHaveCount(0)
-		await expect(
-			summary(page)
-				.getByText(/₹50$/)
-				.first(),
-		).toBeVisible()
+		await expect(summary(page).getByText(/₹50$/).first()).toBeVisible()
 
 		await page.getByRole("button", { name: "Remove code" }).click()
 		await expect(automaticDiscount(page)).toBeVisible()
-		await expect(
-			summary(page)
-				.getByText(/₹100$/)
-				.first(),
-		).toBeVisible()
+		await expect(summary(page).getByText(/₹100$/).first()).toBeVisible()
 	})
 
 	test("unknown code shows an error and keeps the automatic discount", async ({ page }) => {

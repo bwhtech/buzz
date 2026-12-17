@@ -19,10 +19,14 @@ const value = defineModel<string>({ required: true })
 		<TextInput
 			v-model="value"
 			variant="ghost"
-			class="min-w-0 flex-1 max-md:[&_input]:!h-auto max-md:[&_input]:!px-0"
+			class="min-w-0 flex-1 max-md:[&_input]:!h-auto max-md:[&_input]:!ps-0"
 			:placeholder="placeholder"
 			:aria-label="label"
 			:disabled="disabled"
-		/>
+		>
+			<template v-if="$slots.suffix" #suffix>
+				<slot name="suffix" />
+			</template>
+		</TextInput>
 	</div>
 </template>

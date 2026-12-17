@@ -23,8 +23,8 @@ const FILTERS: { label: string; value: Filter }[] = [
 	{ label: "Updates", value: "updates" },
 ]
 
-// Notes and replies are people talking to you; status changes and publishing will be updates.
-const CONVERSATION_KINDS = new Set<NotificationItem["kind"]>(["comment", "reply"])
+// Notes, replies and mentions are people talking to you; the rest are updates.
+const CONVERSATION_KINDS = new Set<NotificationItem["kind"]>(["comment", "reply", "mention"])
 const MATCHES: Record<Filter, (item: NotificationItem) => boolean> = {
 	all: () => true,
 	unread: (item) => !item.read,

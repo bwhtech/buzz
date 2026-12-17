@@ -11,7 +11,56 @@ from buzz.events.doctype.buzz_price.buzz_price import validate_unique_currencies
 from buzz.ticketing.doctype.ticket_hold.ticket_hold import held_quantities
 
 
+def sold_counts(
+	ticket_types: list, for_update: bool = False, event: str | int | None = None
+) -> dict[str, int]:
+	"""Submitted ticket count per ticket type, in one grouped query."""
+	if not ticket_types:
+		return {}
+	ticket = frappe.qb.DocType("Event Ticket")
+	condition = ticket.ticket_type.isin([str(name) for name in ticket_types]) & (ticket.docstatus == 1)
+	if event is not None:
+		condition = (ticket.event == str(event)) & condition
+	query = (
+		frappe.qb.from_(ticket)
+		.select(ticket.ticket_type, Count(ticket.name))
+		.where(condition)
+		.groupby(ticket.ticket_type)
+	)
+	if for_update:
+		query = query.for_update()
+	return {str(ticket_type): count for ticket_type, count in query.run()}
+
+
+def waitlist_ticket_types(event: str | int, ticket_types: list | None = None) -> set[str]:
+	"""Ticket types of `event` that currently have at least one open Waitlisted booking."""
+	booking = frappe.qb.DocType("Event Booking")
+	attendee = frappe.qb.DocType("Event Booking Attendee")
+	query = (
+		frappe.qb.from_(attendee)
+		.join(booking)
+		.on(booking.name == attendee.parent)
+		.select(attendee.ticket_type)
+		.distinct()
+		.where((booking.event == str(event)) & (booking.docstatus == 0) & (booking.status == "Waitlisted"))
+	)
+	if ticket_types is not None:
+		if not ticket_types:
+			return set()
+		query = query.where(attendee.ticket_type.isin([str(name) for name in ticket_types]))
+	return {str(name) for name in query.run(pluck=True)}
+
+
+def remaining_for(ticket_type, sold: dict[str, int], held: dict[str, int]) -> int:
+	if not ticket_type.max_tickets_available:
+		return -1
+	key = str(ticket_type.name)
+	return max(0, ticket_type.max_tickets_available - sold.get(key, 0) - held.get(key, 0))
+
+
 def tickets_sold_by_currency(ticket_types: list) -> dict[tuple[str, str], int]:
+	if not ticket_types:
+		return {}
 	booking = frappe.qb.DocType("Event Booking")
 	attendee = frappe.qb.DocType("Event Booking Attendee")
 	rows = (
@@ -19,7 +68,7 @@ def tickets_sold_by_currency(ticket_types: list) -> dict[tuple[str, str], int]:
 		.join(booking)
 		.on(booking.name == attendee.parent)
 		.select(attendee.ticket_type, attendee.currency, Count(attendee.name))
-		.where((booking.docstatus == 1) & attendee.ticket_type.isin(ticket_types or [""]))
+		.where((booking.docstatus == 1) & attendee.ticket_type.isin([str(name) for name in ticket_types]))
 		.groupby(attendee.ticket_type, attendee.currency)
 	).run()
 	return {(str(ticket_type), currency): count for ticket_type, currency, count in rows}
@@ -67,12 +116,24 @@ class EventTicketType(Document):
 		self.validate_free_or_paid_everywhere()
 		self.validate_locked_prices()
 		self.validate_category_event()
+		self.validate_active_ticket_type_remains()
 		self.validate_public_ticket_type_remains()
 
 	def validate_category_event(self):
 		filters = {"name": self.category, "event": self.event}
 		if self.category and not frappe.db.exists("Event Ticket Category", filters):
 			frappe.throw(_("The ticket category of {0} belongs to another event").format(self.title))
+
+	def validate_active_ticket_type_remains(self):
+		if self.is_new() or self.is_published or not self.has_value_changed("is_published"):
+			return
+		filters = {"event": self.event, "is_published": 1, "name": ["!=", cstr(self.name)]}
+		if not frappe.db.exists("Event Ticket Type", filters):
+			frappe.throw(
+				_(
+					"At least one active ticket type is required. To stop taking registrations, close registrations for the event instead."
+				)
+			)
 
 	def validate_public_ticket_type_remains(self):
 		"""Hidden tickets are only reachable through the event page's public tickets."""
@@ -87,38 +148,17 @@ class EventTicketType(Document):
 	@property
 	def needs_approval(self) -> bool:
 		return bool(
-			self.requires_approval or frappe.get_cached_value("Buzz Event", self.event, "requires_approval")
+			self.requires_approval
+			or frappe.get_cached_value("Buzz Event", str(self.event), "requires_approval")
 		)
 
 	@property
 	def has_waitlist(self) -> bool:
 		# A ticket type without a limit never sells out.
-		enabled = self.enable_waitlist or frappe.get_cached_value("Buzz Event", self.event, "enable_waitlist")
-		return bool(self.max_tickets_available and enabled)
-
-	def joins_waitlist(self, quantity: int, hold_token: str | None = None, for_update: bool = False) -> bool:
-		"""Open waitlist entries keep a freed ticket for the queue, not for the next public buyer."""
-		if not self.has_waitlist:
-			return False
-		remaining = self.get_remaining_tickets(for_update=for_update, hold_token=hold_token)
-		return remaining < quantity or self.has_waitlist_entries()
-
-	def has_waitlist_entries(self) -> bool:
-		booking = frappe.qb.DocType("Event Booking")
-		attendee = frappe.qb.DocType("Event Booking Attendee")
-		query = (
-			frappe.qb.from_(attendee)
-			.join(booking)
-			.on(booking.name == attendee.parent)
-			.select(attendee.name)
-			.where(
-				(attendee.ticket_type == self.name)
-				& (booking.docstatus == 0)
-				& (booking.status == "Waitlisted")
-			)
-			.limit(1)
+		enabled = self.enable_waitlist or frappe.get_cached_value(
+			"Buzz Event", str(self.event), "enable_waitlist"
 		)
-		return bool(query.run())
+		return bool(self.max_tickets_available and enabled)
 
 	@property
 	def is_free(self) -> bool:
@@ -153,10 +193,6 @@ class EventTicketType(Document):
 				return row.price
 		frappe.throw(_("{0} tickets can't be paid in {1}").format(self.title, currency))
 
-	def are_tickets_available(self, num_tickets: int, hold_token: str | None = None) -> bool:
-		remaining = self.get_remaining_tickets(hold_token=hold_token)
-		return remaining == -1 or remaining >= num_tickets
-
 	@property
 	def tickets_sold(self) -> int:
 		"""Returns the number of tickets sold for this ticket type."""
@@ -182,11 +218,15 @@ class EventTicketType(Document):
 		query = (
 			frappe.qb.from_(ticket)
 			.select(Count(ticket.name))
-			.where((ticket.ticket_type == self.name) & (ticket.docstatus == 1))
+			.where((ticket.ticket_type == str(self.name)) & (ticket.docstatus == 1))
 		)
 		if for_update:
 			query = query.for_update()
 		return query.run()[0][0]
+
+
+def on_doctype_update():
+	frappe.db.add_index("Event Ticket Type", ["event", "is_published"])
 
 
 def start_capacity_transaction() -> None:
@@ -197,7 +237,8 @@ def start_capacity_transaction() -> None:
 	naming series alone fails every concurrent booking but one with "Record has changed since
 	last read". READ COMMITTED reads the latest committed rows once the lock is held.
 	"""
-	frappe.db.sql("SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED")
+	# Frappe has no API to set the isolation level.
+	frappe.db.sql("SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED")  # nosemgrep: buzz-raw-sql
 	frappe.db.commit()  # nosemgrep: frappe-manual-commit
 
 

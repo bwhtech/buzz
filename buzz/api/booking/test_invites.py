@@ -1,5 +1,5 @@
 import frappe
-from frappe.utils import add_days, today
+from frappe.utils import add_days, get_user_by_email, today
 
 from buzz.api.booking.exceptions import (
 	InviteExpired,
@@ -68,7 +68,7 @@ class TestInviteAccepted(InviteTestCase):
 		booking = self.booking(name)
 		self.assertEqual((booking.status, booking.docstatus, booking.request_type), ("Invited", 0, "Invite"))
 		self.assertEqual(booking.total_amount, 0)
-		self.assertEqual(booking.user, "invitee-one@example.com")
+		self.assertEqual(booking.user, get_user_by_email("invitee-one@example.com"))
 		self.assertEqual(frappe.db.count("Event Ticket", {"booking": name}), 0)
 		self.assertIn(f"/b/invite/{name}?token={get_booking_access_token(name)}", self.emails_of(name)[0])
 
@@ -207,6 +207,21 @@ class TestInviteBatch(InviteTestCase):
 				("pending@example.com", "already invited"),
 				("fresh@example.com", "invited"),
 			],
+		)
+
+	def test_mixed_case_registered_ticket_email_is_skipped(self):
+		EventTicketFactory.create(
+			"submitted",
+			event=self.event.name,
+			ticket_type=self.paid_ticket_type.name,
+			attendee_email="Holder.Mixed@Example.COM",
+		)
+		rows = [{"email": "holder.mixed@example.com", "ticket_type": str(self.paid_ticket_type.name)}]
+
+		outcomes = send_invites(str(self.event.name), rows)
+
+		self.assertEqual(
+			[(row.email, row.status) for row in outcomes], [("holder.mixed@example.com", "registered")]
 		)
 
 	def test_the_message_is_capped(self):

@@ -1,0 +1,5 @@
+{#- Frappe swaps the placeholder for each recipient's signed link at send time. The space before it
+    stops scrub_urls from prefixing the site URL. The href leads its own line so quoted-printable
+    wrapping (76 columns) never splits the placeholder; the test checks the sent link. -#}
+You received this email because you follow {% if team_url %}<a href="{{ team_url | e }}" style="color:#171717;font-weight:500;text-decoration:none">{{ team_name | e }}</a>{% else %}{{ team_name | e }}{% endif %} on Buzz.
+<a href=" <!--unsubscribe_url-->" style="color:#171717;font-weight:500;text-decoration:none">Mute or unfollow</a>

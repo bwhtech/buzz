@@ -3,6 +3,7 @@ from typing import TYPE_CHECKING
 
 import frappe
 from frappe import _
+from frappe.query_builder.functions import Count
 from frappe.utils import cstr, format_date, format_time, today
 
 from buzz.api.checkin.exceptions import (
@@ -22,10 +23,16 @@ from buzz.api.checkin.schemas import (
 	ZoneStatus,
 )
 from buzz.api.events.exceptions import ZoneNotFound
+from buzz.api.events.guest_zones import GuestZones
 from buzz.api.exceptions import NotPermitted
-from buzz.events.doctype.event_check_in_zone.event_check_in_zone import default_zone, enabled_zones
-from buzz.permissions import CHECKIN_ROLES, EDIT, can_check_in, is_unrestricted
+from buzz.events.doctype.event_check_in_zone.event_check_in_zone import (
+	ONCE_PER_EVENT,
+	default_zone,
+	enabled_zones,
+)
+from buzz.permissions import CHECKIN_ROLES, EDIT, can_check_in, co_host_events, is_unrestricted
 from buzz.ticketing.doctype.event_booking_refund.event_booking_refund import get_committed_tickets
+from buzz.www.events import exclude_ended_events, has_ended, has_started
 
 if TYPE_CHECKING:
 	from buzz.events.doctype.buzz_event.buzz_event import BuzzEvent
@@ -36,8 +43,8 @@ if TYPE_CHECKING:
 CANCELLED = 2
 
 
-def ensure_can_check_in(event: str) -> None:
-	if not can_check_in(event, frappe.session.user):
+def ensure_can_check_in(event: str, team: str | None = None) -> None:
+	if not can_check_in(str(event), frappe.session.user, team=team):
 		NotPermitted.throw()
 
 
@@ -56,7 +63,7 @@ def checkin_events() -> list[CheckinEvent]:
 			"Buzz Event Collaborator",
 			filters={"user": user, "status": "Accepted", "guests_access": EDIT},
 			pluck="event",
-		)
+		) + co_host_events(user, "guests", EDIT).run(pluck=True)
 		or_filters = [
 			[field, "in", names] for field, names in (("team", teams), ("name", collaborating)) if names
 		]
@@ -67,11 +74,53 @@ def checkin_events() -> list[CheckinEvent]:
 		"Buzz Event",
 		filters=filters,
 		or_filters=or_filters,
-		fields=["name", "title", "start_date", "start_time", "end_date", "end_time"],
+		fields=[
+			"name",
+			"title",
+			"start_date",
+			"start_time",
+			"end_date",
+			"end_time",
+			"medium",
+			"banner_image",
+			"time_zone",
+			"venue.venue_name as venue",
+			"team.team_name as team_name",
+			"team.logo as team_logo",
+		],
 		order_by="start_date asc",
 		ignore_permissions=True,
 	)
-	return [CheckinEvent(**{**row, "name": str(row.name)}) for row in rows]
+	rows = exclude_ended_events(rows)
+	registered = registrations_by_event([str(row.name) for row in rows])
+	return [checkin_event(row, registered.get(str(row.name), 0)) for row in rows]
+
+
+def checkin_event(row: frappe._dict, registered: int) -> CheckinEvent:
+	event = str(row.name)
+	live = has_started(row) and not has_ended(row)
+	# Arrivals start on the event's day, so later events skip the zone queries.
+	checked_in = 0
+	if registered and (live or str(row.start_date) == today()):
+		zones = GuestZones(event)
+		checked_in = zones.checked_in_count(zones.resolve_zone(None))
+	row.pop("time_zone", None)
+	row["name"] = event
+	return CheckinEvent(**row, is_live=live, registered=registered, checked_in=checked_in)
+
+
+def registrations_by_event(events: list[str]) -> dict[str, int]:
+	"""Submitted tickets per event, in one grouped query."""
+	if not events:
+		return {}
+	ticket = frappe.qb.DocType("Event Ticket")
+	rows = (
+		frappe.qb.from_(ticket)
+		.select(ticket.event, Count("*"))
+		.where(ticket.event.isin(events) & (ticket.docstatus == 1))
+		.groupby(ticket.event)
+	).run()
+	return {str(event): count for event, count in rows}
 
 
 class CheckinService:
@@ -81,25 +130,32 @@ class CheckinService:
 	"""
 
 	def __init__(self, ticket_id: str, zone: str | None = None):
-		if not frappe.db.exists("Event Ticket", ticket_id):
-			TicketNotFound.throw()
-
 		self.ticket_id = ticket_id
 		self.requested_zone = zone
 		self.date = today()
+		try:
+			ticket = self.ticket
+		except frappe.DoesNotExistError:
+			frappe.clear_last_message()
+			TicketNotFound.throw()
 		# Every endpoint routes through here, so one team check covers them.
-		ensure_can_check_in(self.ticket.event)
+		ensure_can_check_in(ticket.event, team=self.event.team or "")
 		if zone:
 			self.zone  # Refuses a zone that is not open for this event.
 
 	@cached_property
 	def zone(self) -> "EventCheckinZone":
-		name = self.requested_zone or default_zone(self.ticket.event)
-		if not frappe.db.exists(
-			"Event Check-in Zone", {"name": name, "event": self.ticket.event, "enabled": 1}
-		):
+		name = self.requested_zone or default_zone(str(self.ticket.event))
+		if not name:
 			ZoneNotFound.throw()
-		return frappe.get_cached_doc("Event Check-in Zone", name)
+		try:
+			zone_doc = frappe.get_cached_doc("Event Check-in Zone", name)
+		except frappe.DoesNotExistError:
+			frappe.clear_last_message()
+			ZoneNotFound.throw()
+		if str(zone_doc.event) != str(self.ticket.event) or not zone_doc.enabled:
+			ZoneNotFound.throw()
+		return zone_doc
 
 	@property
 	def ticket(self) -> "EventTicket":
@@ -107,7 +163,7 @@ class CheckinService:
 
 	@property
 	def event(self) -> "BuzzEvent":
-		return frappe.get_cached_doc("Buzz Event", self.ticket.event)
+		return frappe.get_cached_doc("Buzz Event", str(self.ticket.event))
 
 	def validate(self) -> CheckinResponse:
 		self.ensure_ticket_valid()
@@ -177,19 +233,44 @@ class CheckinService:
 		)
 
 	def zone_statuses(self) -> list[ZoneStatus]:
-		return [
-			self.zone_status(frappe.get_cached_doc("Event Check-in Zone", row.name))
-			for row in enabled_zones(self.ticket.event)
-		]
+		zones = enabled_zones(self.ticket.event)
+		if not zones:
+			return []
+		zone_names = [str(row.name) for row in zones]
+		link = frappe.qb.DocType("Event Check-in Zone Ticket Type")
+		allowed_rows = (
+			frappe.qb.from_(link).select(link.parent, link.ticket_type).where(link.parent.isin(zone_names))
+		).run(as_dict=True)
+		allowed_by_zone: dict[str, set[str]] = {}
+		for row in allowed_rows:
+			allowed_by_zone.setdefault(str(row.parent), set()).add(str(row.ticket_type))
 
-	def zone_status(self, zone: "EventCheckinZone") -> ZoneStatus:
-		existing = zone.existing_checkin(self.ticket_id, self.date)
-		return ZoneStatus(
-			name=zone.name,
-			title=zone.title,
-			allowed=zone.allows(self.ticket.ticket_type),
-			checked_in_at=existing.creation if existing else None,
-		)
+		checkin = frappe.qb.DocType("Event Check In")
+		checkin_rows = (
+			frappe.qb.from_(checkin)
+			.select(checkin.zone, checkin.creation, checkin.date)
+			.where(
+				(checkin.ticket == self.ticket_id) & (checkin.docstatus == 1) & checkin.zone.isin(zone_names)
+			)
+		).run(as_dict=True)
+		today_date = frappe.utils.getdate(self.date)
+		repeat_by_zone = {str(row.name): row.repeat_rule for row in zones}
+		checked_in_at_by_zone: dict[str, object] = {}
+		for row in checkin_rows:
+			zone_key = str(row.zone)
+			if repeat_by_zone.get(zone_key) == ONCE_PER_EVENT or frappe.utils.getdate(row.date) == today_date:
+				checked_in_at_by_zone[zone_key] = row.creation
+
+		ticket_type = str(self.ticket.ticket_type) if self.ticket.ticket_type else None
+		return [
+			ZoneStatus(
+				name=row.name,
+				title=row.title,
+				allowed=not (allowed := allowed_by_zone.get(str(row.name))) or ticket_type in allowed,
+				checked_in_at=checked_in_at_by_zone.get(str(row.name)),
+			)
+			for row in zones
+		]
 
 	def record_checkin(self) -> "EventCheckIn":
 		checkin_doc = frappe.new_doc("Event Check In")
@@ -202,7 +283,7 @@ class CheckinService:
 
 	def ticket_details(self, **checkin_state) -> TicketCheckinDetails:
 		ticket_type = (
-			frappe.get_cached_value("Event Ticket Type", self.ticket.ticket_type, "title")
+			frappe.get_cached_value("Event Ticket Type", str(self.ticket.ticket_type), "title")
 			if self.ticket.ticket_type
 			else None
 		)

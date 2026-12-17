@@ -5,6 +5,7 @@ const authFile = "e2e/.auth/user.json"
 const frontdeskFile = "e2e/.auth/frontdesk.json"
 const ticketsAttendeeFile = "e2e/.auth/tickets-attendee.json"
 const settingsUserFile = "e2e/.auth/settings-user.json"
+const baseURL = process.env.BASE_URL || "http://buzz.test:8000"
 
 /**
  * Playwright configuration for Buzz E2E tests.
@@ -33,7 +34,7 @@ export default defineConfig({
 
 	/* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
 	use: {
-		baseURL: process.env.BASE_URL || "http://buzz.test:8000",
+		baseURL,
 		trace: "on-first-retry",
 		video: "on-first-retry",
 		screenshot: "only-on-failure",
@@ -67,14 +68,13 @@ export default defineConfig({
 		{
 			name: "chromium",
 			testIgnore:
-				/guest-booking|custom-forms|event-proposal|login-modal|check-in|tickets|language|user-settings|ticket-holds|offline-payment|coupons|registration-requests|onboarding/,
+				/guest-booking|custom-forms|form-builder|event-proposal|login-modal|check-in|tickets|language|user-settings|ticket-holds|offline-payment|coupons|add-host|registration-requests|onboarding/,
 			use: {
 				...devices["Desktop Chrome"],
 				storageState: authFile,
 			},
-			// manage-access.spec.ts runs as the member user-settings-setup seeds and the
-			// attendee tickets-setup seeds.
-			dependencies: ["setup", "event-setup", "user-settings-setup", "tickets-setup"],
+			// create-community.spec.ts signs in as the member user-settings-setup seeds.
+			dependencies: ["setup", "event-setup", "user-settings-setup"],
 		},
 		{
 			name: "guest-event-setup",
@@ -91,23 +91,6 @@ export default defineConfig({
 				...devices["Desktop Chrome"],
 			},
 			dependencies: ["guest-event-setup"],
-		},
-		{
-			name: "custom-forms-setup",
-			testMatch: /custom-forms\.setup\.ts/,
-			use: {
-				storageState: authFile,
-			},
-			dependencies: ["setup"],
-		},
-		{
-			name: "custom-forms-chromium",
-			testMatch: /(custom-forms|form-builder)\.spec\.ts/,
-			use: {
-				...devices["Desktop Chrome"],
-				storageState: authFile,
-			},
-			dependencies: ["custom-forms-setup"],
 		},
 		{
 			name: "event-proposal-setup",
@@ -140,6 +123,13 @@ export default defineConfig({
 			use: {
 				...devices["Desktop Chrome"],
 				storageState: frontdeskFile,
+				// Offline check-in keeps its guest list in CacheStorage, which exists only in a
+				// secure context. CI serves plain http on a non-localhost host. The headless
+				// shell ignores this flag, so these specs run on full Chromium.
+				channel: "chromium",
+				launchOptions: {
+					args: [`--unsafely-treat-insecure-origin-as-secure=${new URL(baseURL).origin}`],
+				},
 			},
 			dependencies: ["check-in-setup"],
 		},
@@ -214,6 +204,23 @@ export default defineConfig({
 			},
 			dependencies: ["offline-payment-setup"],
 		},
+		{
+			name: "custom-forms-setup",
+			testMatch: /custom-forms\.setup\.ts/,
+			use: {
+				storageState: authFile,
+			},
+			dependencies: ["setup"],
+		},
+		{
+			name: "custom-forms-chromium",
+			testMatch: /(custom-forms(-access)?|form-builder)\.spec\.ts/,
+			use: {
+				...devices["Desktop Chrome"],
+				storageState: authFile,
+			},
+			dependencies: ["custom-forms-setup"],
+		},
 
 		{
 			name: "coupons-setup",
@@ -231,6 +238,23 @@ export default defineConfig({
 				storageState: authFile,
 			},
 			dependencies: ["coupons-setup"],
+		},
+		{
+			name: "add-host-setup",
+			testMatch: /add-host\.setup\.ts/,
+			use: {
+				storageState: authFile,
+			},
+			dependencies: ["setup"],
+		},
+		{
+			name: "add-host-chromium",
+			testMatch: /add-host\.spec\.ts/,
+			use: {
+				...devices["Desktop Chrome"],
+				storageState: authFile,
+			},
+			dependencies: ["add-host-setup"],
 		},
 		{
 			name: "registration-requests-setup",

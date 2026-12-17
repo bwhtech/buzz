@@ -9,6 +9,7 @@ import EmptyState from "@/components/common/EmptyState.vue"
 import { ListFilters } from "@/components/common/filters"
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
+import QuickActionsSkeleton from "@/components/dashboard/events/QuickActionsSkeleton.vue"
 import EventTalkActions from "@/components/dashboard/proposals/EventTalkActions.vue"
 import EventTalkProposalDrawer from "@/components/dashboard/proposals/EventTalkProposalDrawer.vue"
 import ProposalCard from "@/components/dashboard/proposals/ProposalCard.vue"
@@ -220,6 +221,7 @@ useIntersectionObserver(sentinel, ([entry]) => entry?.isIntersecting && loadMore
 				:query="exportQuery"
 				@changed="page.reload()"
 			/>
+			<QuickActionsSkeleton v-else-if="!page.error" form :actions="2" />
 		</template>
 	</PageWithSidebar>
 

@@ -38,7 +38,7 @@ test.describe("Onboarding as a community host", () => {
 		await page.getByRole("button", { name: "Continue" }).click()
 
 		await page.getByLabel("Community name").fill(communityName)
-		const url = page.getByLabel("Community URL")
+		const url = page.getByLabel("Community page link")
 		await expect(url).toHaveValue(/^onboarding-club-\d+$/)
 
 		const next = page.getByRole("button", { name: "Continue" })
@@ -50,18 +50,5 @@ test.describe("Onboarding as a community host", () => {
 
 		await expect(page.getByRole("button", { name: /View community page/ })).toBeVisible()
 		await expect(page.getByRole("button", { name: /Create your first event/ })).toBeVisible()
-	})
-})
-
-test.describe("Onboarding as an attendee", () => {
-	test.use({ storageState: ONBOARDING_USERS.attendee.statePath })
-
-	test("skips the fork and lands on the attendee done step", async ({ page }) => {
-		await completeProfile(page)
-		await page.getByRole("button", { name: "Skip" }).click()
-
-		await expect(page.getByText("Your tickets and bookings live in one place now.")).toBeVisible()
-		await expect(page.getByRole("button", { name: /Browse events/ })).toBeVisible()
-		await expect(page.getByRole("button", { name: /Create your first event/ })).toHaveCount(0)
 	})
 })

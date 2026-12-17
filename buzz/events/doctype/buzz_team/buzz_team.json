@@ -14,6 +14,7 @@
   "public_page_tab",
   "publishing_section",
   "is_published",
+  "is_featured",
   "column_break_route",
   "route",
   "column_break_slug",
@@ -74,6 +75,15 @@
    "fieldname": "is_published",
    "fieldtype": "Check",
    "label": "Published"
+  },
+  {
+   "default": "0",
+   "depends_on": "is_published",
+   "description": "Shown in the Communities section of the discover page.",
+   "fieldname": "is_featured",
+   "fieldtype": "Check",
+   "label": "Featured",
+   "permlevel": 1
   },
   {
    "fieldname": "column_break_route",
@@ -193,9 +203,14 @@
    "group": "Settings",
    "link_doctype": "Buzz Team Settings",
    "link_fieldname": "team"
+  },
+  {
+   "group": "Followers",
+   "link_doctype": "Community Follower",
+   "link_fieldname": "team"
   }
  ],
- "modified": "2026-11-22 12:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Team",

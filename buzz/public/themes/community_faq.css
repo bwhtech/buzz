@@ -1,0 +1,160 @@
+/* The landing page's FAQ: a label column per group with its questions beside it; stacked on phones. */
+.landing-faq {
+	display: flex;
+	flex-direction: column;
+	gap: 40px;
+	max-width: 880px;
+	margin-inline: auto;
+}
+
+.faq-group {
+	display: grid;
+	grid-template-columns: 200px minmax(0, 1fr);
+	gap: 24px;
+}
+
+.faq-label {
+	padding-top: 18px;
+	color: var(--ink-muted);
+	font-size: 13px;
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.faq-group details {
+	padding: 18px 0;
+	border-bottom: 1px solid var(--border);
+}
+
+.faq-group:first-child details:first-child {
+	border-top: 1px solid var(--border);
+}
+
+.faq-group summary {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+	color: var(--ink-strong);
+	font-size: 16px;
+	font-weight: 500;
+	cursor: pointer;
+	list-style: none;
+}
+
+.faq-group summary::-webkit-details-marker {
+	display: none;
+}
+
+.faq-group summary::after {
+	content: "+";
+	color: var(--ink-muted);
+	transition: transform 200ms var(--ease-out);
+}
+
+.faq-group details[open] summary::after {
+	transform: rotate(45deg);
+}
+
+/* Answers fade in as their row opens. */
+.faq-answer {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 8px;
+	margin-top: 8px;
+	transition: opacity 200ms ease, transform 200ms var(--ease-out);
+}
+
+@starting-style {
+	.faq-group details[open] .faq-answer {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+}
+
+.faq-answer p {
+	max-width: 60ch;
+	color: var(--ink-body);
+	line-height: 1.6;
+}
+
+.faq-answer a {
+	color: var(--ink-strong);
+	font-size: 14px;
+	font-weight: 500;
+	text-decoration: underline;
+	text-decoration-color: var(--border);
+	text-underline-offset: 3px;
+	transition: text-decoration-color 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.faq-answer a:hover {
+		text-decoration-color: currentColor;
+	}
+}
+
+@media (max-width: 720px) {
+	.faq-group {
+		grid-template-columns: 1fr;
+		gap: 4px;
+	}
+
+	.faq-label {
+		padding-top: 0;
+	}
+}
+
+/* Pro: an inline badge in the answer text, nudged onto the text's optical middle. */
+.pro-badge {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 3px;
+	height: 18px;
+	margin-inline: 1px;
+	padding: 0 6px 0 5px;
+	overflow: hidden;
+	border-radius: 5px;
+	background: var(--ink-strong);
+	color: var(--page-bg);
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 1;
+	letter-spacing: 0.02em;
+	vertical-align: 1px;
+	white-space: nowrap;
+}
+
+.pro-badge svg {
+	width: 11px;
+	height: 11px;
+	fill: currentColor;
+}
+
+/* One shine across the badge when its answer opens. Rare, so it earns the flourish. */
+.faq-group details[open] .pro-badge::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	transform: translateX(-100%);
+	background: linear-gradient(105deg, transparent 30%, color-mix(in srgb, var(--page-bg) 50%, transparent) 50%, transparent 70%);
+	animation: pro-shine 700ms var(--ease-out) 150ms;
+}
+
+@keyframes pro-shine {
+	to {
+		transform: translateX(100%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.faq-answer {
+		transition: opacity 200ms ease;
+	}
+
+	.pro-badge::after {
+		animation: none !important;
+	}
+}

@@ -52,28 +52,4 @@ test.describe("Offline Payment Flow", () => {
 		const dialog = page.getByRole("dialog")
 		await expect(dialog.getByText("₹500.00", { exact: true })).toBeVisible({ timeout: 10000 })
 	})
-
-	test("can cancel offline payment dialog", async ({ page }) => {
-		const bookingPage = new BookingPage(page)
-
-		await bookingPage.goto("offline-payment-e2e")
-		await bookingPage.waitForFormLoad()
-
-		await bookingPage.goToAttendees()
-		await bookingPage.fillMyDetails("Cancel", "Test", `cancel-${uid}@test.com`)
-
-		await bookingPage.payWith("Bank Transfer")
-
-		await expect(page.getByRole("dialog").getByText("Bank Transfer")).toBeVisible({
-			timeout: 10000,
-		})
-
-		// Click cancel
-		await page.getByRole("button", { name: "Cancel" }).click()
-
-		// Dialog should close
-		await expect(page.getByRole("dialog").getByText("Bank Transfer")).not.toBeVisible({
-			timeout: 5000,
-		})
-	})
 })

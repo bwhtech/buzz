@@ -1,42 +1,63 @@
-import frappe
-from frappe.mcp.tools import success_result
-from frappe.utils import add_days, today
 from pydantic import ValidationError
 
-from buzz.api.exceptions import NotPermitted
-from buzz.mcp.registry import tools_for_user
-from buzz.mcp.tools.attendee import ATTENDEE_TOOLS
-from buzz.mcp.tools.organizer import ORGANIZER_TOOLS
-from buzz.tests.base_test_cases import TeamPermissionTestCase
+from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE, event_form
+from buzz.mcp.registry import all_tools, tools_for_user
+from buzz.mcp.tools.my import ATTENDEE_TOOLS
+from buzz.mcp.tools.read import ORGANIZER_READ_TOOLS
 from buzz.tests.factories import (
+	BuzzCouponCodeFactory,
 	BuzzEventCollaboratorFactory,
-	BuzzEventFactory,
-	EventBookingFactory,
-	EventTicketFactory,
+	BuzzTeamMembershipFactory,
 	TalkProposalFactory,
-	UserFactory,
+	TicketAddOnFactory,
 )
-
-REFUSED_ERRORS = (frappe.PermissionError, frappe.DoesNotExistError, NotPermitted)
+from buzz.tests.mcp_test_case import REFUSED_ERRORS, McpToolTestCase
 
 # The collaborator holds View on the event's details and guests, nothing else.
 MATRIX = """
-tool                            owner  collaborator  other_organizer  booker  stranger
-get_event                       yes    yes           no               no      no
-list_event_guests               yes    yes           no               no      no
-get_guest                       yes    yes           no               no      no
-get_registration_trend          yes    yes           no               no      no
-list_ticket_types               yes    no            no               no      no
-get_sales_summary               yes    no            no               no      no
-list_event_proposals            yes    no            no               no      no
-list_my_teams                   yes    yes           yes              yes     yes
-get_team_overview               yes    no            no               no      no
-list_my_events                  yes    yes           yes              yes     yes
-list_my_bookings                yes    yes           yes              yes     yes
-get_booking                     yes    yes           no               yes     no
-get_ticket                      yes    yes           no               yes     no
-list_my_proposals               yes    yes           yes              yes     yes
-list_my_sponsorship_enquiries   yes    yes           yes              yes     yes
+variant                                 owner  collaborator  other_organizer  booker  stranger
+get_my_buzz:events                      yes    yes           yes              yes     yes
+get_my_buzz:bookings                    yes    yes           yes              yes     yes
+get_my_buzz:booking                     no     no            no               yes     no
+get_my_buzz:ticket                      no     no            no               yes     no
+get_my_buzz:teams                       yes    yes           yes              yes     yes
+get_event_view:overview                 yes    yes           no               no      no
+get_event_view:tickets                  yes    no            no               no      no
+get_event_view:coupons                  yes    no            no               no      no
+get_event_view:schedule                 yes    no            no               no      no
+get_event_view:form_by_id               yes    yes           no               no      no
+get_event_view:form_by_type             yes    yes           no               no      no
+get_event_view:sales                    yes    no            no               no      no
+get_event_view:trend                    yes    yes           no               no      no
+get_event_view:breakdown                yes    yes           no               no      no
+get_event_view:sponsors                 yes    no            no               no      no
+get_event_view:announcement_preview     yes    no            no               no      no
+list_event_records:guests               yes    yes           no               no      no
+list_event_records:guest                yes    yes           no               no      no
+list_event_records:approval_requests    yes    no            no               no      no
+list_event_records:waitlist_requests    yes    no            no               no      no
+list_event_records:proposals            yes    no            no               no      no
+list_event_records:forms                yes    yes           no               no      no
+find_venues                             yes    no            no               no      no
+manage_event:create                     yes    no            no               no      no
+manage_event:update                     yes    no            no               no      no
+manage_event:create_venue               yes    no            no               no      no
+manage_event:update_schedule            yes    no            no               no      no
+manage_ticketing:create_ticket          yes    no            no               no      no
+manage_ticketing:update_ticket          yes    no            no               no      no
+manage_ticketing:create_coupon          yes    no            no               no      no
+manage_ticketing:update_coupon          yes    no            no               no      no
+manage_ticketing:create_add_on          yes    no            no               no      no
+manage_ticketing:update_add_on          yes    no            no               no      no
+manage_form:set_state                   yes    no            no               no      no
+manage_form:add_field                   yes    no            no               no      no
+manage_form:update_field                yes    no            no               no      no
+manage_form:remove_field                yes    no            no               no      no
+review_submissions:approve_request      yes    no            no               no      no
+review_submissions:decline_request      yes    no            no               no      no
+review_submissions:accept_proposal      yes    no            no               no      no
+review_submissions:reject_proposal      yes    no            no               no      no
+send_announcement:send                  yes    no            no               no      no
 """
 
 
@@ -44,29 +65,6 @@ def parse_matrix(table: str) -> dict[str, dict[str, bool]]:
 	header, *rows = (line.split() for line in table.strip().splitlines())
 	personas = header[1:]
 	return {row[0]: dict(zip(personas, (cell == "yes" for cell in row[1:]), strict=True)) for row in rows}
-
-
-def find_tool(name: str):
-	return next(tool for tool in ATTENDEE_TOOLS + ORGANIZER_TOOLS if tool.name == name)
-
-
-class McpToolTestCase(TeamPermissionTestCase):
-	@classmethod
-	def setUpClass(cls):
-		super().setUpClass()
-		cls.collaborator = BuzzEventCollaboratorFactory.create("accepted", event=cls.event_a).user
-		cls.booker = UserFactory.create_once("mcp-booker@example.com").name
-		cls.stranger = UserFactory.create_once("mcp-stranger@example.com").name
-		cls.booking = EventBookingFactory.create(event=cls.event_a, user=cls.booker).name
-		cls.ticket = EventTicketFactory.create(
-			"submitted", event=cls.event_a, booking=cls.booking, attendee_email=cls.booker
-		).name
-
-	def call(self, user: str, name: str, **arguments):
-		tool = find_tool(name)
-		with self.set_user(user):
-			validated = tool.arguments.model_validate(arguments)
-			return success_result(tool.handler(**validated.model_dump()))["structuredContent"]
 
 
 class TestPermissionMatrix(McpToolTestCase):
@@ -79,32 +77,186 @@ class TestPermissionMatrix(McpToolTestCase):
 			"stranger": self.stranger,
 		}
 
-	def arguments(self) -> dict[str, dict]:
+	def cases(self) -> dict[str, tuple[str, dict]]:
 		event = str(self.event_a)
+		registration = event_form(event, REGISTRATION_FORM_DOCTYPE)
+		registration.append(
+			"questions", {"label": "Removable", "fieldname": "removable", "fieldtype": "Data"}
+		)
+		registration.append(
+			"questions", {"label": "Company", "fieldname": "company", "fieldtype": "Data", "enabled": 1}
+		)
+		registration.save()
+		form = registration.name
+		coupon = BuzzCouponCodeFactory.create(event=event, code="EDITME").name
+		add_on = TicketAddOnFactory.create(event=event).name
 		return {
-			"get_event": {"event": event},
-			"list_event_guests": {"event": event},
-			"get_guest": {"event": event, "guest": self.ticket},
-			"get_registration_trend": {"event": event},
-			"list_ticket_types": {"event": event},
-			"get_sales_summary": {"event": event},
-			"list_event_proposals": {"event": event},
-			"get_team_overview": {"team": self.team_a},
-			"get_booking": {"booking_id": self.booking},
-			"get_ticket": {"ticket_id": self.ticket},
+			"get_my_buzz:events": ("get_my_buzz", {"resource": "events"}),
+			"get_my_buzz:bookings": ("get_my_buzz", {"resource": "bookings"}),
+			"get_my_buzz:booking": ("get_my_buzz", {"resource": "booking", "id": self.booking}),
+			"get_my_buzz:ticket": ("get_my_buzz", {"resource": "ticket", "id": self.ticket}),
+			"get_my_buzz:teams": ("get_my_buzz", {"resource": "teams"}),
+			"get_event_view:overview": ("get_event_view", {"event": event, "view": "overview"}),
+			"get_event_view:tickets": ("get_event_view", {"event": event, "view": "tickets"}),
+			"get_event_view:coupons": ("get_event_view", {"event": event, "view": "coupons"}),
+			"get_event_view:schedule": ("get_event_view", {"event": event, "view": "schedule"}),
+			"get_event_view:form_by_id": ("get_event_view", {"event": event, "view": "form", "form": form}),
+			"get_event_view:form_by_type": (
+				"get_event_view",
+				{"event": event, "view": "form", "form_type": "registration"},
+			),
+			"get_event_view:sales": ("get_event_view", {"event": event, "view": "sales"}),
+			"get_event_view:trend": ("get_event_view", {"event": event, "view": "trend"}),
+			"get_event_view:breakdown": (
+				"get_event_view",
+				{"event": event, "view": "breakdown", "question": "company"},
+			),
+			"get_event_view:sponsors": ("get_event_view", {"event": event, "view": "sponsors"}),
+			"get_event_view:announcement_preview": (
+				"get_event_view",
+				{"event": event, "view": "announcement_preview", "audience": "Guests"},
+			),
+			"list_event_records:guests": ("list_event_records", {"event": event, "resource": "guests"}),
+			"list_event_records:guest": (
+				"list_event_records",
+				{"event": event, "resource": "guest", "id": self.ticket},
+			),
+			"list_event_records:approval_requests": (
+				"list_event_records",
+				{"event": event, "resource": "approval_requests"},
+			),
+			"list_event_records:waitlist_requests": (
+				"list_event_records",
+				{"event": event, "resource": "waitlist_requests"},
+			),
+			"list_event_records:proposals": ("list_event_records", {"event": event, "resource": "proposals"}),
+			"list_event_records:forms": ("list_event_records", {"event": event, "resource": "forms"}),
+			"find_venues": ("find_venues", {"team": self.team_a}),
+			"manage_event:create": (
+				"manage_event",
+				{"action": "create", "team": self.team_a, "title": "Matrix Event"},
+			),
+			"manage_event:update": ("manage_event", {"action": "update", "event": event, "title": "Renamed"}),
+			"manage_event:create_venue": (
+				"manage_event",
+				{
+					"action": "create_venue",
+					"team": self.team_a,
+					"new_venue": {"venue_name": "Matrix Hall", "address": "1 Main St"},
+				},
+			),
+			"manage_event:update_schedule": (
+				"manage_event",
+				{"action": "update_schedule", "event": event, "schedule": {"is_published": False}},
+			),
+			"manage_ticketing:create_ticket": (
+				"manage_ticketing",
+				{"action": "create_ticket", "event": event, "ticket": {"title": "Matrix Tier"}},
+			),
+			"manage_ticketing:update_ticket": (
+				"manage_ticketing",
+				{
+					"action": "update_ticket",
+					"ticket_type": self.ticket_type,
+					"ticket": {"title": "Renamed Tier"},
+				},
+			),
+			"manage_ticketing:create_coupon": (
+				"manage_ticketing",
+				{
+					"action": "create_coupon",
+					"event": event,
+					"coupon_data": {"code": "MATRIX10", "discount_percentage": 10},
+				},
+			),
+			"manage_ticketing:update_coupon": (
+				"manage_ticketing",
+				{"action": "update_coupon", "coupon": coupon, "coupon_data": {"enabled": False}},
+			),
+			"manage_ticketing:create_add_on": (
+				"manage_ticketing",
+				{
+					"action": "create_add_on",
+					"event": event,
+					"add_on_data": {"title": "Matrix Hoodie"},
+				},
+			),
+			"manage_ticketing:update_add_on": (
+				"manage_ticketing",
+				{
+					"action": "update_add_on",
+					"add_on": add_on,
+					"add_on_data": {"enabled": False},
+				},
+			),
+			"manage_form:set_state": (
+				"manage_form",
+				{"action": "set_state", "event": event, "form_type": "sponsorship", "closed": True},
+			),
+			"manage_form:add_field": (
+				"manage_form",
+				{"action": "add_field", "form": form, "field": {"label": "Company", "fieldtype": "Data"}},
+			),
+			"manage_form:update_field": (
+				"manage_form",
+				{
+					"action": "update_field",
+					"form": form,
+					"field": {"fieldname": "buyer_phone", "label": "Mobile"},
+				},
+			),
+			"manage_form:remove_field": (
+				"manage_form",
+				{"action": "remove_field", "form": form, "field": {"fieldname": "removable"}},
+			),
+			"review_submissions:approve_request": (
+				"review_submissions",
+				{"kind": "registration_request", "id": self.request(), "decision": "approve"},
+			),
+			"review_submissions:decline_request": (
+				"review_submissions",
+				{"kind": "registration_request", "id": self.request(), "decision": "decline"},
+			),
+			"review_submissions:accept_proposal": (
+				"review_submissions",
+				{
+					"kind": "proposal",
+					"id": TalkProposalFactory.create(event=event).name,
+					"decision": "approve",
+				},
+			),
+			"review_submissions:reject_proposal": (
+				"review_submissions",
+				{
+					"kind": "proposal",
+					"id": TalkProposalFactory.create(event=event).name,
+					"decision": "decline",
+				},
+			),
+			"send_announcement:send": (
+				"send_announcement",
+				{
+					"event": event,
+					"audience": "Guests",
+					"subject": "Hello",
+					"message": "Doors open at 9",
+					"expected_recipient_count": 1,
+				},
+			),
 		}
 
-	def test_every_tool_has_a_row(self):
-		tools = {tool.name for tool in ATTENDEE_TOOLS + ORGANIZER_TOOLS}
-		self.assertEqual(set(parse_matrix(MATRIX)), tools)
+	def test_every_tool_is_covered_in_the_matrix(self):
+		tools_in_matrix = {variant.split(":", 1)[0] for variant in parse_matrix(MATRIX)}
+		self.assertEqual(tools_in_matrix, {tool.name for tool in all_tools()})
 
 	def test_matrix(self):
 		personas = self.personas()
-		arguments = self.arguments()
-		for name, expected in parse_matrix(MATRIX).items():
+		cases = self.cases()
+		for variant, expected in parse_matrix(MATRIX).items():
+			tool_name, arguments = cases[variant]
 			for persona, allowed in expected.items():
-				with self.subTest(tool=name, persona=persona):
-					self.assert_access(personas[persona], name, arguments.get(name, {}), allowed)
+				with self.subTest(variant=variant, persona=persona):
+					self.assert_access(personas[persona], tool_name, arguments, allowed)
 
 	def assert_access(self, user: str, name: str, arguments: dict, allowed: bool):
 		if allowed:
@@ -114,25 +266,40 @@ class TestPermissionMatrix(McpToolTestCase):
 			self.call(user, name, **arguments)
 
 
-class TestToolPayloads(McpToolTestCase):
-	def test_website_user_gets_only_attendee_tools(self):
+class TestToolVisibilityAndPayloads(McpToolTestCase):
+	def test_website_user_gets_only_attendee_tool(self):
 		with self.set_user(self.booker):
 			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS)
+			self.assertEqual(len(tools_for_user()), 1)
 
-	def test_team_member_gets_both_sets(self):
+	def test_team_owner_gets_all_nine_tools(self):
 		with self.set_user(self.alice):
-			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_TOOLS)
+			self.assertEqual(tools_for_user(), all_tools())
+			self.assertEqual(len(tools_for_user()), 9)
 
-	def test_collaborator_gets_both_sets(self):
+	def test_team_viewer_gets_only_four_read_tools(self):
+		viewer = BuzzTeamMembershipFactory.create(team=self.team_a, team_role="Viewer").user
+		with self.set_user(viewer):
+			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_READ_TOOLS)
+			self.assertEqual(len(tools_for_user()), 4)
+
+	def test_view_collaborator_gets_only_four_read_tools(self):
 		with self.set_user(self.collaborator):
-			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_TOOLS)
+			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_READ_TOOLS)
 
-	def test_desk_user_gets_both_sets(self):
+	def test_edit_collaborator_gets_write_tools(self):
+		editor = BuzzEventCollaboratorFactory.create(
+			"accepted", event=self.event_a, ticketing_access="Edit"
+		).user
+		with self.set_user(editor):
+			self.assertEqual(tools_for_user(), all_tools())
+
+	def test_desk_user_gets_write_tools(self):
 		with self.set_user("Administrator"):
-			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_TOOLS)
+			self.assertEqual(tools_for_user(), all_tools())
 
 	def test_guest_list_leaves_out_contact_details(self):
-		page = self.call(self.alice, "list_event_guests", event=str(self.event_a))
+		page = self.call(self.alice, "list_event_records", event=str(self.event_a), resource="guests")
 		self.assertEqual([guest["name"] for guest in page["guests"]], [self.ticket])
 		self.assertNotIn("attendee_email", page["guests"][0])
 
@@ -140,41 +307,29 @@ class TestToolPayloads(McpToolTestCase):
 		TalkProposalFactory.create(
 			event=self.event_a, speakers=[{"first_name": "Ada", "email": "ada@example.com"}]
 		)
-		page = self.call(self.alice, "list_event_proposals", event=str(self.event_a))
+		page = self.call(self.alice, "list_event_records", event=str(self.event_a), resource="proposals")
 		self.assertEqual(page["proposals"][0]["speakers"], [{"first_name": "Ada", "last_name": None}])
 
-	def test_my_events_are_paged(self):
-		BuzzEventFactory.create_list(2, team=self.team_a, start_date=add_days(today(), 30))
-		page = self.call(self.alice, "list_my_events", role="hosting", limit=1)
-		self.assertEqual(len(page["events"]), 1)
-		self.assertTrue(page["has_next_page"])
-
 	def test_one_guest_includes_contact_details(self):
-		guest = self.call(self.alice, "get_guest", event=str(self.event_a), guest=self.ticket)
-		self.assertEqual(guest["attendee_email"], self.booker)
+		guest = self.call(
+			self.alice, "list_event_records", event=str(self.event_a), resource="guest", id=self.ticket
+		)
+		self.assertEqual(guest["attendee_email"], self.booker_email)
 
 	def test_paged_tools_default_to_20_and_cap_at_50(self):
-		paged = [
-			tool for tool in ATTENDEE_TOOLS + ORGANIZER_TOOLS if "limit" in tool.input_schema["properties"]
-		]
+		paged = [tool for tool in all_tools() if "limit" in tool.input_schema["properties"]]
 		self.assertEqual(
 			{tool.name for tool in paged},
-			{"list_event_guests", "list_event_proposals", "list_my_bookings", "list_my_events"},
+			{"get_my_buzz", "get_event_view", "list_event_records"},
 		)
+		defaults = {
+			"get_my_buzz": {"resource": "events"},
+			"get_event_view": {"event": "1", "view": "sponsors"},
+			"list_event_records": {"event": "1", "resource": "guests"},
+		}
 		for tool in paged:
-			required = dict.fromkeys(tool.input_schema.get("required", []), "1")
+			sample = defaults[tool.name]
 			with self.subTest(tool=tool.name):
-				self.assertEqual(tool.arguments.model_validate(required).limit, 20)
+				self.assertEqual(tool.arguments.model_validate(sample).limit, 20)
 				with self.assertRaises(ValidationError):
-					tool.arguments.model_validate(required | {"limit": 51})
-
-	def test_my_bookings_lists_the_users_own(self):
-		page = self.call(self.booker, "list_my_bookings")["result"]
-		self.assertEqual([booking["name"] for booking in page["bookings"]], [self.booking])
-		self.assertEqual(page["bookings"][0]["event"], str(self.event_a))
-		self.assertFalse(page["has_next_page"])
-		self.assertEqual(self.call(self.stranger, "list_my_bookings")["result"]["bookings"], [])
-
-	def test_my_teams_lists_only_the_users_teams(self):
-		teams = self.call(self.bob, "list_my_teams")["result"]
-		self.assertNotIn(self.team_a, [team["name"] for team in teams])
+					tool.arguments.model_validate(sample | {"limit": 51})

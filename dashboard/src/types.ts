@@ -84,7 +84,7 @@ export interface ProposalTrend {
 }
 
 // A proposal whose event row still resolves — the only kind the timeline can place.
-export type ProposalWithEvent = ProposalListItem & { event_title: string; start_date: string }
+export type ProposalWithEvent = ProposalListItem & { event_title: string }
 
 // Errors rejected by frappe-ui resources carry server messages beyond Error.
 export interface FrappeError extends Error {
@@ -138,6 +138,7 @@ export interface UserInfo {
 	language?: string | null
 	time_zone?: string | null
 	needs_onboarding?: boolean
+	whats_new_seen?: string | null
 }
 
 export interface EmailAttachment {
@@ -169,7 +170,7 @@ export interface ActivityEntry {
 // buzz.api.notifications.get_notifications: newest first.
 export interface NotificationItem {
 	name: string
-	kind: "comment" | "reply"
+	kind: "comment" | "reply" | "mention" | "update"
 	actor: string
 	actor_image: string | null
 	snippet: string | null
@@ -185,6 +186,7 @@ export interface NotificationItem {
 export interface TeamMember {
 	user: string
 	full_name: string | null
+	email: string | null
 	user_image: string | null
 	team_role: string
 }
@@ -215,7 +217,7 @@ export interface CommunityRequest {
 	event_url: string | null
 	event_title: string
 	event_route: string | null
-	start_date: string
+	start_date: string | null
 	start_time: string | null
 	place: string | null
 	banner_image: string | null
@@ -301,7 +303,7 @@ export interface MyEvent {
 	name: string
 	title: string
 	route: string | null
-	start_date: string
+	start_date: string | null
 	end_date: string | null
 	start_time: string | null
 	end_time: string | null
@@ -311,6 +313,8 @@ export interface MyEvent {
 	allow_editing_talks_after_acceptance: boolean
 	is_published?: boolean
 	is_host: boolean
+	/** A team of the user co-hosts it; `is_host` says whether it also gave them access. */
+	is_co_host?: boolean
 	is_attendee: boolean
 	team: string | null
 	team_name: string | null
@@ -394,6 +398,15 @@ export interface EventGuest {
 	checked_in_at?: string | null
 	// Where the guest stands at each enabled zone, default first.
 	zones: ZoneStatus[]
+	booking: string | null
+	// Ticket answers first, then the booking's.
+	answers: GuestAnswer[]
+	tags: TagItem[]
+}
+
+export interface GuestAnswer {
+	label: string
+	value: string
 }
 
 // buzz.api.events.get_event_registration_trend
@@ -417,10 +430,40 @@ export interface RegistrationTrend {
 export interface GuestZone {
 	name: string
 	title: string
+	color?: TagColor
 	is_default?: boolean
 	// Guests checked in at the zone, out of the tickets it lets in.
 	checked_in?: number
 	eligible?: number
+}
+
+export interface CheckInDay {
+	date: string
+	count: number
+}
+
+export interface ZoneSummary extends GuestZone {
+	color: TagColor
+	// Guests checked in on each day with a scan here, oldest first.
+	days: CheckInDay[]
+}
+
+export interface CheckInSummary {
+	title: string | null
+	start_date: string | null
+	end_date: string | null
+	total: number
+	checked_in: number
+	zones: ZoneSummary[]
+	// Every day with a scan, oldest first, days outside the event too.
+	days: CheckInDay[]
+	// Today's arrivals every 15 minutes, up to now; null when today is not an event day.
+	arrivals: CheckInArrivals[] | null
+}
+
+export interface CheckInArrivals {
+	time: string
+	count: number
 }
 
 export interface ZoneStatus {
@@ -441,10 +484,39 @@ export interface EventGuests {
 	matched: number
 	checked_in: number
 	checked_in_any_zone: number
+	end_time: string | null
+	is_live: boolean
 	guests: EventGuest[]
 	has_next_page: boolean
 	filter_fields: FilterField[]
 	zones: GuestZone[]
+	// The team's guest tags, which the guest drawer offers, and the team it makes new ones in.
+	team: string | null
+	tags: TagItem[]
+	can_tag: boolean
+}
+
+export interface EventCheckIn {
+	name: string
+	ticket: string
+	attendee_name: string | null
+	attendee_email: string | null
+	ticket_type: string | null
+	zone: string | null
+	zone_title: string | null
+	zone_color: TagColor | null
+	date: string
+	checked_in_at: string
+	// Who scanned the ticket in.
+	checked_in_by: string | null
+}
+
+export interface EventCheckIns {
+	check_ins: EventCheckIn[]
+	has_next_page: boolean
+	// Every day with a scan, newest first.
+	days: { date: string; count: number }[]
+	filter_fields: FilterField[]
 }
 
 export interface VerificationMethods {
@@ -472,10 +544,45 @@ export interface VenueDetails {
 }
 
 // One name under "Hosted by": the event's team, or one of its co-hosts.
+export type CoHostStatus = "Accepted" | "Pending" | "Declined"
+
+/** `host` names an Event Host when `kind` is manual, an email when invited, else a Buzz Team. */
 export interface EventHostRef {
 	host: string
 	label: string
 	logo: string | null
+	kind: "manual" | "team" | "person" | "email"
+	status: CoHostStatus
+	url: string | null
+	access: Partial<Record<EventSection, SectionLevel | null>>
+}
+
+export interface CoHostCandidate {
+	team: string
+	label: string
+	logo: string | null
+	kind: "team" | "person"
+	subtitle: string | null
+	managed: boolean
+}
+
+export interface CoHostInvite {
+	event_title: string
+	host_name: string
+	inviter: string
+	email: string
+	has_account: boolean
+}
+
+export interface CoHostedEvent {
+	event: string
+	title: string
+	route: string | null
+	start_date: string | null
+	end_date: string | null
+	host: EventHostRef | null
+	status: "Accepted" | "Pending"
+	access: Partial<Record<EventSection, SectionLevel | null>>
 }
 
 export interface EventExternalLink {
@@ -491,7 +598,7 @@ export interface EventDetail {
 	route: string | null
 	team: string | null
 	modified: string
-	start_date: string
+	start_date: string | null
 	end_date: string | null
 	start_time: string | null
 	end_time: string | null
@@ -533,7 +640,6 @@ export interface TicketStub {
 // A ticket whose event row still resolves — the only kind the ticket UI can draw.
 export type TicketWithEvent = TicketStub & {
 	event_title: string
-	start_date: string
 	venue: string | null
 }
 
@@ -770,10 +876,13 @@ export type TagColor =
 	| "gray"
 	| "red"
 	| "orange"
+	| "amber"
 	| "yellow"
 	| "green"
+	| "teal"
 	| "cyan"
 	| "blue"
+	| "violet"
 	| "purple"
 	| "pink"
 
@@ -831,7 +940,7 @@ export interface SponsorshipListItem {
 }
 
 // An enquiry whose event row still resolves — the only kind the timeline can place.
-export type SponsorshipWithEvent = SponsorshipListItem & { event_title: string; start_date: string }
+export type SponsorshipWithEvent = SponsorshipListItem & { event_title: string }
 
 export interface EventEnquiryItem {
 	name: string
@@ -953,6 +1062,7 @@ export type EventSection =
 	| "details"
 	| "guests"
 	| "ticketing"
+	| "payments"
 	| "talks"
 	| "sponsors"
 	| "communications"
@@ -960,10 +1070,7 @@ export type EventSection =
 export type SectionLevel = "View" | "Edit"
 
 // buzz.api.events.collaborators.get_event_access: null means no access to that section.
-// Transactions is derived from team role and ticketing, not a collaborator level of its own.
-export type EventAccess = Record<EventSection, SectionLevel | null> & {
-	transactions?: SectionLevel | null
-}
+export type EventAccess = Record<EventSection, SectionLevel | null>
 
 export type AccessSection = keyof EventAccess
 
@@ -1012,6 +1119,8 @@ export interface EventCoupons {
 	title: string
 	can_write: boolean
 	registration_link: string | null
+	/** The last day a coupon can run to. */
+	end_date: string | null
 	coupons: CouponItem[]
 	ticket_types: CouponTicketType[]
 	discounted: { currency: string; amount: number }[]
@@ -1050,13 +1159,6 @@ export interface RequestCounts {
 	waiting: number
 	// Unsold seats by ticket type title, only for ticket types with people waiting.
 	seats_free: Record<string, number>
-}
-
-// buzz.api.booking.process_booking: a registration request is answered without payment.
-export interface RequestResponse {
-	booking_name: string
-	redirect_to: string
-	request_status: "Requested" | "Waitlisted"
 }
 
 // buzz.api.transactions: bookings that took, or are waiting on, money.

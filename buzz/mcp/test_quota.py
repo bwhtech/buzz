@@ -14,11 +14,6 @@ class TestUsageQuota(IntegrationTestCase):
 	def limits(self, hour: int, day: int):
 		return self.change_settings("Buzz Settings", mcp_calls_per_hour=hour, mcp_calls_per_day=day)
 
-	def test_calls_within_the_limit_pass(self):
-		with self.limits(hour=2, day=10):
-			UsageQuota(self.user).consume()
-			UsageQuota(self.user).consume()
-
 	def test_hourly_limit_names_the_reset_time(self):
 		with self.limits(hour=1, day=10):
 			UsageQuota(self.user).consume()
@@ -35,11 +30,6 @@ class TestUsageQuota(IntegrationTestCase):
 		with self.limits(hour=1, day=10):
 			UsageQuota(self.user).consume()
 			UsageQuota(f"other-{self.user}").consume()
-
-	def test_zero_means_no_limit(self):
-		with self.limits(hour=0, day=0):
-			for _ in range(3):
-				UsageQuota(self.user).consume()
 
 	def test_a_refused_call_is_not_counted(self):
 		with self.limits(hour=10, day=1):

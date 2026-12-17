@@ -60,6 +60,10 @@ const statuses = useList<{ name: string; color?: string }>({
 	orderBy: "creation asc",
 })
 
+const getStatusIcon = (status: string): string => STATUS_ICONS[status] ?? FALLBACK_ICON
+
+const getStatusMessage = (status: string): string => STATUS_MESSAGES[status] ?? FALLBACK_MESSAGE
+
 export function useProposalStatuses() {
 	const getStatusTheme = (status: string): BadgeTheme => {
 		const row = statuses.data?.find((item) => item.name === status)
@@ -69,11 +73,7 @@ export function useProposalStatuses() {
 		return FALLBACK_THEME[status] ?? "gray"
 	}
 
-	const getStatusIcon = (status: string): string => STATUS_ICONS[status] ?? FALLBACK_ICON
-
 	const getStatusDot = (status: string): string => badgeDotClass(getStatusTheme(status))
-
-	const getStatusMessage = (status: string): string => STATUS_MESSAGES[status] ?? FALLBACK_MESSAGE
 
 	return { statuses, getStatusTheme, getStatusIcon, getStatusDot, getStatusMessage }
 }

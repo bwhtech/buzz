@@ -11,8 +11,7 @@ const emit = defineEmits<{ confirm: [reason: string] }>()
 const reason = ref("")
 watch(isOpen, (open) => open && (reason.value = ""))
 
-const submitter = () =>
-	props.request?.submitter_name || props.request?.submitted_by || __("The submitter")
+const submitter = () => props.request?.submitter_name || __("The submitter")
 </script>
 
 <template>

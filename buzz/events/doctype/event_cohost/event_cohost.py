@@ -13,10 +13,23 @@ class EventCoHost(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
-		host: DF.Link
+		communications_access: DF.Literal["", "View", "Edit"]
+		details_access: DF.Literal["", "View", "Edit"]
+		email: DF.Data | None
+		guests_access: DF.Literal["", "View", "Edit"]
+		host: DF.Link | None
+		invite_key_hash: DF.Data | None
+		invited_at: DF.Datetime | None
+		invited_by: DF.Link | None
 		parent: DF.Data
 		parentfield: DF.Data
 		parenttype: DF.Data
+		payments_access: DF.Literal["", "View", "Edit"]
+		sponsors_access: DF.Literal["", "View", "Edit"]
+		status: DF.Literal["Accepted", "Pending", "Declined"]
+		talks_access: DF.Literal["", "View", "Edit"]
+		team: DF.Link | None
+		ticketing_access: DF.Literal["", "View", "Edit"]
 	# end: auto-generated types
 
 	pass

@@ -1,5 +1,4 @@
 import textwrap
-from collections import defaultdict
 from datetime import datetime
 from functools import cached_property
 from itertools import groupby
@@ -9,12 +8,17 @@ from frappe import _
 from frappe.utils import date_diff, flt, format_date, get_datetime, get_time, get_url, getdate, today
 
 from buzz.api.communities.queries import time_of_day
+from buzz.api.events.co_hosts import co_host_rows, co_hosted_events
+from buzz.api.followers.services import follow_status
 from buzz.api.maps.services import place_search_enabled
+from buzz.events.default_og_image import static_og_image
 from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE, is_registration_closed
 from buzz.events.doctype.buzz_team.team_map import TeamMap
 from buzz.events.doctype.community_event_request.community_event_request import approved_external_requests
+from buzz.events.doctype.community_follower.community_follower import is_followable_team
 from buzz.events.og_image import HEIGHT, WIDTH, uploaded_image
 from buzz.permissions import role_allows, team_role_of
+from buzz.users import email_of
 from buzz.www.event.date_range import format_time
 from buzz.www.event.index import public_links
 from buzz.www.event.meta import DESCRIPTION_LENGTH, plain_text
@@ -26,6 +30,14 @@ from buzz.www.events import (
 	has_ended,
 	has_started,
 	upcoming_filters,
+)
+from buzz.www.structured_data import (
+	SCHEMA,
+	breadcrumbs,
+	discover_crumb,
+	item_list,
+	organization,
+	public_url,
 )
 
 PAST_LIMIT = 30
@@ -43,37 +55,28 @@ EVENT_FIELDS = CARD_FIELDS + TIME_FIELDS + VENUE_FIELDS + HOST_FIELDS + ["name"]
 
 
 def day_labels(day) -> dict:
+	if not day:
+		return {"label": _("Date to be announced"), "weekday": ""}
 	relative = {0: _("Today"), 1: _("Tomorrow")}.get(date_diff(day, today()))
 	return {"label": relative or format_date(day, "d MMM"), "weekday": format_date(day, "EEEE")}
 
 
 def group_by_day(cards: list[dict]) -> list[dict]:
 	return [
-		{"date": date, **day_labels(getdate(date)), "events": list(group)}
+		{"date": date, **day_labels(getdate(date) if date else None), "events": list(group)}
 		for date, group in groupby(cards, key=lambda card: card["date"])
 	]
 
 
 def co_host_names_by_event(events: list[str]) -> dict[str, list[str]]:
-	"""Co-host names per event, in table order, for every card in one query."""
-	if not events:
-		return {}
-	co_host, host = frappe.qb.DocType("Event CoHost"), frappe.qb.DocType("Event Host")
-	rows = (
-		frappe.qb.from_(co_host)
-		.join(host)
-		.on(host.name == co_host.host)
-		.select(co_host.parent, host.host_name)
-		.where((co_host.parenttype == "Buzz Event") & co_host.parent.isin(events))
-		.orderby(co_host.idx)
-	).run(as_dict=True)
-	names = defaultdict(list)
-	for row in rows:
-		names[row.parent].append(row.host_name)
-	return names
+	"""Accepted co-host names per event, in table order, for every card in one query."""
+	rows = co_host_rows(events, public=True)
+	return {event: [host.label for host in hosts] for event, hosts in rows.items()}
 
 
 def starts_at(event) -> datetime:
+	if not event.start_date:
+		return datetime.max
 	return datetime.combine(getdate(event.start_date), get_time(event.start_time))
 
 
@@ -186,9 +189,10 @@ class EventTimeline:
 	def attending_events(self) -> set[str]:
 		"""Events the visitor holds a ticket for: the dashboard's Attending rule."""
 		events = self.buzz_event_names
-		if frappe.session.user == "Guest" or not events:
+		email = email_of(frappe.session.user)
+		if not (email and events):
 			return set()
-		tickets = {"attendee_email": frappe.session.user, "docstatus": 1, "event": ["in", events]}
+		tickets = {"attendee_email": email, "docstatus": 1, "event": ["in", events]}
 		return set(frappe.get_all("Event Ticket", filters=tickets, pluck="event"))
 
 	def card(self, event) -> dict:
@@ -198,14 +202,14 @@ class EventTimeline:
 		has_location = not is_online and bool(flt(event.latitude) and flt(event.longitude))
 		return {
 			"route": event.route,
-			"date": str(getdate(event.start_date)),
+			"date": str(getdate(event.start_date)) if event.start_date else "",
 			"title": event.title,
 			"url": f"/events/{event.route}",
 			"image": event.card_image or event.banner_image,
 			"time": format_time(event.start_time),
 			"host_names": ", ".join([event.host_name, *self.co_host_names.get(str(event.name), [])]),
 			"host_logo": event.host_logo,
-			"place": _("Online") if is_online else event.venue_name,
+			"place": _("Online") if is_online else event.venue_name or _("Venue to be announced"),
 			"is_online": is_online,
 			"is_live": has_started(event) and not has_ended(event),
 			"is_attending": str(event.name) in self.attending_events,
@@ -227,18 +231,50 @@ class TeamPage(EventTimeline):
 	def as_context(self) -> dict:
 		upcoming = [self.card(event) for event in self.upcoming_events]
 		past = [self.card(event) for event in self.past_events]
+		links = public_links(self.team.links)
+		meta = self.meta()
 		return {
 			"title": self.team.team_name,
-			"links": public_links(self.team.links),
+			"links": links,
 			"events_hosted": self.hosted_count,
 			"upcoming_days": group_by_day(upcoming),
 			"past_days": group_by_day(past),
-			"meta": self.meta(),
+			"meta": meta,
+			"markdown_url": f"/{self.team.route}.md",
+			"structured_data": self.structured_data(meta, links, upcoming),
 			"is_guest": frappe.session.user == "Guest",
 			"is_organizer": self.is_organizer(),
 			"manage_url": self.manage_url(),
 			"place_search_enabled": place_search_enabled(),
 			**TeamMap(upcoming, past).as_context(),
+			**self.follow_context(),
+		}
+
+	def structured_data(self, meta: dict, links: list[dict], upcoming: list[dict]) -> list[dict]:
+		team = organization(
+			self.team.team_name,
+			meta["url"],
+			public_url(self.team.logo),
+			description=meta["description"],
+			sameAs=[link["url"] for link in links],
+		)
+		trail = breadcrumbs(
+			discover_crumb(), (_("Communities"), "/communities"), (self.team.team_name, meta["url"])
+		)
+		events_list = item_list(upcoming)
+		blocks = [team, ({"@context": SCHEMA} | events_list) if events_list else None, trail]
+		return [block for block in blocks if block]
+
+	def follow_context(self) -> dict:
+		status = follow_status(self.team.name, frappe.session.user)
+		return {
+			"follower_count": status.follower_count,
+			"can_follow": is_followable_team(self.team),
+			"is_following": status.is_following,
+			"is_muted": status.is_muted,
+			"follow_preferences": status.preferences.__json__() if status.preferences else None,
+			# A signed-out visitor who clicked Follow comes back here with ?follow=1 after signing in.
+			"auto_follow": bool(frappe.form_dict.get("follow")),
 		}
 
 	@cached_property
@@ -248,15 +284,12 @@ class TeamPage(EventTimeline):
 		return [external_event(request) for request in approved_external_requests(self.team.name)]
 
 	def event_filters(self) -> dict:
-		"""The team's own events, plus those its community approved."""
-		filters = {"team": self.team.name}
+		"""The team's own events, plus those its community approved and those it co-hosts."""
+		events = co_hosted_events(self.team.name)
 		if self.team.accept_community_submissions:
 			approved = {"community": self.team.name, "status": "Approved"}
-			filters["name"] = [
-				"in",
-				frappe.get_all("Community Event Request", filters=approved, pluck="event"),
-			]
-		return filters
+			events += frappe.get_all("Community Event Request", filters=approved, pluck="event")
+		return {"team": self.team.name, "name": ["in", events or [""]]}
 
 	def manage_url(self) -> str | None:
 		# Team Owners and Admins lack doctype write, which only System Manager holds
@@ -288,17 +321,24 @@ class TeamPage(EventTimeline):
 		own = frappe.db.count("Buzz Event", {"team": self.team.name, "is_published": 1})
 		return own + len(self.external_events)
 
-	def meta(self) -> dict:
-		image = self.share_image()
-		size = self.image_size(image) if image else None
+	def meta(self, fallback_key: str = "community-page") -> dict:
 		return {
 			"url": get_url(f"/{self.team.route}"),
 			"title": self.share_title(),
 			"description": self.share_description(),
-			"image": get_url(image) if image else "",
-			"card": "summary_large_image" if size and size[0] >= LARGE_CARD_ASPECT * size[1] else "summary",
-			"image_size": size,
+			**self.image_meta(fallback_key),
 		}
+
+	def image_meta(self, fallback_key: str) -> dict:
+		image = self.share_image()
+		if not image:
+			return {"image": "", "image_size": None, "card": "summary"} | static_og_image(
+				fallback_key, "buzz"
+			)
+		size = self.image_size(image)
+		is_large = size and size[0] >= LARGE_CARD_ASPECT * size[1]
+		card = "summary_large_image" if is_large else "summary"
+		return {"image": get_url(image), "image_size": size, "card": card}
 
 	def share_title(self) -> str:
 		return _("{0} · Events Calendar").format(self.team.team_name)

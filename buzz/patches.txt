@@ -56,7 +56,13 @@ buzz.patches.add_registration_core_rows
 buzz.patches.use_hex_colors_for_schedule_item_types
 buzz.patches.shorten_group_venue_names
 buzz.patches.generate_profile_share_images
+buzz.patches.add_performance_indexes
+buzz.patches.add_remaining_api_indexes
+buzz.patches.split_payments_access_from_ticketing
+buzz.patches.email_buzz_updates
+buzz.patches.send_staff_news_to_inbox
 buzz.patches.create_buzz_payment_gateway
 
 [post_fixture_sync]
 buzz.patches.move_schedule_to_buzz_schedule
+buzz.patches.mark_mention_notifications

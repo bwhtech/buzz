@@ -2,7 +2,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, format_date, getdate, today
+from frappe.utils import add_days, format_date, get_url, getdate, today
 from PIL import Image
 
 from buzz.events.doctype.buzz_team.team_page import TeamPage, day_labels
@@ -94,12 +94,25 @@ class TestTeamPage(IntegrationTestCase):
 	def test_events_hosted_counts_published_events(self):
 		self.assertEqual(self.context()["events_hosted"], 3)
 
+	def meta_without_images(self) -> dict:
+		# The class shares one team, and other tests leave images on it
+		team = frappe.get_doc("Buzz Team", self.team.name)
+		team.update({"meta_image": None, "og_image": None, "logo": None})
+		return TeamPage(team).meta()
+
 	def test_the_shared_link_names_the_events_calendar(self):
-		meta = self.context()["meta"]
+		meta = self.meta_without_images()
 
 		self.assertEqual(meta["title"], "Timeline Builders · Events Calendar")
 		self.assertEqual(meta["description"], "Upcoming events from Timeline Builders")
-		self.assertEqual(meta["card"], "summary")
+		self.assertEqual(meta["image"], get_url("/assets/buzz/images/og/buzz.png"))
+		self.assertEqual((meta["card"], meta["image_size"]), ("summary_large_image", (1200, 630)))
+
+	def test_without_any_image_the_card_stays_small(self):
+		with patch("buzz.events.default_og_image.resolve_static_path", return_value=None):
+			meta = self.meta_without_images()
+
+		self.assertEqual((meta["image"], meta["card"]), ("", "summary"))
 
 	def test_a_share_image_becomes_the_card_image(self):
 		team = frappe.get_doc("Buzz Team", self.team.name)

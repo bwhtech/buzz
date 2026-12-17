@@ -4,17 +4,18 @@ import frappe
 from frappe import _
 from frappe.query_builder import Case, Criterion
 from frappe.query_builder.functions import Count, Date
-from frappe.utils import add_days, getdate
+from frappe.utils import add_days, getdate, to_timedelta
 
 from buzz.api.booking.guests import email_otp_available, phone_otp_available
 from buzz.api.booking.services import OFFLINE_PAYMENT_METHOD, are_registrations_closed
+from buzz.api.events.co_hosts import accepted_co_host_events, co_hosts_of, primary_host_of
 from buzz.api.events.exceptions import (
 	CannotCreateEvents,
 	CannotManageEvent,
 	EventNotFound,
 	ZoomNotAvailable,
 )
-from buzz.api.events.guest_zones import GuestZones, guest_list_zone
+from buzz.api.events.guest_zones import CHECKED_IN_KEY, GuestConditions, GuestZones
 from buzz.api.events.schemas import (
 	CreatedEvent,
 	DailyRegistrations,
@@ -24,6 +25,7 @@ from buzz.api.events.schemas import (
 	EventGuestsResponse,
 	EventHostRef,
 	GuestAddOn,
+	GuestAnswer,
 	GuestTicketType,
 	MyEvent,
 	MyEventFilters,
@@ -35,8 +37,16 @@ from buzz.api.events.schemas import (
 	TicketTypeTotal,
 	VerificationMethods,
 )
-from buzz.api.filters.conditions import ListConditions, filter_field, form_questions, question_fields
+from buzz.api.filters.conditions import (
+	filter_field,
+	form_questions_by_doctype,
+	question_fields,
+	tags_field,
+)
+from buzz.api.filters.pagination import paginate_query
 from buzz.api.filters.schemas import FilterField
+from buzz.api.tags.schemas import TagItem
+from buzz.api.tags.services import tags_by_document, team_tags
 from buzz.events.countdown import event_countdown
 from buzz.events.doctype.buzz_event.buzz_event import RESERVED_EVENT_ROUTES, BuzzEvent
 from buzz.events.doctype.buzz_form.form_types import (
@@ -44,14 +54,16 @@ from buzz.events.doctype.buzz_form.form_types import (
 	REGISTRATION_FORM_DOCTYPE,
 	event_form,
 )
-from buzz.events.doctype.buzz_team.buzz_team import personal_team_owner
 from buzz.events.doctype.event_venue.details import venue_details
 from buzz.permissions import (
+	event_section_permissions,
 	events_with_section_access,
 	get_section_access,
 	has_section_permission,
 	has_team_access,
+	my_teams,
 )
+from buzz.users import email_of
 from buzz.utils import is_app_installed
 
 
@@ -77,14 +89,18 @@ def events_for(user: str, filters: MyEventFilters | None = None) -> list[MyEvent
 	venue = frappe.qb.DocType("Event Venue")
 
 	hosted = event.name.isin(event_names(events_with_section_access(user, "details")))
-	ticketed = event.name.isin(
+	co_hosted = event.name.isin(event_names(accepted_co_host_events(my_teams(user))))
+	email = email_of(user)
+	held = (
 		event_names(
 			frappe.qb.from_(ticket)
 			.select(ticket.event)
-			.where((ticket.attendee_email == user) & (ticket.docstatus == 1))
+			.where((ticket.attendee_email == email) & (ticket.docstatus == 1))
 		)
-		+ event_names(events_booked_by(user))
+		if email
+		else []
 	)
+	ticketed = event.name.isin(held + event_names(events_booked_by(user)))
 
 	query = (
 		frappe.qb.from_(event)
@@ -109,14 +125,17 @@ def events_for(user: str, filters: MyEventFilters | None = None) -> list[MyEvent
 			team.team_name,
 			team.logo.as_("team_logo"),
 			Case().when(hosted, 1).else_(0).as_("is_host"),
+			Case().when(co_hosted, 1).else_(0).as_("is_co_host"),
 			Case().when(ticketed, 1).else_(0).as_("is_attendee"),
 		)
-		.where(hosted | ticketed)
+		.where(hosted | co_hosted | ticketed)
+		# Undated events trail the dated ones they are upcoming with
+		.orderby(event.start_date.isnull())
 		.orderby(event.start_date)
 		.orderby(event.start_time)
 	)
 
-	query = narrow(query, event, hosted, ticketed, filters)
+	query = narrow(query, event, hosted | co_hosted, ticketed, filters)
 	rows = query.run(as_dict=True)
 
 	# Buzz Event autonames to integers, while every link to it travels as a string.
@@ -155,7 +174,8 @@ def narrow(query, event, hosted, ticketed, filters: MyEventFilters | None):
 		roles = {"hosting": hosted, "attending": ticketed}
 		query = query.where(Criterion.any([roles[role] for role in filters.role]))
 	if filters.team:
-		query = query.where(event.team.isin(filters.team))
+		co_hosted = event.name.isin(event_names(accepted_co_host_events(filters.team)))
+		query = query.where(event.team.isin(filters.team) | co_hosted)
 	if filters.medium:
 		query = query.where(event.medium.isin(filters.medium))
 	if search := (filters.search or "").strip():
@@ -166,9 +186,10 @@ def narrow(query, event, hosted, ticketed, filters: MyEventFilters | None):
 
 
 def split_by_date(events: list[MyEvent]) -> tuple[list[MyEvent], list[MyEvent]]:
+	today_date = getdate()
 	upcoming, past = [], []
 	for event in events:
-		is_over = (event.end_date or event.start_date) < getdate()
+		is_over = bool(event.start_date) and (event.end_date or event.start_date) < today_date
 		(past if is_over else upcoming).append(event)
 	return upcoming, list(reversed(past))
 
@@ -195,78 +216,39 @@ DETAIL_FIELDS = (
 )
 
 
-def event_detail(event: str) -> EventDetail:
-	"""One event for its manage page, with the venue and meeting link resolved."""
-	row = frappe.db.get_value("Buzz Event", event, DETAIL_FIELDS, as_dict=True)
-	if not row:
+def get_event_doc(event: str) -> BuzzEvent:
+	try:
+		return frappe.get_cached_doc("Buzz Event", str(event))
+	except frappe.DoesNotExistError:
+		frappe.clear_last_message()
 		EventNotFound.throw()
 
-	user = frappe.session.user
-	if not has_section_permission(event, "details", "read", user):
+
+def event_detail(event: str) -> EventDetail:
+	"""One event for its manage page, with the venue and meeting link resolved."""
+	doc = get_event_doc(event)
+	perms = event_section_permissions(event, "details", team=doc.team or "")
+	if not perms["can_read"]:
 		CannotManageEvent.throw()
 
+	row = frappe._dict({field: doc.get(field) for field in DETAIL_FIELDS})
 	return EventDetail(
 		**row
 		| {
-			"name": str(row.name),
-			"venue": venue_details(row.venue),
-			"meeting_link": meeting_link_of(row),
-			"primary_host": primary_host_of(row.team),
-			"co_hosts": co_hosts_of(event),
-			"external_links": external_links_of(event),
-			"topics": topics_of(event),
-			"countdown": event_countdown(row),
+			"name": str(doc.name),
+			"venue": venue_details(doc.venue),
+			"meeting_link": meeting_link_of(doc),
+			"primary_host": primary_host_of(doc.team),
+			"co_hosts": co_hosts_of(event) if doc.co_hosts else [],
+			"external_links": [
+				EventExternalLink(icon=link.icon, label=link.label, url=link.url)
+				for link in doc.external_links
+			],
+			"topics": [topic.topic for topic in doc.topics],
+			"countdown": event_countdown(doc),
 			# Details View opens the same page with its fields locked.
-			"can_write": has_section_permission(event, "details", "write", user),
+			"can_write": perms["can_write"],
 		}
-	)
-
-
-def primary_host_of(team: str | None) -> EventHostRef | None:
-	"""The team hosting the event."""
-	if not team:
-		return None
-	row = frappe.db.get_value("Buzz Team", team, ["team_name", "logo", "is_personal"], as_dict=True)
-	owner = personal_team_owner(team) if row and row.is_personal else None
-	if owner:
-		return EventHostRef(host=team, label=owner.full_name, logo=owner.user_image)
-	return EventHostRef(host=team, label=row.team_name or team, logo=row.logo) if row else None
-
-
-def co_hosts_of(event: str) -> list[EventHostRef]:
-	"""Co-hosts in table order.
-
-	Read as SQL rather than through `get_list`: `Event Host` is filtered to the reader's
-	own teams, and a co-host may belong to another.
-	"""
-	co_host, host = frappe.qb.DocType("Event CoHost"), frappe.qb.DocType("Event Host")
-	rows = (
-		frappe.qb.from_(co_host)
-		.join(host)
-		.on(host.name == co_host.host)
-		.select(host.name, host.host_name, host.logo)
-		.where((co_host.parenttype == "Buzz Event") & (co_host.parent == str(event)))
-		.orderby(co_host.idx)
-	).run(as_dict=True)
-	return [EventHostRef(host=row.name, label=row.host_name or row.name, logo=row.logo) for row in rows]
-
-
-def external_links_of(event: str) -> list[EventExternalLink]:
-	rows = frappe.get_all(
-		"Event External Link",
-		filters={"parenttype": "Buzz Event", "parent": str(event), "parentfield": "external_links"},
-		fields=["icon", "label", "url"],
-		order_by="idx",
-	)
-	return [EventExternalLink(**row) for row in rows]
-
-
-def topics_of(event: str) -> list[str]:
-	return frappe.get_all(
-		"Event Topic Link",
-		filters={"parenttype": "Buzz Event", "parent": str(event), "parentfield": "topics"},
-		pluck="topic",
-		order_by="idx",
 	)
 
 
@@ -302,13 +284,13 @@ def create_co_host(
 
 	doc.append("co_hosts", {"host": host.name})
 	doc.save()
-	return EventHostRef(host=host.name, label=host.host_name, logo=host.logo)
+	return EventHostRef(host=host.name, label=host.host_name, logo=host.logo, kind="manual")
 
 
 def remove_co_host(event: str, host: str) -> None:
 	"""Drop a co-host from the event. The Event Host record itself is left alone."""
 	doc = manageable_event(event)
-	doc.co_hosts = [row for row in doc.co_hosts if row.host != host]
+	doc.co_hosts = [row for row in doc.co_hosts if row.team or row.host != host]
 	doc.save()
 
 
@@ -377,23 +359,21 @@ def verification_methods() -> VerificationMethods:
 	return VerificationMethods(email=email_otp_available(), phone=phone_otp_available())
 
 
-def ensure_event_team_access(event: str, section: str | None) -> None:
+def ensure_event_team_access(event: str, section: str | None) -> BuzzEvent:
 	"""Read access to the event's section is the bar for everything a manage page shows.
 
 	`section` None is team-level data, which a collaborator never reaches.
 	"""
-	if not frappe.db.exists("Buzz Event", event):
-		EventNotFound.throw()
-
+	doc = get_event_doc(event)
 	user = frappe.session.user
-	team = frappe.db.get_value("Buzz Event", event, "team")
 	allowed = (
-		has_section_permission(event, section, "read", user)
+		has_section_permission(event, section, "read", user, team=doc.team or "")
 		if section
-		else has_team_access(team, "read", user)
+		else has_team_access(doc.team, "read", user)
 	)
 	if not allowed:
 		CannotManageEvent.throw()
+	return doc
 
 
 def event_guests(
@@ -417,88 +397,126 @@ def event_guests(
 	the guests who have, or have not, checked in today, at `zone` or the default zone.
 	A `zone` also keeps only the tickets it lets in.
 	"""
-	ensure_event_team_access(event, "guests")
+	# buzz.www.events imports the event page, which imports this module.
+	from buzz.www.events import has_ended, has_started
 
-	filter_fields, answer_parents = guest_filter_fields(event)
-	conditions = ListConditions("Event Ticket", filter_fields, answer_parents).frappe_filters(filters)
-	guest_zones = GuestZones(event)
-	arrivals = guest_zones.arrivals[guest_list_zone(event, zone)]
+	doc = ensure_event_team_access(event, "guests")
+	event_id = str(doc.name)
+
+	counts_by_type = registrations_by_type(event_id)
+	total = sum(counts_by_type.values())
+	ticket_types = ticket_types_of(event_id)
+	guest_tags = team_tags(doc.team, "Event Ticket")
+	filter_fields, answer_parents = guest_filter_fields(event_id, ticket_types=ticket_types, tags=guest_tags)
+	ticket_table = frappe.qb.DocType("Event Ticket")
+	standard_filters, extra_criteria = GuestConditions(
+		event_id, filter_fields, answer_parents
+	).split_qb_criteria(filters, ticket_table)
+	guest_zones = GuestZones(event_id, load_counts=total > 0)
+	active_zone = guest_zones.resolve_zone(zone)
 	if zone and (types := guest_zones.ticket_types.get(zone)):
-		conditions.append(["ticket_type", "in", list(types)])
+		standard_filters.append(["ticket_type", "in", list(types)])
 	if checked_in in ("0", "1"):
-		operator = "in" if checked_in == "1" else "not in"
-		conditions.append(["name", operator, list(arrivals) or [""]])
+		extra_criteria.append(guest_zones.checked_in_criterion(active_zone, ticket_table, checked_in == "1"))
 	if name:
-		conditions.append(["name", "=", name])
-	query_filters = [["event", "=", event], ["docstatus", "=", 1], *conditions]
-	or_filters = guest_search_filters(search)
-	limit = max(1, min(int(limit), 100))
-	start = max(0, int(start))
-	# Interpolated into ORDER BY, so it can only ever be one of two literals.
-	direction = "asc" if str(order).lower() == "asc" else "desc"
-
-	tickets = frappe.get_all(
+		standard_filters.append(["name", "=", name])
+	if term := (search or "").strip():
+		pattern = f"%{term}%"
+		extra_criteria.append(
+			ticket_table.attendee_name.like(pattern)
+			| ticket_table.attendee_email.like(pattern)
+			| ticket_table.name.like(pattern)
+		)
+	page = paginate_query(
 		"Event Ticket",
-		filters=query_filters,
-		or_filters=or_filters,
-		fields=["name", "attendee_name", "attendee_email", "ticket_type", "creation"],
-		order_by=f"creation {direction}, name {direction}",
-		limit_start=start,
-		limit_page_length=limit,
+		fields=["name", "attendee_name", "attendee_email", "ticket_type", "booking", "creation"],
+		base_filters=[["event", "=", event_id], ["docstatus", "=", 1]],
+		extra_filters=standard_filters,
+		extra_criteria=extra_criteria,
+		order=order,
+		start=start,
+		limit=limit,
+		table=ticket_table,
+		known_total=total,
 	)
+	tickets = page.rows
 
-	by_ticket = add_ons_by_ticket([ticket.name for ticket in tickets])
-	# Event Ticket Type is autonamed, so the link value is a number nobody recognises.
-	type_titles = titles_of("Event Ticket Type", {ticket.ticket_type for ticket in tickets})
+	ticket_names = [ticket.name for ticket in tickets]
+	booking_names = list({ticket.booking for ticket in tickets if ticket.booking})
+	guest_zones.load_page_arrivals(ticket_names)
+	active_arrivals = guest_zones.page_arrivals[active_zone]
+	by_ticket = add_ons_by_ticket(ticket_names)
+	ticket_answers, booking_answers = guest_answers_by_parent(ticket_names, booking_names)
+	type_titles = {row.name: row.title for row in ticket_types}
+	ticket_tags = tags_by_document("Event Ticket", ticket_names)
 
 	for ticket in tickets:
 		ticket["zones"] = guest_zones.statuses(ticket.name, ticket.ticket_type)
 		# The response names it registered_at, and the model forbids a field it does not declare.
 		ticket["registered_at"] = ticket.pop("creation")
-		ticket["ticket_type"] = type_titles.get(ticket.ticket_type) or ticket.ticket_type
+		ticket["ticket_type"] = type_titles.get(str(ticket.ticket_type)) or ticket.ticket_type
 
 	guests = [
-		EventGuest(**ticket, add_ons=by_ticket.get(ticket.name, []), checked_in_at=arrivals.get(ticket.name))
+		EventGuest(
+			**ticket,
+			add_ons=by_ticket.get(ticket.name, []),
+			checked_in_at=active_arrivals.get(ticket.name),
+			answers=ticket_answers.get(ticket.name, []) + booking_answers.get(ticket.booking, []),
+			tags=ticket_tags.get(ticket.name, []),
+		)
 		for ticket in tickets
 	]
-	doc = frappe.get_cached_doc("Buzz Event", event)
-	total = count_tickets({"event": event, "docstatus": 1})
-	matched = count_tickets(query_filters, or_filters) if or_filters or conditions else total
 	return EventGuestsResponse(
 		title=doc.title,
 		start_date=doc.start_date,
 		start_time=doc.start_time,
 		end_date=doc.end_date,
+		end_time=doc.end_time,
+		is_live=has_started(doc) and not has_ended(doc),
 		venue=doc.get_venue_name(),
 		route=doc.route if doc.is_published else None,
 		total=total,
-		matched=matched,
-		checked_in=len(arrivals),
+		matched=page.matched,
+		checked_in=guest_zones.checked_in_count(active_zone),
 		checked_in_any_zone=guest_zones.checked_in_any_zone(),
 		guests=guests,
-		has_next_page=start + len(guests) < matched,
+		has_next_page=page.has_next_page,
 		filter_fields=filter_fields,
-		zones=guest_zones.options(),
+		zones=guest_zones.options(counts_by_type),
+		team=doc.team,
+		tags=guest_tags,
+		can_tag=has_section_permission(event_id, "guests", "write", team=doc.team or ""),
 	)
 
 
-def guest_filter_fields(event: str) -> tuple[list[FilterField], dict]:
-	"""Ticket type, then the event's ticket and booking questions.
+def guest_filter_fields(
+	event: str, ticket_types: list[GuestTicketType] | None = None, tags: list[TagItem] | None = None
+) -> tuple[list[FilterField], dict]:
+	"""Ticket type, check-in, the team's guest tags, then the event's ticket and booking questions.
 
 	Booking questions are answered once per booking, so they filter a ticket through the
 	booking it belongs to. A fieldname asked on both keeps the ticket question.
 	"""
-	ticket_types = [(row.name, row.title) for row in ticket_types_of(event)]
-	questions = {row.fieldname: row for row in form_questions(event, REGISTRATION_FORM_DOCTYPE)}
+	rows = ticket_types if ticket_types is not None else ticket_types_of(event)
+	ticket_type_options = [(row.name, row.title) for row in rows]
+	by_doctype = form_questions_by_doctype(event, (REGISTRATION_FORM_DOCTYPE, ATTENDEE_FORM_DOCTYPE))
+	questions = {row.fieldname: row for row in by_doctype[REGISTRATION_FORM_DOCTYPE]}
 	answer_parents = {fieldname: ("Event Booking", "booking") for fieldname in questions}
-	for row in form_questions(event, ATTENDEE_FORM_DOCTYPE):
+	for row in by_doctype[ATTENDEE_FORM_DOCTYPE]:
 		questions[row.fieldname] = row
 		answer_parents.pop(row.fieldname, None)
 	fields = [
-		filter_field("ticket_type", _("Ticket type"), "Link", ticket_types),
+		filter_field("ticket_type", _("Ticket type"), "Link", ticket_type_options),
+		filter_field(CHECKED_IN_KEY, _("Checked in"), "Check", [("1", _("Yes")), ("0", _("No"))]),
+		tags_field(tags if tags is not None else guest_tags_of(event)),
 		*question_fields(questions.values()),
 	]
 	return fields, answer_parents
+
+
+def guest_tags_of(event: str) -> list[TagItem]:
+	"""Guest tags are the team's, shared by all its events."""
+	return team_tags(frappe.get_cached_value("Buzz Event", event, "team"), "Event Ticket")
 
 
 TREND_DAYS = 14
@@ -521,7 +539,7 @@ def registration_trend(event: str, days: int = TREND_DAYS) -> RegistrationTrend:
 	all_time = registrations_by_type(event)
 
 	return RegistrationTrend(
-		total=count_tickets({"event": event, "docstatus": 1}),
+		total=sum(all_time.values()),
 		by_ticket_type=[
 			TicketTypeTotal(ticket_type=title or ticket_type, count=all_time.get(ticket_type, 0))
 			for ticket_type, title in titles.items()
@@ -574,17 +592,12 @@ def registrations_by_day_and_type(event: str, since) -> dict[tuple, int]:
 
 def ticket_types_of(event: str) -> list[GuestTicketType]:
 	"""Every type the event sells, so the filter can offer one that nobody bought yet."""
-	rows = frappe.get_all(
-		"Event Ticket Type", filters={"event": event}, fields=["name", "title"], order_by="title asc"
-	)
+	tt = frappe.qb.DocType("Event Ticket Type")
+	rows = (
+		frappe.qb.from_(tt).select(tt.name, tt.title).where(tt.event == str(event)).orderby(tt.title)
+	).run(as_dict=True)
 	# Autonamed, so the name arrives as an integer while every link to it travels as a string.
 	return [GuestTicketType(name=str(row.name), title=row.title) for row in rows]
-
-
-def count_tickets(filters: dict | list, or_filters: list[list] | None = None) -> int:
-	"""Dict syntax rather than "count(name)": get_all rejects SQL functions written as strings."""
-	rows = frappe.get_all("Event Ticket", filters=filters, or_filters=or_filters, fields=[{"COUNT": "*"}])
-	return rows[0]["COUNT(*)"] if rows else 0
 
 
 def titles_of(doctype: str, names: set[str | None]) -> dict[str, str]:
@@ -599,6 +612,34 @@ def titles_of(doctype: str, names: set[str | None]) -> dict[str, str]:
 	return {str(name): title for name, title in rows}
 
 
+def guest_answers_by_parent(
+	tickets: list[str], bookings: list[str]
+) -> tuple[dict[str, list[GuestAnswer]], dict[str, list[GuestAnswer]]]:
+	"""Ticket and booking answers for one page of guests, in a single query."""
+	if not tickets and not bookings:
+		return {}, {}
+	field = frappe.qb.DocType("Additional Field")
+	branches = []
+	if tickets:
+		branches.append((field.parenttype == "Event Ticket") & field.parent.isin(tickets))
+	if bookings:
+		branches.append((field.parenttype == "Event Booking") & field.parent.isin(bookings))
+	rows = (
+		frappe.qb.from_(field)
+		.select(field.parenttype, field.parent, field.label, field.fieldname, field.value)
+		.where(Criterion.any(branches) & (field.value != ""))
+		.orderby(field.idx)
+	).run(as_dict=True)
+	by_ticket: dict[str, list[GuestAnswer]] = {}
+	by_booking: dict[str, list[GuestAnswer]] = {}
+	for row in rows:
+		target = by_ticket if row.parenttype == "Event Ticket" else by_booking
+		target.setdefault(row.parent, []).append(
+			GuestAnswer(label=row.label or row.fieldname, value=row.value)
+		)
+	return by_ticket, by_booking
+
+
 def add_ons_by_ticket(tickets: list[str], parenttype: str = "Event Ticket") -> dict[str, list[GuestAddOn]]:
 	"""Add-ons for every ticket at once, rather than a query per row."""
 	if not tickets:
@@ -607,16 +648,18 @@ def add_ons_by_ticket(tickets: list[str], parenttype: str = "Event Ticket") -> d
 	# Query builder rather than get_all: a child doctype has no standalone permission of
 	# its own, and the team check above is the authorization.
 	value = frappe.qb.DocType("Ticket Add-on Value")
+	addon = frappe.qb.DocType("Ticket Add-on")
 	rows = (
 		frappe.qb.from_(value)
-		.select(value.parent, value.add_on, value.value)
+		.left_join(addon)
+		.on(addon.name == value.add_on)
+		.select(value.parent, value.add_on, addon.title.as_("add_on_title"), value.value)
 		.where((value.parenttype == parenttype) & value.parent.isin(tickets))
 	).run(as_dict=True)
-	titles = titles_of("Ticket Add-on", {row.add_on for row in rows})
 
 	by_ticket: dict[str, list[GuestAddOn]] = {}
 	for row in rows:
-		add_on = GuestAddOn(title=titles.get(row.add_on) or row.add_on, value=row.value)
+		add_on = GuestAddOn(title=row.add_on_title or row.add_on, value=row.value)
 		by_ticket.setdefault(row.parent, []).append(add_on)
 	return by_ticket
 
@@ -677,10 +720,45 @@ def create_event(new: NewEvent) -> CreatedEvent:
 		}
 	).insert()
 
-	if new.zoom_meeting:
+	# Zoom needs a time slot; an unscheduled event books its meeting from the event later
+	if new.zoom_meeting and event.has_schedule():
 		book_zoom_meeting(event)
 
 	return CreatedEvent(name=str(event.name), title=event.title)
+
+
+EDITABLE_EVENT_FIELDS = (
+	"title",
+	"about",
+	"start_date",
+	"end_date",
+	"start_time",
+	"end_time",
+	"time_zone",
+	"medium",
+	"venue",
+	"meeting_link",
+	"is_published",
+	"show_countdown",
+)
+
+
+def update_event(event: str, **fields) -> EventDetail:
+	"""Change the given fields of an event and keep the rest; None means leave as is."""
+	doc = manageable_event(event, "details")
+	changes = {field: fields[field] for field in EDITABLE_EVENT_FIELDS if fields.get(field) is not None}
+	if "medium" not in changes:
+		if "venue" in changes and "meeting_link" not in changes:
+			changes["medium"] = "In Person"
+		elif "meeting_link" in changes and "venue" not in changes:
+			changes["medium"] = "Online"
+	# Stored times load as timedeltas; validate_dates cannot compare one with a string.
+	for field in ("start_time", "end_time"):
+		if field in changes:
+			changes[field] = to_timedelta(changes[field])
+	doc.update(changes)
+	doc.save()
+	return event_detail(str(doc.name))
 
 
 def book_zoom_meeting(event) -> None:

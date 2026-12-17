@@ -2,7 +2,11 @@ import frappe
 from frappe import _
 from frappe.permissions import ALL_USER_ROLE
 
-MCP_METHODS = {"buzz.mcp.endpoint.handle", "frappe.integrations.oauth2.openid_profile"}
+MCP_METHODS = {
+	"buzz.mcp.endpoint.handle",
+	"buzz.mcp.endpoint.resource_metadata",
+	"frappe.integrations.oauth2.openid_profile",
+}
 METHOD_PREFIXES = ("/api/method", "/api/v1/method", "/api/v2/method")
 
 

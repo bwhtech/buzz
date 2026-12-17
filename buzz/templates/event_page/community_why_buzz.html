@@ -1,0 +1,120 @@
+{# The /community landing page's "Built on Buzz" cards and its FAQ. #}
+
+{% set star = "M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5L2.5 9.4l6.6-.9z" %}
+{% set crown = "M11.56 3.27a.5.5 0 0 1 .88 0l2.95 5.6a1 1 0 0 0 1.52.3l4.27-3.67a.5.5 0 0 1 .8.52l-2.83 10.25a1 1 0 0 1-.96.73H5.81a1 1 0 0 1-.96-.73L2.02 6.02a.5.5 0 0 1 .8-.52l4.27 3.67a1 1 0 0 0 1.52-.3z" %}
+
+{# A small, made-up screen per feature. Idle it reads as a product shot; [data-play] on the card plays its moment. #}
+{% macro feature_art(key) %}
+<div class="feature-art feature-art-{{ key }}" aria-hidden="true">
+	{% if key == "tickets" %}
+		{% for type, price in [(_("Speaker pass"), _("Free")), (_("Student"), "₹299"), (_("General"), "₹799")] %}
+		<div class="panel stub" style="--layer: {{ 2 - loop.index0 }}"><span><b>{{ type }}</b><small>Coffee at Subko</small></span><b>{{ price }}</b></div>
+		{% endfor %}
+	{% elif key == "checkin" %}
+		<div class="panel scanner">
+			<svg viewBox="0 0 21 21"><path fill-rule="evenodd" d="M0 0h7v7H0zm1 1v5h5V1zm1 1h3v3H2zM14 0h7v7h-7zm1 1v5h5V1zm1 1h3v3h-3zM0 14h7v7H0zm1 1v5h5v-5zm1 1h3v3H2zM9 0h2v2H9zm0 3h1v3H9zm2 2h2v2h-2zM8 8h3v1H8zm4 0h1v3h-1zm2 1h3v1h-3zm4 0h3v2h-3zM9 10h2v2H9zm-9-1h2v1H0zm3 0h3v2H3zm11 3h2v2h-2zm3 0h1v3h-1zm2 1h2v1h-2zM9 13h3v1H9zm0 2h1v3H9zm2 1h3v2h-3zm4 3h3v2h-3zm4-3h2v2h-2zM12 19h2v2h-2z"/></svg>
+			<span class="scan-line"></span>
+		</div>
+		<div class="checkin-side">
+			<small>{{ _("Checked in") }}</small>
+			<b class="checkin-count swap"><span data-idle>128</span><span data-played>129</span></b>
+			<span class="success-pill checkin-pill">✓ Riya Nair</span>
+		</div>
+	{% elif key == "payments" %}
+		<div class="panel pay-card">
+			<div class="pay-head"><small>{{ _("This month") }}</small><b class="swap"><span data-idle>₹42,180</span><span data-played>₹43,380</span></b></div>
+			<div class="pay-rows"><div class="pay-rows-inner">
+				<div class="pay-row pay-new"><span>{{ _("Just in") }} · UPI</span><span>+₹1,200</span></div>
+				<div class="pay-row"><span>{{ _("Cards") }}</span><span>₹21,280</span></div>
+				<div class="pay-row"><span>UPI</span><span>₹18,400</span></div>
+			</div></div>
+		</div>
+	{% elif key == "forms" %}
+		<div class="panel form-card">
+			<b>{{ _("How was Coffee at Subko?") }}</b>
+			<span class="stars">{% for index in range(5) %}<svg class="star" style="--i: {{ index }}" viewBox="0 0 24 24"><path d="{{ star }}"/></svg>{% endfor %}</span>
+			<small class="swap"><span data-idle>{{ _("Tap a star") }}</span><span data-played>{{ _("Thanks, Riya!") }}</span></small>
+		</div>
+	{% elif key == "mail" %}
+		<div class="panel mail-card">
+			<small>{{ _("To: Everyone going (214)") }}</small>
+			<b>{{ _("Doors open at 6:30") }}</b>
+			<span class="mail-line"></span><span class="mail-line" data-short></span>
+			<span class="mail-send">{{ _("Send email") }}</span>
+		</div>
+		<span class="success-pill mail-sent">✓ {{ _("Sent to 214 people") }}</span>
+	{% elif key == "assistant" %}
+		<div class="chat">
+			<p class="bubble" data-user>{{ _("Set up a meetup at Subko next Friday for 40 people") }}</p>
+			<div class="chat-reply">
+				<span class="panel bubble typing"><i></i><i></i><i></i></span>
+				<div class="panel bubble reply"><code>buzz · create_event</code><b>Coffee at Subko</b><small>{{ _("Fri, 7:00 PM · 40 tickets · Draft") }}</small></div>
+			</div>
+		</div>
+	{% elif key == "talks" %}
+		<div class="talk-board">
+			<div class="talk-column"><small>{{ _("Submitted") }}</small>
+				<div class="panel talk" data-moving><b>Hand-coded websites</b><small>Ana M.</small></div>
+				<div class="panel talk"><b>SQLite in the wild</b><small>Kenji T.</small></div>
+			</div>
+			<div class="talk-column"><small>{{ _("Accepted") }}</small>
+				<div class="panel talk"><b>Zines and code</b><small>Lea K.</small></div>
+			</div>
+		</div>
+	{% elif key == "reports" %}
+		<div class="report">
+			<div class="report-head"><small>{{ _("Sign-ups this week") }}</small><b class="swap"><span data-idle>296</span><span data-played>312</span></b></div>
+			<div class="bars">{% for height in [30, 45, 38, 60, 52, 78, 92] %}<span style="--h: {{ height }}%; --i: {{ loop.index0 }}"></span>{% endfor %}</div>
+		</div>
+	{% elif key == "code" %}
+		<div class="terminal">
+			<span class="terminal-dots"><i></i><i></i><i></i></span>
+			<code>$ git clone github.com/bwhtech/buzz</code>
+			<code class="terminal-output">✓ {{ _("Ready to run on your own server") }}</code>
+		</div>
+	{% endif %}
+</div>
+{% endmacro %}
+
+{% macro why_buzz(features) %}
+<section class="landing-section why-buzz" data-why-buzz>
+	<header class="section-heading">
+		<span class="section-eyebrow">{{ _("Built on Buzz") }}</span>
+		<h2 class="section-title">{{ _("Your events run on Buzz too") }}</h2>
+		<p class="section-text">{{ _("Your community uses the same Buzz that handles tickets, check-in and emails. No separate tools needed.") }}</p>
+	</header>
+	<div class="why-buzz-grid">
+		{% for feature in features %}
+		<article class="why-buzz-card" data-feature-card style="--i: {{ loop.index0 }}">
+			<div class="why-buzz-text"><h3 class="why-buzz-title">{{ feature.title }}</h3><p class="why-buzz-hint">{{ feature.hint }}</p></div>
+			<div class="why-buzz-demo">{{ feature_art(feature.key) }}</div>
+		</article>
+		{% endfor %}
+	</div>
+</section>
+{% endmacro %}
+
+{# Answers mark the plan name as {pro}, so translations keep the badge wherever the word lands. #}
+{% macro faq(groups) %}
+<section class="landing-section">
+	<header class="section-heading"><h2 class="section-title">{{ _("Common questions") }}</h2></header>
+	<div class="landing-faq">
+		{% for group in groups %}
+		<div class="faq-group">
+			<h3 class="faq-label">{{ group.label }}</h3>
+			<div>
+				{% for item in group.questions %}
+				<details>
+					<summary>{{ item.question }}</summary>
+					<div class="faq-answer">
+						<p>{% for part in item.answer.split("{pro}") %}{{ part }}{% if not loop.last %}<span class="pro-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ crown }}"/></svg>Pro</span>{% endif %}{% endfor %}</p>
+						{% if item.link %}<a href="{{ item.link }}">{{ _("See pricing") }} →</a>{% endif %}
+					</div>
+				</details>
+				{% endfor %}
+			</div>
+		</div>
+		{% endfor %}
+	</div>
+</section>
+{% endmacro %}

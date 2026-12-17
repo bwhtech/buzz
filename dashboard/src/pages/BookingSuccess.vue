@@ -5,7 +5,12 @@
 
 	<div v-else-if="confirmation.data" class="mx-auto flex max-w-[600px] flex-col gap-9 pb-16">
 		<div class="flex flex-col gap-7">
-			<RegistrationRequestNotice v-if="notice" :booking-id="bookingId" :notice="notice" />
+			<RegistrationRequestNotice
+				v-if="notice"
+				:booking-id="bookingId"
+				:notice="notice"
+				:event-title="event.title"
+			/>
 			<div v-else-if="!isConfirmed" class="text-center">
 				<h2 class="text-4xl-bold text-ink-gray-9 mb-2">{{ __("Payment Pending") }}</h2>
 				<p class="text-ink-gray-6 mb-4">

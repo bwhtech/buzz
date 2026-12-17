@@ -5,6 +5,7 @@ from base64 import b32encode
 
 import frappe
 import pyotp
+from frappe.utils import get_user_by_email
 
 from buzz.api.booking import process_booking
 from buzz.tests.base_test_cases import BookingTestCase
@@ -26,7 +27,7 @@ class TestGuestBooking(BookingTestCase):
 			payload = self.book_as_guest()
 
 		self.assertTrue(frappe.db.exists("Event Booking", payload.booking_name))
-		self.assertIn("Buzz User", frappe.get_roles(self.email))
+		self.assertIn("Buzz User", frappe.get_roles(get_user_by_email(self.email)))
 
 	def test_guest_booking_with_otp_clears_the_code(self):
 		self.enable_email_otp()
@@ -96,5 +97,5 @@ class TestGuestBooking(BookingTestCase):
 		return f"guest_booking_otp:email:{self.email}"
 
 	def delete_guest_user(self):
-		if frappe.db.exists("User", self.email):
-			frappe.delete_doc("User", self.email, force=True, ignore_permissions=True)
+		if user := get_user_by_email(self.email):
+			frappe.delete_doc("User", user, force=True, ignore_permissions=True)

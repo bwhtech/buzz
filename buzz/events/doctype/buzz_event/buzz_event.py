@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 from frappe.model.naming import append_number_if_name_exists
-from frappe.utils.data import get_datetime, time_diff_in_seconds
+from frappe.utils.data import get_datetime, getdate, time_diff_in_seconds, today
 from frappe.website.utils import cleanup_page_name
 
 from buzz import telemetry
@@ -19,11 +19,12 @@ from buzz.events.doctype.buzz_form.form_types import (
 	event_form,
 	template_rules,
 )
-from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings
+from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings, is_feature_enabled
 from buzz.events.doctype.event_check_in_zone.event_check_in_zone import create_default_zone
 from buzz.events.doctype.event_template.event_template import TEMPLATE_FIELDS
+from buzz.permissions import SECTIONS, can_manage_members
 from buzz.ticketing.doctype.event_ticket_category.event_ticket_category import create_ticket_categories
-from buzz.utils import get_time_zone_label, only_if_app_installed
+from buzz.utils import build_event_datetimes, get_time_zone_label, only_if_app_installed
 
 # Top-level dashboard route segments (/b/<segment>) an event route must not shadow.
 RESERVED_EVENT_ROUTES = {
@@ -42,6 +43,10 @@ RESERVED_EVENT_ROUTES = {
 }
 
 MAX_TOPICS = 5
+MANUAL_CO_HOSTS_FLAG = "feature_manual_co_hosts"
+
+
+GUEST_FACING_FIELDS = ("start_date", "end_date", "start_time", "end_time", "time_zone", "venue", "medium")
 
 
 class BuzzEvent(Document):
@@ -74,7 +79,7 @@ class BuzzEvent(Document):
 		co_hosts: DF.Table[EventCoHost]
 		default_ticket_type: DF.Link | None
 		end_date: DF.Date | None
-		end_time: DF.Time
+		end_time: DF.Time | None
 		external_links: DF.Table[EventExternalLink]
 		external_registration_page: DF.Check
 		featured_speakers: DF.Table[EventFeaturedSpeaker]
@@ -104,8 +109,8 @@ class BuzzEvent(Document):
 		sponsor_deck_cc: DF.SmallText | None
 		sponsor_deck_email_template: DF.Link | None
 		sponsor_deck_reply_to: DF.Data | None
-		start_date: DF.Date
-		start_time: DF.Time
+		start_date: DF.Date | None
+		start_time: DF.Time | None
 		tax_inclusive: DF.Check
 		tax_label: DF.Data | None
 		tax_percentage: DF.Percent
@@ -136,7 +141,10 @@ class BuzzEvent(Document):
 		self.validate_tax_settings()
 		self.validate_guest_verification_config()
 		self.clear_unused_location()
+		self.validate_venue_team()
 		self.validate_co_hosts()
+		self.validate_manual_co_hosts_enabled()
+		self.validate_linked_co_host_changes()
 		self.validate_external_links()
 		self.validate_topics()
 		self.set_time_zone_label()
@@ -153,15 +161,55 @@ class BuzzEvent(Document):
 		else:
 			self.meeting_link = None
 
+	def validate_venue_team(self):
+		"""A team's saved venues are its own; another team's would show its address on this event."""
+		if not self.venue or not self.has_value_changed("venue"):
+			return
+		venue_team = frappe.db.get_value("Event Venue", self.venue, "team")
+		if venue_team and venue_team != self.team:
+			frappe.throw(_("Pick a venue saved by this event's team."), frappe.PermissionError)
+
+	def has_schedule(self) -> bool:
+		return bool(self.start_date and self.start_time and self.end_time)
+
 	def get_venue_name(self) -> str | None:
 		return frappe.get_cached_value("Event Venue", self.venue, "venue_name") if self.venue else None
 
 	def validate_co_hosts(self):
-		hosts = [row.host for row in self.co_hosts]
+		for row in self.co_hosts:
+			if sum(bool(value) for value in (row.host, row.team, row.email)) != 1:
+				frappe.throw(
+					_("Row {0}: a co-host is an organisation, a team or an invited email.").format(row.idx)
+				)
+			if row.team and row.team == self.team:
+				frappe.throw(_("The team hosting this event cannot also be its co-host."))
+			if row.host and any(row.get(f"{section}_access") for section in SECTIONS):
+				frappe.throw(_("Row {0}: an organisation co-host cannot be given access.").format(row.idx))
+		hosts = [row.host or row.team or row.email for row in self.co_hosts]
 		duplicate = next((host for host in hosts if hosts.count(host) > 1), None)
 		if duplicate:
 			label = frappe.db.get_value("Event Host", duplicate, "host_name") or duplicate
 			frappe.throw(_("{0} is already a co-host of this event.").format(label))
+
+	def validate_manual_co_hosts_enabled(self):
+		"""Only a new hand-typed co-host needs the flag; ones already listed stay editable."""
+		before = self.get_doc_before_save()
+		listed = {row.host for row in before.co_hosts} if before else set()
+		added = any(row.host and row.host not in listed for row in self.co_hosts)
+		if added and self.team and not is_feature_enabled(self.team, MANUAL_CO_HOSTS_FLAG):
+			frappe.throw(
+				_("Adding a co-host by hand is not enabled for this team. Contact your administrator.")
+			)
+
+	def validate_linked_co_host_changes(self):
+		"""Linked co-hosts carry consent and access, so only the team's Owners and Admins change them."""
+		if self.is_new() or can_manage_members(self.team):
+			return
+		before = self.get_doc_before_save()
+		if before and linked_co_hosts(before) != linked_co_hosts(self):
+			frappe.throw(
+				_("Only an Owner or Admin of the team can change linked co-hosts."), frappe.PermissionError
+			)
 
 	def validate_external_links(self):
 		for row in self.external_links:
@@ -185,7 +233,7 @@ class BuzzEvent(Document):
 	def validate_dates(self):
 		self.validate_from_to_dates("start_date", "end_date")
 		if (
-			(not self.end_date or self.start_date == self.end_date)
+			(not self.end_date or getdate(self.start_date) == getdate(self.end_date))
 			and self.start_time
 			and self.end_time
 			and time_diff_in_seconds(self.end_time, self.start_time) <= 0
@@ -315,48 +363,54 @@ class BuzzEvent(Document):
 			form.set_closed(True)
 		self.save()
 
-	@frappe.whitelist()
+	def _zoom_schedule_fields(self) -> dict:
+		start, end = build_event_datetimes(self)
+		return {
+			"date": self.start_date,
+			"start_time": self.start_time,
+			"duration": int((end - start).total_seconds()),
+			"timezone": self.time_zone,
+		}
+
+	def _create_zoom_record(
+		self, doctype: str, fieldname: str, no_schedule_error: str, extra: dict | None = None
+	):
+		if not self.has_schedule():
+			frappe.throw(no_schedule_error)
+
+		record = frappe.get_doc(
+			{"doctype": doctype, "title": self.title, **self._zoom_schedule_fields(), **(extra or {})}
+		).insert()
+		self.db_set(fieldname, record.name)
+		return record
+
+	def _update_zoom_record(self, doctype: str, name: str | None) -> None:
+		if not (name and self.has_schedule()):
+			return
+		schedule_fields = ("start_date", "end_date", "end_time", "start_time", "time_zone")
+		if any(self.has_value_changed(field) for field in schedule_fields):
+			record = frappe.get_doc(doctype, name)
+			record.update(self._zoom_schedule_fields())
+			record.save()
+
+	@frappe.whitelist(methods=["POST"])
 	@only_if_app_installed("zoom_integration", raise_exception=True)
 	def create_webinar_on_zoom(self):
-		if not self.end_time:
-			frappe.throw(frappe._("End time is needed for Zoom Webinar creation"))
+		return self._create_zoom_record(
+			"Zoom Webinar",
+			"zoom_webinar",
+			_("Set the date and time before creating a Zoom Webinar"),
+			{"template": get_team_settings(self.team).default_webinar_template},
+		)
 
-		zoom_webinar = frappe.get_doc(
-			{
-				"doctype": "Zoom Webinar",
-				"title": self.title,
-				"date": self.start_date,
-				"start_time": self.start_time,
-				"duration": int(time_diff_in_seconds(self.end_time, self.start_time)),
-				"timezone": self.time_zone,
-				"template": get_team_settings(self.team).default_webinar_template,
-			}
-		).insert()
-
-		self.db_set("zoom_webinar", zoom_webinar.name)
-
-		return zoom_webinar
-
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	@only_if_app_installed("zoom_integration", raise_exception=True)
 	def create_meeting_on_zoom(self):
-		if not self.end_time:
-			frappe.throw(_("End time is needed for Zoom Meeting creation"))
-
-		zoom_meeting = frappe.get_doc(
-			{
-				"doctype": "Zoom Meeting",
-				"title": self.title,
-				"date": self.start_date,
-				"start_time": self.start_time,
-				"duration": int(time_diff_in_seconds(self.end_time, self.start_time)),
-				"timezone": self.time_zone,
-			}
-		).insert()
-
-		self.db_set("zoom_meeting", zoom_meeting.name)
-
-		return zoom_meeting
+		return self._create_zoom_record(
+			"Zoom Meeting",
+			"zoom_meeting",
+			_("Set the date and time before creating a Zoom Meeting"),
+		)
 
 	def on_update(self):
 		self.update_zoom_webinar()
@@ -364,6 +418,34 @@ class BuzzEvent(Document):
 		self.capture_published_change()
 		self.enqueue_og_image()
 		self.enqueue_team_share_images()
+		self.tell_guests_of_changes()
+
+	def tell_guests_of_changes(self):
+		"""Guests booked an event at a time and place; a new one is news for them."""
+		if (
+			self.flags.in_insert
+			or frappe.flags.in_patch
+			or frappe.flags.in_import
+			or frappe.flags.in_migrate
+			or frappe.flags.seeding_playground
+			or not self.is_published
+		):
+			return
+		if not any(self.has_value_changed(field) for field in GUEST_FACING_FIELDS):
+			return
+		last_day = self.end_date or self.start_date
+		if not last_day or getdate(last_day) < getdate(today()):
+			return
+		frappe.enqueue(
+			"buzz.tasks.email_ticket_holders",
+			event_name=self.name,
+			subject=_("{0} has changed"),
+			message=_(
+				"The organizers changed the date, time or place of {0}. The updated details are shown above."
+			),
+			enqueue_after_commit=True,
+			now=frappe.in_test,
+		)
 
 	def enqueue_team_share_images(self):
 		"""A team's share image counts its events."""
@@ -395,50 +477,14 @@ class BuzzEvent(Document):
 
 	@only_if_app_installed("zoom_integration")
 	def update_zoom_webinar(self):
-		if not self.zoom_webinar:
-			return
-
-		if (
-			self.has_value_changed("start_date")
-			or self.has_value_changed("end_time")
-			or self.has_value_changed("start_time")
-			or self.has_value_changed("time_zone")
-		):
-			webinar = frappe.get_doc("Zoom Webinar", self.zoom_webinar)
-			webinar.update(
-				{
-					"date": self.start_date,
-					"start_time": self.start_time,
-					"duration": int(time_diff_in_seconds(self.end_time, self.start_time)),
-					"timezone": self.time_zone,
-				}
-			)
-			webinar.save()
+		self._update_zoom_record("Zoom Webinar", self.zoom_webinar)
 
 	@only_if_app_installed("zoom_integration")
 	def update_zoom_meeting(self):
-		if not self.zoom_meeting:
-			return
-
-		if (
-			self.has_value_changed("start_date")
-			or self.has_value_changed("end_time")
-			or self.has_value_changed("start_time")
-			or self.has_value_changed("time_zone")
-		):
-			meeting = frappe.get_doc("Zoom Meeting", self.zoom_meeting)
-			meeting.update(
-				{
-					"date": self.start_date,
-					"start_time": self.start_time,
-					"duration": int(time_diff_in_seconds(self.end_time, self.start_time)),
-					"timezone": self.time_zone,
-				}
-			)
-			meeting.save()
+		self._update_zoom_record("Zoom Meeting", self.zoom_meeting)
 
 
-@frappe.whitelist()
+@frappe.whitelist(methods=["POST"])
 def create_from_template(template_name: str, options: str, additional_fields: str = "{}") -> str:
 	"""
 	Create a new Buzz Event from a template.
@@ -536,3 +582,10 @@ def copy_template_questions(event, template_fields):
 		if form:
 			ConditionValidator(form).drop_link_conditions()
 			form.save(ignore_permissions=True)
+
+
+def linked_co_hosts(doc) -> list[tuple]:
+	fields = ["team", "email", "status", *(f"{section}_access" for section in SECTIONS)]
+	return sorted(
+		tuple(row.get(field) or "" for field in fields) for row in doc.co_hosts if row.team or row.email
+	)

@@ -6,8 +6,7 @@
 		:dismissible="false"
 	>
 		<p class="mb-4 text-p-sm text-ink-gray-6">
-			{{ __("Enter the 6-digit code sent to") }} <strong>{{ identifier }}</strong
-			>.
+			{{ __("Enter the 6-digit code sent to") }} <strong>{{ identifier }}</strong>.
 			{{ __("The code expires in 10 minutes.") }}
 		</p>
 		<FormControl

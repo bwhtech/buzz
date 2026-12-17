@@ -52,6 +52,8 @@ class UserInfoResponse(APIResponse):
 	language: str | None
 	time_zone: str | None
 	needs_onboarding: bool
+	# Newest What's New release (YYYY-MM-DD) the user has seen.
+	whats_new_seen: str | None = None
 
 
 class LanguageOption(APIResponse):

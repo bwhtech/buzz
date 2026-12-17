@@ -1,0 +1,94 @@
+name: Dashboard Checks
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+  pull_request:
+  merge_group:
+
+concurrency:
+  group: checks-buzz-${{ github.event.number || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    # Format, lint and type check in one job. Each check runs even when an earlier
+    # one failed, so a single run lists every failure.
+    name: Dashboard checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+
+    steps:
+      # The dashboard links @framework/ui from the frappe app beside it, as on a bench.
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          path: apps/buzz
+          fetch-depth: 2
+          filter: blob:none
+
+      - name: Select suites
+        id: select
+        working-directory: apps/buzz
+        run: bash .github/scripts/select-suites.sh
+
+      - name: Checkout @framework/ui
+        if: steps.select.outputs.dashboard == 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: frappe/frappe
+          path: apps/frappe
+          sparse-checkout: ui
+          filter: blob:none
+
+      - if: steps.select.outputs.dashboard == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      # yarn.lock stays the only lockfile: Frappe's build installs with yarn on deploy, and
+      # bun reads it as is.
+      - name: Restore node_modules
+        id: modules
+        if: steps.select.outputs.dashboard == 'true'
+        uses: actions/cache@v4
+        with:
+          path: apps/buzz/dashboard/node_modules
+          key: dashboard-modules-${{ runner.os }}-bun-1.4.4-${{ hashFiles('apps/buzz/dashboard/yarn.lock', 'apps/buzz/dashboard/package.json') }}
+
+      - name: Cache typecheck build info
+        if: steps.select.outputs.dashboard == 'true'
+        uses: actions/cache@v4
+        with:
+          path: /tmp/dashboard.tsbuildinfo
+          key: dashboard-tsbuildinfo-${{ runner.os }}-${{ hashFiles('apps/buzz/dashboard/tsconfig.json', 'apps/buzz/dashboard/yarn.lock', 'apps/buzz/dashboard/src/**') }}
+          restore-keys: |
+            dashboard-tsbuildinfo-${{ runner.os }}-
+
+      - name: Install dependencies
+        id: install
+        if: steps.select.outputs.dashboard == 'true' && steps.modules.outputs.cache-hit != 'true'
+        working-directory: apps/buzz/dashboard
+        run: bun install --frozen-lockfile
+
+      - name: Format
+        if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' && steps.install.outcome != 'failure' }}
+        working-directory: apps/buzz
+        run: dashboard/node_modules/.bin/oxfmt --check
+
+      - name: Lint
+        if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' && steps.install.outcome != 'failure' }}
+        working-directory: apps/buzz
+        run: dashboard/node_modules/.bin/oxlint
+
+      - name: Type check
+        if: ${{ !cancelled() && steps.select.outputs.dashboard == 'true' && steps.install.outcome != 'failure' }}
+        working-directory: apps/buzz/dashboard
+        env:
+          TSBUILDINFO_FILE: /tmp/dashboard.tsbuildinfo
+        run: bun run typecheck

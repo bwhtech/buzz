@@ -71,3 +71,28 @@ class CollaboratorWrongAccount(NotPermitted):
 class InvalidSectionAccess(BuzzAPIError):
 	title = _lt("Invalid Access Level")
 	message = _lt("Access to {section} must be View or Edit, or left blank for none.")
+
+
+class CoHostAlreadyAdded(Conflict):
+	title = _lt("Already a Co-host")
+	message = _lt("This team is already a co-host of the event.")
+
+
+class CannotCoHostOwnEvent(BuzzAPIError):
+	title = _lt("Cannot Co-host")
+	message = _lt("The team hosting the event cannot also be its co-host.")
+
+
+class CoHostNotFound(ResourceNotFound):
+	title = _lt("Co-host Not Found")
+	message = _lt("This team is not a co-host of the event.")
+
+
+class CannotRespondToCoHostRequest(NotPermitted):
+	title = _lt("Not Permitted")
+	message = _lt("Only an Owner or Admin of the team can answer this request.")
+
+
+class TeamNotInvitable(ResourceNotFound):
+	title = _lt("Team Not Found")
+	message = _lt("There is no public team or person by that name.")

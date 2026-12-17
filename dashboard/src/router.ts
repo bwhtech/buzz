@@ -37,6 +37,13 @@ const routes: RouteRecordRaw[] = [
 		component: () => import("@/pages/manage/CollaboratorInvite.vue"),
 	},
 	{
+		// Outside the manage shell: the invitee may not have an account yet.
+		path: "/manage/co-host-invite",
+		name: "co-host-invite",
+		meta: { isPublic: true, title: "Host Invitation" },
+		component: () => import("@/pages/manage/CoHostInvite.vue"),
+	},
+	{
 		// Its own page, outside the manage shell: the editor needs the whole width.
 		path: "/manage/events/:eventId/forms/:formName",
 		name: "event-form",
@@ -73,16 +80,22 @@ const routes: RouteRecordRaw[] = [
 				},
 			},
 			{
+				path: "events/:eventId/overview",
+				name: "event-overview",
+				meta: { title: "Overview" },
+				component: () => import("@/pages/manage/events/EventOverview.vue"),
+			},
+			{
 				path: "events/:eventId/details",
 				name: "event-details",
 				meta: { title: "Details" },
 				component: () => import("@/pages/manage/events/EventDetails.vue"),
 			},
 			{
-				path: "events/:eventId/registrations",
-				name: "event-registrations",
-				meta: { title: "Registration" },
-				component: () => import("@/pages/manage/events/EventRegistrations.vue"),
+				path: "events/:eventId/tickets",
+				name: "event-tickets",
+				meta: { title: "Tickets" },
+				component: () => import("@/pages/manage/events/EventTickets.vue"),
 			},
 			{
 				path: "events/:eventId/payments",
@@ -107,6 +120,12 @@ const routes: RouteRecordRaw[] = [
 				name: "event-guests",
 				meta: { title: "Guests" },
 				component: () => import("@/pages/manage/events/EventGuests.vue"),
+			},
+			{
+				path: "events/:eventId/check-in",
+				name: "event-check-in",
+				meta: { title: "Check-in" },
+				component: () => import("@/pages/manage/events/EventCheckIn.vue"),
 			},
 			{
 				path: "events/:eventId/approvals",
@@ -161,7 +180,7 @@ const routes: RouteRecordRaw[] = [
 			{
 				path: "team/events/new",
 				name: "create-event",
-				meta: { title: "Create New Event" },
+				meta: { title: "Create New Event", fullScreen: true },
 				component: () => import("@/pages/manage/events/CreateEvent.vue"),
 			},
 			{
@@ -203,6 +222,24 @@ const routes: RouteRecordRaw[] = [
 				component: () => import("@/pages/manage/teams/TeamPayments.vue"),
 			},
 			{
+				path: "communities/:teamId/co-hosting",
+				name: "team-co-hosting",
+				meta: { title: "Co-hosting" },
+				component: () => import("@/pages/manage/teams/TeamCoHosting.vue"),
+			},
+			{
+				path: "communities/:teamId/followers",
+				name: "team-followers",
+				meta: { title: "Followers" },
+				component: () => import("@/pages/manage/teams/TeamFollowers.vue"),
+			},
+			{
+				path: "communities/:teamId/announcements",
+				name: "team-announcements",
+				meta: { title: "Announcements" },
+				component: () => import("@/pages/manage/teams/TeamAnnouncements.vue"),
+			},
+			{
 				// One record with an optional section, so the form survives the list and back.
 				path: "communities/:teamId/settings/:section?",
 				name: "team-settings",
@@ -241,7 +278,7 @@ const routes: RouteRecordRaw[] = [
 		path: "/check-in/:eventName?",
 		name: "check-in",
 		props: true,
-		meta: { title: "Check In" },
+		meta: { title: "Check In", siteHeader: false },
 		component: () => import("@/pages/CheckIn.vue"),
 	},
 	{
@@ -256,6 +293,23 @@ const routes: RouteRecordRaw[] = [
 		name: "playground",
 		meta: { isPublic: true, title: "Playground" },
 		component: () => import("@/pages/Playground.vue"),
+	},
+	{
+		path: "/communities/new",
+		name: "new-community",
+		meta: {
+			fullBleed: true,
+			title: "New community",
+			loginMessage: "Sign in or sign up to create your community.",
+		},
+		// A new user makes their community in onboarding, with that path already picked.
+		beforeEnter: async () => {
+			await loadUser()
+			if (userResource.data?.needs_onboarding)
+				return { name: "onboarding", query: { choice: "community" } }
+			return undefined
+		},
+		component: () => import("@/pages/onboarding/NewCommunityPage.vue"),
 	},
 	{
 		path: "/onboarding",

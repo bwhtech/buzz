@@ -22,6 +22,7 @@ class BuzzSchedule(Document):
 		event: DF.Link
 		is_published: DF.Check
 		items: DF.Table[BuzzScheduleItem]
+		og_image: DF.AttachImage | None
 	# end: auto-generated types
 
 	def before_insert(self):
@@ -33,6 +34,11 @@ class BuzzSchedule(Document):
 		self.normalize_days()
 		for item in self.items:
 			item.validate_for(self)
+
+	def on_update(self):
+		from buzz.events.schedule_og_image import enqueue_generate
+
+		enqueue_generate(str(self.name))
 
 	def validate_event_unchanged(self):
 		# Tracks keep the event they fetched, so moving a schedule would leave them behind.
@@ -64,6 +70,8 @@ class BuzzSchedule(Document):
 def event_days(event: str) -> str:
 	"""One day per date the event spans, labeled Day 1 to Day N."""
 	start_date, end_date = frappe.db.get_value("Buzz Event", event, ["start_date", "end_date"])
+	if not start_date:
+		return frappe.as_json([])
 	count = date_diff(end_date or start_date, start_date) + 1
 	return frappe.as_json(
 		[

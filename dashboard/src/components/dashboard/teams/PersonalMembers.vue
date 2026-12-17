@@ -49,7 +49,11 @@ import { session } from "@/data/session"
 					<Button variant="subtle" icon-left="lucide-plus" :label="__('Add member')" disabled />
 				</span>
 			</Tooltip>
-			<Button variant="solid" :label="__('Create a community')" href="/community?create" />
+			<Button
+				variant="solid"
+				:label="__('Create a community')"
+				:route="{ name: 'new-community' }"
+			/>
 		</div>
 	</div>
 </template>

@@ -1,0 +1,440 @@
+/* City page: a full-width static map that fades in above the centred header and out before it,
+   and the team page timeline below. city_page.bundle.ts draws the map and wires the rest. */
+
+html:has(.city-page) {
+	overflow-x: clip;
+}
+
+.city-page {
+	--city-font: "Joan", "Newsreader", Georgia, serif;
+	--city-map-height: 440px;
+}
+
+/* Hero */
+
+.city-hero {
+	position: relative;
+	width: 100vw;
+	margin: -16px 0 0 calc(50% - 50vw);
+}
+
+
+.city-hero-inner {
+	position: relative;
+	z-index: 2;
+	display: flex;
+	justify-content: center;
+	width: min(var(--page-width), 100% - 32px);
+	margin-inline: auto;
+	padding: 72px 0 56px;
+	pointer-events: none;
+}
+
+.city-hero[data-has-map] .city-hero-inner {
+	padding: calc(var(--city-map-height) + 24px) 0 56px;
+}
+
+.city-header {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 16px;
+	max-width: 640px;
+	text-align: center;
+	pointer-events: auto;
+}
+
+.city-header > * {
+	animation: city-rise 280ms var(--ease-out) both;
+}
+
+.city-header > :nth-child(2) {
+	animation-delay: 50ms;
+}
+
+.city-header > :nth-child(3) {
+	animation-delay: 90ms;
+}
+
+.city-header > :nth-child(4) {
+	animation-delay: 120ms;
+}
+
+/* Scoped to the page: base.css loads after this file, and its .event-title sets a font too */
+.city-page :is(.city-lead, .city-name) {
+	font-family: var(--city-font);
+	font-optical-sizing: auto;
+	letter-spacing: normal;
+}
+
+.city-lead {
+	color: var(--ink-muted);
+	font-size: clamp(22px, 3.5vw, 28px);
+	line-height: 1.1;
+}
+
+.city-page .city-name {
+	color: var(--ink-title);
+	font-size: clamp(48px, 9vw, 80px);
+	line-height: 1;
+	overflow-wrap: anywhere;
+}
+
+.city-time {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	color: var(--ink-muted);
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+.city-time .icon {
+	width: 14px;
+	height: 14px;
+}
+
+.city-description {
+	max-width: 48ch;
+	color: var(--ink-body);
+}
+
+/* Map: a static picture, greyed so the pins carry the colour. It fades in under the site header
+   and fades out behind the lead, so the title sits on plain page */
+
+/* Scoped to the hero: MapLibre's stylesheet sets .maplibregl-map to position: relative */
+.city-hero .city-map {
+	position: absolute;
+	inset: 0;
+	z-index: 0;
+	opacity: 0;
+	transition: opacity 300ms ease;
+	-webkit-mask-image: linear-gradient(to top, transparent 22%, rgb(0 0 0 / 0.35) 40%, #000 64%, #000 86%, transparent);
+	mask-image: linear-gradient(to top, transparent 22%, rgb(0 0 0 / 0.35) 40%, #000 64%, #000 86%, transparent);
+}
+
+/* The credit sits below the top fade, where the map is fully drawn */
+.city-hero .maplibregl-ctrl-top-right {
+	top: 16%;
+}
+
+.city-map[data-ready] {
+	opacity: 1;
+}
+
+.city-map .maplibregl-canvas {
+	filter: grayscale(1) contrast(0.9) brightness(1.03);
+	opacity: 0.7;
+}
+
+.city-map-pin {
+	padding: 0;
+	border: 0;
+	background: none;
+	cursor: pointer;
+}
+
+.city-map-pin[hidden] {
+	display: none;
+}
+
+.city-map-pin span {
+	display: grid;
+	place-items: center;
+	width: 14px;
+	height: 14px;
+	border: 2px solid var(--page-bg);
+	border-radius: 999px;
+	background: var(--ink-strong);
+	box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+	color: var(--page-bg);
+	font-size: 0;
+	font-weight: 600;
+	transition: transform 160ms var(--ease-out);
+	/* Pins land one after another once the tiles fade in */
+	animation: city-pin-in 240ms var(--ease-out) backwards;
+	animation-delay: calc(320ms + var(--pin-index, 0) * 30ms);
+}
+
+.city-map-pin[data-count] span {
+	width: auto;
+	min-width: 20px;
+	height: 20px;
+	padding: 0 5px;
+	font-size: 11px;
+	line-height: 16px;
+}
+
+.city-map-pin[data-active] span,
+.city-map-pin:focus-visible span {
+	transform: scale(1.25);
+}
+
+.city-map-pin:focus-visible {
+	outline: none;
+}
+
+.city-map-pin:focus-visible span {
+	box-shadow:
+		0 0 0 2px var(--page-bg),
+		0 0 0 4px var(--ink-strong);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.city-map-pin:hover span {
+		transform: scale(1.25);
+	}
+}
+
+.maplibregl-marker:has(.city-map-pin[data-active]) {
+	z-index: 2;
+}
+
+@keyframes city-pin-in {
+	from {
+		opacity: 0;
+		transform: scale(0.5);
+	}
+}
+
+/* Pin card: one row per event at the pin, the listing's date badge beside title, time and venue.
+   Its height follows the content; its width the titles, between 236px and 316px */
+
+.city-pin-card {
+	position: absolute;
+	z-index: 3;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	width: max-content;
+	min-width: 236px;
+	max-width: min(316px, 100% - 16px);
+	height: fit-content;
+	padding: 4px;
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	background: var(--surface-raised, var(--page-bg));
+	box-shadow:
+		0 1px 2px rgb(0 0 0 / 0.06),
+		0 12px 32px rgb(0 0 0 / 0.16);
+	opacity: 0;
+	transform: scale(0.96);
+	pointer-events: none;
+	transition:
+		opacity 150ms var(--ease-out),
+		transform 180ms var(--ease-out);
+}
+
+.city-pin-card[data-open] {
+	opacity: 1;
+	transform: none;
+	pointer-events: auto;
+}
+
+/* Moving from one pin to the next swaps the card in place */
+.city-pin-card[data-instant] {
+	transition-duration: 0ms;
+}
+
+.city-pin-card[data-side="top"] {
+	transform-origin: var(--arrow-x) 100%;
+}
+
+.city-pin-card[data-side="bottom"] {
+	transform-origin: var(--arrow-x) 0;
+}
+
+.city-pin-card::after {
+	content: "";
+	position: absolute;
+	left: clamp(12px, var(--arrow-x) - 6px, 100% - 22px);
+	width: 10px;
+	height: 10px;
+	border: 0 solid var(--border);
+	background: inherit;
+	transform: rotate(45deg);
+}
+
+.city-pin-card[data-side="top"]::after {
+	bottom: -6px;
+	border-width: 0 1px 1px 0;
+}
+
+.city-pin-card[data-side="bottom"]::after {
+	top: -6px;
+	border-width: 1px 0 0 1px;
+}
+
+.city-pin-card-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 8px;
+	border-radius: 8px;
+	color: var(--ink-strong);
+	text-decoration: none;
+}
+
+.city-pin-card-row:focus-visible {
+	outline: 2px solid var(--ink-muted);
+	outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.city-pin-card:has(.city-pin-card-row + .city-pin-card-row) .city-pin-card-row:hover {
+		background: var(--surface);
+	}
+}
+
+.city-pin-card-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 0;
+}
+
+.city-pin-card-title {
+	display: -webkit-box;
+	overflow: hidden;
+	color: var(--ink-title, var(--ink-strong));
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.4;
+	overflow-wrap: anywhere;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+}
+
+.city-pin-card-meta {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+	color: var(--ink-muted);
+	font-size: 12px;
+	line-height: 1.4;
+	font-variant-numeric: tabular-nums;
+}
+
+.city-pin-card-meta > span:last-child {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.city-pin-card-meta .event-card-live {
+	flex-shrink: 0;
+}
+
+.city-pin-card-meta .icon {
+	width: 12px;
+	height: 12px;
+}
+
+.city-pin-card-more {
+	padding: 4px 8px 6px 60px;
+	color: var(--ink-muted);
+	font-size: 12px;
+}
+
+/* List: upcoming only, search in the timeline's control row */
+
+.city-page .team-columns {
+	margin-top: 24px;
+}
+
+.city-page :is([data-tab-buttons], [data-panel="past"]) {
+	display: none !important;
+}
+
+.city-page .timeline-controls {
+	flex-wrap: nowrap;
+}
+
+.city-page .team-day-heading {
+	position: sticky;
+	top: 64px;
+	z-index: 2;
+	margin: -6px 0 6px;
+	padding: 6px 0;
+	background: var(--page-bg);
+}
+
+/* Cards scrolling under the sticky date fade out instead of cutting off at its edge */
+.city-page .team-day-heading::after {
+	content: "";
+	position: absolute;
+	top: 100%;
+	right: 0;
+	left: 0;
+	height: 20px;
+	background: linear-gradient(var(--page-bg), transparent);
+	pointer-events: none;
+}
+
+.city-search {
+	display: flex;
+	align-items: center;
+	flex: 1;
+	gap: 8px;
+	min-width: 0;
+	max-width: 280px;
+	height: 34px;
+	padding: 0 10px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--surface);
+	color: var(--ink-muted);
+	cursor: text;
+	transition: border-color 150ms ease;
+}
+
+.city-search:focus-within {
+	border-color: var(--ink-muted);
+}
+
+.city-search .icon {
+	width: 15px;
+	height: 15px;
+}
+
+.city-search input {
+	flex: 1;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--ink-strong);
+	font: inherit;
+	font-size: 14px;
+	outline: none;
+}
+
+.city-search input::-webkit-search-cancel-button {
+	display: none;
+}
+
+.city-search-empty {
+	padding: 48px 0;
+	text-align: center;
+}
+
+@keyframes city-rise {
+	from {
+		opacity: 0;
+		transform: translateY(6px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.city-header > *,
+	.city-map-pin span {
+		animation: none;
+	}
+
+	.city-pin-card {
+		transform: none !important;
+		transition: opacity 150ms ease;
+	}
+}

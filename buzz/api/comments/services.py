@@ -20,11 +20,13 @@ from buzz.api.teams.services import members_of
 from buzz.comments import can_read_team_notes, is_commentable, note_email_args, team_of
 from buzz.permissions import ADMIN_ROLES, is_unrestricted, team_role_of
 from buzz.subscriptions import Subscriptions
+from buzz.users import email_of
 
 
 def booking_buyer_emails(booking: str) -> list[str]:
 	buyer_email, user = frappe.db.get_value("Event Booking", booking, ["buyer_email", "user"])
-	return [buyer_email or user]
+	email = buyer_email or email_of(user)
+	return [email] if email else []
 
 
 def proposal_speaker_emails(proposal: str) -> list[str]:
@@ -36,8 +38,17 @@ def proposal_speaker_emails(proposal: str) -> list[str]:
 	)
 
 
+def ticket_attendee_emails(ticket: str) -> list[str]:
+	email = frappe.db.get_value("Event Ticket", ticket, "attendee_email")
+	return [email] if email else []
+
+
 # Who a note can be emailed to, for records that have someone outside the team.
-EMAIL_RECIPIENTS = {"Talk Proposal": proposal_speaker_emails, "Event Booking": booking_buyer_emails}
+EMAIL_RECIPIENTS = {
+	"Talk Proposal": proposal_speaker_emails,
+	"Event Booking": booking_buyer_emails,
+	"Event Ticket": ticket_attendee_emails,
+}
 
 
 def email_attachment(file: str) -> Response:
@@ -89,12 +100,14 @@ class DocumentComments:
 		reference = frappe.db.get_value(
 			"Comment",
 			{"name": name, "comment_type": "Comment"},
-			["reference_doctype", "reference_name"],
+			["reference_doctype", "reference_name", "owner"],
 			as_dict=True,
 		)
 		if not reference:
 			frappe.throw(frappe._("Comment not found"), frappe.DoesNotExistError)
-		return cls(reference.reference_doctype, reference.reference_name)
+		instance = cls(reference.reference_doctype, reference.reference_name)
+		instance._comment_owners = {name: reference.owner}
+		return instance
 
 	def activity(self) -> list[ActivityEntry]:
 		return ActivityFeed(self.reference_doctype, self.reference_name).entries()
@@ -119,7 +132,9 @@ class DocumentComments:
 		).name
 
 	def delete(self, name: str) -> None:
-		if not self.can_delete(frappe.db.get_value("Comment", name, "owner")):
+		owners = getattr(self, "_comment_owners", {})
+		owner = owners[name] if name in owners else frappe.db.get_value("Comment", name, "owner")
+		if not self.can_delete(owner):
 			CannotDeleteComment.throw()
 		frappe.delete_doc("Comment", name, ignore_permissions=True)
 

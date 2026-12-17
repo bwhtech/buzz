@@ -1,4 +1,5 @@
 import frappe
+from frappe.database.query import RawCriterion
 from frappe.desk.search import search_link
 
 from buzz.api.checkin import validate_ticket_for_checkin
@@ -57,7 +58,8 @@ class TestCrossTeamIsolation(TeamPermissionTestCase):
 				with self.subTest(doctype=doctype):
 					condition = frappe.call(frappe.get_attr(method), self.alice, doctype=doctype)
 					self.assertIsInstance(condition, str)
-					frappe.db.sql(f"SELECT `name` FROM `tab{doctype}` WHERE {condition} LIMIT 1")
+					table = frappe.qb.DocType(doctype)
+					frappe.qb.from_(table).select(table.name).where(RawCriterion(condition)).limit(1).run()
 
 	def test_opening_another_teams_event_is_denied(self):
 		with self.set_user(self.alice), self.assertRaises(frappe.PermissionError):

@@ -1,0 +1,125 @@
+rules:
+  - id: buzz-api-error-raised-not-thrown
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Call `$ERR.throw(...)`, not `raise $ERR(...)`. throw() routes through frappe.throw so the
+      message reaches _server_messages, which the dashboard shows as err.messages[0].
+    paths:
+      exclude: ["**/test_*.py", "**/exceptions.py"]
+    patterns:
+      - pattern-either:
+          - pattern: raise $ERR(...)
+          - pattern: raise $ERR
+      - pattern-inside: |
+          from $MODULE import $ERR
+          ...
+      - metavariable-regex:
+          metavariable: $MODULE
+          regex: ^\.?(buzz\.api(\.\w+)*\.)?exceptions$
+
+  - id: buzz-api-error-eager-translation
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Use `_lt(...)` for error class attributes. Class bodies run at import, before a request has
+      a language, so `_()` translates into the wrong language.
+    paths:
+      include: ["buzz/api/**/exceptions.py"]
+    patterns:
+      - pattern-inside: |
+          class $C(...):
+            ...
+      - pattern: $ATTR = _(...)
+
+  - id: buzz-whitelisted-lifecycle-hook
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Do not whitelist a controller lifecycle hook. run_doc_method makes it remotely re-runnable.
+    patterns:
+      - pattern: |
+          @frappe.whitelist(...)
+          def $HOOK(self, ...):
+            ...
+      - metavariable-regex:
+          metavariable: $HOOK
+          regex: ^(validate|autoname|before_\w+|after_\w+|on_\w+|db_insert|db_update)$
+
+  - id: buzz-api-json-loads
+    languages: [python]
+    severity: ERROR
+    message: Use `frappe.parse_json(...)`; it returns a frappe._dict for dicts.
+    paths:
+      include: ["buzz/api/**"]
+      exclude: ["**/test_*.py"]
+    pattern: json.loads(...)
+
+  - id: buzz-api-cached-property
+    languages: [python]
+    severity: ERROR
+    message: >-
+      Use a plain @property over frappe.get_cached_doc. A second cache layer can go stale inside a
+      request.
+    pattern: |
+      @cached_property
+      def $F(...):
+        return frappe.get_cached_doc(...)
+
+  - id: buzz-whitelisted-write-without-post
+    languages: [python]
+    severity: ERROR
+    message: >-
+      This whitelisted method writes, so pass methods=["POST"]. frappe skips CSRF checks and the
+      auto-commit for GET, so a write over GET is unprotected and rolled back.
+    patterns:
+      - pattern: |
+          @frappe.whitelist(...)
+          def $F(...):
+            ...
+      - pattern-not: |
+          @frappe.whitelist(..., methods=$M, ...)
+          def $F(...):
+            ...
+      - pattern-either:
+          - pattern: |
+              def $F(...):
+                ...
+                $X.insert(...)
+                ...
+          - pattern: |
+              def $F(...):
+                ...
+                $X.save(...)
+                ...
+          - pattern: |
+              def $F(...):
+                ...
+                $X.submit(...)
+                ...
+          - pattern: |
+              def $F(...):
+                ...
+                frappe.db.set_value(...)
+                ...
+          - pattern: |
+              def $F(...):
+                ...
+                frappe.delete_doc(...)
+                ...
+
+  - id: buzz-whitelisted-missing-return-type
+    languages: [python]
+    severity: ERROR
+    message: Annotate the return type of a whitelisted API method; it is the payload contract.
+    paths:
+      include: ["buzz/api/**"]
+    patterns:
+      - pattern: |
+          @frappe.whitelist(...)
+          def $F(...):
+            ...
+      - pattern-not: |
+          @frappe.whitelist(...)
+          def $F(...) -> $T:
+            ...

@@ -13,7 +13,7 @@ export class CheckInPage {
 		this.page = page
 		this.accessDeniedMessage = page.getByText("Access denied")
 		this.manualTicketInput = page.getByPlaceholder("Enter ticket ID manually")
-		this.scanButton = page.getByRole("button", { name: "Scan", exact: true })
+		this.scanButton = page.getByRole("button", { name: "Scan tickets", exact: true })
 		this.checkButton = page.getByRole("button", { name: "Check", exact: true })
 		this.ticketModal = page.getByRole("dialog")
 		this.checkInButton = page.getByRole("button", { name: "Check in", exact: true })

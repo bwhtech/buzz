@@ -3,7 +3,7 @@ from frappe.tests import IntegrationTestCase, UnitTestCase
 
 from buzz.events.doctype.event_venue.details import venue_details
 from buzz.tests.factories import EventVenueFactory
-from buzz.www.event.venue_map import google_maps_url, open_street_map_url, venue_map_url
+from buzz.www.event.venue_map import google_maps_url, venue_map_center, venue_map_url
 
 
 class TestVenueMap(UnitTestCase):
@@ -16,9 +16,15 @@ class TestVenueMap(UnitTestCase):
 		self.assertIsNone(google_maps_url('<iframe src="javascript:alert(1)"></iframe>'))
 		self.assertIsNone(google_maps_url("http://www.google.com/maps/embed?pb=abc"))
 
-	def test_open_street_map_needs_coordinates(self):
-		self.assertIsNone(open_street_map_url(0, 0))
-		self.assertIn("marker=19.0%2C72.8", open_street_map_url(19.0, 72.8))
+	def test_own_map_needs_coordinates(self):
+		venue = frappe._dict(type="Open Street Map", latitude=0, longitude=0)
+		self.assertIsNone(venue_map_center(venue))
+		venue.update(latitude=19.0, longitude=72.8)
+		self.assertEqual(venue_map_center(venue), [72.8, 19.0])
+
+	def test_google_embed_venue_has_no_own_map(self):
+		venue = frappe._dict(type="Embed Google Maps", latitude=19.0, longitude=72.8)
+		self.assertIsNone(venue_map_center(venue))
 
 
 class TestGooglePlaceMap(IntegrationTestCase):
@@ -42,7 +48,8 @@ class TestGooglePlaceMap(IntegrationTestCase):
 	def test_venue_without_a_place_keeps_its_own_map(self):
 		self.set_google_maps(1, "embed-key")
 		venue = frappe._dict(google_place_id=None, type="Open Street Map", latitude=19.0, longitude=72.8)
-		self.assertIn("openstreetmap.org", venue_map_url(venue))
+		self.assertIsNone(venue_map_url(venue))
+		self.assertEqual(venue_map_center(venue), [72.8, 19.0])
 
 	def test_email_link_points_at_the_place(self):
 		venue = EventVenueFactory.create(

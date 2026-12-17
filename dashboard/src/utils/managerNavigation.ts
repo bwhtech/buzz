@@ -16,15 +16,15 @@ export type ManagerNavItem = {
 	dot?: boolean
 }
 
-// /events is a site page outside the dashboard router, so it opens as a full page load.
+// /discover is a site page outside the dashboard router; it opens in a new tab so the dashboard stays put.
 export const discoverEvents = {
 	label: "Discover Events",
 	shortLabel: "Discover",
 	icon: "lucide-compass",
-	href: "/events",
+	href: "/discover",
 }
 
-export const openDiscoverEvents = () => window.location.assign(discoverEvents.href)
+export const openDiscoverEvents = () => window.open(discoverEvents.href, "_blank", "noopener")
 
 export type Workspace = {
 	title: string
@@ -74,35 +74,36 @@ function eventItems(
 ): ManagerNavItem[] {
 	const event = `/manage/events/${eventId}`
 	const items: ManagerNavItem[] = [
+		{ label: "Overview", icon: "lucide-house", to: `${event}/overview`, section: "details" },
 		// View opens the details page with its fields locked.
 		{ label: "Details", icon: "lucide-receipt-text", to: `${event}/details`, section: "details" },
 		{
-			label: "Registration",
+			label: "Tickets",
 			icon: "lucide-ticket",
-			to: `${event}/registrations`,
+			to: `${event}/tickets`,
 			section: "ticketing",
-			group: "Ticketing",
+			group: "Registration",
 		},
 		{
 			label: "Payments",
 			icon: "lucide-credit-card",
 			to: `${event}/payments`,
 			section: "ticketing",
-			group: "Ticketing",
+			group: "Registration",
 		},
 		{
 			label: "Transactions",
 			icon: "lucide-arrow-left-right",
 			to: `${event}/transactions`,
-			section: "transactions",
-			group: "Ticketing",
+			section: "payments",
+			group: "Registration",
 		},
 		{
 			label: "Coupons",
 			icon: "lucide-ticket-percent",
 			to: `${event}/coupons`,
 			section: "ticketing",
-			group: "Ticketing",
+			group: "Registration",
 		},
 		{
 			label: "Guests",
@@ -130,14 +131,12 @@ function eventItems(
 			needs: "Edit",
 			count: counts?.waiting || undefined,
 		},
-		// The check-in page is full screen, outside the manager shell.
 		{
-			label: "Check In",
+			label: "Check-in",
 			icon: "lucide-scan-line",
-			to: `/check-in/${eventId}`,
+			to: `${event}/check-in`,
 			section: "guests",
 			group: "Attendees",
-			needs: "Edit",
 		},
 		{
 			label: "Talks",
@@ -194,6 +193,9 @@ function teamItems(teamId: string): ManagerNavItem[] {
 		{ label: "Calendar", icon: "lucide-calendar-days", to: `${team}/calendar` },
 		{ label: "Members", icon: "lucide-users-round", to: `${team}/members` },
 		{ label: "Payments", icon: "lucide-credit-card", to: `${team}/payments` },
+		{ label: "Co-hosting", icon: "lucide-handshake", to: `${team}/co-hosting` },
+		{ label: "Followers", icon: "lucide-heart", to: `${team}/followers` },
+		{ label: "Announcements", icon: "lucide-megaphone", to: `${team}/announcements` },
 		// Settings stays the last item, whatever is added above it.
 		{ label: "Settings", icon: "lucide-settings", to: `${team}/settings` },
 	]

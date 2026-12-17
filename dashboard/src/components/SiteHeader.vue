@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { Avatar, Button, Dropdown, type DropdownOptions, useColorScheme } from "frappe-ui"
 import { computed } from "vue"
-import { useRouter } from "vue-router"
 
+import AccountMenu from "@/components/AccountMenu.vue"
 import BuzzLogo from "@/components/common/BuzzLogo.vue"
 import LanguageSwitcher from "@/components/LanguageSwitcher.vue"
 import SiteNavLinks from "@/components/SiteNavLinks.vue"
+import { useAccountMenu } from "@/composables/useAccountMenu"
 import { useLanguageMenu } from "@/composables/useLanguageMenu"
 import { useLoginDialog } from "@/composables/useLoginDialog"
 import { session } from "@/data/session"
 import { userResource } from "@/data/user"
 import { mobileMenu } from "@/utils/navbar"
 
-const router = useRouter()
 const { open: openLoginDialog } = useLoginDialog()
 const { resolvedColorScheme, setColorScheme } = useColorScheme()
 const { options: languageOptions } = useLanguageMenu()
@@ -26,18 +26,7 @@ const navbar = computed(() => userResource.data?.navbar)
 const startLinks = computed(() => navbar.value?.links.filter((link) => !link.right) ?? [])
 const endLinks = computed(() => navbar.value?.links.filter((link) => link.right) ?? [])
 
-const accountOptions = computed(() => [
-	{ label: __("Dashboard"), icon: "lucide-layout-dashboard", onClick: () => router.push("/") },
-	{
-		label: __("Log Out"),
-		icon: "lucide-log-out",
-		disabled: session.logout.loading,
-		onClick: () => session.logout.submit(),
-	},
-])
-const accountMenu = computed(() => [
-	{ group: session.fullName || session.user || "", options: accountOptions.value },
-])
+const accountMenu = useAccountMenu()
 
 // Small screens: one menu holds the links, account and preferences.
 const mobileOptions = computed((): DropdownOptions => {
@@ -71,7 +60,7 @@ const mobileOptions = computed((): DropdownOptions => {
 	return [
 		{ ...links, options: [...links.options, ...cta] },
 		...linkGroups,
-		session.isLoggedIn ? accountMenu.value[0] : { group: "", hideLabel: true, options: login },
+		session.isLoggedIn ? accountMenu.value : { group: "", hideLabel: true, options: login },
 		{ group: "", hideLabel: true, options: preferences },
 	].filter((group) => group.options.length) as DropdownOptions
 })
@@ -94,7 +83,7 @@ const mobileOptions = computed((): DropdownOptions => {
 			<a
 				v-if="navbar?.call_to_action && navbar.call_to_action_url"
 				:href="navbar.call_to_action_url"
-				class="inline-flex h-8 items-center rounded-4 bg-surface-gray-10 px-2.5 text-base-medium text-ink-base transition-colors hover:bg-surface-gray-9 active:bg-surface-gray-8 focus-visible:outline-none focus-visible:focus-ring"
+				class="inline-flex h-8 items-center rounded-4 bg-surface-gray-10 px-2.5 text-base-medium text-ink-base transition-colors hover:bg-surface-gray-9 active:bg-surface-gray-8"
 			>
 				{{ __(navbar.call_to_action) }}
 			</a>
@@ -108,15 +97,7 @@ const mobileOptions = computed((): DropdownOptions => {
 				<span class="lucide-moon size-4 dark:hidden" aria-hidden="true" />
 			</Button>
 			<LanguageSwitcher v-if="navbar?.show_language_picker" />
-			<Dropdown v-if="session.isLoggedIn" :options="accountMenu" align="end">
-				<button
-					type="button"
-					class="rounded-full transition-transform duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:focus-ring motion-reduce:transition-none"
-					:aria-label="__('Account menu')"
-				>
-					<Avatar :image="session.userImage ?? undefined" :label="session.fullName" size="lg" />
-				</button>
-			</Dropdown>
+			<AccountMenu v-if="session.isLoggedIn" />
 			<Button
 				v-else-if="navbar?.show_login"
 				variant="ghost"
@@ -130,7 +111,7 @@ const mobileOptions = computed((): DropdownOptions => {
 				<button
 					v-if="session.isLoggedIn"
 					type="button"
-					class="rounded-full focus-visible:outline-none focus-visible:focus-ring"
+					class="rounded-full"
 					:aria-label="__('Menu')"
 				>
 					<Avatar :image="session.userImage ?? undefined" :label="session.fullName" size="lg" />

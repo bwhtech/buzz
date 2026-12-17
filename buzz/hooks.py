@@ -20,6 +20,14 @@ after_install = "buzz.install.after_install"
 before_uninstall = "buzz.uninstall.before_uninstall"
 
 
+# /<city> pages: claimed only for a city some venue names, when no page or document lives there.
+# Markdown views and feeds of public pages, for AI agents and feed readers.
+page_renderer = [
+	"buzz.www.markdown_pages.MarkdownPageRenderer",
+	"buzz.www.feeds.FeedPageRenderer",
+	"buzz.events.doctype.event_venue.city_page.CityPageRenderer",
+]
+
 website_route_rules = [
 	{"from_route": "/events/<event_route>/schedule", "to_route": "event/schedule"},
 	{"from_route": "/events/<event_route>", "to_route": "event"},
@@ -48,7 +56,7 @@ website_redirects = [
 	{"source": r"/dashboard/(.*)", "target": r"/b/\1", "forward_query_parameters": True},
 	# Additional event pages used to have their own URL; they are tabs on the event page now.
 	{
-		"source": r"/events/([^/]+)/(?!schedule$)[^/]+",
+		"source": r"/events/([^/]+)/(?!schedule(\.md)?$)[^/]+",
 		"target": r"/events/\1",
 		"forward_query_parameters": True,
 	},
@@ -93,7 +101,15 @@ website_redirects = [
 		"target": r"/b/manage/events",
 		"forward_query_parameters": True,
 	},
+	# The event's Registrations page was renamed to Tickets.
+	{
+		"source": r"/b/manage/events/([^/]+)/registrations",
+		"target": r"/b/manage/events/\1/tickets",
+		"forward_query_parameters": True,
+	},
 ]
+
+update_website_context = ["buzz.www.route_meta.apply_route_meta"]
 
 # Scheduled Tasks
 # ---------------
@@ -108,10 +124,18 @@ scheduler_events = {
 	],
 	"daily": [
 		"buzz.tasks.unpublish_ticket_types_after_last_date",
+		"buzz.tasks.send_event_reminders",
+		"buzz.tasks.send_feedback_requests",
 		"buzz.telemetry_scan.send_site_profile",
 		# Teams' share images count their upcoming events, which drift as days pass
 		"buzz.events.community_og_image.enqueue_all_published",
+		"buzz.events.city_og_image.enqueue_all_cities",
+		"buzz.api.community_communications.automations.schedule_event_reminders",
+		"buzz.api.community_communications.automations.schedule_event_digests",
 	],
+	"cron": {
+		"*/5 * * * *": ["buzz.api.community_communications.dispatcher.dispatch_due_communications"],
+	},
 }
 
 # Testing
@@ -137,6 +161,11 @@ doc_events = {
 		"on_update": "buzz.api.payments.currencies.clear_currency_cache",
 		"on_trash": "buzz.api.payments.currencies.clear_currency_cache",
 	},
+	"Website Route Meta": {
+		"on_update": "buzz.www.route_meta.clear_route_meta_cache",
+		"on_trash": "buzz.www.route_meta.clear_route_meta_cache",
+		"after_rename": "buzz.www.route_meta.clear_route_meta_cache",
+	},
 	# Team-direct doctypes. Descendants derive their team through their event link.
 	**{
 		doctype: {"validate": "buzz.events.doctype.buzz_team.buzz_team.set_team_from_sole_membership"}
@@ -146,19 +175,56 @@ doc_events = {
 
 doc_events["Buzz Event"].update(
 	{
-		"on_update": ["buzz.events.buzz_events_listing.enqueue_push"],
-		"on_trash": ["buzz.events.buzz_events_listing.enqueue_remove"],
+		"on_update": [
+			"buzz.events.buzz_events_listing.enqueue_push",
+			"buzz.api.booking.cache.invalidate_for_event",
+			"buzz.events.city_og_image.enqueue_for_event",
+			"buzz.api.community_communications.automations.on_event_published",
+		],
+		"on_trash": [
+			"buzz.events.buzz_events_listing.enqueue_remove",
+			"buzz.api.booking.cache.invalidate_for_event",
+			"buzz.events.city_og_image.enqueue_for_event",
+		],
+		"after_rename": ["buzz.api.booking.cache.invalidate_for_event"],
 	}
 )
 
+doc_events["Event Venue"].update(
+	{
+		"on_update": ["buzz.events.city_og_image.enqueue_for_venue"],
+		"on_trash": ["buzz.events.city_og_image.enqueue_for_venue"],
+	}
+)
+
+booking_metadata_doctypes = [
+	"Event Ticket Type",
+	"Event Ticket Category",
+	"Ticket Add-on",
+	"Offline Payment Method",
+	"Buzz Custom Field",
+	"Buzz Form",
+]
+for _doctype in booking_metadata_doctypes:
+	for _event in ("on_update", "on_trash", "after_rename"):
+		doc_events.setdefault(_doctype, {}).setdefault(_event, []).append(
+			"buzz.api.booking.cache.invalidate_for_event_child"
+		)
+
 # Records a Buzz Tag can be applied to; deleting one also removes its tags.
-taggable_doctypes = ["Event Sponsor", "Buzz Event", "Talk Proposal", "Buzz Team Membership"]
+taggable_doctypes = [
+	"Event Sponsor",
+	"Buzz Event",
+	"Talk Proposal",
+	"Buzz Team Membership",
+	"Event Ticket",
+]
 for _doctype in taggable_doctypes:
 	doc_events.setdefault(_doctype, {}).setdefault("on_trash", []).append(
 		"buzz.events.doctype.buzz_tag.buzz_tag.delete_tag_links"
 	)
 
-commentable_doctypes = ["Talk Proposal", "Event Booking"]
+commentable_doctypes = ["Talk Proposal", "Event Booking", "Event Ticket"]
 for _doctype in commentable_doctypes:
 	doc_events.setdefault(_doctype, {}).setdefault("on_trash", []).append(
 		"buzz.subscriptions.delete_record_subscriptions"
@@ -167,6 +233,28 @@ doc_events["Communication"] = {"after_insert": "buzz.comments.notify_team_of_ema
 doc_events["OAuth Client"] = {"before_validate": "buzz.mcp.token_scope.open_to_every_user"}
 doc_events["Email Queue"] = {"after_insert": "buzz.playground.inbox.capture_email"}
 doc_events.setdefault("Buzz Team", {})["after_insert"] = "buzz.playground.demo_data.seed_community_requests"
+doc_events["Buzz Team"]["on_trash"] = [
+	"buzz.events.doctype.community_follower.community_follower.delete_team_followers"
+]
+doc_events["User"]["on_trash"] = [
+	"buzz.events.doctype.community_follower.community_follower.delete_user_follows"
+]
+for _doctype in ("Buzz Event", "Buzz Team", "User"):
+	doc_events[_doctype]["on_trash"].append(
+		"buzz.buzz.doctype.buzz_notification_rule.buzz_notification_rule.delete_rules"
+	)
+for _event in ("on_update", "on_trash"):
+	doc_events.setdefault("Language", {}).setdefault(_event, []).append(
+		"buzz.api.account.clear_enabled_languages_cache"
+	)
+	doc_events.setdefault("Social Login Key", {}).setdefault(_event, []).append(
+		"buzz.api.auth.clear_social_login_cache"
+	)
+	doc_events.setdefault("Payment Gateway Profile", {}).setdefault(_event, []).append(
+		"buzz.payments.clear_payment_gateway_caches"
+	)
+# Inbox-only rows, and news Buzz already emails itself such as mentions, send no Frappe email.
+notification_skip_email_types = ["Buzz Inbox", "Buzz Mention"]
 extend_doctype_class = {"Comment": ["buzz.comments.TeamComment"]}
 
 fixtures = [
@@ -175,7 +263,10 @@ fixtures = [
 	{"dt": "Event Topic", "filters": {"is_standard": 1}},
 	{"dt": "Buzz Schedule Item Type", "filters": {"is_standard": 1}},
 	{"dt": "Buzz Schedule Track", "filters": {"is_standard": 1}},
-	{"dt": "Notification Type", "filters": {"name": "Buzz Activity"}},
+	{
+		"dt": "Notification Type",
+		"filters": {"name": ["in", ["Buzz Activity", "Buzz Update", "Buzz Inbox", "Buzz Mention"]]},
+	},
 ]
 
 user_invitation = {
@@ -189,6 +280,8 @@ ignore_links_on_delete = [
 	"Ticket Cancellation Request",
 	"Ticket Add-on Value",
 	"Buzz Notification Subscription",
+	"Buzz Notification Rule",
+	"Community Follower",
 ]
 
 after_app_install = "buzz.install.after_app_install"
@@ -321,6 +414,8 @@ permission_query_conditions = {
 	"Hosted Payment": "buzz.permissions.team_query_conditions",
 	"Hosted Payout": "buzz.permissions.team_query_conditions",
 	"Buzz Team Settings": "buzz.permissions.team_query_conditions",
+	"Community Follower": "buzz.permissions.team_query_conditions",
+	"Community Communication": "buzz.permissions.team_query_conditions",
 	"Additional Event Page": "buzz.permissions.derived_query_conditions",
 	"Buzz Coupon Code": "buzz.permissions.derived_query_conditions",
 	"Buzz Custom Field": "buzz.permissions.derived_query_conditions",
@@ -368,6 +463,8 @@ has_permission = {
 	"Buzz Tag": "buzz.permissions.team_has_permission",
 	"Hosted Payment": "buzz.permissions.team_has_permission",
 	"Hosted Payout": "buzz.permissions.team_has_permission",
+	"Community Follower": "buzz.permissions.team_has_permission",
+	"Community Communication": "buzz.permissions.team_has_permission",
 	"Buzz Team Settings": "buzz.permissions.team_admin_has_permission",
 	"Additional Event Page": "buzz.permissions.derived_has_permission",
 	"Buzz Coupon Code": "buzz.permissions.derived_has_permission",
@@ -435,7 +532,7 @@ override_whitelisted_methods = {
 # Request Events
 # ----------------
 # before_request = ["events.utils.before_request"]
-after_request = ["buzz.playground.add_noindex_header"]
+after_request = ["buzz.playground.add_noindex_header", "buzz.mcp.endpoint.point_to_resource_metadata"]
 
 # Job Events
 # ----------

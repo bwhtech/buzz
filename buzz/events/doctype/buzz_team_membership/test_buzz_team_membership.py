@@ -6,6 +6,7 @@ from unittest.mock import patch
 import frappe
 from frappe.core.api.user_invitation import invite_by_email
 from frappe.tests import IntegrationTestCase
+from frappe.utils import get_user_by_email
 
 from buzz.tests.factories import (
 	BuzzTeamFactory,
@@ -173,7 +174,7 @@ class TestInvitationAccept(IntegrationTestCase):
 		self.assertEqual(len(memberships), 1)
 		self.assertEqual(memberships[0].team_role, "Frontdesk")
 		self.assertTrue(memberships[0].enabled)
-		self.assertIn("Frontdesk Manager", frappe.get_roles(email))
+		self.assertIn("Frontdesk Manager", frappe.get_roles(get_user_by_email(email)))
 
 	def test_accept_creates_a_new_user_while_onboarding_is_on(self):
 		self.enterContext(self.change_settings("Buzz Settings", enable_onboarding=1))
@@ -193,11 +194,12 @@ class TestInvitationAccept(IntegrationTestCase):
 			invitation.accept(ignore_permissions=True)
 
 		self.assertEqual(len(self.memberships_of(email)), 1)
-		self.assertIn("Event Manager", frappe.get_roles(email))
+		self.assertIn("Event Manager", frappe.get_roles(get_user_by_email(email)))
 
 	def test_accept_re_enables_a_disabled_membership(self):
-		email = UserFactory.create_once("invitee-disabled@example.com").name
-		BuzzTeamMembershipFactory.create(team=self.team, user=email, team_role="Viewer", enabled=0)
+		email = "invitee-disabled@example.com"
+		user = UserFactory.create_once(email).name
+		BuzzTeamMembershipFactory.create(team=self.team, user=user, team_role="Viewer", enabled=0)
 		invitation = self.invite(email, "Manager")
 
 		invitation.accept(ignore_permissions=True)
@@ -208,8 +210,9 @@ class TestInvitationAccept(IntegrationTestCase):
 		self.assertEqual(memberships[0].team_role, "Manager")
 
 	def test_accept_for_an_enabled_member_changes_nothing(self):
-		email = UserFactory.create_once("invitee-member@example.com").name
-		BuzzTeamMembershipFactory.create(team=self.team, user=email, team_role="Viewer")
+		email = "invitee-member@example.com"
+		user = UserFactory.create_once(email).name
+		BuzzTeamMembershipFactory.create(team=self.team, user=user, team_role="Viewer")
 		invitation = self.invite(email, "Manager")
 
 		invitation.accept(ignore_permissions=True)
@@ -280,9 +283,9 @@ class TestInvitationAccept(IntegrationTestCase):
 			)
 		return frappe.get_last_doc("User Invitation", filters={"email": email})
 
-	def memberships_of(self, user: str) -> list[dict]:
+	def memberships_of(self, email: str) -> list[dict]:
 		return frappe.get_all(
 			"Buzz Team Membership",
-			filters={"team": self.team, "user": user},
+			filters={"team": self.team, "user": get_user_by_email(email) or ""},
 			fields=["team_role", "enabled"],
 		)

@@ -30,14 +30,14 @@ test("a page added in the dashboard becomes a tab on the event page", async ({ p
 	await expect(row).toBeVisible()
 	await expect(row.getByText("Hidden")).toBeHidden()
 
-	// The tab sits on the event page itself, so opening it shows its words without a
-	// navigation and the content is hidden until the tab is picked.
+	// The tab sits on the event page itself, so opening it reveals its content and
+	// syncs the URL hash without navigating.
 	const eventUrl = `/events/${EVENT_ROUTE}`
 	await page.goto(eventUrl)
 	await expect(page.getByText(CONTENT)).toBeHidden()
 	await page.locator("label.tab", { hasText: PAGE_TITLE }).click()
 	await expect(page.getByText(CONTENT)).toBeVisible()
-	await expect(page).toHaveURL(eventUrl)
+	await expect(page).toHaveURL(new RegExp(`${eventUrl}#[^/]+$`))
 
 	// The row's own eye button unpublishes it again, and the tab goes with it.
 	await page.goto(`/b/manage/events/${event.name}/details`)

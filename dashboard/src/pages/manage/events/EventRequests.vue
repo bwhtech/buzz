@@ -7,12 +7,15 @@ import EmptyState from "@/components/common/EmptyState.vue"
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventGuestSkeleton from "@/components/dashboard/events/EventGuestSkeleton.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
+import ApprovalModeCards from "@/components/dashboard/requests/ApprovalModeCards.vue"
 import RequestDrawer from "@/components/dashboard/requests/RequestDrawer.vue"
 import RequestList from "@/components/dashboard/requests/RequestList.vue"
 import RequestsDisabled from "@/components/dashboard/requests/RequestsDisabled.vue"
 import RequestStatCards from "@/components/dashboard/requests/RequestStatCards.vue"
 import RequestToolbar from "@/components/dashboard/requests/RequestToolbar.vue"
 import SeatsFreedBanner from "@/components/dashboard/requests/SeatsFreedBanner.vue"
+import WaitlistSettings from "@/components/dashboard/requests/WaitlistSettings.vue"
+import { useRegistrationRules } from "@/composables/useRegistrationRules"
 import { useRequestQueue } from "@/composables/useRequestQueue"
 import { useEventDoc } from "@/data/events"
 import { useEventTicketTypes } from "@/data/ticketTypes"
@@ -35,6 +38,8 @@ const props = defineProps<{ requestType: RequestType }>()
 const eventId = useRoute().params.eventId as string
 const event = useEventDoc(() => eventId)
 const settings = useEventTicketTypes(eventId)
+const rules = useRegistrationRules(eventId, settings)
+const readOnly = computed(() => !settings.data?.can_write)
 const { requests, counts, rows, viewOf, act } = useRequestQueue(eventId, props.requestType)
 const waitlist = props.requestType === "Waitlist"
 
@@ -176,24 +181,41 @@ const seatsFreeFor = (row: RegistrationRequest | null) =>
 	<PageWithSidebar>
 		<EventArchivedAlert :event="eventId" />
 
-		<ul
-			v-if="isLoading"
-			class="divide-y divide-outline-gray-1 overflow-hidden rounded-6 border border-outline-gray-2"
-		>
-			<EventGuestSkeleton :rows="5" />
-		</ul>
-		<ErrorMessage v-else-if="requests.error" :message="serverErrorMessage(requests.error)" />
-		<RequestsDisabled
-			v-else-if="isQueueEmpty && !isEnabled"
-			:type="requestType"
-			:event-id="eventId"
+		<!-- Rendered while settings load, disabled and unset, so the queue below stays put. -->
+		<WaitlistSettings
+			v-if="waitlist"
+			:enabled="settings.data ? settings.data.enable_waitlist : null"
+			:offer-hours="rules.offerHours.value"
+			:disabled="readOnly"
+			@toggle="rules.setWaitlist"
+			@hours="rules.setOfferHours"
 		/>
-		<template v-else>
-			<RequestStatCards :stats="stats" :active="view" @pick="pick" />
+		<ApprovalModeCards
+			v-else
+			:mode="settings.data ? rules.mode.value : null"
+			:disabled="readOnly"
+			@pick="rules.pickMode"
+		/>
 
-			<SeatsFreedBanner v-if="waitlist" :freed="freed" @let-in="letIn" />
+		<!-- Settings above, the daily queue below: a rule and heading keep them apart. -->
+		<section class="space-y-4 border-t border-outline-gray-1 pt-8">
+			<h2 class="text-lg font-semibold text-ink-gray-9">
+				{{ waitlist ? "People waiting" : "Requests" }}
+			</h2>
 
-			<section class="space-y-3">
+			<ul
+				v-if="isLoading"
+				class="divide-y divide-outline-gray-1 overflow-hidden rounded-5 border border-outline-gray-2"
+			>
+				<EventGuestSkeleton :rows="5" />
+			</ul>
+			<ErrorMessage v-else-if="requests.error" :message="serverErrorMessage(requests.error)" />
+			<RequestsDisabled v-else-if="isQueueEmpty && !isEnabled" :type="requestType" />
+			<template v-else>
+				<RequestStatCards :stats="stats" :active="view" @pick="pick" />
+
+				<SeatsFreedBanner v-if="waitlist" :freed="freed" @let-in="letIn" />
+
 				<RequestToolbar
 					v-if="!isQueueEmpty"
 					v-model:search="search"
@@ -216,8 +238,8 @@ const seatsFreeFor = (row: RegistrationRequest | null) =>
 				<EmptyState v-else-if="isQueueEmpty" v-bind="emptyQueueCopy" :icon="queueIcon" />
 				<EmptyState v-else-if="isFiltered" v-bind="filteredEmptyState" icon="lucide-filter-x" />
 				<EmptyState v-else v-bind="VIEW_EMPTY_STATES[view]" :icon="queueIcon" />
-			</section>
-		</template>
+			</template>
+		</section>
 	</PageWithSidebar>
 
 	<RequestDrawer

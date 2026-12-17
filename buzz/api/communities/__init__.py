@@ -99,5 +99,7 @@ def creation_limit() -> int:
 
 @frappe.whitelist(methods=["POST"])
 @rate_limit(limit=creation_limit, seconds=60 * 60)
-def create_community(team_name: str, slug: str) -> CreatedCommunity:
-	return creation.create_community(team_name, slug)
+def create_community(
+	team_name: str, slug: str, logo: str | None = None, short_description: str | None = None
+) -> CreatedCommunity:
+	return creation.create_community(team_name, slug, logo, short_description)

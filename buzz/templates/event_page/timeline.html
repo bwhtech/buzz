@@ -7,11 +7,11 @@
 	<a class="buzz-event-card-target" aria-label="{{ event.title }}" href="{{ event.url }}"{% if event.is_external %} target="_blank" rel="noopener"{% endif %}></a>
 	<div class="buzz-event-card-cover">
 		{% if event.image %}<img class="buzz-event-card-image" src="{{ event.image }}" loading="lazy" alt="">{% else %}<event-banner class="buzz-event-card-image" seed="{{ event.title }}"></event-banner>{% endif %}
-		<span class="date-badge" data-size="sm" aria-hidden="true"><span class="date-badge-month">{{ frappe.utils.format_date(event.date, "MMM") }}</span><span class="date-badge-day">{{ frappe.utils.format_date(event.date, "d") }}</span></span>
+		{% if event.date %}<span class="date-badge" data-size="sm" aria-hidden="true"><span class="date-badge-month">{{ frappe.utils.format_date(event.date, "MMM") }}</span><span class="date-badge-day">{{ frappe.utils.format_date(event.date, "d") }}</span></span>{% endif %}
 	</div>
 	<div class="buzz-event-card-body">
 		<p class="buzz-event-card-time">
-			<span class="buzz-event-card-weekday"><span>{{ frappe.utils.format_date(event.date, "EEE") }}</span>{% if event.is_live or event.time %}<span class="buzz-event-card-separator">·</span>{% endif %}</span>
+			<span class="buzz-event-card-weekday"><span>{{ frappe.utils.format_date(event.date, "EEE") if event.date else _("Date to be announced") }}</span>{% if event.is_live or event.time %}<span class="buzz-event-card-separator">·</span>{% endif %}</span>
 			{# Like the discover page: a live event says so instead of its start time. #}
 			{% if event.is_live %}<span class="event-card-live"><span class="live-dot"></span>{{ _("Live") }}</span>{% else %}<span>{{ event.time }}</span>{% endif %}
 		</p>
@@ -51,7 +51,8 @@
 <p class="empty-state" data-filter-empty hidden>{{ _("No events in this country.") }}</p>
 {% endautoescape %}{% endmacro %}
 
-{% macro timeline(upcoming_days, past_days) %}{% autoescape true %}
+{# default_layout is what a viewer who never picked a layout sees: "row" or "cover". #}
+{% macro timeline(upcoming_days, past_days, default_layout="row") %}{% autoescape true %}
 <div class="timeline-controls">
 	<div class="es-tab-buttons" role="radiogroup" data-size="md" data-tab-buttons aria-label="{{ _('Events') }}">
 		<button type="button" class="es-pill" data-size="md" role="radio" aria-checked="true" data-state="active" data-tab="upcoming">{{ _("Upcoming") }}</button>
@@ -65,21 +66,28 @@
 <div data-panel="upcoming">{{ day_groups(upcoming_days, _("No upcoming events"), _("New events will show up here once they are scheduled.")) }}</div>
 <div data-panel="past" hidden>{{ day_groups(past_days, _("No past events"), _("Events show up here after they end.")) }}</div>
 {# Inline, so a viewer who chose cards never sees the rows first; card_layout.ts owns the switch. #}
-<script>try{if(localStorage.getItem("buzz:event-card-layout")==="cover"){document.documentElement.dataset.cardLayout="cover";document.querySelectorAll("[data-event-card]").forEach(function(card){card.dataset.layout="cover"})}}catch(error){}</script>
+<script>(function(){var layout="{{ default_layout }}";try{layout=localStorage.getItem("buzz:event-card-layout")||layout}catch(error){}if(layout==="cover"){document.documentElement.dataset.cardLayout="cover";document.querySelectorAll("[data-event-card]").forEach(function(card){card.dataset.layout="cover"})}})()</script>
 {% endautoescape %}{% endmacro %}
 
 {% macro chevron(path) %}{% autoescape true %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ path }}"/></svg>{% endautoescape %}{% endmacro %}
 
+{# The month is laid out here so the grid has its final height before team_page.bundle.ts fills in the event dots. #}
 {% macro month_calendar() %}{% autoescape true %}
+{% set first_day = frappe.utils.get_first_day(page_data.today) %}
+{% set day_count = frappe.utils.get_last_day(page_data.today).day %}
 <section class="team-about team-calendar" data-calendar>
 	<div class="calendar-header">
-		<h2 class="calendar-title" data-calendar-title></h2>
+		<h2 class="calendar-title" data-calendar-title>{{ first_day.strftime("%B %Y") }}</h2>
 		<span class="calendar-nav">
 			<button type="button" class="es-button" data-icon-button="true" data-variant="ghost" data-size="xs" data-calendar-step="-1" aria-label="{{ _('Previous month') }}">{{ chevron("m15 18-6-6 6-6") }}</button>
 			<button type="button" class="es-button" data-icon-button="true" data-variant="ghost" data-size="xs" data-calendar-step="1" aria-label="{{ _('Next month') }}">{{ chevron("m9 18 6-6-6-6") }}</button>
 		</span>
 	</div>
-	<div class="calendar-grid" data-calendar-grid></div>
+	<div class="calendar-grid" data-calendar-grid>
+		{% for letter in "SMTWTFS" %}<span class="calendar-weekday">{{ letter }}</span>{% endfor %}
+		{% for blank in range((first_day.weekday() + 1) % 7) %}<span></span>{% endfor %}
+		{% for number in range(1, day_count + 1) %}<span class="calendar-day">{{ number }}</span>{% endfor %}
+	</div>
 </section>
 {% endautoescape %}{% endmacro %}
 
@@ -88,7 +96,7 @@
 	<svg class="team-map-svg" viewBox="0 6 360 140" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use class="team-map-land" stroke-width="0.24" href="/assets/buzz/images/world-dots.svg#world-dots"/></svg>
 	<div class="team-map-pins"></div>
 	<div class="team-map-controls" role="group" aria-label="{{ _('Map zoom') }}">
-		<button type="button" data-zoom-to="nearby" aria-pressed="false" hidden>{{ _("Nearby") }}</button>
+		<button type="button" data-zoom-to="nearby" aria-pressed="false" disabled>{{ _("Nearby") }}</button>
 		<button type="button" data-zoom-to="world" aria-pressed="true">{{ _("Everywhere") }}</button>
 	</div>
 	<p class="team-map-credit">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a></p>

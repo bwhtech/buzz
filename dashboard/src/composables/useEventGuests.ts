@@ -1,9 +1,8 @@
-import { refDebounced } from "@vueuse/core"
-import { useCall } from "frappe-ui"
-import { computed, type Ref, ref, watch } from "vue"
+import { type Ref, ref } from "vue"
 
 import type { Condition } from "@/components/common/filters"
 import type { ListOrder } from "@/composables/useListQuery"
+import { usePagedList } from "@/composables/usePagedList"
 import type { EventGuest, EventGuests } from "@/types"
 
 export const GUESTS_PAGE_SIZE = 20
@@ -31,61 +30,51 @@ export function useEventGuests(
 		zone = ref(""),
 	}: { url?: string; checkedIn?: Ref<string>; zone?: Ref<string> } = {},
 ) {
-	// Typing rewrites the URL, and every rewrite is a request — wait for the pause.
-	const debouncedSearch = refDebounced(search, 300)
-	const start = ref(0)
-	const guests = ref<EventGuest[]>([])
-
-	const page = useCall<EventGuests, Record<string, string | number>>({
+	const {
+		items: guests,
+		page,
+		loadMore,
+		fetchOneFor,
+		loadingFirstPage,
+		loadingMore,
+		searchPending,
+	} = usePagedList<EventGuests, EventGuest>({
 		url,
-		params: () => ({
+		pageSize: GUESTS_PAGE_SIZE,
+		search,
+		extraResetSources: [order, conditions, checkedIn, zone],
+		params: ({ start, limit, search: term }) => ({
 			event,
-			search: debouncedSearch.value.trim(),
+			search: term,
+			// Comma-joined, the shape the query string already holds them in.
 			filters: JSON.stringify(conditions.value),
 			order: order.value,
-			start: start.value,
-			limit: GUESTS_PAGE_SIZE,
+			start,
+			limit,
 			checked_in: checkedIn.value,
 			...(zone.value && { zone: zone.value }),
 		}),
-		// Off by default, so without this a new page or search would never be fetched.
-		refetch: true,
-		onSuccess: (data) => {
-			if (start.value === 0) {
-				guests.value = data.guests
-				return
-			}
-			// The offset is taken against a live list: a ticket raised since the first page
-			// shifts every later one down, and the row on the boundary arrives twice.
-			const seen = new Set(guests.value.map((guest) => guest.name))
-			guests.value = [...guests.value, ...data.guests.filter((guest) => !seen.has(guest.name))]
-		},
+		selectRows: (data) => data.guests,
 	})
 
 	// One ticket by name, through the same permission check, for a link to a row not loaded.
-	const lookup = useCall<EventGuests, Record<string, string | number>>({ url, immediate: false })
-	const fetchOne = async (name: string) =>
-		(await lookup.submit({ event, name, limit: 1 }))?.guests[0] ?? null
+	const fetchOne = (name: string) => fetchOneFor(event, name)
 
-	// Sync, so the offset is back at zero before useCall's own watcher rebuilds the URL —
-	// a pre-flush reset lets the stale offset go out as a request that is aborted a tick later.
-	watch([debouncedSearch, order, conditions, checkedIn, zone], () => (start.value = 0), {
-		flush: "sync",
-	})
-
-	const loadMore = () => {
-		if (page.loading || !page.data?.has_next_page) return
-		start.value += GUESTS_PAGE_SIZE
+	// After a change made from the drawer, so the row updates without reloading the pages.
+	const refreshOne = async (name: string) => {
+		const fresh = await fetchOne(name)
+		const index = guests.value.findIndex((guest) => guest.name === name)
+		if (fresh && index >= 0) guests.value[index] = fresh
 	}
 
 	return {
 		guests,
 		fetchOne,
+		refreshOne,
 		loadMore,
 		page,
-		// The first page is the only one that leaves the list empty while it loads.
-		loadingFirstPage: computed(() => page.loading && start.value === 0),
-		loadingMore: computed(() => page.loading && start.value > 0),
-		searchPending: computed(() => search.value.trim() !== debouncedSearch.value.trim()),
+		loadingFirstPage,
+		loadingMore,
+		searchPending,
 	}
 }

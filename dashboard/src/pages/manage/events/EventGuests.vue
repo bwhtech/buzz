@@ -6,7 +6,6 @@ import { useRoute } from "vue-router"
 
 import EmptyState from "@/components/common/EmptyState.vue"
 import { ListFilters } from "@/components/common/filters"
-import CheckInZoneCards from "@/components/dashboard/events/checkin-zones/CheckInZoneCards.vue"
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventGuestItem from "@/components/dashboard/events/EventGuestItem.vue"
 import EventGuestSkeleton from "@/components/dashboard/events/EventGuestSkeleton.vue"
@@ -15,6 +14,7 @@ import GuestInfoDrawer from "@/components/dashboard/events/GuestInfoDrawer.vue"
 import GuestQuickActions from "@/components/dashboard/events/GuestQuickActions.vue"
 import GuestStatCards from "@/components/dashboard/events/GuestStatCards.vue"
 import InviteGuestsDialog from "@/components/dashboard/events/invites/InviteGuestsDialog.vue"
+import QuickActionsSkeleton from "@/components/dashboard/events/QuickActionsSkeleton.vue"
 import { useDeepLinkedRecord } from "@/composables/useDeepLinkedRecord"
 import { useEventGuests } from "@/composables/useEventGuests"
 import { useListQuery } from "@/composables/useListQuery"
@@ -27,22 +27,14 @@ const eventId = route.params.eventId as string
 
 const { search, order, conditions, isFiltered } = useListQuery()
 
-const zone = ref("")
-
-const { guests, fetchOne, loadMore, page, loadingFirstPage, loadingMore } = useEventGuests(
-	eventId,
-	search,
-	order,
-	conditions,
-	{ zone },
-)
+const { guests, fetchOne, refreshOne, loadMore, page, loadingFirstPage, loadingMore } =
+	useEventGuests(eventId, search, order, conditions)
 
 // The export is the list on screen, not the whole event: same filters, same order.
 const exportQuery = computed(() => ({
 	search: search.value.trim(),
 	filters: JSON.stringify(conditions.value),
 	order: order.value,
-	zone: zone.value,
 }))
 
 const trend = useRegistrationTrend(eventId)
@@ -56,14 +48,17 @@ const registrationForm = useList<{ name: string }>({
 	limit: 1,
 })
 
+// The actions read both besides the page, so they wait for both and arrive in one piece.
+const actionsDataLoaded = computed(() =>
+	[canWrite, registrationForm].every((call) => call.data || call.error),
+)
+
 const inviting = ref(false)
 const tiers = computed(
 	() => page.data?.filter_fields.find((field) => field.key === "ticket_type")?.options ?? [],
 )
 
 const message = (error: unknown) => (error as FrappeError | null)?.message
-
-const selectedZone = computed(() => page.data?.zones.find((row) => row.name === zone.value) ?? null)
 
 // The ticket is what is held, not its position. A row can be opened while a search is
 // still settling, and by the time the new page lands an index points at a different guest.
@@ -104,30 +99,12 @@ useIntersectionObserver(sentinel, ([entry]) => entry?.isIntersecting && loadMore
 		<EventArchivedAlert :event="eventId" />
 
 		<section aria-label="Overview">
-			<GuestStatCards
-				:trend="trend.data"
-				:guests="page.data"
-				:zone="selectedZone"
-				:loading="page.loading"
-			/>
+			<GuestStatCards :trend="trend.data" :guests="page.data" :loading="page.loading" />
 			<ErrorMessage :message="message(trend.error)" />
 		</section>
 
 		<section class="space-y-3">
-			<h2 class="text-lg font-semibold text-ink-gray-9">Check-in zones</h2>
-			<CheckInZoneCards
-				v-model="zone"
-				:event="eventId"
-				:stats="page.data?.zones ?? []"
-				:read-only="!canWrite.data?.has_permission"
-				@changed="page.reload()"
-			/>
-		</section>
-
-		<section class="space-y-3">
-			<h2 class="text-lg font-semibold text-ink-gray-9">
-				{{ selectedZone ? `Guest list · ${selectedZone.title}` : "Guest list" }}
-			</h2>
+			<h2 class="text-lg font-semibold text-ink-gray-9">Guest list</h2>
 
 			<ListFilters
 				v-model="conditions"
@@ -220,7 +197,7 @@ useIntersectionObserver(sentinel, ([entry]) => entry?.isIntersecting && loadMore
 		</section>
 		<template #sidebar>
 			<GuestQuickActions
-				v-if="page.data"
+				v-if="page.data && actionsDataLoaded"
 				:event="eventId"
 				:title="page.data.title"
 				:query="exportQuery"
@@ -228,6 +205,7 @@ useIntersectionObserver(sentinel, ([entry]) => entry?.isIntersecting && loadMore
 				:can-invite="Boolean(canWrite.data?.has_permission)"
 				@invite="inviting = true"
 			/>
+			<QuickActionsSkeleton v-else-if="!page.error" bare form :actions="1" />
 		</template>
 	</PageWithSidebar>
 
@@ -243,10 +221,13 @@ useIntersectionObserver(sentinel, ([entry]) => entry?.isIntersecting && loadMore
 	<GuestInfoDrawer
 		v-model:open="drawerOpen"
 		:guest="selectedGuest"
-		:event="page.data"
 		:has-previous="selectedIndex > 0"
 		:has-next="selectedIndex >= 0 && selectedIndex < guests.length - 1"
+		:team="page.data?.team ?? null"
+		:tag-options="page.data?.tags ?? []"
+		:can-tag="Boolean(page.data?.can_tag)"
 		@previous="step(-1)"
 		@next="step(1)"
+		@changed="refreshOne"
 	/>
 </template>

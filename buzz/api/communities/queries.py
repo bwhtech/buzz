@@ -57,13 +57,17 @@ def request_rows(**conditions) -> list[CommunityRequest]:
 			community.team_name.as_("community_name"),
 			request.status,
 			request.submitted_by,
-			user.full_name.as_("submitter_name"),
+			# Not the user ID: since Frappe v17 it is a random hash.
+			Coalesce(user.full_name, user.email).as_("submitter_name"),
 			request.review_note,
 		)
 		.orderby(Coalesce(event.start_date, request.start_datetime))
 	)
 	for field, value in conditions.items():
-		query = query.where(request[field] == value)
+		if isinstance(value, list | tuple | set):
+			query = query.where(request[field].isin(list(value)))
+		else:
+			query = query.where(request[field] == value)
 	return [CommunityRequest(**request_row(row)) for row in query.run(as_dict=True)]
 
 
@@ -92,7 +96,7 @@ def upcoming_event_options(filters: dict) -> list[EventOption]:
 	"""Published events that have not ended, as picker options."""
 	events = frappe.get_all(
 		"Buzz Event",
-		filters=upcoming_filters() | filters,
+		filters=upcoming_filters(filters),
 		fields=["name", "title", "start_date", "team.team_name as team_name", *TIME_FIELDS],
 		order_by="start_date asc",
 		limit=EVENT_OPTION_LIMIT,

@@ -17,6 +17,7 @@ from buzz.tests.factories import (
 	UserFactory,
 	UserInvitationFactory,
 )
+from buzz.users import email_of
 
 
 class InvitationTestCase(IntegrationTestCase):
@@ -51,10 +52,10 @@ class TestInviteMembers(InvitationTestCase):
 		team, owner = self.create_team_and_owner("invite-owner2@example.com")
 		colleague = self.create_user("invite-colleague@example.com")
 
-		outcomes = self.invite_as(owner, team, colleague, "Frontdesk")
+		outcomes = self.invite_as(owner, team, email_of(colleague), "Frontdesk")
 
 		self.assertEqual([outcome.status for outcome in outcomes], ["added"])
-		self.assertIsNone(self.invitation_for(colleague))
+		self.assertIsNone(self.invitation_for(email_of(colleague)))
 		membership = frappe.db.get_value(
 			"Buzz Team Membership", {"team": team, "user": colleague}, ["team_role", "enabled"], as_dict=True
 		)
@@ -105,7 +106,7 @@ class TestInviteMembers(InvitationTestCase):
 		member = self.create_user("invite-settled@example.com")
 		self.add_member(team, member, "Viewer")
 
-		outcomes = self.invite_as(owner, team, member, "Admin")
+		outcomes = self.invite_as(owner, team, email_of(member), "Admin")
 
 		self.assertEqual([outcome.status for outcome in outcomes], ["already_a_member"])
 		self.assertEqual(
@@ -118,10 +119,10 @@ class TestInviteMembers(InvitationTestCase):
 		member = self.create_user("invite-returning@example.com")
 		self.add_member(team, member, "Manager", enabled=0)
 
-		outcomes = self.invite_as(owner, team, member, "Frontdesk")
+		outcomes = self.invite_as(owner, team, email_of(member), "Frontdesk")
 
 		self.assertEqual([outcome.status for outcome in outcomes], ["added"])
-		self.assertIsNone(self.invitation_for(member))
+		self.assertIsNone(self.invitation_for(email_of(member)))
 
 	def test_an_existing_user_is_matched_regardless_of_case(self):
 		team, owner = self.create_team_and_owner("invite-owner10@example.com")
@@ -136,7 +137,7 @@ class TestInviteMembers(InvitationTestCase):
 		team, owner = self.create_team_and_owner("invite-owner11@example.com")
 		colleague = UserFactory.create(first_name="Rhea", last_name="").name
 
-		outcomes = self.invite_as(owner, team, colleague, "Manager")
+		outcomes = self.invite_as(owner, team, email_of(colleague), "Manager")
 
 		self.assertEqual(outcomes[0].full_name, "Rhea")
 

@@ -19,7 +19,7 @@ const errorMessage = ref("")
 
 const only = computed(() => (props.members.length === 1 ? props.members[0] : null))
 
-const name = computed(() => only.value?.full_name || only.value?.user || "")
+const name = computed(() => only.value?.full_name || only.value?.email || only.value?.user || "")
 
 const description = computed(() =>
 	only.value

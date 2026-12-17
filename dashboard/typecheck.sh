@@ -7,7 +7,11 @@
 # neither (a broken tsconfig, a failed startup) still fail the build. Matching
 # only "error TSxxxx" header lines keeps the indented continuation lines from
 # counting as errors of their own.
-OUTPUT=$(vue-tsc --noEmit 2>&1)
+INCREMENTAL_ARGS=()
+if [ -n "${TSBUILDINFO_FILE:-}" ]; then
+  INCREMENTAL_ARGS=(--incremental --tsBuildInfoFile "$TSBUILDINFO_FILE")
+fi
+OUTPUT=$(vue-tsc --noEmit "${INCREMENTAL_ARGS[@]}" 2>&1)
 STATUS=$?
 
 # 126/127 mean vue-tsc was never executed (not found, not executable). Its

@@ -118,14 +118,14 @@ setup("seed check-in event, ticket type and front-desk users", async ({ request,
 		is_published: 1,
 	})
 
-	await createUserWithRoles(request, {
+	const frontdeskId = await createUserWithRoles(request, {
 		email: FRONTDESK_EMAIL,
 		firstName: "Frontdesk",
 		password: FRONTDESK_PASSWORD,
 		roles: ["Buzz User", "Frontdesk Manager"],
 	})
 
-	await ensureTeamMembership(request, team, FRONTDESK_EMAIL, "Frontdesk")
+	await ensureTeamMembership(request, team, frontdeskId, "Frontdesk")
 
 	await saveLoginState(baseURL!, {
 		email: FRONTDESK_EMAIL,

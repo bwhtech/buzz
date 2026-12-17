@@ -4,3 +4,6 @@
 
 # role "All" read access on events is intentional: public event info
 buzz/events/doctype/buzz_event/buzz_event.json
+
+# Rule fixtures, checked by .github/scripts/test-semgrep-rules.sh
+.semgrep/

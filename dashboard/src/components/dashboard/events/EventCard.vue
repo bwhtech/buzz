@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import "@public/themes/countdown.css"
 import "@public/themes/event_card.css"
 import { bannerPattern } from "@public/js/event_banner"
 import { Avatar, Badge, Button, dayjs } from "frappe-ui"
@@ -17,6 +18,8 @@ const props = withDefaults(
 		event: MyEvent & Partial<Pick<TeamEvent, "is_external" | "event_url">>
 		layout?: EventCardLayout
 		showDate?: boolean
+		/** Like the event pages: a live event says so in place of its date and time. */
+		live?: boolean
 	}>(),
 	{ layout: "row" },
 )
@@ -26,6 +29,8 @@ const emit = defineEmits<{ open: [] }>()
 defineSlots<{
 	/** Beside the time on a row, on the cover's corner on a cover card. */
 	status?: () => unknown
+	/** Figures under the details, above the CTA. */
+	stats?: () => unknown
 	/** Trailing CTA; defaults to Manage for hosts. */
 	actions?: () => unknown
 }>()
@@ -33,12 +38,13 @@ defineSlots<{
 // An external event opens where it lives, on its own platform.
 const externalUrl = computed(() => (props.event.is_external && props.event.event_url) || "")
 
-const start = computed(() => dayjs(props.event.start_date))
+const start = computed(() => (props.event.start_date ? dayjs(props.event.start_date) : null))
 const startTime = computed(() => (props.event.start_time ? timeLabel(props.event.start_time) : ""))
 
 // A multi-day event always carries its range: the timeline files it under one day only.
 const dateLabel = computed(() => {
 	const { start_date, end_date } = props.event
+	if (!start_date) return __("Date to be announced")
 	if (end_date && end_date !== start_date) return rangeLabel(start_date, end_date)
 	return props.showDate ? dayLabel(start_date) : ""
 })
@@ -62,7 +68,7 @@ const venue = computed(() => {
 			icon: "lucide-triangle-alert",
 			tone: "buzz-event-card-warning",
 		}
-	return { label: "Venue to be announced", icon: "lucide-map-pin-off", tone: "" }
+	return { label: __("Venue to be announced"), icon: "lucide-map-pin-off", tone: "" }
 })
 </script>
 
@@ -102,10 +108,15 @@ const venue = computed(() => {
 		</div>
 
 		<div class="buzz-event-card-body">
-			<p v-if="dateLabel || startTime || layout === 'cover'" class="buzz-event-card-time">
+			<p v-if="live" class="buzz-event-card-time">
+				<span class="buzz-event-card-live"
+					><span class="live-dot" aria-hidden="true" />{{ __("Live") }}</span
+				>
+			</p>
+			<p v-else-if="dateLabel || startTime || layout === 'cover'" class="buzz-event-card-time">
 				<span v-if="dateLabel" class="whitespace-nowrap">{{ dateLabel }}</span>
 				<span v-else class="buzz-event-card-weekday">
-					<span>{{ start.format("ddd") }}</span>
+					<span>{{ start?.format("ddd") }}</span>
 					<span v-if="startTime" class="buzz-event-card-separator">·</span>
 				</span>
 				<span v-if="dateLabel && startTime" class="buzz-event-card-separator">·</span>
@@ -130,12 +141,24 @@ const venue = computed(() => {
 			</p>
 		</div>
 
+		<div v-if="$slots.stats" class="buzz-event-card-stats">
+			<slot name="stats" />
+		</div>
+
 		<div
-			v-if="$slots.status || isArchived || event.is_attendee || event.is_external"
+			v-if="
+				$slots.status || isArchived || event.is_co_host || event.is_attendee || event.is_external
+			"
 			class="buzz-event-card-status"
 		>
 			<slot name="status">
 				<Badge v-if="isArchived" theme="amber" :variant="badgeVariant" :label="__('Archived')" />
+				<Badge
+					v-if="event.is_co_host"
+					theme="blue"
+					:variant="badgeVariant"
+					:label="__('Co-host')"
+				/>
 				<Badge v-if="event.is_attendee" theme="violet" :variant="badgeVariant" label="Attending" />
 				<Badge v-if="event.is_external" :variant="badgeVariant" :label="__('External')" />
 			</slot>

@@ -6,7 +6,13 @@
  "doctype": "DocType",
  "engine": "InnoDB",
  "field_order": [
-  "user"
+  "user",
+  "community_notifications_section",
+  "mute_all_community_emails",
+  "notify_announcements",
+  "notify_new_events",
+  "notify_event_reminders",
+  "notify_event_digests"
  ],
  "fields": [
   {
@@ -17,12 +23,47 @@
    "options": "User",
    "reqd": 1,
    "unique": 1
+  },
+  {
+   "fieldname": "community_notifications_section",
+   "fieldtype": "Section Break",
+   "label": "Community Notifications"
+  },
+  {
+   "default": "0",
+   "fieldname": "mute_all_community_emails",
+   "fieldtype": "Check",
+   "label": "Mute All Community Emails"
+  },
+  {
+   "default": "1",
+   "fieldname": "notify_announcements",
+   "fieldtype": "Check",
+   "label": "Announcements"
+  },
+  {
+   "default": "1",
+   "fieldname": "notify_new_events",
+   "fieldtype": "Check",
+   "label": "New Events"
+  },
+  {
+   "default": "1",
+   "fieldname": "notify_event_reminders",
+   "fieldtype": "Check",
+   "label": "Event Reminders"
+  },
+  {
+   "default": "1",
+   "fieldname": "notify_event_digests",
+   "fieldtype": "Check",
+   "label": "Event Digests"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2025-07-26 12:34:34.202903",
+ "modified": "2026-12-05 12:00:00",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Event User Preferences",

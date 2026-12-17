@@ -6,8 +6,11 @@ from typing import TYPE_CHECKING
 import frappe
 from frappe import _
 from frappe.model.document import Document
+from frappe.utils import escape_html, get_user_display_id
 
+from buzz.emails import notify_by_email
 from buzz.permissions import EDIT, INTEGRATION_ROLE, SECTIONS, can_manage_members, is_unrestricted
+from buzz.users import email_of
 
 if TYPE_CHECKING:
 	from frappe.core.doctype.user.user import User
@@ -41,7 +44,9 @@ def on_invitation_accepted(invitation: "UserInvitation", user: "User", user_inse
 
 	# Same rule as invite time, so a System Manager's invitation can be accepted too.
 	if not can_manage_members(team, invitation.invited_by):
-		frappe.throw(_("{0} cannot invite members to this team.").format(invitation.invited_by))
+		frappe.throw(
+			_("{0} cannot invite members to this team.").format(get_user_display_id(invitation.invited_by))
+		)
 
 	upsert_membership(team, user.name, team_role)
 
@@ -135,6 +140,11 @@ class BuzzTeamMembership(Document):
 		sync_frappe_roles(self.user)
 		if self.has_value_changed("enabled") and not self.enabled:
 			self.drop_subscriptions()
+			self.email_member(_("You were removed from {0}").format(self.team_label()))
+		# Joining or rejoining sends its own "added" mail, which names the role.
+		rejoined = self.has_value_changed("enabled")
+		if not self.flags.in_insert and not rejoined and self.enabled and self.has_value_changed("team_role"):
+			self.email_member(_("Your role on {0} is now {1}").format(self.team_label(), _(self.team_role)))
 
 	def on_trash(self):
 		if self.team_role == "Owner":
@@ -146,6 +156,19 @@ class BuzzTeamMembership(Document):
 		# Not on_trash — that runs before the row is gone, so it would still be counted.
 		sync_frappe_roles(self.user)
 		self.drop_subscriptions()
+		# A disabled member was already told when they were removed.
+		if self.enabled:
+			self.email_member(_("You were removed from {0}").format(self.team_label()))
+
+	def team_label(self) -> str:
+		return frappe.db.get_value("Buzz Team", self.team, "team_name") or self.team
+
+	def email_member(self, subject: str) -> None:
+		# A bot holds the Integration role; it, Administrator and Guest have no inbox to read this.
+		recipient = self.team_role != INTEGRATION_ROLE and email_of(self.user)
+		if not recipient:
+			return
+		notify_by_email(title=subject, message=f"{escape_html(subject)}.", recipients=[recipient])
 
 	def drop_subscriptions(self):
 		frappe.enqueue(
@@ -157,6 +180,8 @@ class BuzzTeamMembership(Document):
 		)
 
 	def validate(self):
+		if self.user == "Guest":
+			frappe.throw(_("Guest cannot be a member of a team."))
 		self.validate_duplicate()
 		self.validate_owner_is_locked()
 		self.validate_integration_role()
@@ -168,7 +193,7 @@ class BuzzTeamMembership(Document):
 			{"team": self.team, "user": self.user, "name": ("!=", self.name)},
 		)
 		if existing:
-			frappe.throw(_("{0} is already a member of this team.").format(self.user))
+			frappe.throw(_("{0} is already a member of this team.").format(get_user_display_id(self.user)))
 
 	def validate_integration_role(self):
 		"""Only a System Manager creates, changes or toggles a bot membership."""

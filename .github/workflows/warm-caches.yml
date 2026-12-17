@@ -1,0 +1,143 @@
+name: Warm caches
+
+# Pull request runs restore the bench, base-site and asset caches that develop saved. Frappe's
+# branches move many times a day, so those caches are often stale; this keeps them current.
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Warm even when frappe has not moved since the last warm-up."
+        type: boolean
+        default: false
+
+concurrency:
+  group: warm-caches
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check frappe heads
+    if: github.repository == 'bwhtech/buzz'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    # Reads the cache list to see which heads were already warmed.
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      legs: ${{ steps.check.outputs.legs }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      FORCE: ${{ inputs.force }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the legs whose frappe head moved
+        id: check
+        run: |
+          bwh_sha=$(git ls-remote https://github.com/bwhtech/bwh_payments v1-stable | cut -c1-12)
+          action_hash=$(cat .github/actions/setup-bench/* | sha256sum | cut -c1-12)
+          legs=()
+          # Each leg mirrors the CI job whose caches it feeds.
+          for leg in develop version-16; do
+            if [ "$leg" == develop ]; then ref=HEAD; else ref="$leg"; fi
+            frappe_sha=$(git ls-remote https://github.com/frappe/frappe "$ref" | head -1 | cut -c1-12)
+            marker="warm-${leg}-${frappe_sha}-${bwh_sha}-${action_hash}"
+            warmed=$(gh cache list --key "$marker" --ref refs/heads/develop --json key --jq length)
+            if [ "$warmed" != "0" ] && [ "$FORCE" != "true" ]; then
+              echo "$leg is already warm at frappe $frappe_sha"
+              continue
+            fi
+            if [ "$leg" == develop ]; then
+              legs+=("$(jq -nc --arg marker "$marker" '{leg: "develop", frappe_branch: "", extra_app: "", marker: $marker}')")
+            else
+              legs+=("$(jq -nc --arg marker "$marker" '{leg: "version-16", frappe_branch: "version-16", extra_app: "https://github.com/bwhtech/zoom_integration", marker: $marker}')")
+            fi
+          done
+          echo "legs=$(printf '%s\n' "${legs[@]}" | jq -sc 'map(select(. != null))')" >> "$GITHUB_OUTPUT"
+
+  warm:
+    name: Warm ${{ matrix.leg }}
+    needs: check
+    if: needs.check.outputs.legs != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.check.outputs.legs) }}
+    env:
+      PYTHONWARNINGS: ignore
+    services:
+      redis-cache:
+        image: redis:alpine
+        ports:
+          - 13000:6379
+      redis-queue:
+        image: redis:alpine
+        ports:
+          - 11000:6379
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=2s --health-retries=3
+          --tmpfs=/var/lib/mysql:rw,noexec,nosuid,size=2g
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          filter: blob:none
+
+      # Same inputs as the CI jobs on this frappe branch, so the keys match.
+      - name: Setup Bench
+        uses: ./.github/actions/setup-bench
+        with:
+          build-assets: true
+          extra-app-url: ${{ matrix.extra_app }}
+          frappe-branch: ${{ matrix.frappe_branch }}
+
+      - name: Mark the head as warmed
+        run: echo warmed > "${RUNNER_TEMP}/warm-marker"
+
+      - uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/warm-marker
+          key: ${{ matrix.marker }}
+
+  prune:
+    name: Prune old bench caches
+    needs: warm
+    if: ${{ !cancelled() && github.repository == 'bwhtech/buzz' }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    # Deleting caches needs actions: write.
+    permissions:
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # A superseded bench cache is never restored again but each one holds about 0.5 GB of
+      # the 10 GB budget. Keep the newest two per ref and frappe branch.
+      - name: Delete all but the newest two per ref and frappe branch
+        run: |
+          gh cache list --key bench- --limit 1000 --json id,key,ref,createdAt \
+            | jq -r 'group_by([.ref, (.key | sub("-[0-9a-f]{16}$"; ""))])
+                | .[] | sort_by(.createdAt) | reverse | .[2:][] | .id' \
+            | while read -r id; do
+                echo "Deleting cache $id"
+                gh cache delete "$id"
+              done

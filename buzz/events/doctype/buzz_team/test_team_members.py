@@ -7,6 +7,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 
 from buzz.tests.factories import BuzzTeamFactory, UserFactory
+from buzz.users import email_of
 
 OWNER = "add-members-owner@example.com"
 
@@ -33,7 +34,7 @@ class TestAddMembers(IntegrationTestCase):
 
 		self.add_members((first, "Manager"), (second, "Viewer"))
 
-		self.assertEqual(self.recipients(), [[first], [second]])
+		self.assertEqual(self.recipients(), [[email_of(first)], [email_of(second)]])
 
 	def test_an_added_manager_earns_the_event_manager_role(self):
 		user = UserFactory.create_once("added-earns-role@example.com").name
@@ -65,7 +66,7 @@ class TestAddMembers(IntegrationTestCase):
 
 		self.assertEqual(added, 1)
 		self.assertEqual(self.membership_of(user), {"team_role": "Viewer", "enabled": 1})
-		self.assertEqual(self.recipients(), [[user]])
+		self.assertEqual(self.recipients(), [[email_of(user)]])
 
 	def test_ownership_cannot_be_granted(self):
 		user = UserFactory.create_once("cannot-own@example.com").name

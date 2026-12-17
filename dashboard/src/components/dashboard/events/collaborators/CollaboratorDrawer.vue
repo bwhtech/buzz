@@ -117,21 +117,23 @@ async function saveAccess() {
 
 <template>
 	<Drawer v-model:open="open" swipe-direction="right">
-		<DrawerContent>
-			<div
-				class="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-outline-gray-1 pl-5 pr-2.5"
-			>
-				<DrawerTitle class="text-lg font-semibold text-ink-gray-9">
+		<DrawerContent :close-on-outside-click="!isInvite">
+			<div class="flex items-center gap-1 p-4 pb-0">
+				<DrawerCloseButton />
+				<DrawerTitle class="ml-1 truncate text-lg font-semibold text-ink-gray-9">
 					{{ isInvite ? __("Invite collaborators") : __("Edit access") }}
 				</DrawerTitle>
 				<DrawerDescription class="sr-only">
-					{{ __("Collaborators see only this event, and only the sections you choose.") }}
+					{{
+						__(
+							"They can open this event and the sections you pick. They can't see your other events or your team.",
+						)
+					}}
 				</DrawerDescription>
-				<DrawerCloseButton />
 			</div>
 
 			<div
-				class="flex flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-5"
+				class="flex flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-4"
 				@keydown.meta.enter.prevent="submit"
 				@keydown.ctrl.enter.prevent="submit"
 			>

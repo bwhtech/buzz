@@ -1,0 +1,83 @@
+{
+ "actions": [],
+ "autoname": "hash",
+ "creation": "2026-12-15 10:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "user",
+  "scope_doctype",
+  "scope_name",
+  "column_break_main",
+  "kind",
+  "delivery"
+ ],
+ "fields": [
+  {
+   "fieldname": "user",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "User",
+   "not_nullable": 1,
+   "options": "User",
+   "reqd": 1
+  },
+  {
+   "description": "Empty for a rule on every event and team.",
+   "fieldname": "scope_doctype",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Scope",
+   "not_nullable": 1,
+   "options": "\nBuzz Team\nBuzz Event"
+  },
+  {
+   "fieldname": "scope_name",
+   "fieldtype": "Dynamic Link",
+   "in_list_view": 1,
+   "label": "Scope Name",
+   "not_nullable": 1,
+   "options": "scope_doctype"
+  },
+  {
+   "fieldname": "column_break_main",
+   "fieldtype": "Column Break"
+  },
+  {
+   "description": "Empty for every kind.",
+   "fieldname": "kind",
+   "fieldtype": "Data",
+   "in_list_view": 1,
+   "label": "Kind",
+   "not_nullable": 1
+  },
+  {
+   "fieldname": "delivery",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "label": "Delivery",
+   "options": "email\ninbox\noff",
+   "reqd": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-15 10:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Buzz",
+ "name": "Buzz Notification Rule",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "read": 1,
+   "role": "System Manager",
+   "write": 1
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": []
+}

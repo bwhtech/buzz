@@ -74,3 +74,7 @@ plans/
 .claude/worktrees/
 .claude/settings.local.json
 context_local.md
+
+# Working documents for agents; never committed
+specs/
+PROGRESS.md

@@ -27,6 +27,7 @@ class BuzzEventCollaborator(Document):
 		email: DF.Data
 		event: DF.Link
 		guests_access: DF.Literal["", "View", "Edit"]
+		payments_access: DF.Literal["", "View", "Edit"]
 		invite_key_hash: DF.Data | None
 		invited_at: DF.Datetime | None
 		invited_by: DF.Link | None
@@ -94,7 +95,8 @@ class BuzzEventCollaborator(Document):
 		self.send_invitation_mail(key)
 
 	def send_invitation_mail(self, key: str) -> None:
-		event_title = frappe.db.get_value("Buzz Event", self.event, "title")
+		event = frappe.get_cached_doc("Buzz Event", self.event)
+		event_title = event.title
 		frappe.sendmail(
 			recipients=[self.email],
 			subject=_("You have been invited to collaborate on {0}").format(event_title),
@@ -107,6 +109,7 @@ class BuzzEventCollaborator(Document):
 				"sections": self.granted_sections(),
 				"invite_link": get_url(f"{INVITE_PAGE_PATH}?key={key}"),
 				"expiry_days": INVITATION_EXPIRY_DAYS,
+				"event_doc": event,
 			},
 			reference_doctype=self.doctype,
 			reference_name=self.name,

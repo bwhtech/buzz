@@ -1,14 +1,14 @@
 import frappe
 from frappe import _
 from frappe.desk.notifications import extract_mentions
-from frappe.utils import get_fullname, get_url, strip_html
+from frappe.utils import flt, get_email_addresses, get_fullname, get_url, strip_html
 
-from buzz.permissions import HUMAN_MEMBER_FILTERS, has_team_access
-from buzz.subscriptions import Subscriptions
+from buzz.permissions import has_team_access, team_members
+from buzz.subscriptions import Subscriptions, notify_users
 
 DASHBOARD_ROUTES = {
 	"Talk Proposal": "/b/manage/events/{event}/talks?proposal={name}",
-	"Event Booking": "/b/manage/events/{event}/transactions?booking={name}",
+	"Event Ticket": "/b/manage/events/{event}/guests?guest={name}",
 }
 
 
@@ -40,18 +40,11 @@ def team_note_has_permission(doc, ptype: str | None = None, user: str | None = N
 	return can_read_team_notes(team, user or frappe.session.user)
 
 
-def team_members(team: str | None) -> list[str]:
-	if not team:
-		return []
-	return frappe.get_all(
-		"Buzz Team Membership", filters={**HUMAN_MEMBER_FILTERS, "team": team}, pluck="user"
-	)
-
-
-def publish_to_team(doctype: str, name: str) -> None:
+def publish_to_team(doctype: str, name: str, members: list[str] | None = None) -> None:
 	"""Tells open drawers to refetch, without carrying the note itself."""
 	message = {"reference_doctype": doctype, "reference_name": name}
-	for user in team_members(team_of(doctype, name)):
+	recipients = members if members is not None else team_members(team_of(doctype, name))
+	for user in recipients:
 		frappe.publish_realtime("buzz_comment_update", message, user=user, after_commit=True)
 
 
@@ -100,18 +93,18 @@ class TeamComment:
 	def after_insert(self):
 		if not self.is_team_note():
 			return super().after_insert()
-		mentioned = notify_mentioned_members(self)
+		members = team_members(team_of(self.reference_doctype, self.reference_name))
+		mentioned = notify_mentioned_members(self, members=members)
 		self.subscribe_participants(mentioned)
 		notify_subscribers(
 			self, _("{0} commented on {1}"), get_fullname(self.owner), from_user=self.owner, skip=mentioned
 		)
-		self.notify_change("add")
+		publish_to_team(self.reference_doctype, self.reference_name, members=members)
 
 	def subscribe_participants(self, mentioned: set[str]):
 		subscriptions = Subscriptions(self.reference_doctype, self.reference_name)
 		subscriptions.subscribe(self.owner)
-		for user in mentioned:
-			subscriptions.follow(user)
+		subscriptions.follow_many(mentioned)
 
 	def on_update(self):
 		if not self.is_team_note():
@@ -129,43 +122,63 @@ class TeamComment:
 		publish_to_team(self.reference_doctype, self.reference_name)
 
 
-def notify_mentioned_members(comment) -> set[str]:
+def notify_mentioned_members(comment, members: list[str] | None = None) -> set[str]:
 	"""Emails the team members a note mentions, and returns them."""
-	members = set(team_members(team_of(comment.reference_doctype, comment.reference_name)))
-	mentioned = (set(extract_mentions(comment.content)) & members) - {comment.owner}
+	team_set = set(
+		members
+		if members is not None
+		else team_members(team_of(comment.reference_doctype, comment.reference_name))
+	)
+	mentioned = (set(extract_mentions(comment.content)) & team_set) - {comment.owner}
 	if not mentioned:
 		return mentioned
 	args = note_email_args(comment.reference_doctype, comment.reference_name, comment.owner, comment.content)
-	frappe.sendmail(
-		recipients=sorted(mentioned),
-		subject=_("{0} mentioned you on {1}").format(args["author"], args["record_title"]),
-		template="comment_mention",
-		args={
-			**args,
-			"button_url": dashboard_url(
-				comment.reference_doctype, comment.reference_name, activity=comment.name
-			),
-			"button_label": _("Open in Buzz"),
-		},
-		raw_html=True,
-		add_css=False,
-		reference_doctype=comment.reference_doctype,
-		reference_name=comment.reference_name,
+	subject = _("{0} mentioned you on {1}").format(args["author"], args["record_title"])
+	link = dashboard_url(comment.reference_doctype, comment.reference_name, activity=comment.name)
+	email_users = notify_users(
+		"mention",
+		list(mentioned),
+		subject,
+		comment.reference_doctype,
+		comment.reference_name,
+		link,
+		event=frappe.db.get_value(comment.reference_doctype, comment.reference_name, "event"),
+		sends_email=True,
+		from_user=comment.owner,
+		source_doctype=comment.doctype,
+		source_name=comment.name,
+		email_content=snippet_of(comment),
 	)
+	# Administrator is on teams too, but its address is a placeholder.
+	if recipients := sorted(get_email_addresses(set(email_users) - set(frappe.STANDARD_USERS))):
+		frappe.sendmail(
+			recipients=recipients,
+			subject=subject,
+			template="comment_mention",
+			args={**args, "button_url": link, "button_label": _("Open in Buzz")},
+			raw_html=True,
+			add_css=False,
+			reference_doctype=comment.reference_doctype,
+			reference_name=comment.reference_name,
+		)
 	return mentioned
 
 
+# Records named by their ID and event, since their title field is a person.
+RECORD_PREFIXES = {"Event Booking": "Booking", "Event Ticket": "Ticket"}
+
+
 def record_title(doctype: str, name: str) -> str:
-	if doctype == "Event Booking":
+	if prefix := RECORD_PREFIXES.get(doctype):
 		event = frappe.db.get_value(doctype, name, "event")
-		return f"Booking {name} · {frappe.db.get_value('Buzz Event', event, 'title')}"
+		return f"{prefix} {name} · {frappe.get_cached_value('Buzz Event', str(event), 'title')}"
 	return frappe.db.get_value(doctype, name, frappe.get_meta(doctype).get_title_field())
 
 
 def note_email_args(doctype: str, name: str, author: str, note: str) -> dict:
 	"""What the note emails render: the note, who wrote it, and the record and event it is on."""
 	event = frappe.db.get_value(doctype, name, "event")
-	event_doc = frappe.get_cached_doc("Buzz Event", event) if event else None
+	event_doc = frappe.get_cached_doc("Buzz Event", str(event)) if event else None
 	return {
 		"author": get_fullname(author),
 		"note": note,
@@ -175,10 +188,32 @@ def note_email_args(doctype: str, name: str, author: str, note: str) -> dict:
 	}
 
 
+BOOKING_FIELDS = ("name", "event", "docstatus", "request_type", "total_amount", "payment_status")
+
+
+def booking_dashboard_path(booking) -> str:
+	"""The dashboard page that shows `booking`: the transactions page shows only paid bookings
+	and offline payments still to verify."""
+	event_url = f"/b/manage/events/{booking.event}"
+	if booking.docstatus == 0 and booking.request_type == "Waitlist":
+		return f"{event_url}/waitlist"
+	if booking.docstatus == 0 and booking.request_type == "Approval":
+		return f"{event_url}/approvals"
+	if flt(booking.total_amount) > 0 and (
+		booking.docstatus == 1 or booking.payment_status == "Verification Pending"
+	):
+		return f"{event_url}/transactions?booking={booking.name}"
+	return f"{event_url}/guests"
+
+
 def dashboard_url(doctype: str, name: str, activity: str | None = None) -> str | None:
 	"""`activity` is the note or email the link scrolls the record's activity to."""
-	route = DASHBOARD_ROUTES.get(doctype)
-	if not route:
+	if doctype == "Event Booking":
+		url = booking_dashboard_path(frappe.db.get_value(doctype, name, BOOKING_FIELDS, as_dict=True))
+	elif route := DASHBOARD_ROUTES.get(doctype):
+		url = route.format(event=frappe.db.get_value(doctype, name, "event"), name=name)
+	else:
 		return None
-	url = route.format(event=frappe.db.get_value(doctype, name, "event"), name=name)
-	return get_url(f"{url}&activity={activity}" if activity else url)
+	if activity:
+		url += f"{'&' if '?' in url else '?'}activity={activity}"
+	return get_url(url)

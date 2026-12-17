@@ -2,10 +2,11 @@
 // For license information, please see license.txt
 
 frappe.ui.form.on("Event Proposal", {
-	// Guest submissions leave owner as "Guest", so there is nothing to prefill.
+	// Guest submissions leave owner as "Guest", so there is nothing to prefill. The owner's user
+	// ID is a random hash since Frappe v17; the form's docinfo carries its email.
 	get_email_recipients(frm, fieldname) {
-		const owner = frm.doc.owner || ""
-		return fieldname === "recipients" && owner.includes("@") ? [owner] : []
+		const email = (frm.doc.owner !== "Guest" && frappe.user_info(frm.doc.owner).email) || ""
+		return fieldname === "recipients" && email.includes("@") ? [email] : []
 	},
 
 	refresh(frm) {

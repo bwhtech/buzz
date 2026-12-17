@@ -129,9 +129,10 @@ class TestMultiTeamMembership(RoleTestCase):
 
 class TestBuzzFormSection(RoleTestCase):
 	def test_a_collaborator_reads_only_the_form_of_their_section(self):
-		collaborator = UserFactory.create_once("perm-sponsor-collaborator@example.com").name
+		email = "perm-sponsor-collaborator@example.com"
+		collaborator = UserFactory.create_once(email).name
 		BuzzEventCollaboratorFactory.create(
-			"accepted", event=self.event_a, email=collaborator, sponsors_access="Edit"
+			"accepted", event=self.event_a, email=email, sponsors_access="Edit"
 		)
 		sponsorship = self.sponsorship_form(self.event_a)
 		talks = BuzzFormFactory.create(event=self.event_a)

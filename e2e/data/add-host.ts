@@ -1,0 +1,5 @@
+export const ADD_HOST_EVENT_TITLE = "E2E Add Host"
+export const ADD_HOST_EVENT_ROUTE = "add-host-e2e"
+export const PARTNER_TEAM_NAME = "E2E Add Host Partner"
+export const INVITEE_EMAIL = "add-host-invitee@example.com"
+export const EVENT_FILE = "e2e/.auth/add-host-event.json"

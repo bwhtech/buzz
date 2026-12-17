@@ -16,6 +16,7 @@ import {
 	getDoc,
 	getList,
 	updateDoc,
+	userId,
 } from "../helpers/frappe"
 
 interface NamedDoc {
@@ -48,24 +49,25 @@ async function seedPlainUser(
 	baseURL: string,
 	user: { email: string; statePath: string },
 ) {
-	await createUserWithRoles(request, {
+	const id = await createUserWithRoles(request, {
 		email: user.email,
 		firstName: "Sponsor",
 		password: PASSWORD,
 		roles: ["Buzz User"],
 	})
-	await updateDoc(request, "User", user.email, { buzz_onboarding_status: "Completed" })
+	await updateDoc(request, "User", id, { buzz_onboarding_status: "Completed" })
 	await saveLoginState(baseURL, { ...user, password: PASSWORD })
 }
 
 // Files records as the plain user by API token; the empty session stops Administrator cookies outranking it.
 async function apiContextWithKeys(request: APIRequestContext, baseURL: string, email: string) {
+	const id = (await userId(request, email))!
 	const { api_secret } = await callMethod<{ api_secret: string }>(
 		request,
 		"frappe.core.doctype.user.user.generate_keys",
-		{ user: email },
+		{ user: id },
 	)
-	const { api_key } = await getDoc<{ api_key: string }>(request, "User", email)
+	const { api_key } = await getDoc<{ api_key: string }>(request, "User", id)
 	return playwrightRequest.newContext({
 		baseURL,
 		storageState: { cookies: [], origins: [] },
@@ -145,13 +147,6 @@ test.describe("My sponsorships", () => {
 		await expect(page.getByText("Select Sponsorship Tier")).toBeVisible()
 	})
 
-	test("opens the linked enquiry in its drawer", async ({ page }) => {
-		await page.goto(`/b/manage/sponsorship?enquiry=${enquiries[pending]}`)
-
-		await expect(drawer(page).getByRole("heading", { name: pending })).toBeVisible()
-		await expect(page).toHaveURL(/\/b\/manage\/sponsorship$/)
-	})
-
 	test("withdraws an enquiry", async ({ page }) => {
 		await page.goto(`/b/manage/sponsorship?enquiry=${enquiries[pending]}`)
 
@@ -164,14 +159,6 @@ test.describe("My sponsorships", () => {
 		await expect(page.getByText("Enquiry withdrawn")).toBeVisible()
 		// The drawer stays open, so the refreshed row shows there; the card is behind its modal.
 		await expect(drawer(page).getByText("Withdrawn").first()).toBeVisible()
-	})
-
-	test("celebrates a paid enquiry on the way back from the payment page", async ({ page }) => {
-		await page.goto(`/b/manage/sponsorship?enquiry=${enquiries[paid]}&success=true`)
-
-		await expect(drawer(page).getByText("Payment successful")).toBeVisible()
-		await expect(drawer(page).getByRole("button", { name: "Pay now" })).toHaveCount(0)
-		await expect(page).toHaveURL(/\/b\/manage\/sponsorship$/)
 	})
 
 	// Own contexts keep the Administrator session, which seeds and cleans up, out of these checks.

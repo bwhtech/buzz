@@ -6,11 +6,15 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.model.mapper import get_mapped_doc
 from frappe.query_builder import Criterion
-from frappe.utils import cstr, getdate
+from frappe.utils import cstr, escape_html, getdate
 
 from buzz import telemetry
+from buzz.comments import dashboard_url
+from buzz.emails import notify_by_email
 from buzz.permissions import as_sql, derived_criterion, derived_has_permission
 from buzz.proposals.description import DescriptionFormatter
+from buzz.subscriptions import notify_event_team
+from buzz.users import email_of, users_by_email
 
 
 def get_speaker_query_conditions(user: str) -> Criterion:
@@ -21,7 +25,7 @@ def get_speaker_query_conditions(user: str) -> Criterion:
 	speaker_rows = (
 		frappe.qb.from_(speaker)
 		.select(speaker.parent)
-		.where((speaker.parenttype == "Talk Proposal") & (speaker.email == user))
+		.where((speaker.parenttype == "Talk Proposal") & (speaker.email == (email_of(user) or "")))
 	)
 	return (proposal.submitted_by == user) | (proposal.owner == user) | proposal.name.isin(speaker_rows)
 
@@ -40,7 +44,8 @@ def is_speaker_on(doc, user: str) -> bool:
 		return True
 	# User emails are stored lowercase, but guest-entered speaker emails keep
 	# their original casing.
-	return any(speaker.email and speaker.email.lower() == user.lower() for speaker in doc.speakers)
+	email = (email_of(user) or "").lower()
+	return bool(email) and any((speaker.email or "").lower() == email for speaker in doc.speakers)
 
 
 def has_talk_proposal_permission(doc, ptype: str | None = None, user: str | None = None, **kwargs) -> bool:
@@ -144,13 +149,56 @@ class TalkProposal(Document):
 			frappe.throw(_("A proposal stays with its submitter."), frappe.PermissionError)
 
 		# Dropping your own row would take away your access to the proposal.
-		if user.lower() in before.speaker_emails and user.lower() not in self.speaker_emails:
+		email = (email_of(user) or "").lower()
+		if email in before.speaker_emails and email not in self.speaker_emails:
 			frappe.throw(_("You cannot remove yourself from a proposal."), frappe.PermissionError)
+
+	def on_update(self):
+		# Not on insert: a proposal imported as decided was never waiting on an answer.
+		if (
+			not self.flags.in_insert
+			and self.has_value_changed("status")
+			and self.status in ("Accepted", "Rejected")
+		):
+			self.email_decision()
+
+	def email_decision(self) -> None:
+		if not self.speaker_emails:
+			return
+		event = frappe.get_cached_doc("Buzz Event", self.event)
+		accepted = self.status == "Accepted"
+		subject = (
+			_("Your talk {0} was accepted for {1}") if accepted else _("Update on your talk {0} for {1}")
+		).format(self.title, event.title)
+		message = (
+			_("Good news: {0} is on the programme for {1}. The organizers will be in touch with the details.")
+			if accepted
+			else _(
+				"Thank you for proposing {0} for {1}. The organizers could not fit it into the programme this time."
+			)
+		).format(frappe.bold(escape_html(self.title)), frappe.bold(escape_html(event.title)))
+		notify_by_email(
+			title=subject,
+			message=message,
+			event=event,
+			recipients=sorted(self.speaker_emails),
+			reference_doctype=self.doctype,
+			reference_name=self.name,
+		)
 
 	def after_insert(self):
 		telemetry.capture("talk_proposal_submitted", {"speakers": telemetry.count_bucket(len(self.speakers))})
+		event_title = frappe.get_cached_value("Buzz Event", self.event, "title")
+		notify_event_team(
+			"talk_proposal",
+			self.event,
+			_("New talk proposal for {0}: {1}").format(event_title, self.title),
+			self.doctype,
+			self.name,
+			dashboard_url(self.doctype, self.name),
+		)
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def create_talk(self):
 		# A listed speaker holds write on their own proposal, so has_permission("write")
 		# would wave them through their own acceptance. Accepting belongs to the event's
@@ -164,8 +212,24 @@ class TalkProposal(Document):
 		# cannot fill a field the source doctype does not have.
 		talk.proposal = self.name
 
+		emails = list({speaker.email.lower() for speaker in self.speakers if speaker.email})
+		existing_users = {email: row.name for email, row in users_by_email(emails).items()}
+		profiles_by_user = (
+			{
+				row.user.lower(): row.name
+				for row in frappe.get_all(
+					"Speaker Profile",
+					filters={"user": ["in", list(existing_users.values())]},
+					fields=["name", "user"],
+				)
+			}
+			if existing_users
+			else {}
+		)
+
 		for speaker in self.speakers:
-			user = frappe.db.exists("User", speaker.email)
+			email_key = (speaker.email or "").lower()
+			user = existing_users.get(email_key)
 			if not user:
 				user = (
 					frappe.get_doc(
@@ -181,14 +245,16 @@ class TalkProposal(Document):
 					.insert(ignore_permissions=True)
 					.name
 				)
+				existing_users[email_key] = user
 
-			speaker_profile = frappe.db.exists("Speaker Profile", {"user": user})
+			speaker_profile = profiles_by_user.get(user.lower())
 			if not speaker_profile:
 				speaker_profile = (
 					frappe.get_doc({"doctype": "Speaker Profile", "user": user})
 					.insert(ignore_permissions=True)
 					.name
 				)
+				profiles_by_user[user.lower()] = speaker_profile
 
 			talk.append("speakers", {"speaker": speaker_profile})
 

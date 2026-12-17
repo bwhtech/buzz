@@ -1,6 +1,7 @@
 import { createResource, toast } from "frappe-ui"
 import { computed, reactive } from "vue"
 
+import { clearCheckInCache } from "@/composables/useOfflineCheckIn"
 import { clearBookingCache } from "@/utils"
 
 import { userResource } from "./user"
@@ -38,6 +39,7 @@ export const session = reactive({
 			userResource.reset()
 			session.user = sessionUser()
 			clearBookingCache()
+			clearCheckInCache()
 			window.location.reload()
 		},
 		// A silent failure leaves the menu open on a session that is still live.
@@ -46,7 +48,9 @@ export const session = reactive({
 		},
 	}),
 	user: sessionUser(),
-	fullName: computed((): string => userResource.data?.full_name || session.user),
+	// Frappe v17 user IDs are random, so the address is what to show and what tickets match on.
+	email: computed((): string => userResource.data?.email ?? ""),
+	fullName: computed((): string => userResource.data?.full_name || session.email || session.user),
 	userImage: computed((): string | null => userResource.data?.user_image ?? null),
 	isLoggedIn: computed((): boolean => !!session.user),
 })

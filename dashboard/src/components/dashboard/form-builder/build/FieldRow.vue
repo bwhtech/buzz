@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Badge, Button, Combobox, Dropdown, Tooltip } from "frappe-ui"
+import { Badge, Button, Dropdown, Tooltip } from "frappe-ui"
 import { computed, ref, toRaw, watch } from "vue"
 
 import ActionSheet from "../ActionSheet.vue"
-import { FIELD_TYPES, fieldType, filterTypeGroups } from "../fieldTypes"
+import { convertTargets, fieldType } from "../fieldTypes"
 import type { DoctypeField, FormQuestion } from "../useFormBuilder"
 import FieldPreview from "./FieldPreview.vue"
+import FieldTypeSwitcher from "./FieldTypeSwitcher.vue"
 import TypeSheet from "./TypeSheet.vue"
 import type { QuestionEditor } from "./useQuestionEditor"
 
@@ -38,22 +39,6 @@ const type = computed(() => fieldType(props.doctypeField?.fieldtype ?? question.
 const isLayout = computed(() => type.value.group === "Layout")
 const isStandard = computed(() => !!question.value.is_standard)
 const isHalf = computed(() => question.value.width === "Half")
-
-// Searchable, grouped like the add-field menu.
-const convertTargets = computed(() => {
-	const groups: Record<string, { label: string; value: string; icon: string }[]> = {}
-	for (const [key, item] of Object.entries(FIELD_TYPES)) {
-		const offered = isLayout.value
-			? ["Heading", "Paragraph"].includes(key)
-			: !["Layout", "Standard"].includes(item.group)
-		if (offered)
-			(groups[item.group] ??= []).push({ label: item.label, value: key, icon: item.icon })
-	}
-	return Object.entries(groups).map(([group, options]) => ({ group, options }))
-})
-
-const typeQuery = ref("")
-const matchingTargets = computed(() => filterTypeGroups(convertTargets.value, typeQuery.value))
 
 const moreOptions = computed(() => [
 	{
@@ -120,6 +105,14 @@ function onFocusIn(event: FocusEvent) {
 	select()
 }
 
+// A click on the label or a control keeps editing in place; anywhere else on the row opens settings.
+function onClick(event: MouseEvent) {
+	const target = event.target as HTMLElement
+	const isEditable = target.isContentEditable || target.closest("input, textarea, button, a")
+	if (isEditable) select()
+	else openSettings()
+}
+
 function openSettings() {
 	select()
 	props.editor.settingsOpen.value = true
@@ -181,7 +174,7 @@ function onKeydown(event: KeyboardEvent) {
 				v-if="!preview && (isStandard || !question.enabled || conditional || isHalf)"
 				class="mt-2.5 flex flex-wrap gap-1"
 			>
-				<Badge v-if="isStandard" label="Core" theme="gray" size="sm" />
+				<Badge v-if="isStandard" label="Standard" theme="gray" size="sm" />
 				<Badge v-if="!question.enabled" label="Hidden" theme="gray" size="sm" />
 				<Badge v-if="conditional" label="Conditional" theme="blue" size="sm" />
 				<Badge v-if="isHalf" label="Half width" theme="gray" size="sm" />
@@ -198,7 +191,7 @@ function onKeydown(event: KeyboardEvent) {
 		<ActionSheet v-model:open="actionsOpen" :title="question.label" :actions="sheetActions" />
 		<TypeSheet
 			v-model:open="typeSheetOpen"
-			:groups="convertTargets"
+			:groups="convertTargets(question.fieldtype)"
 			:current="question.fieldtype"
 			@pick="(fieldtype) => editor.convert(question, fieldtype)"
 		/>
@@ -221,8 +214,7 @@ function onKeydown(event: KeyboardEvent) {
 		@focusin="onFocusIn"
 		@focusout="editing = false"
 		@keydown="onKeydown"
-		@click.stop="select"
-		@dblclick="openSettings"
+		@click.stop="onClick"
 		@dragstart="emit('dragstart', $event)"
 	>
 		<div
@@ -234,7 +226,6 @@ function onKeydown(event: KeyboardEvent) {
 					: 'pointer-events-none opacity-0 group-focus-within:pointer-events-auto group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:pointer-events-auto [@media(hover:hover)]:group-hover:opacity-100'
 			"
 			@click.stop
-			@dblclick.stop
 		>
 			<span class="grid h-7 w-5 cursor-grab place-items-center text-ink-gray-4" aria-hidden="true">
 				<span class="lucide-grip-vertical size-3.5" />
@@ -243,33 +234,17 @@ function onKeydown(event: KeyboardEvent) {
 				<span :class="[type.icon, 'size-3.5']" aria-hidden="true" />
 				<span class="whitespace-nowrap">{{ type.label }}</span>
 			</span>
-			<Combobox
-				v-else
-				trigger="button"
-				:model-value="question.fieldtype"
-				v-model:query="typeQuery"
-				:options="matchingTargets"
-				:filterable="false"
-				@update:open="(isOpen: boolean) => isOpen || (typeQuery = '')"
-				placeholder="Search field types"
-				empty-text="No field type matches"
-				align="start"
-				@update:model-value="
-					(fieldtype) => fieldtype && editor.convert(question, String(fieldtype))
-				"
-			>
-				<template #trigger>
-					<button
-						type="button"
-						class="flex h-7 items-center gap-1.5 rounded-5 pl-2 pr-1.5 text-p-xs text-ink-gray-7 transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.97] [@media(hover:hover)]:hover:bg-surface-gray-2"
-						:aria-label="`Turn ${type.label} into another type`"
-					>
-						<span :class="[type.icon, 'size-3.5']" aria-hidden="true" />
-						<span class="whitespace-nowrap">{{ type.label }}</span>
-						<span class="lucide-chevrons-up-down size-3 text-ink-gray-4" aria-hidden="true" />
-					</button>
-				</template>
-			</Combobox>
+			<FieldTypeSwitcher v-else :question="question" :editor="editor">
+				<button
+					type="button"
+					class="flex h-7 items-center gap-1.5 rounded-5 pl-2 pr-1.5 text-p-xs text-ink-gray-7 transition-[color,background-color,transform] duration-150 ease-out active:scale-[0.97] [@media(hover:hover)]:hover:bg-surface-gray-2"
+					:aria-label="`Turn ${type.label} into another type`"
+				>
+					<span :class="[type.icon, 'size-3.5']" aria-hidden="true" />
+					<span class="whitespace-nowrap">{{ type.label }}</span>
+					<span class="lucide-chevrons-up-down size-3 text-ink-gray-4" aria-hidden="true" />
+				</button>
+			</FieldTypeSwitcher>
 			<span class="mx-0.5 h-4 w-px bg-surface-gray-3" aria-hidden="true" />
 			<Tooltip
 				v-if="!isLayout && !doctypeField?.locked"
@@ -283,7 +258,7 @@ function onKeydown(event: KeyboardEvent) {
 					@click="question.mandatory = question.mandatory ? 0 : 1"
 				/>
 			</Tooltip>
-			<Tooltip text="Field settings · ⌘↵ or double-click">
+			<Tooltip text="Field settings · ⌘↵ or click the field">
 				<Button
 					variant="ghost"
 					size="sm"
@@ -299,7 +274,7 @@ function onKeydown(event: KeyboardEvent) {
 
 		<FieldPreview v-model="question" :doctype-field="doctypeField" :readonly="preview">
 			<template v-if="!preview" #badges>
-				<Badge v-if="isStandard" label="Core" theme="gray" size="sm" />
+				<Badge v-if="isStandard" label="Standard" theme="gray" size="sm" />
 				<Badge v-if="!question.enabled" label="Hidden" theme="gray" size="sm" />
 				<Badge v-if="conditional" label="Conditional" theme="blue" size="sm" />
 			</template>

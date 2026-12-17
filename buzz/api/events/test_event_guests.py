@@ -2,14 +2,20 @@ import json
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import add_days, today
 
-from buzz.api.checkin import checkin_ticket
-from buzz.api.events import get_event, get_event_guests
+from buzz.api.checkin import checkin_ticket, undo_checkin
+from buzz.api.events import get_event, get_event_guests, services
 from buzz.api.events.exceptions import CannotManageEvent, EventNotFound, ZoneNotFound
+from buzz.api.events.guest_zones import zone_checkin_counts
+from buzz.events.doctype.event_check_in_zone.event_check_in_zone import enabled_zones
 from buzz.tests.factories import (
 	BuzzEventFactory,
+	BuzzFormFactory,
 	BuzzTeamFactory,
 	BuzzTeamMembershipFactory,
+	EventBookingFactory,
+	EventCheckInFactory,
 	EventCheckinZoneFactory,
 	EventTicketFactory,
 	EventTicketTypeFactory,
@@ -57,6 +63,17 @@ class TestGetEventGuests(GuestsTestCase):
 		guest = self.guests_as(self.owner).guests[0]
 
 		self.assertEqual([(row.title, row.value) for row in guest.add_ons], [("T-Shirt", "Large")])
+
+	def test_carries_the_answers_on_the_ticket_and_skips_blank_ones(self):
+		answers = [
+			{"label": "Company", "fieldname": "company", "value": "Razorpay"},
+			{"label": "Role", "fieldname": "role", "value": ""},
+		]
+		EventTicketFactory.create("submitted", event=self.event, additional_fields=answers)
+
+		guest = self.guests_as(self.owner).guests[0]
+
+		self.assertEqual([(row.label, row.value) for row in guest.answers], [("Company", "Razorpay")])
 
 	def test_names_the_ticket_type_rather_than_its_docname(self):
 		ticket_type = EventTicketTypeFactory.create(event=self.event, title="Early Bird").name
@@ -164,6 +181,14 @@ class TestGuestZones(GuestsTestCase):
 		self.assertEqual(guests.zones[0].eligible, 2)
 		self.assertEqual(guests.checked_in_any_zone, 1)
 
+	def test_each_zone_carries_its_colour(self):
+		frappe.db.set_value("Event Check-in Zone", self.lounge, "color", "purple")
+
+		colours = {zone.name: zone.color for zone in self.guests_as(self.owner).zones}
+
+		self.assertEqual(colours[self.lounge], "purple")
+		self.assertEqual(self.guests_as(self.owner).zones[0].color, "gray")
+
 	def test_gives_each_guest_a_status_per_zone(self):
 		guests = {guest.name: guest for guest in self.guests_as(self.owner).guests}
 
@@ -182,3 +207,211 @@ class TestGuestZones(GuestsTestCase):
 
 		with self.assertRaises(ZoneNotFound):
 			self.guests_as(self.owner, zone=self.lounge)
+
+
+class TestZoneCheckinCounts(GuestsTestCase):
+	def setUp(self):
+		super().setUp()
+		self.entrance = frappe.db.get_value("Event Check-in Zone", {"event": self.event, "is_default": 1})
+		self.badge = EventCheckinZoneFactory.create("once_per_event", event=self.event).name
+		self.ana, self.bo, self.cy = (
+			EventTicketFactory.create("submitted", event=self.event).name for _ in range(3)
+		)
+
+	def counts(self, zones=None) -> tuple[dict, int]:
+		return zone_checkin_counts(self.event, enabled_zones(self.event) if zones is None else zones)
+
+	def scan(self, ticket: str, zone: str, date: str | None = None, **values):
+		return EventCheckInFactory.create(
+			event=self.event, ticket=ticket, zone=zone, date=date or today(), **values
+		)
+
+	def test_a_daily_zone_counts_today_and_a_once_zone_counts_any_day(self):
+		yesterday = add_days(today(), -1)
+		self.scan(self.ana, self.entrance, yesterday)
+		self.scan(self.bo, self.entrance)
+		self.scan(self.ana, self.badge, yesterday)
+		self.scan(self.cy, self.badge)
+
+		self.assertEqual(self.counts(), ({self.entrance: 1, self.badge: 2}, 3))
+
+	def test_a_guest_in_several_zones_counts_once_in_the_total(self):
+		self.scan(self.ana, self.entrance)
+		self.scan(self.ana, self.badge)
+		self.scan(self.ana, self.entrance)
+
+		self.assertEqual(self.counts(), ({self.entrance: 1, self.badge: 1}, 1))
+
+	def test_cancelled_check_ins_and_tickets_do_not_count(self):
+		self.scan(self.ana, self.entrance, docstatus=0)
+		self.scan(self.bo, self.badge).cancel()
+		self.scan(self.cy, self.entrance)
+		frappe.db.set_value("Event Ticket", self.cy, "docstatus", 2)
+
+		self.assertEqual(self.counts(), ({}, 0))
+
+	def test_a_zone_without_check_ins_is_left_out(self):
+		self.scan(self.ana, self.badge)
+
+		self.assertEqual(self.counts(), ({self.badge: 1}, 1))
+
+	def test_counts_only_the_zones_asked_for(self):
+		self.scan(self.ana, self.entrance)
+		self.scan(self.bo, self.badge)
+		daily_only = [zone for zone in enabled_zones(self.event) if zone.name == self.entrance]
+		once_only = [zone for zone in enabled_zones(self.event) if zone.name == self.badge]
+
+		self.assertEqual(self.counts(daily_only), ({self.entrance: 1}, 1))
+		self.assertEqual(self.counts(once_only), ({self.badge: 1}, 1))
+
+	def test_no_zones_count_nothing(self):
+		self.scan(self.ana, self.entrance)
+
+		self.assertEqual(self.counts([]), ({}, 0))
+
+
+class TestGuestCustomFiltersAndCheckIn(GuestsTestCase):
+	def setUp(self):
+		super().setUp()
+		BuzzFormFactory.add_question(
+			self.event,
+			form_doctype="Event Booking Attendee",
+			label="Shirt Size",
+			fieldname="shirt_size",
+			fieldtype="Select",
+			options="S\nM\nL",
+		)
+		BuzzFormFactory.add_question(
+			self.event,
+			form_doctype="Event Booking",
+			label="Company",
+			fieldname="company_name",
+			fieldtype="Data",
+		)
+		self.acme_booking = EventBookingFactory.create(
+			event=self.event,
+			additional_fields=[{"fieldname": "company_name", "label": "Company", "value": "Acme Corp"}],
+		).name
+		self.beta_booking = EventBookingFactory.create(
+			event=self.event,
+			additional_fields=[{"fieldname": "company_name", "label": "Company", "value": "Beta Labs"}],
+		).name
+		self.alice = EventTicketFactory.create(
+			"submitted",
+			event=self.event,
+			booking=self.acme_booking,
+			first_name="Alice",
+			attendee_email="alice@acme.test",
+			additional_fields=[{"fieldname": "shirt_size", "label": "Shirt Size", "value": "L"}],
+		).name
+		self.bob = EventTicketFactory.create(
+			"submitted",
+			event=self.event,
+			booking=self.beta_booking,
+			first_name="Bob",
+			attendee_email="bob@beta.test",
+			additional_fields=[{"fieldname": "shirt_size", "label": "Shirt Size", "value": "M"}],
+		).name
+		self.carol = EventTicketFactory.create(
+			"submitted",
+			event=self.event,
+			first_name="Carol",
+			attendee_email="carol@solo.test",
+		).name
+		checkin_ticket(self.alice)
+
+	def names(self, **arguments) -> set[str]:
+		with self.set_user(self.owner):
+			return {guest.name for guest in services.event_guests(self.event, **arguments).guests}
+
+	def test_filters_by_ticket_and_booking_custom_questions(self):
+		self.assertEqual(self.names(filters=json.dumps([["shirt_size", "in", ["L"]]])), {self.alice})
+		self.assertEqual(
+			self.names(filters=json.dumps([["shirt_size", "not in", ["L"]]])), {self.bob, self.carol}
+		)
+		self.assertEqual(self.names(filters=json.dumps([["company_name", "like", "acme"]])), {self.alice})
+		self.assertEqual(
+			self.names(filters=json.dumps([["company_name", "not like", "acme"]])), {self.bob, self.carol}
+		)
+		self.assertEqual(self.names(filters=json.dumps([["shirt_size", "is", "not set"]])), {self.carol})
+
+	def test_filters_by_checked_in_and_combines_with_custom_filters_and_paging(self):
+		self.assertEqual(self.names(checked_in="1"), {self.alice})
+		self.assertEqual(self.names(checked_in="0"), {self.bob, self.carol})
+		with self.set_user(self.owner):
+			page = services.event_guests(self.event, checked_in="0", limit=1)
+			combined = services.event_guests(
+				self.event,
+				checked_in="0",
+				filters=json.dumps([["company_name", "like", "beta"]]),
+				search="bob@",
+			)
+		self.assertEqual(page.matched, 2)
+		self.assertTrue(page.has_next_page)
+		self.assertEqual([guest.name for guest in combined.guests], [self.bob])
+		self.assertEqual(combined.matched, 1)
+
+
+class TestGuestAttendanceFilter(GuestsTestCase):
+	def setUp(self):
+		super().setUp()
+		self.vip = str(EventTicketTypeFactory.create(event=self.event, title="VIP").name)
+		self.lounge = EventCheckinZoneFactory.create(event=self.event, title="Lounge").name
+		self.attended_past_day = EventTicketFactory.create(
+			"submitted", event=self.event, ticket_type=self.vip, attendee_email="past@example.com"
+		).name
+		self.attended_other_zone = EventTicketFactory.create(
+			"submitted", event=self.event, attendee_email="lounge@example.com"
+		).name
+		self.undone = EventTicketFactory.create(
+			"submitted", event=self.event, attendee_email="undone@example.com"
+		).name
+		self.absent = EventTicketFactory.create(
+			"submitted", event=self.event, ticket_type=self.vip, attendee_email="absent@example.com"
+		).name
+
+		EventCheckInFactory.create(
+			event=self.event, ticket=self.attended_past_day, date=add_days(today(), -2)
+		)
+		EventCheckInFactory.create(event=self.event, ticket=self.attended_other_zone, zone=self.lounge)
+		checkin_ticket(self.undone)
+		undo_checkin(self.undone)
+
+	def filtered(self, *conditions, **arguments):
+		return self.guests_as(self.owner, filters=json.dumps(list(conditions)), **arguments)
+
+	def test_exposes_checked_in_filter_field(self):
+		field = next(field for field in self.guests_as(self.owner).filter_fields if field.key == "checked_in")
+		self.assertEqual([(opt.value, opt.label) for opt in field.options], [("1", "Yes"), ("0", "No")])
+
+	def test_filters_attended_guests_across_dates_and_zones_ignoring_cancelled_checkins(self):
+		yes = self.filtered(["checked_in", "in", ["1"]])
+		not_no = self.filtered(["checked_in", "not in", ["0"]])
+		no = self.filtered(["checked_in", "in", ["0"]])
+		not_yes = self.filtered(["checked_in", "not in", ["1"]])
+
+		self.assertEqual(
+			{guest.name for guest in yes.guests}, {self.attended_past_day, self.attended_other_zone}
+		)
+		self.assertEqual({guest.name for guest in not_no.guests}, {guest.name for guest in yes.guests})
+		self.assertEqual({guest.name for guest in no.guests}, {self.undone, self.absent})
+		self.assertEqual({guest.name for guest in not_yes.guests}, {guest.name for guest in no.guests})
+		self.assertEqual((yes.matched, no.matched, yes.total), (2, 2, 4))
+
+	def test_both_or_neither_selection_and_blank_value(self):
+		both = self.filtered(["checked_in", "in", ["1", "0"]])
+		neither = self.filtered(["checked_in", "not in", ["1", "0"]])
+		blank = self.filtered(["checked_in", "in", []])
+
+		self.assertEqual(both.matched, 4)
+		self.assertEqual((neither.matched, neither.guests), (0, []))
+		self.assertEqual(blank.matched, 4)
+
+	def test_combines_with_ticket_type_and_paging(self):
+		page = self.filtered(["checked_in", "in", ["1"]], ["ticket_type", "in", [self.vip]])
+		paged = self.filtered(["checked_in", "in", ["1"]], limit=1)
+
+		self.assertEqual([guest.name for guest in page.guests], [self.attended_past_day])
+		self.assertEqual(page.matched, 1)
+		self.assertEqual(paged.matched, 2)
+		self.assertTrue(paged.has_next_page)

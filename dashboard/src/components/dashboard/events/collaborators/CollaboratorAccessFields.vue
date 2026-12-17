@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Alert, Button, Icon, TabButtons } from "frappe-ui"
+import { computed } from "vue"
 
 import type { SectionLevel } from "@/types"
 import {
@@ -11,7 +12,10 @@ import {
 	setAllLevels,
 } from "@/utils/eventSections"
 
+// A co-host may be listed with no access at all, so its details level can be none.
+const props = defineProps<{ detailsOptional?: boolean }>()
 const levels = defineModel<SectionLevels>({ required: true })
+const noAccess = computed(() => Object.values(levels.value).every((level) => !level))
 
 // reka radios cannot carry an empty value, so no access travels as "none".
 const LEVEL_TABS = [
@@ -64,7 +68,7 @@ function setLevel(section: SectionOption, value: string | number | undefined) {
 				class="w-full sm:w-48"
 				fluid
 				:aria-label="__(section.label)"
-				:options="section.key === 'details' ? DETAILS_TABS : LEVEL_TABS"
+				:options="section.key === 'details' && !props.detailsOptional ? DETAILS_TABS : LEVEL_TABS"
 				:model-value="levelOf(section)"
 				@update:model-value="setLevel(section, $event)"
 			/>
@@ -85,6 +89,12 @@ function setLevel(section: SectionOption, value: string | number | undefined) {
 				</dl>
 			</template>
 		</Alert>
+		<Alert
+			v-else-if="detailsOptional && noAccess"
+			class="mt-1"
+			:title="__('Listed as a co-host only')"
+			:description="__('They appear on the event page but cannot open it here.')"
+		/>
 		<Alert
 			v-else
 			class="mt-1"

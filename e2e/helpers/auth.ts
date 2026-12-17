@@ -1,14 +1,9 @@
 import * as fs from "fs"
 import * as path from "path"
 
-import {
-	APIRequestContext,
-	BrowserContext,
-	Page,
-	request as playwrightRequest,
-} from "@playwright/test"
+import { APIRequestContext, request as playwrightRequest } from "@playwright/test"
 
-import { createDoc, docExists, updateDoc } from "./frappe"
+import { createDoc, updateDoc, userId } from "./frappe"
 
 const STORAGE_STATE_PATH = "e2e/.auth/user.json"
 
@@ -34,51 +29,10 @@ export async function loginViaAPI(
 }
 
 /**
- * Login via UI (for testing the login flow itself).
- */
-export async function loginViaUI(
-	page: Page,
-	email = "Administrator",
-	password = "admin",
-): Promise<void> {
-	await page.goto("/login")
-	await page.waitForLoadState("networkidle")
-
-	await page.fill('input[data-fieldname="email"]', email)
-	await page.fill('input[data-fieldname="password"]', password)
-	await page.click('button[type="submit"]')
-
-	// Wait for redirect to desk/app
-	await page.waitForURL(/\/(app|desk)/, { timeout: 30000 })
-}
-
-/**
- * Logout the current user.
- */
-export async function logout(page: Page): Promise<void> {
-	await page.goto("/api/method/logout")
-	await page.waitForLoadState("networkidle")
-}
-
-/**
- * Save authentication state for reuse across tests.
- */
-export async function saveAuthState(context: BrowserContext): Promise<void> {
-	await context.storageState({ path: STORAGE_STATE_PATH })
-}
-
-/**
- * Get the storage state path for authenticated sessions.
- */
-export function getStorageStatePath() {
-	return STORAGE_STATE_PATH
-}
-
-/**
  * Create a user holding the given roles, or top up the roles if they already exist.
  * The user counts as onboarded unless `onboarding` says otherwise: another project may turn
  * onboarding on mid-run, and a pending user is sent to it instead of the dashboard.
- * Returns the user's name (its email).
+ * Returns the user's ID, which is not their email for users made since Frappe v17.
  */
 export async function createUserWithRoles(
 	request: APIRequestContext,
@@ -101,15 +55,20 @@ export async function createUserWithRoles(
 		roles: roles.map((role) => ({ role })),
 	}
 
-	if (await docExists(request, "User", email)) {
-		await updateDoc(request, "User", email, { ...doc, ...onboarding })
-		return email
+	const existing = await userId(request, email)
+	if (existing) {
+		await updateDoc(request, "User", existing, { ...doc, ...onboarding })
+		return existing
 	}
 
-	await createDoc(request, "User", { email, user_type: userType, ...doc })
+	const { name } = await createDoc<{ name: string }>(request, "User", {
+		email,
+		user_type: userType,
+		...doc,
+	})
 	// Set after the insert: the signup hook marks new users pending while onboarding is on.
-	await updateDoc(request, "User", email, onboarding)
-	return email
+	await updateDoc(request, "User", name, onboarding)
+	return name
 }
 
 /**
@@ -139,19 +98,4 @@ export async function newApiContext(
 	statePath: string = STORAGE_STATE_PATH,
 ): Promise<APIRequestContext> {
 	return playwrightRequest.newContext({ baseURL, storageState: statePath })
-}
-
-/**
- * Check if user is logged in by verifying session.
- */
-export async function isLoggedIn(request: APIRequestContext): Promise<boolean> {
-	try {
-		const response = await request.get("/api/method/frappe.auth.get_logged_user")
-		if (!response.ok()) return false
-
-		const data = (await response.json()) as { message?: string }
-		return Boolean(data.message && data.message !== "Guest")
-	} catch {
-		return false
-	}
 }

@@ -71,6 +71,7 @@
 						class="flex min-w-0 flex-col gap-6"
 						:style="{ '--direction': direction }"
 					>
+						<slot v-if="step.id === 'tickets'" name="notice" />
 						<header class="flex flex-col gap-1.5">
 							<h1 class="text-xl-semibold tracking-[-0.01em] text-ink-gray-9 md:text-2xl-semibold">
 								{{ stepCopy.title }}
@@ -160,6 +161,9 @@
 							/>
 						</SummaryStep>
 
+						<p v-if="isMobile && requestNoteText" class="text-p-sm text-ink-gray-5">
+							{{ requestNoteText }}
+						</p>
 						<p v-if="isMobile && showStepError" class="text-center text-p-sm text-ink-red-6">
 							{{ stepErrorMessage }}
 						</p>
@@ -183,13 +187,6 @@
 							</template>
 						</OrderSummary>
 					</div>
-					<TicketHoldTimer
-						v-if="expired"
-						:seconds-left="secondsLeft"
-						:expired="expired"
-						@hold-again="holdAgain"
-					/>
-					<ErrorMessage :message="holdErrorMessage" />
 					<Button
 						variant="solid"
 						size="lg"
@@ -200,9 +197,6 @@
 					>
 						{{ ctaLabel }}
 					</Button>
-					<p v-if="showStepError" class="text-center text-p-sm text-ink-red-6">
-						{{ stepErrorMessage }}
-					</p>
 					<Button
 						v-if="current > 0"
 						variant="ghost"
@@ -212,6 +206,20 @@
 					>
 						{{ __("Back to {0}", [steps[current - 1].label.toLowerCase()]) }}
 					</Button>
+					<!-- Notes and errors sit below the buttons so showing one never moves them. -->
+					<p v-if="requestNoteText" class="text-center text-p-sm text-ink-gray-5">
+						{{ requestNoteText }}
+					</p>
+					<p v-if="showStepError" class="text-center text-p-sm text-ink-red-6">
+						{{ stepErrorMessage }}
+					</p>
+					<ErrorMessage :message="holdErrorMessage" />
+					<TicketHoldTimer
+						v-if="expired"
+						:seconds-left="secondsLeft"
+						:expired="expired"
+						@hold-again="holdAgain"
+					/>
 				</aside>
 
 				<MobileTotalBar
@@ -227,6 +235,7 @@
 						<TicketHoldTimer
 							:seconds-left="secondsLeft"
 							:expired="expired"
+							:pending="holdPending"
 							@hold-again="holdAgain"
 						/>
 					</template>
@@ -238,7 +247,17 @@
 						:loading="submitting"
 						:disabled="!attendees.length"
 					>
-						{{ mobileCtaLabel }}
+						<!-- Every label shares one grid cell, so the button keeps the widest one's width. -->
+						<span class="grid">
+							<span
+								v-for="label in mobileCtaLabels"
+								:key="label"
+								class="col-start-1 row-start-1"
+								:class="{ invisible: label !== mobileCtaLabel }"
+							>
+								{{ label }}
+							</span>
+						</span>
 					</Button>
 				</MobileTotalBar>
 			</form>
@@ -296,7 +315,7 @@ import { eventPath } from "@/utils/eventUrl"
 import { applyLogic, type LogicRule } from "@/utils/formLogic"
 import { safeMarkdown } from "@/utils/markdown"
 import { siteHeaderHidden } from "@/utils/navbar"
-import { isRegistrationRequest, requestSubmitLabel } from "@/utils/registrationRequest"
+import { isRegistrationRequest, requestNote, requestSubmitLabel } from "@/utils/registrationRequest"
 import { serverErrorMessage } from "@/utils/serverError"
 import { isZoomBackedCategory } from "@/utils/zoomCategory"
 
@@ -477,7 +496,7 @@ const heldQuantities = computed(() => {
 	return Object.fromEntries(Object.entries(quantities.value).filter(([name]) => limited.has(name)))
 })
 
-const { holdToken, secondsLeft, expired, holdError, waitlisted, holdAgain, keepHold } =
+const { holdToken, secondsLeft, expired, holdError, holdPending, waitlisted, holdAgain, keepHold } =
 	useTicketHold(
 		props.eventRoute,
 		eventId,
@@ -633,21 +652,31 @@ const stepErrorMessage = computed(() => validation.summarize(stepErrors.value))
 const nextStep = computed(() => steps.value[current.value + 1])
 const totalLabel = computed(() => formatWholePriceOrFree(total.value, currency.value))
 const requestLabel = computed(() => requestSubmitLabel(pickedTicketTypes.value))
-const ctaLabel = computed(() => {
-	if (nextStep.value?.id === "summary") return __("Review booking")
-	if (nextStep.value) return __("Continue to {0}", [nextStep.value.label.toLowerCase()])
-	if (placing.value) return __("Processing...")
+const requestNoteText = computed(() => {
+	const note = requestNote(pickedTicketTypes.value)
+	return note ? __(note) : null
+})
+const submitLabel = computed(() => {
 	if (isRequest.value) return __(requestLabel.value!)
 	if (total.value > 0) return __("Proceed to pay {0}", [totalLabel.value])
 	return isZoomEvent.value || props.eventDetails.free_event ? __("Register") : __("Book Tickets")
 })
+const ctaLabel = computed(() => {
+	if (nextStep.value?.id === "summary") return __("Review booking")
+	if (nextStep.value) return __("Continue to {0}", [nextStep.value.label.toLowerCase()])
+	return placing.value ? __("Processing...") : submitLabel.value
+})
+const mobileSubmitLabel = computed(() =>
+	total.value > 0 && !isRequest.value ? __("Pay {0}", [totalLabel.value]) : submitLabel.value,
+)
 const mobileCtaLabel = computed(() => {
 	if (nextStep.value?.id === "summary") return __("Review")
 	if (nextStep.value) return __("Continue")
-	return total.value > 0 && !isRequest.value && !placing.value
-		? __("Pay {0}", [totalLabel.value])
-		: ctaLabel.value
+	return placing.value ? __("Processing...") : mobileSubmitLabel.value
 })
+const mobileCtaLabels = computed(() => [
+	...new Set([__("Continue"), __("Review"), __("Processing..."), mobileSubmitLabel.value]),
+])
 
 function goToStep(id: RegistrationStepId) {
 	go(steps.value.findIndex((candidate) => candidate.id === id))

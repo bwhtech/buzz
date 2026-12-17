@@ -5,6 +5,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import getdate
 
+from buzz.api.events import get_event_ticket_types
 from buzz.api.events.collaborators import get_event_access
 from buzz.api.events.exceptions import CannotManageEvent
 from buzz.api.filters.exceptions import InvalidFilter
@@ -15,6 +16,7 @@ from buzz.api.transactions import (
 	get_transaction_summary,
 )
 from buzz.api.transactions.exceptions import TransactionNotFound
+from buzz.api.transactions.summary import totals_by_payment_method
 from buzz.tests.base_test_cases import make_payment_gateway
 from buzz.tests.factories import (
 	AttendeeTicketAddOnFactory,
@@ -63,8 +65,11 @@ class TransactionsTestCase(IntegrationTestCase):
 		cls.ticket_type = EventTicketTypeFactory.create(
 			event=cls.event, title="General", prices=[{"currency": "INR", "price": TICKET_PRICE}]
 		).name
-		cls.ticketing_viewer = collaborator(
-			cls.event, "transactions-ticketing@example.com", ticketing_access="View"
+		cls.payments_viewer = collaborator(
+			cls.event, "transactions-payments@example.com", payments_access="View"
+		)
+		cls.payments_editor = collaborator(
+			cls.event, "transactions-payments-edit@example.com", payments_access="Edit"
 		)
 		cls.ticketing_editor = collaborator(
 			cls.event, "transactions-ticketing-edit@example.com", ticketing_access="Edit"
@@ -133,8 +138,8 @@ class TestTransactionsAccess(TransactionsTestCase):
 			"summary": lambda: get_transaction_summary(self.event),
 		}
 
-	def test_team_write_roles_and_ticketing_collaborators_are_allowed(self):
-		for user in (self.owner, self.admin, self.manager, self.ticketing_viewer, "Administrator"):
+	def test_team_write_roles_and_payments_collaborators_are_allowed(self):
+		for user in (self.owner, self.admin, self.manager, self.payments_viewer, "Administrator"):
 			for endpoint, call in self.endpoints().items():
 				with self.subTest(user=user, endpoint=endpoint), self.set_user(user):
 					call()
@@ -144,6 +149,7 @@ class TestTransactionsAccess(TransactionsTestCase):
 			self.viewer,
 			self.frontdesk,
 			self.other_manager,
+			self.ticketing_editor,
 			self.guests_viewer,
 			self.attendee,
 			"Guest",
@@ -154,10 +160,21 @@ class TestTransactionsAccess(TransactionsTestCase):
 					with self.assertRaises(CannotManageEvent):
 						call()
 
-	def test_event_access_reports_the_transactions_page(self):
-		for user, expected in ((self.manager, "View"), (self.ticketing_viewer, "View"), (self.viewer, None)):
+	def test_event_access_reports_the_payments_section(self):
+		for user, expected in (
+			(self.manager, "Edit"),
+			(self.payments_viewer, "View"),
+			(self.ticketing_editor, None),
+			(self.viewer, None),
+		):
 			with self.subTest(user=user), self.set_user(user):
-				self.assertEqual(get_event_access(self.event)["transactions"], expected)
+				self.assertEqual(get_event_access(self.event)["payments"], expected)
+
+	def test_ticket_types_page_shows_revenue_to_payments_access_only(self):
+		with self.set_user(self.manager):
+			self.assertTrue(get_event_ticket_types(self.event).revenue)
+		with self.set_user(self.ticketing_editor):
+			self.assertEqual(get_event_ticket_types(self.event).revenue, [])
 
 	def test_a_booking_of_another_event_is_not_found(self):
 		with self.set_user(self.owner), self.assertRaises(TransactionNotFound):
@@ -391,6 +408,131 @@ class TestTransactionSummary(TransactionsTestCase):
 		self.assertEqual((day.currency, day.collected, day.bookings), ("INR", 2 * TICKET_PRICE, 1))
 
 
+class TestTotalsByPaymentMethod(TransactionsTestCase):
+	def setUp(self):
+		self.event = str(BuzzEventFactory.create(team=self.team).name)
+		self.inr = EventTicketTypeFactory.create(
+			event=self.event, prices=[{"currency": "INR", "price": TICKET_PRICE}]
+		).name
+		self.usd = EventTicketTypeFactory.create(
+			event=self.event, prices=[{"currency": "USD", "price": 30}]
+		).name
+
+	def totals(self) -> list[tuple]:
+		return [
+			(row.currency, row.payment_method, row.bookings, row.amount)
+			for row in totals_by_payment_method(self.event)
+		]
+
+	def pay(self, booking, gateway: str | None, creation: str | None = None) -> str:
+		payment = EventPaymentFactory.create(
+			"received",
+			reference_doctype="Event Booking",
+			reference_docname=booking.name,
+			payment_gateway=gateway,
+			amount=booking.total_amount,
+		)
+		if creation:
+			frappe.db.set_value("Event Payment", payment.name, "creation", creation, update_modified=False)
+		return payment.name
+
+	def approved_offline_booking(self, offline_payment_method: str | None):
+		booking = self.create_booking(
+			self.event,
+			ticket_type=self.inr,
+			submit=False,
+			payment_method="Offline",
+		)
+		frappe.db.set_value(
+			"Event Booking",
+			booking.name,
+			{"docstatus": 1, "offline_payment_method": offline_payment_method},
+		)
+		return booking
+
+	def other_paid_type(self) -> str:
+		return EventTicketTypeFactory.create(
+			event=self.other_event, prices=[{"currency": "INR", "price": TICKET_PRICE}]
+		).name
+
+	def test_the_latest_payment_names_the_method(self):
+		booking = self.create_booking(self.event, ticket_type=self.inr)
+		self.pay(booking, make_payment_gateway(), "2026-01-01 10:00:00")
+		latest = make_payment_gateway()
+		self.pay(booking, latest, "2026-01-02 10:00:00")
+
+		self.assertEqual(self.totals(), [("INR", latest, 1, TICKET_PRICE)])
+
+	def test_payments_made_at_the_same_moment_take_the_last_name(self):
+		booking = self.create_booking(self.event, ticket_type=self.inr)
+		first, second = make_payment_gateway(), make_payment_gateway()
+		self.pay(booking, first, "2026-01-01 10:00:00")
+		self.pay(booking, second, "2026-01-01 10:00:00")
+
+		self.assertEqual(self.totals(), [("INR", second, 1, TICKET_PRICE)])
+
+	def test_each_gateway_is_its_own_row(self):
+		first, second = make_payment_gateway(), make_payment_gateway()
+		self.pay(self.create_booking(self.event, ticket_type=self.inr, payment_method="Card"), first)
+		self.pay(self.create_booking(self.event, ticket_type=self.inr, payment_method="Card"), second)
+
+		self.assertCountEqual(
+			self.totals(), [("INR", first, 1, TICKET_PRICE), ("INR", second, 1, TICKET_PRICE)]
+		)
+
+	def test_without_a_payment_gateway_the_booking_method_is_used(self):
+		unpaid_gateway = self.create_booking(self.event, ticket_type=self.inr, payment_method="Card")
+		self.pay(unpaid_gateway, None)
+		self.create_booking(self.event, ticket_type=self.inr, payment_method="Card")
+
+		self.assertEqual(self.totals(), [("INR", "Card", 2, 2 * TICKET_PRICE)])
+
+	def test_offline_bookings_use_the_method_the_buyer_picked(self):
+		self.approved_offline_booking("UPI")
+		self.approved_offline_booking(None)
+		self.approved_offline_booking("")
+
+		self.assertEqual(
+			self.totals(), [("INR", "Offline", 2, 2 * TICKET_PRICE), ("INR", "UPI", 1, TICKET_PRICE)]
+		)
+
+	def test_an_offline_booking_ignores_its_gateway_payment(self):
+		booking = self.approved_offline_booking("UPI")
+		self.pay(booking, make_payment_gateway())
+
+		self.assertEqual(self.totals(), [("INR", "UPI", 1, TICKET_PRICE)])
+
+	def test_counts_only_submitted_paid_bookings_with_an_amount(self):
+		self.create_booking(self.event, ticket_type=self.inr, payment_method="Card")
+		self.create_booking(self.event, ticket_type=self.inr, payment_method="Card", submit=False)
+		self.create_booking(self.event, ticket_type=self.inr, payment_method="Card", payment_status="Unpaid")
+		self.create_booking(
+			self.event,
+			ticket_type=EventTicketTypeFactory.create(event=self.event).name,
+			payment_method="Card",
+		)
+		self.create_booking(self.other_event, ticket_type=self.other_paid_type(), payment_method="Card")
+
+		self.assertEqual(self.totals(), [("INR", "Card", 1, TICKET_PRICE)])
+
+	def test_orders_by_currency_then_largest_amount(self):
+		self.create_booking(self.event, ticket_type=self.usd, currency="USD", payment_method="Card")
+		self.create_booking(self.event, ticket_type=self.inr, payment_method="Card")
+		self.create_booking(self.event, ticket_type=self.inr, attendees=3, payment_method="Wallet")
+
+		self.assertEqual(
+			self.totals(),
+			[
+				("INR", "Wallet", 1, 3 * TICKET_PRICE),
+				("INR", "Card", 1, TICKET_PRICE),
+				("USD", "Card", 1, 30),
+			],
+		)
+
+	def test_an_event_without_paid_bookings_has_no_totals(self):
+		self.assertEqual(self.totals(), [])
+
+
 class TestPaymentDoctypePermissions(TransactionsTestCase):
 	def can_read(self, user: str, doctype: str, name: str) -> bool:
 		with self.set_user(user):
@@ -399,7 +541,8 @@ class TestPaymentDoctypePermissions(TransactionsTestCase):
 	def test_event_payment_follows_the_transactions_rule(self):
 		payment = self.payment.name
 		self.assertTrue(self.can_read(self.manager, "Event Payment", payment))
-		self.assertTrue(self.can_read(self.ticketing_editor, "Event Payment", payment))
+		self.assertTrue(self.can_read(self.payments_editor, "Event Payment", payment))
+		self.assertFalse(self.can_read(self.ticketing_editor, "Event Payment", payment))
 		self.assertFalse(self.can_read(self.frontdesk, "Event Payment", payment))
 		self.assertFalse(self.can_read(self.guests_editor, "Event Payment", payment))
 		self.assertFalse(self.can_read(self.guests_viewer, "Event Payment", payment))

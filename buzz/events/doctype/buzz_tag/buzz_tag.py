@@ -17,7 +17,20 @@ class BuzzTag(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
-		color: DF.Literal["gray", "red", "orange", "yellow", "green", "cyan", "blue", "purple", "pink"]
+		color: DF.Literal[
+			"gray",
+			"red",
+			"orange",
+			"amber",
+			"yellow",
+			"green",
+			"teal",
+			"cyan",
+			"blue",
+			"violet",
+			"purple",
+			"pink",
+		]
 		document_type: DF.Link
 		label: DF.Data
 		team: DF.Link

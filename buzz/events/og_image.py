@@ -39,14 +39,18 @@ COLOURS = {
 
 
 def generate(event_name: str):
+	from buzz.events import schedule_og_image
+
 	# Not `event`: frappe.enqueue takes that keyword for itself
 	doc = frappe.get_doc("Buzz Event", event_name)
 	if not doc.is_published:
+		schedule_og_image.enqueue_for_event(str(doc.name))
 		return
 	render_if_stale(EventOgImage(doc))
 	# Form images show the event's banner, title and theme, so they follow it
 	for form in frappe.get_all("Buzz Form", filters={"event": doc.name, "publish": 1}, pluck="name"):
 		enqueue_generate_form(form)
+	schedule_og_image.enqueue_for_event(str(doc.name))
 
 
 def generate_form(form_name: str):
@@ -168,6 +172,10 @@ class EventOgImage(OgImage):
 
 	def build_meta_line(self) -> str:
 		page = EventPage(self.event.route)
+		venue = page.venue()
+		place = _("Online") if self.event.medium == "Online" else venue and venue["name"]
+		if not self.event.start_date:
+			return " · ".join([_("Date to be announced"), place or _("Venue to be announced")])
 		start, end = getdate(self.event.start_date), getdate(self.event.end_date or self.event.start_date)
 		if start == end:
 			time = format_time(self.event.start_time)
@@ -180,8 +188,6 @@ class EventOgImage(OgImage):
 			date = f"{start.day}{RANGE_SEPARATOR}{format_date(end, 'd MMM')}"
 		else:
 			date = f"{format_date(start, 'd MMM')}{RANGE_SEPARATOR}{format_date(end, 'd MMM')}"
-		venue = page.venue()
-		place = _("Online") if self.event.medium == "Online" else venue and venue["name"]
 		return " · ".join(part for part in [date, place] if part)
 
 	def hash_parts(self) -> list:

@@ -76,8 +76,9 @@ class TestProfileOgImage(IntegrationTestCase):
 
 	def test_a_hidden_profile_has_no_image(self):
 		generate(self.team)
-		frappe.db.set_value("Buzz Event", self.event, "is_published", 0)
-		self.addCleanup(frappe.db.set_value, "Buzz Event", self.event, "is_published", 1)
+		username = frappe.db.get_value("User", self.user, "username")
+		frappe.db.set_value("User", self.user, "username", None)
+		self.addCleanup(frappe.db.set_value, "User", self.user, "username", username)
 		generate(self.team)
 
 		self.assertIsNone(self.og_image())

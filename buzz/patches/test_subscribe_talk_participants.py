@@ -11,6 +11,7 @@ from buzz.tests.factories import (
 	UserFactory,
 )
 from buzz.tests.utils import mute_outgoing_email
+from buzz.users import email_of
 
 
 class TestSubscribeTalkParticipants(TeamPermissionTestCase):
@@ -29,7 +30,9 @@ class TestSubscribeTalkParticipants(TeamPermissionTestCase):
 			with self.set_user(user):
 				add_comment("Talk Proposal", self.proposal, "<p>Before subscriptions</p>")
 		CommunicationFactory.create(
-			reference_name=self.proposal, sent_or_received="Sent", sender=f"Manager <{self.manager}>"
+			reference_name=self.proposal,
+			sent_or_received="Sent",
+			sender=f"Manager <{email_of(self.manager)}>",
 		)
 		frappe.db.delete("Buzz Notification Subscription", {"reference_name": self.proposal})
 		frappe.db.set_value("Buzz Team Membership", {"team": self.team_a, "user": self.leaver}, "enabled", 0)

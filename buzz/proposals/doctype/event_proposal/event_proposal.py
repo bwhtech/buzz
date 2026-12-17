@@ -8,6 +8,7 @@ from frappe.model.mapper import get_mapped_doc
 from frappe.utils.data import get_url_to_form, getdate, today
 
 from buzz import telemetry
+from buzz.subscriptions import notify_users
 
 
 class EventProposal(Document):
@@ -48,6 +49,17 @@ class EventProposal(Document):
 		telemetry.capture(
 			"event_proposal_submitted", {"medium": self.medium, "free_event": bool(self.free_event)}
 		)
+		# No team owns a proposal for a new event, so the site's System Managers hear of it. The
+		# dashboard has no page for proposals yet, and Buzz never links people to Desk.
+		notify_users(
+			"event_proposal",
+			frappe.get_all(
+				"Has Role", filters={"role": "System Manager", "parenttype": "User"}, pluck="parent"
+			),
+			_("New event proposal: {0}").format(self.title),
+			self.doctype,
+			self.name,
+		)
 
 	def validate_dates(self):
 		if getdate(self.start_date) < getdate(today()):
@@ -70,7 +82,7 @@ class EventProposal(Document):
 
 		self.create_event()
 
-	@frappe.whitelist()
+	@frappe.whitelist(methods=["POST"])
 	def create_host(self):
 		self.check_permission("write")
 

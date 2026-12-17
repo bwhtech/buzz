@@ -7,7 +7,7 @@ defineProps<{
 	// A lucide-* name; the illustration slot stays for anything richer.
 	icon?: string
 	// A solid button under the text; the default slot takes anything else.
-	action?: (ButtonProps & { onClick: () => void }) | null
+	action?: (ButtonProps & { onClick?: () => void }) | null
 }>()
 </script>
 
@@ -20,9 +20,16 @@ defineProps<{
 		</div>
 
 		<h2 class="text-lg-medium text-ink-gray-8">{{ title }}</h2>
-		<p v-if="description" class="text-base text-ink-gray-5">{{ description }}</p>
+		<p
+			v-if="description || $slots.description"
+			class="max-w-sm text-pretty text-p-base text-ink-gray-5 [&_code]:rounded-2 [&_code]:bg-surface-gray-2 [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.9em] [&_code]:text-ink-gray-7"
+		>
+			<slot name="description">{{ description }}</slot>
+		</p>
 		<div v-if="$slots.default || action" class="mt-2">
-			<slot><Button variant="solid" v-bind="action" /></slot>
+			<!-- A slot whose content is all v-if'd away renders this fallback, so it needs
+			     its own guard or it shows as an empty solid pill. -->
+			<slot><Button v-if="action" variant="solid" v-bind="action" /></slot>
 		</div>
 	</div>
 </template>

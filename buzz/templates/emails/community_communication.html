@@ -1,0 +1,6 @@
+{#- Every follower email. `message` is the body an organizer wrote or an automation rendered. -#}
+{% extends "buzz/templates/emails/base.html" %}
+
+{% block content %}{{ message }}{% endblock %}
+
+{% block reason %}{% include "buzz/templates/emails/_unsubscribe_footer.html" %}{% endblock %}

@@ -3,7 +3,12 @@ import createGlobe from "cobe"
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue"
 
 import PreviewCard from "./PreviewCard.vue"
-import { type Scene, previewAddress, scene } from "./useOnboarding"
+import { type Scene, previewAddress, scene as onboardingScene } from "./useOnboarding"
+
+// Follows the onboarding step by default; a page outside onboarding names its own scene.
+const props = defineProps<{ scene?: Scene; address?: string }>()
+const shownScene = computed(() => props.scene ?? onboardingScene.value)
+const shownAddress = computed(() => props.address ?? previewAddress.value)
 
 type City = [lat: number, lng: number]
 type Globe = ReturnType<typeof createGlobe>
@@ -43,13 +48,13 @@ const setups: Record<Scene, () => SceneSetup> = {
 	done: () => ({ cities: WORLD, size: 0.04, focus: null }),
 }
 
-const revealed = computed(() => scene.value !== "profile")
+const revealed = computed(() => shownScene.value !== "profile")
 const canvas = ref<HTMLCanvasElement>()
 const ready = ref(false)
 let globe: Globe | null = null
 let phi = 4.6
 let theta = 0.3
-let setup = setups[scene.value]()
+let setup = setups[shownScene.value]()
 let bloomStart = performance.now()
 
 const easeOut = (progress: number) => 1 - (1 - Math.min(Math.max(progress, 0), 1)) ** 3
@@ -113,8 +118,8 @@ function draw() {
 	requestAnimationFrame(() => (ready.value = true))
 }
 
-watch(scene, () => {
-	setup = setups[scene.value]()
+watch(shownScene, () => {
+	setup = setups[shownScene.value]()
 	bloomStart = performance.now()
 })
 
@@ -142,12 +147,12 @@ onBeforeUnmount(() => {
 		/>
 		<div class="card-group relative -mt-32 flex w-full flex-col items-center gap-4">
 			<Transition name="preview-card" mode="out-in">
-				<div :key="scene" class="flex w-full justify-center">
-					<PreviewCard :scene="scene" />
+				<div :key="shownScene" class="flex w-full justify-center">
+					<PreviewCard :scene="shownScene" />
 				</div>
 			</Transition>
 			<p class="max-w-full break-all text-center font-mono text-xs text-ink-gray-5">
-				{{ previewAddress }}
+				{{ shownAddress }}
 			</p>
 		</div>
 	</div>

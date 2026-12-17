@@ -16,6 +16,7 @@ import CommandPaletteDialog from "@/components/dashboard/command-palette/Command
 import { paletteOpen } from "@/components/dashboard/command-palette/paletteOpen"
 import ManagerSidebarHeader from "@/components/dashboard/ManagerSidebarHeader.vue"
 import NotificationsPanel from "@/components/dashboard/notifications/NotificationsPanel.vue"
+import WhatsNewCard from "@/components/dashboard/whats-new/WhatsNewCard.vue"
 import WorkspaceOpening from "@/components/dashboard/WorkspaceOpening.vue"
 import UserMenu from "@/components/UserMenu.vue"
 import { openingTeam } from "@/composables/useWorkspaceOpening"
@@ -51,9 +52,21 @@ const fullScreen = computed(() => Boolean(route.meta.fullScreen))
 const sidebarColumn = useTemplateRef<HTMLElement>("sidebarColumn")
 const { width: sidebarWidth } = useElementSize(sidebarColumn)
 const reducedMotion = usePreferredReducedMotion()
+// A builder opened directly starts covered: until the sidebar is measured it sits out of
+// flow, and the panel only animates from the frame after.
+const sidebarMeasured = ref(false)
+const panelAnimates = ref(false)
+watch(sidebarWidth, (width) => {
+	if (!width || sidebarMeasured.value) return
+	sidebarMeasured.value = true
+	requestAnimationFrame(() => requestAnimationFrame(() => (panelAnimates.value = true)))
+})
+const sidebarStyle = computed(() =>
+	fullScreen.value && !sidebarMeasured.value ? { position: "absolute" as const } : undefined,
+)
 const panelStyle = computed(() => ({
-	marginLeft: fullScreen.value ? `-${sidebarWidth.value}px` : "0",
-	transitionDuration: reducedMotion.value === "reduce" ? "0ms" : undefined,
+	marginLeft: fullScreen.value && sidebarMeasured.value ? `-${sidebarWidth.value}px` : "0",
+	transitionDuration: reducedMotion.value === "reduce" || !panelAnimates.value ? "0ms" : undefined,
 }))
 
 // Leaving the root pushes the sidebar left, returning to it pulls back right.
@@ -66,7 +79,7 @@ watch(headerKey, (key, previous) => {
 <template>
 	<!-- Not DesktopShell: it points page headers at its own bar, outside the rounded panel. -->
 	<div class="flex h-full">
-		<div ref="sidebarColumn" class="flex h-full shrink-0" :inert="fullScreen">
+		<div ref="sidebarColumn" class="flex h-full shrink-0" :style="sidebarStyle" :inert="fullScreen">
 			<Sidebar>
 				<!-- px-1: puts the header mark on the item-icon centerline, in every state.
 				     h-14 holds the height while two states overlap mid-transition. -->
@@ -135,6 +148,7 @@ watch(headerKey, (key, previous) => {
 				</div>
 
 				<div class="mt-auto flex flex-col gap-2 px-2 py-2">
+					<WhatsNewCard />
 					<NotificationsPanel />
 					<SidebarItem
 						:label="discoverEvents.label"
