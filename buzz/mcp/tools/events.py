@@ -54,13 +54,11 @@ class VenueInput(ToolArguments):
 		min_length=1,
 		description="Display name of the venue (optional only if map_link carries a place name).",
 	)
-	place_id: str | None = Field(
-		default=None, min_length=1, description="Google Place ID from list_event_records(resource='venues')."
-	)
+	place_id: str | None = Field(default=None, min_length=1, description="Google Place ID from find_venues.")
 	session_token: str | None = Field(
 		default=None,
 		min_length=1,
-		description="session_token from list_event_records(resource='venues') when using place_id.",
+		description="session_token from find_venues when using place_id.",
 	)
 	map_link: str | None = Field(
 		default=None,
@@ -182,7 +180,7 @@ class ManageEventArguments(ToolArguments):
 	about: str | None = Field(default=None, description="Event description, HTML allowed")
 	venue: str | None = Field(
 		default=None,
-		description="Saved Event Venue name from list_event_records(resource='venues').",
+		description="Saved Event Venue name from find_venues.",
 	)
 	new_venue: VenueInput | None = Field(
 		default=None,
@@ -382,6 +380,14 @@ def event_overview(event: str) -> dict:
 	}
 
 
+CREATED_NEXT_STEP = (
+	"The event starts with a free 'Normal' ticket tier, a 'Main Track' in its schedule, and "
+	"registrations closed. Edit the tier with manage_ticketing instead of adding a duplicate, and open "
+	"registrations with manage_form(action='set_state', event=..., form_type='registration', closed=false) "
+	"once tickets are ready."
+)
+
+
 def manage_event(
 	action: str,
 	team: str | None,
@@ -404,7 +410,7 @@ def manage_event(
 		post_updates = {key: fields[key] for key in POST_CREATE_UPDATE_FIELDS if fields.get(key) is not None}
 		if post_updates:
 			update_event(created.name, **post_updates)
-		return event_overview(created.name)
+		return {**event_overview(created.name), "next_step": CREATED_NEXT_STEP}
 	if new_venue:
 		event_doc = manageable_event(event, "details")
 		fields["venue"] = create_venue(team=event_doc.team, **new_venue)["name"]
@@ -441,7 +447,8 @@ MANAGE_EVENT = write_tool(
 	description=(
 		"Create an event, update event details (or publish it), save a team venue, or edit the event's "
 		"schedule/programme (days, tracks, talks, breaks, publish). Pass new_venue to create and link "
-		"a venue in one call, or action='create_venue' to save one."
+		"a venue in one call, or action='create_venue' to save one. Changing the date, time, time zone, "
+		"venue or medium of a published event emails every guest, so confirm with the user first."
 	),
 	arguments=ManageEventArguments,
 	handler=manage_event,

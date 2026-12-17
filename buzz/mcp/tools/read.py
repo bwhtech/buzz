@@ -1,7 +1,8 @@
 from typing import Literal
 
 import frappe
-from frappe.mcp.tools import DocumentName
+from frappe.mcp.tools import DocumentName, ToolArguments
+from frappe.utils import add_days, getdate
 from pydantic import Field, model_validator
 
 from buzz.api.booking.requests import get_requests
@@ -21,6 +22,7 @@ from buzz.api.schemas import jsonify_value
 from buzz.api.sponsorships.enquiries import event_enquiries
 from buzz.api.tickets.exceptions import TicketNotFound
 from buzz.api.transactions import get_transaction_summary
+from buzz.mcp.schemas import Guest, GuestPage, ProposalPage, RequestRow
 from buzz.mcp.tools import Audience, FormType, PageArguments, only, read_only_tool, require
 from buzz.mcp.tools.events import event_overview
 
@@ -40,6 +42,7 @@ VIEW_ALLOWED = {
 
 PAGED_SEARCH_RECORDS = frozenset({"resource", "event", "search", "start", "limit"})
 EVENT_PAGED_RECORDS = frozenset({"resource", "event", "start", "limit"})
+CONTACT_FIELDTYPES = ("Email", "Phone")
 RECORD_ALLOWED = {
 	"guests": PAGED_SEARCH_RECORDS,
 	"proposals": PAGED_SEARCH_RECORDS,
@@ -47,7 +50,6 @@ RECORD_ALLOWED = {
 	"waitlist_requests": EVENT_PAGED_RECORDS,
 	"guest": frozenset({"resource", "event", "id"}),
 	"forms": frozenset({"resource", "event"}),
-	"venues": frozenset({"resource", "team", "search"}),
 }
 
 
@@ -107,17 +109,8 @@ class EventRecordsArguments(PageArguments):
 		"waitlist_requests",
 		"proposals",
 		"forms",
-		"venues",
 	]
-	event: DocumentName | None = Field(
-		default=None,
-		description="Event name from get_my_buzz(resource='events'). Required for all resources except venues.",
-	)
-	team: str | None = Field(
-		default=None,
-		min_length=1,
-		description="Team name from get_my_buzz(resource='teams'). Required when resource is venues.",
-	)
+	event: DocumentName = Field(description="Event name from get_my_buzz(resource='events').")
 	id: str | None = Field(
 		default=None,
 		min_length=1,
@@ -125,16 +118,12 @@ class EventRecordsArguments(PageArguments):
 	)
 	search: str | None = Field(
 		default=None,
-		description="Search term for guests, proposals or venues.",
+		description="Search term for guests or proposals.",
 	)
 
 	@model_validator(mode="after")
 	def validate_resource(self):
 		only(self, RECORD_ALLOWED[self.resource], self.resource)
-		if self.resource == "venues":
-			require(bool(self.team), "team is required when resource is venues")
-		else:
-			require(self.event is not None, f"event is required when resource is {self.resource}")
 		if self.resource == "guest":
 			require(bool(self.id), "id is required when resource is guest")
 		return self
@@ -169,7 +158,7 @@ def get_event_view(
 	if view == "sales":
 		return jsonify_value(get_transaction_summary(event))
 	if view == "trend":
-		return jsonify_value(get_event_registration_trend(event, days=days))
+		return registration_trend(event, days)
 	if view == "breakdown":
 		return get_registration_breakdown(event, question)
 	if view == "sponsors":
@@ -189,10 +178,20 @@ def get_event_view(
 	}
 
 
+def registration_trend(event: str, days: int) -> dict:
+	"""Only days with registrations; the card fills the quiet days from since and days."""
+	trend = jsonify_value(get_event_registration_trend(event, days=days))
+	return {
+		**trend,
+		"per_day": [row for row in trend["per_day"] if row["count"]],
+		"since": str(add_days(getdate(), 1 - days)),
+		"days": days,
+	}
+
+
 def list_event_records(
 	resource: str,
-	event: str | None,
-	team: str | None,
+	event: str,
 	id: str | None,
 	search: str | None,
 	start: int,
@@ -200,36 +199,49 @@ def list_event_records(
 ) -> dict:
 	# Contact details stay out of bulk lists; resource="guest" returns them for one guest at a time.
 	if resource == "guests":
-		page = jsonify_value(get_event_guests(event, search=search, start=start, limit=limit))
-		for guest in page["guests"]:
-			guest.pop("attendee_email", None)
-		return page
+		return GuestPage.shape(get_event_guests(event, search=search, start=start, limit=limit))
 	if resource == "guest":
 		guests = get_event_guests(event, name=id).guests
 		if not guests:
 			TicketNotFound.throw()
-		return jsonify_value(guests[0])
+		return Guest.shape(guests[0])
 	if resource in ("approval_requests", "waitlist_requests"):
 		request_type = "Approval" if resource == "approval_requests" else "Waitlist"
 		rows = get_requests(event, request_type)
-		page = [without_emails(jsonify_value(row)) for row in rows[start : start + limit]]
+		page = without_contact_answers([RequestRow.shape(row) for row in rows[start : start + limit]])
 		return {"requests": page, "total": len(rows), "has_next_page": start + limit < len(rows)}
 	if resource == "proposals":
-		page = jsonify_value(get_event_proposals(event, search=search, start=start, limit=limit))
-		for proposal in page["proposals"]:
-			for speaker in proposal["speakers"]:
-				speaker.pop("email", None)
-		return page
-	if resource == "forms":
-		return {"forms": list_event_forms(event)}
+		return ProposalPage.shape(get_event_proposals(event, search=search, start=start, limit=limit))
+	return {"forms": list_event_forms(event)}
+
+
+def without_contact_answers(rows: list[dict]) -> list[dict]:
+	"""Emails and phone numbers typed into form questions stay out of bulk lists too."""
+	contact = frappe.get_all(
+		"Additional Field",
+		filters={
+			"parenttype": "Event Booking",
+			"parent": ("in", [row["name"] for row in rows] or [""]),
+			"fieldtype": ("in", CONTACT_FIELDTYPES),
+		},
+		fields=["parent", "label"],
+	)
+	hidden = {(answer.parent, answer.label) for answer in contact}
+	for row in rows:
+		row["answers"] = [answer for answer in row["answers"] if (row["name"], answer["label"]) not in hidden]
+	return rows
+
+
+class FindVenuesArguments(ToolArguments):
+	team: str = Field(min_length=1, description="Team name from get_my_buzz(resource='teams').")
+	search: str | None = Field(
+		default=None,
+		description="Venue name, address or city. Searches saved venues, and Google Places when enabled.",
+	)
+
+
+def find_team_venues(team: str, search: str | None) -> dict:
 	return find_venues(team, query=search)
-
-
-def without_emails(row: dict) -> dict:
-	row.pop("buyer_email", None)
-	for attendee in row["attendees"]:
-		attendee.pop("email", None)
-	return row
 
 
 GET_EVENT_VIEW = read_only_tool(
@@ -247,13 +259,22 @@ GET_EVENT_VIEW = read_only_tool(
 LIST_EVENT_RECORDS = read_only_tool(
 	name="list_event_records",
 	description=(
-		"List an event's guests, approval or waitlist requests, talk proposals, forms, or a team's venues "
-		"(and Google Places when enabled), or look up one guest with email via resource='guest'. "
-		"Bulk lists omit email addresses."
+		"List an event's guests, approval or waitlist requests, talk proposals or forms, "
+		"or look up one guest with email via resource='guest'. Bulk lists omit email addresses."
 	),
 	arguments=EventRecordsArguments,
 	handler=list_event_records,
+)
+
+FIND_VENUES = read_only_tool(
+	name="find_venues",
+	description=(
+		"Find a venue or location for a team's event: lists the team's saved venues and, when "
+		"Google Places is enabled, matching places. Use before manage_event to set or create a venue."
+	),
+	arguments=FindVenuesArguments,
+	handler=find_team_venues,
 	open_world=True,
 )
 
-ORGANIZER_READ_TOOLS = (GET_EVENT_VIEW, LIST_EVENT_RECORDS)
+ORGANIZER_READ_TOOLS = (GET_EVENT_VIEW, LIST_EVENT_RECORDS, FIND_VENUES)

@@ -24,7 +24,10 @@ def require(condition: bool, message: str) -> None:
 
 def only(args: ToolArguments, allowed: set[str] | frozenset[str], label: str) -> None:
 	extra = args.model_fields_set - allowed
-	require(not extra, f"{', '.join(sorted(extra))} not valid for {label}")
+	require(
+		not extra,
+		f"{', '.join(sorted(extra))} not valid for {label}; it takes {', '.join(sorted(allowed))}",
+	)
 
 
 def read_only_tool(

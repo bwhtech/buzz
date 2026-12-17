@@ -21,6 +21,7 @@ from buzz.tests.factories import (
 	BuzzTeamMembershipFactory,
 	EventBookingFactory,
 	EventTalkFactory,
+	EventTicketFactory,
 	EventTicketTypeFactory,
 	EventVenueFactory,
 	SpeakerProfileFactory,
@@ -68,23 +69,31 @@ class TestEventAndVenueTools(McpToolTestCase):
 	def test_find_venues_falls_back_gracefully_when_google_fails(self):
 		saved = EventVenueFactory.create(team=self.team_a, venue_name="Backup Hall", address="Pune")
 		with patch("buzz.api.maps.services.GooglePlaces.search", side_effect=PlaceSearchFailed):
-			result = self.call(
-				self.alice, "list_event_records", resource="venues", team=self.team_a, search="Backup"
-			)
+			result = self.call(self.alice, "find_venues", team=self.team_a, search="Backup")
 
 		self.assertEqual([venue["name"] for venue in result["saved_venues"]], [saved.name])
 		self.assertEqual(result["google_places"], [])
 		self.assertIsNone(result["session_token"])
 		self.assertIn("Google Maps or OpenStreetMap", result["next_step"])
 
+	def test_event_cannot_use_another_teams_venue(self):
+		theirs = EventVenueFactory.create(team=self.team_b, venue_name="Their Hall", address="Goa")
+		with self.assertRaises(frappe.PermissionError):
+			self.call(
+				self.alice,
+				"manage_event",
+				action="update",
+				event=str(self.event_a),
+				medium="In Person",
+				venue=theirs.name,
+			)
+
 	def test_viewer_can_find_saved_venues_but_cannot_create(self):
 		viewer = UserFactory.create_once("mcp-venue-viewer@example.com").name
 		BuzzTeamMembershipFactory.create(team=self.team_a, user=viewer, team_role="Viewer")
 		EventVenueFactory.create(team=self.team_a, venue_name="Viewer Visible Hall", address="Delhi")
 		with patch("buzz.api.maps.venues.place_search_enabled", return_value=False):
-			result = self.call(
-				viewer, "list_event_records", resource="venues", team=self.team_a, search="Viewer"
-			)
+			result = self.call(viewer, "find_venues", team=self.team_a, search="Viewer")
 		self.assertEqual(len(result["saved_venues"]), 1)
 		with self.assertRaises(CannotAddVenues):
 			self.call(
@@ -219,6 +228,7 @@ class TestFormTools(McpToolTestCase):
 		)
 		self.assertEqual(by_type["name"], by_id["name"])
 		self.assertEqual(self.fieldnames(by_type)[:3], ["buyer_name", "buyer_email", "buyer_phone"])
+		self.assertTrue(all(question["fieldtype"] for question in by_type["questions"]))
 
 	def test_view_collaborator_cannot_read_talk_form(self):
 		with self.assertRaises(CannotManageEvent):
@@ -360,6 +370,20 @@ class TestSubmissionAndAnnouncementTools(McpToolTestCase):
 		self.assertTrue(self.requests(limit=1)["has_next_page"])
 		self.assertFalse(self.requests(start=total - 1, limit=1)["has_next_page"])
 
+	def test_request_list_leaves_out_contact_answers(self):
+		booking = frappe.get_doc("Event Booking", self.request())
+		booking.append(
+			"additional_fields",
+			{"fieldname": "mobile", "label": "Mobile", "value": "+91-98", "fieldtype": "Phone"},
+		)
+		booking.append(
+			"additional_fields",
+			{"fieldname": "company", "label": "Company", "value": "Acme", "fieldtype": "Data"},
+		)
+		booking.save(ignore_permissions=True)
+		row = next(row for row in self.requests(limit=50)["requests"] if row["name"] == booking.name)
+		self.assertEqual(row["answers"], [{"label": "Company", "value": "Acme"}])
+
 	def test_guests_editor_approves(self):
 		editor = BuzzEventCollaboratorFactory.create("accepted", event=self.event_a, guests_access="Edit")
 		booking = self.request()
@@ -452,6 +476,20 @@ class TestAnalyticsAndSponsorTools(McpToolTestCase):
 		counts = {group["answer"]: group["count"] for group in result["groups"]}
 		self.assertEqual(counts, {"Frappe": 2, "Acme": 1, "Not answered": 1})
 		self.assertEqual(result["total"], 4)
+
+	def test_breakdown_refuses_standard_and_contact_questions(self):
+		BuzzFormFactory.add_question(
+			self.event, "Event Booking Attendee", label="Mobile", fieldname="mobile", fieldtype="Phone"
+		)
+		for question in ("buyer_name", "mobile"):
+			with self.subTest(question=question), self.assertRaises(frappe.ValidationError):
+				self.call(self.alice, "get_event_view", event=self.event, view="breakdown", question=question)
+
+	def test_trend_sends_only_days_with_registrations(self):
+		EventBookingFactory.create(event=self.event, attendees=[self.attendee()]).submit()
+		trend = self.call(self.alice, "get_event_view", event=self.event, view="trend", days=7)
+		self.assertEqual([row["count"] for row in trend["per_day"]], [1])
+		self.assertEqual((trend["since"], trend["days"]), (str(add_days(today(), -6)), 7))
 
 	def test_skips_cancelled_tickets_and_blank_answers(self):
 		booking = EventBookingFactory.create(
@@ -646,3 +684,28 @@ class TestScheduleTools(McpToolTestCase):
 				event=str(self.event_a),
 				schedule={"add_items": [{"date": day, "start_time": "09:00:00", "track": other_track}]},
 			)
+
+
+class TestMyBuzzTools(McpToolTestCase):
+	def test_booking_is_a_trimmed_receipt_for_its_buyer_only(self):
+		booking = self.call(self.booker, "get_my_buzz", resource="booking", id=self.booking)
+		self.assertEqual([ticket["name"] for ticket in booking["tickets"]], [self.ticket])
+		self.assertEqual(str(booking["event"]), str(self.event_a))
+		self.assertFalse({"doc", "owner", "modified_by", "payments"} & booking.keys())
+		# Organizers read guests through list_event_records, not someone else's receipt.
+		with self.assertRaises(frappe.PermissionError):
+			self.call(self.alice, "get_my_buzz", resource="booking", id=self.booking)
+
+	def test_zoom_link_goes_only_to_the_attendee(self):
+		friend = EventTicketFactory.create(
+			"submitted", event=self.event_a, booking=self.booking, attendee_email="mcp-friend@example.com"
+		).name
+		zoom = {"join_url": "https://zoom.example/j/1"}
+		with patch("buzz.api.tickets.services.TicketService.zoom_registration", return_value=zoom):
+			own = self.call(self.booker, "get_my_buzz", resource="ticket", id=self.ticket)
+			booked_for_friend = self.call(self.booker, "get_my_buzz", resource="ticket", id=friend)
+			with self.assertRaises(REFUSED_ERRORS):
+				self.call(self.alice, "get_my_buzz", resource="ticket", id=self.ticket)
+		self.assertEqual(own["zoom_join_url"], zoom["join_url"])
+		self.assertIsNone(booked_for_friend["zoom_join_url"])
+		self.assertEqual(booked_for_friend["booking"], self.booking)

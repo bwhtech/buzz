@@ -105,12 +105,26 @@ def resolve_form_name(event: str, form_type: str, ptype: str = "read") -> str:
 
 def form_detail(doc: "BuzzForm") -> dict:
 	settings = {field: doc.get(field) for field in FORM_SETTING_FIELDS}
+	standard = form_type(doc.form_doctype).standard_fields(doc.form_doctype)
 	return {
 		**form_summary(doc),
 		**settings,
 		"event": str(doc.event),
-		"questions": [{field: row.get(field) for field in QUESTION_FIELDS} for row in doc.questions],
+		"questions": [question_detail(row, standard) for row in doc.questions],
 	}
+
+
+def question_detail(row, standard: dict) -> dict:
+	# A check set in this request is still a bool on the row; send 0/1 as a saved row has.
+	question = {field: as_stored(row.get(field)) for field in QUESTION_FIELDS}
+	# Standard rows store no fieldtype of their own; the doctype field they stand for has it.
+	if row.is_standard and not question["fieldtype"] and row.fieldname in standard:
+		question["fieldtype"] = standard[row.fieldname].fieldtype
+	return question
+
+
+def as_stored(value):
+	return int(value) if isinstance(value, bool) else value
 
 
 def set_form_state(event: str, form_type: str, closed: bool) -> dict:

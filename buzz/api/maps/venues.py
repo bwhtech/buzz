@@ -64,22 +64,24 @@ def saved_venues(team: str, term: str) -> list[dict]:
 def venue_next_step(term: str, google_enabled: bool, google_failed: bool, has_predictions: bool) -> str:
 	if has_predictions:
 		return (
-			"Use a name from saved_venues, or call create_venue with team, venue_name, place_id and "
+			"Pass a name from saved_venues as venue to manage_event, or create one with "
+			"manage_event(action='create_venue') or new_venue, using venue_name, place_id and "
 			"session_token from google_places."
 		)
 	if not google_enabled or google_failed:
 		return (
 			"Google Places search is not available on this site. If the venue is not in saved_venues, "
-			"ask the user for a Google Maps or OpenStreetMap link (or street address) and call create_venue."
+			"ask the user for a Google Maps or OpenStreetMap link (or street address) and pass it as "
+			"new_venue to manage_event."
 		)
 	if term:
 		return (
 			"No Google Places match found. Ask the user for a Google Maps or OpenStreetMap link "
-			"(or street address) and call create_venue."
+			"(or street address) and pass it as new_venue to manage_event."
 		)
 	return (
-		"Pass a name from saved_venues to create_event or update_event, or call find_venues with a "
-		"query to search Google Places."
+		"Pass a name from saved_venues as venue to manage_event, or call find_venues with search "
+		"to look up a new place."
 	)
 
 

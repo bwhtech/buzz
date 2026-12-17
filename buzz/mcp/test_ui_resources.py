@@ -6,7 +6,7 @@ from buzz.tests.mcp_test_case import McpTestCase
 
 UNIFIED_CARD = CARD_URI
 CARD_TOOLS = {"get_event_view", "manage_event", "manage_ticketing", "manage_form", "send_announcement"}
-NON_CARD_TOOLS = {"get_my_buzz", "list_event_records", "review_submissions"}
+NON_CARD_TOOLS = {"get_my_buzz", "list_event_records", "find_venues", "review_submissions"}
 INITIALIZE = {
 	"protocolVersion": "2025-11-25",
 	"capabilities": {},

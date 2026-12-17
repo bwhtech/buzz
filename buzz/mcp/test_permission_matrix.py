@@ -18,8 +18,8 @@ MATRIX = """
 variant                                 owner  collaborator  other_organizer  booker  stranger
 get_my_buzz:events                      yes    yes           yes              yes     yes
 get_my_buzz:bookings                    yes    yes           yes              yes     yes
-get_my_buzz:booking                     yes    yes           no               yes     no
-get_my_buzz:ticket                      yes    yes           no               yes     no
+get_my_buzz:booking                     no     no            no               yes     no
+get_my_buzz:ticket                      no     no            no               yes     no
 get_my_buzz:teams                       yes    yes           yes              yes     yes
 get_event_view:overview                 yes    yes           no               no      no
 get_event_view:tickets                  yes    no            no               no      no
@@ -38,7 +38,7 @@ list_event_records:approval_requests    yes    no            no               no
 list_event_records:waitlist_requests    yes    no            no               no      no
 list_event_records:proposals            yes    no            no               no      no
 list_event_records:forms                yes    yes           no               no      no
-list_event_records:venues               yes    no            no               no      no
+find_venues                             yes    no            no               no      no
 manage_event:create                     yes    no            no               no      no
 manage_event:update                     yes    no            no               no      no
 manage_event:create_venue               yes    no            no               no      no
@@ -82,6 +82,9 @@ class TestPermissionMatrix(McpToolTestCase):
 		registration = event_form(event, REGISTRATION_FORM_DOCTYPE)
 		registration.append(
 			"questions", {"label": "Removable", "fieldname": "removable", "fieldtype": "Data"}
+		)
+		registration.append(
+			"questions", {"label": "Company", "fieldname": "company", "fieldtype": "Data", "enabled": 1}
 		)
 		registration.save()
 		form = registration.name
@@ -128,10 +131,7 @@ class TestPermissionMatrix(McpToolTestCase):
 			),
 			"list_event_records:proposals": ("list_event_records", {"event": event, "resource": "proposals"}),
 			"list_event_records:forms": ("list_event_records", {"event": event, "resource": "forms"}),
-			"list_event_records:venues": (
-				"list_event_records",
-				{"team": self.team_a, "resource": "venues"},
-			),
+			"find_venues": ("find_venues", {"team": self.team_a}),
 			"manage_event:create": (
 				"manage_event",
 				{"action": "create", "team": self.team_a, "title": "Matrix Event"},
@@ -275,13 +275,13 @@ class TestToolVisibilityAndPayloads(McpToolTestCase):
 	def test_team_owner_gets_all_eight_tools(self):
 		with self.set_user(self.alice):
 			self.assertEqual(tools_for_user(), all_tools())
-			self.assertEqual(len(tools_for_user()), 8)
+			self.assertEqual(len(tools_for_user()), 9)
 
 	def test_team_viewer_gets_only_three_read_tools(self):
 		viewer = BuzzTeamMembershipFactory.create(team=self.team_a, team_role="Viewer").user
 		with self.set_user(viewer):
 			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_READ_TOOLS)
-			self.assertEqual(len(tools_for_user()), 3)
+			self.assertEqual(len(tools_for_user()), 4)
 
 	def test_view_collaborator_gets_only_three_read_tools(self):
 		with self.set_user(self.collaborator):

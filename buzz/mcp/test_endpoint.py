@@ -15,13 +15,14 @@ EXPECTED_TOOLS = {
 	"get_my_buzz",
 	"get_event_view",
 	"list_event_records",
+	"find_venues",
 	"manage_event",
 	"manage_ticketing",
 	"manage_form",
 	"review_submissions",
 	"send_announcement",
 }
-OPEN_WORLD_TOOLS = {"list_event_records", "manage_event", "review_submissions", "send_announcement"}
+OPEN_WORLD_TOOLS = {"find_venues", "manage_event", "review_submissions", "send_announcement"}
 
 
 class TestMcpEndpoint(McpTestCase):
@@ -91,6 +92,7 @@ class TestMcpEndpoint(McpTestCase):
 			("get_event_view", {"event": "1", "view": "schedule", "days": 7}),
 			("get_event_view", {"event": "1", "view": "form"}),
 			("list_event_records", {"resource": "venues", "event": "1"}),
+			("find_venues", {"search": "Hall"}),
 			("list_event_records", {"resource": "guests"}),
 			("manage_event", {"action": "create", "event": "1", "title": "Oops"}),
 			("manage_event", {"action": "update", "team": "t-1", "event": "1"}),
