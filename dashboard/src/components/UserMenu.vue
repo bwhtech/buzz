@@ -66,18 +66,6 @@ function afterSheetLeave() {
 	openWhatsNew("user-menu")
 }
 
-const whatsNewOption = computed(() =>
-	canShowWhatsNew.value
-		? [
-				{
-					label: __("What's new"),
-					icon: "lucide-sparkles",
-					onClick: () => openWhatsNew("user-menu"),
-				},
-			]
-		: [],
-)
-
 const reportIssue = () => window.open(NEW_ISSUE_URL, "_blank", "noopener")
 const logOut = () => session.logout.fetch()
 const logOutLabel = computed(() => (session.logout.loading ? __("Signing out…") : __("Log Out")))
@@ -105,7 +93,12 @@ const menu = computed<DropdownOptions>(() => [
 				icon: "lucide-settings",
 				onClick: openUserSettings,
 			},
-			...whatsNewOption.value,
+			{
+				label: __("What's new"),
+				icon: "lucide-sparkles",
+				condition: () => canShowWhatsNew.value,
+				onClick: () => openWhatsNew("user-menu"),
+			},
 			{
 				label: __("Theme"),
 				icon: "lucide-sun-moon",

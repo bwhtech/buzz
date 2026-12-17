@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { useEventListener, usePreferredReducedMotion } from "@vueuse/core"
 import { Button, Dialog } from "frappe-ui"
+import { DialogTitle } from "reka-ui"
 import { computed, ref, watch } from "vue"
 
 import WhatsNewClip from "@/components/dashboard/whats-new/WhatsNewClip.vue"
-import { markWhatsNewSeen, whatsNewEntries, whatsNewStart } from "@/composables/useWhatsNew"
+import {
+	markWhatsNewSeen,
+	whatsNewEntries as entries,
+	whatsNewStart,
+} from "@/composables/useWhatsNew"
 import { WHATS_NEW_RELEASE } from "@/whatsnew"
 
 const open = defineModel<boolean>("open", { default: false })
 
-const entries = whatsNewEntries
 const index = ref(0)
 const current = computed(() => entries.value[index.value])
 const isLast = computed(() => index.value === entries.value.length - 1)
@@ -35,6 +39,8 @@ const direction = ref(1)
 
 function goTo(next: number, byHand = true) {
 	if (next < 0 || next >= entries.value.length) return
+	// The active slide keeps its clip, so resetting its fill would leave it stuck.
+	if (byHand && next === index.value) return
 	manual.value ||= byHand
 	direction.value = next >= index.value ? 1 : -1
 	index.value = next
@@ -52,18 +58,18 @@ function onPlaying(value: boolean) {
 
 function onEnded() {
 	clipEnded.value = true
-	if (!manual.value && !isLast.value && reducedMotion.value !== "reduce")
+	if (open.value && !manual.value && !isLast.value && reducedMotion.value !== "reduce")
 		goTo(index.value + 1, false)
 }
 
 // Every close path counts as seen: Esc, backdrop, the close button and Got it.
 watch(
 	open,
-	(value) => {
+	(value, previous) => {
 		if (value) {
 			manual.value = false
 			goTo(whatsNewStart.value, false)
-		} else markWhatsNewSeen()
+		} else if (previous) markWhatsNewSeen()
 	},
 	{ immediate: true },
 )
@@ -79,7 +85,8 @@ watch(
 )
 
 useEventListener(document, "keydown", (event: KeyboardEvent) => {
-	if (!open.value) return
+	// Alt and Cmd arrows are the browser's back and forward.
+	if (!open.value || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
 	if (event.key === "ArrowRight") goTo(index.value + 1)
 	else if (event.key === "ArrowLeft") goTo(index.value - 1)
 })
@@ -87,7 +94,8 @@ useEventListener(document, "keydown", (event: KeyboardEvent) => {
 function pillFill(position: number) {
 	if (position < index.value) return { transform: "scaleX(1)" }
 	if (position > index.value) return { transform: "scaleX(0)" }
-	if (!duration.value) return { transform: "scaleX(1)" }
+	// Empty until the clip's length is known.
+	if (!duration.value) return { transform: "scaleX(0)" }
 	return {
 		animation: `whats-new-fill ${duration.value}s linear forwards`,
 		animationPlayState: playing.value ? "running" : "paused",
@@ -99,6 +107,7 @@ function pillFill(position: number) {
 	<Dialog v-model="open" bare size="2xl">
 		<template #default="{ close }">
 			<div v-if="current" class="relative overflow-hidden rounded-[inherit]">
+				<DialogTitle class="sr-only">{{ __("What's new") }}</DialogTitle>
 				<Transition name="slide" mode="out-in">
 					<div :key="current.id" :style="{ '--slide-from': `${direction * 8}px` }">
 						<WhatsNewClip
@@ -111,7 +120,9 @@ function pillFill(position: number) {
 							<span class="text-sm font-medium text-ink-gray-5">
 								{{ __("What's new") }} · {{ releaseDate }}
 							</span>
-							<h3 class="text-2xl font-semibold text-ink-gray-9">{{ current.title }}</h3>
+							<h3 class="text-2xl font-semibold text-ink-gray-9">
+								{{ current.title }}
+							</h3>
 							<p class="text-p-base text-ink-gray-7">{{ current.line }}</p>
 						</div>
 					</div>
@@ -147,8 +158,13 @@ function pillFill(position: number) {
 					</div>
 					<div class="ml-auto flex gap-2">
 						<Button v-if="index > 0" :label="__('Back')" @click="goTo(index - 1)" />
-						<Button v-if="isLast" variant="solid" :label="__('Got it')" autofocus @click="close" />
-						<Button v-else variant="solid" :label="__('Next')" autofocus @click="goTo(index + 1)" />
+						<!-- One button, so focus stays on it when Next turns into Got it. -->
+						<Button
+							variant="solid"
+							:label="isLast ? __('Got it') : __('Next')"
+							autofocus
+							@click="isLast ? close() : goTo(index + 1)"
+						/>
 					</div>
 				</div>
 			</div>

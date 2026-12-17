@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useDocumentVisibility } from "@vueuse/core"
+import { useDocumentVisibility, usePreferredReducedMotion } from "@vueuse/core"
 import { sidebarCollapsedKey } from "frappe-ui"
 import { computed, inject, ref } from "vue"
 
@@ -25,66 +25,75 @@ const entry = computed(() => whatsNewEntries.value[index.value])
 const next = () => (index.value = (index.value + 1) % whatsNewEntries.value.length)
 
 // The active dot's fill is the timer: when it finishes, the next update shows. It holds
-// while the pointer rests on the card or the tab is hidden, so text never changes mid-read.
+// while the pointer or focus rests on the card, the tab is hidden, or motion is reduced,
+// so text never changes mid-read.
 const hovered = ref(false)
+const focused = ref(false)
 const visibility = useDocumentVisibility()
-const paused = computed(() => hovered.value || visibility.value === "hidden")
+const reducedMotion = usePreferredReducedMotion()
+const paused = computed(
+	() =>
+		hovered.value ||
+		focused.value ||
+		visibility.value === "hidden" ||
+		reducedMotion.value === "reduce",
+)
 </script>
 
 <template>
 	<Transition name="card" appear>
 		<div
 			v-if="visible && entry"
-			role="button"
-			tabindex="0"
-			:aria-label="__('What\'s new: {0}', [entry.title])"
-			class="whats-new-card relative mb-1 flex cursor-pointer flex-col gap-1 rounded-5 bg-surface-elevation-1 p-1 shadow-sm ring-1 ring-outline-gray-1 focus-visible:outline-none focus-visible:focus-ring"
-			data-testid="whats-new-card"
-			@click="openWhatsNew('sidebar', index)"
-			@keydown.enter.prevent="openWhatsNew('sidebar', index)"
-			@keydown.space.prevent="openWhatsNew('sidebar', index)"
+			class="relative mb-1"
 			@pointerenter="hovered = true"
 			@pointerleave="hovered = false"
+			@focusin="focused = true"
+			@focusout="focused = false"
 		>
-			<span class="flex h-7 items-center gap-2 pl-2 pr-8">
-				<span class="text-sm font-semibold text-ink-gray-9">{{ __("What's new") }}</span>
-				<span v-if="whatsNewEntries.length > 1" class="flex gap-1" aria-hidden="true">
-					<span
-						v-for="(item, position) in whatsNewEntries"
-						:key="item.id"
-						class="relative h-1 overflow-hidden rounded-full bg-surface-gray-4 transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
-						:class="position === index ? 'w-3' : 'w-1'"
-					>
+			<button
+				:aria-label="__('What\'s new: {0}', [entry.title])"
+				class="whats-new-card flex w-full flex-col gap-1 rounded-5 bg-surface-elevation-1 p-1 text-left shadow-sm ring-1 ring-outline-gray-1 focus-visible:outline-none focus-visible:focus-ring"
+				data-testid="whats-new-card"
+				@click="openWhatsNew('sidebar', index)"
+			>
+				<span class="flex h-7 items-center gap-2 pl-2 pr-8">
+					<span class="text-sm font-semibold text-ink-gray-9">{{ __("What's new") }}</span>
+					<span v-if="whatsNewEntries.length > 1" class="flex gap-1" aria-hidden="true">
 						<span
-							v-if="position === index"
-							:key="index"
-							class="dot-fill absolute inset-0 origin-left bg-surface-gray-7"
-							:style="{ animationPlayState: paused ? 'paused' : 'running' }"
-							@animationend="next"
-						/>
+							v-for="(item, position) in whatsNewEntries"
+							:key="item.id"
+							class="relative h-1 overflow-hidden rounded-full bg-surface-gray-4 transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
+							:class="position === index ? 'w-3' : 'w-1'"
+						>
+							<span
+								v-if="position === index"
+								:key="index"
+								class="dot-fill absolute inset-0 origin-left bg-surface-gray-7"
+								:style="{ animationPlayState: paused ? 'paused' : 'running' }"
+								@animationend="next"
+							/>
+						</span>
 					</span>
 				</span>
-			</span>
+				<Transition name="swap" mode="out-in">
+					<span :key="entry.id" class="flex flex-col gap-1">
+						<WhatsNewDemo :entry="entry" />
+						<span class="flex flex-col px-2 pb-1.5 pt-1">
+							<span class="truncate text-sm font-medium text-ink-gray-9">{{ entry.title }}</span>
+							<span class="truncate text-xs text-ink-gray-6" :title="entry.line">{{
+								entry.line
+							}}</span>
+						</span>
+					</span>
+				</Transition>
+			</button>
 			<button
 				class="dismiss absolute right-1.5 top-1.5 z-10 flex size-6 items-center justify-center rounded-1 text-ink-gray-5 focus-visible:outline-none focus-visible:focus-ring"
 				:aria-label="__('Dismiss')"
-				@click.stop="markWhatsNewSeen"
-				@keydown.enter.stop
-				@keydown.space.stop
+				@click="markWhatsNewSeen"
 			>
 				<span class="lucide-x size-3.5" aria-hidden="true" />
 			</button>
-			<Transition name="swap" mode="out-in">
-				<span :key="entry.id" class="flex flex-col gap-1">
-					<WhatsNewDemo :entry="entry" />
-					<span class="flex flex-col px-2 pb-1.5 pt-1">
-						<span class="truncate text-sm font-medium text-ink-gray-9">{{ entry.title }}</span>
-						<span class="truncate text-xs text-ink-gray-6" :title="entry.line">{{
-							entry.line
-						}}</span>
-					</span>
-				</span>
-			</Transition>
 		</div>
 	</Transition>
 </template>

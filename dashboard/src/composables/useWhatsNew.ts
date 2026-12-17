@@ -32,8 +32,10 @@ export const canShowWhatsNew = computed(
 const seenHere = ref<string | null>(null)
 const seen = computed(() => seenHere.value ?? userResource.data?.whats_new_seen)
 
+// Waits for the user record, so a seen release never flashes the card while it loads.
 export const hasUnseenWhatsNew = computed(
-	() => canShowWhatsNew.value && isUnseen(seen.value, WHATS_NEW_RELEASE),
+	() =>
+		canShowWhatsNew.value && Boolean(userResource.data) && isUnseen(seen.value, WHATS_NEW_RELEASE),
 )
 
 const markSeen = useCall<unknown, { release: string }>({
@@ -46,12 +48,16 @@ export function openWhatsNew(source: "sidebar" | "user-menu" | "command-palette"
 	whatsNewStart.value = start
 	whatsNewMounted.value = true
 	whatsNewOpen.value = true
-	window.posthog?.capture("whats_new_opened", { source, release: WHATS_NEW_RELEASE })
+	window.posthog?.capture("whats_new_opened", {
+		source,
+		release: WHATS_NEW_RELEASE,
+	})
 }
 
 // Hides the card and dot at once; the server copy keeps it hidden on other devices.
 export function markWhatsNewSeen() {
 	if (!isUnseen(seen.value, WHATS_NEW_RELEASE)) return
 	seenHere.value = WHATS_NEW_RELEASE
-	markSeen.submit({ release: WHATS_NEW_RELEASE })
+	// A failed save only means the dialog shows again on the next visit.
+	markSeen.submit({ release: WHATS_NEW_RELEASE }).catch(() => {})
 }
