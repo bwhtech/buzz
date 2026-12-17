@@ -141,6 +141,7 @@ class BuzzEvent(Document):
 		self.validate_tax_settings()
 		self.validate_guest_verification_config()
 		self.clear_unused_location()
+		self.validate_venue_team()
 		self.validate_co_hosts()
 		self.validate_manual_co_hosts_enabled()
 		self.validate_linked_co_host_changes()
@@ -159,6 +160,14 @@ class BuzzEvent(Document):
 			self.venue = None
 		else:
 			self.meeting_link = None
+
+	def validate_venue_team(self):
+		"""A team's saved venues are its own; another team's would show its address on this event."""
+		if not self.venue or not self.has_value_changed("venue"):
+			return
+		venue_team = frappe.db.get_value("Event Venue", self.venue, "team")
+		if venue_team and venue_team != self.team:
+			frappe.throw(_("Pick a venue saved by this event's team."), frappe.PermissionError)
 
 	def has_schedule(self) -> bool:
 		return bool(self.start_date and self.start_time and self.end_time)
