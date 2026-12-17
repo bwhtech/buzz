@@ -108,18 +108,21 @@ class BuzzSettings(Document):
 	def alert_split_settings_change(self):
 		"""Money moves by these settings, so every System User hears about a change."""
 		before = self.get_doc_before_save() or frappe._dict()
+		# Fee and hold move no money while the switch stays off, as on sites that never use splits.
+		if not (before.get("enable_split_payments") or self.enable_split_payments):
+			return
 		changes = [
 			(field, before.get(field), self.get(field))
 			for field in SPLIT_FIELDS
 			if self.has_value_changed(field)
 		]
+		if not changes:
+			return
 		recipients = frappe.get_all(
 			"User",
-			{"enabled": 1, "user_type": "System User", "name": ("!=", "Guest")},
+			{"enabled": 1, "user_type": "System User", "name": ("!=", "Guest"), "email": ("is", "set")},
 			pluck="email",
 		)
-		if not (changes and recipients):
-			return
 
 		meta = frappe.get_meta(self.doctype)
 		rows = "".join(

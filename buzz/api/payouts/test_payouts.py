@@ -120,6 +120,16 @@ class TestPayoutAccount(PayoutApiTestCase):
 		for secret in SECRETS:
 			self.assertNotIn(secret, str(self.sendmail.call_args))
 
+	def test_owners_hear_of_a_submit_the_gateway_refused(self):
+		frappe.db.set_value("Buzz Team", self.team, "team_name", "<b>Asha</b>")
+		payment_testing.StubPayUClient.fail_next_onboarding_call("bank")
+
+		with self.assertRaises(frappe.ValidationError):
+			submit_payout_account(self.team, DETAILS)
+
+		self.sendmail.assert_called_once()
+		self.assertIn("&lt;b&gt;Asha&lt;/b&gt;", self.sendmail.call_args.kwargs["args"]["message"])
+
 	def test_refresh_shows_requirements_then_active(self):
 		mid = frappe.parse_json(
 			frappe.db.get_value(

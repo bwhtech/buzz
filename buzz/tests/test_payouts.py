@@ -209,6 +209,19 @@ class TestSwitchOff(SplitPaymentsTestCase):
 				self.assertIn(frappe.session.user, message)
 				self.set_split_settings(**before)
 
+	def test_fee_and_hold_changes_while_off_send_nothing(self):
+		self.make_system_user()
+		self.set_split_settings(enable_split_payments=0, platform_fee_percent=10, payout_hold_days=2)
+
+		settings = frappe.get_doc(SETTINGS)
+		settings.update({"platform_fee_percent": 20, "payout_hold_days": 5})
+		settings.save(ignore_permissions=True)
+
+		self.sendmail.assert_not_called()
+
+	def test_a_copied_event_does_not_carry_the_opt_out(self):
+		self.assertTrue(frappe.get_meta("Buzz Event").get_field("disable_split_payments").no_copy)
+
 	def test_a_save_without_split_changes_sends_nothing(self):
 		self.make_system_user()
 		self.set_split_settings(enable_split_payments=1, platform_fee_percent=10, payout_hold_days=2)

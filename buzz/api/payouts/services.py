@@ -1,6 +1,7 @@
 import frappe
 from bwh_payments import api as payments
 from frappe import _
+from frappe.utils import escape_html
 
 from buzz.api.payouts.exceptions import (
 	GatewayNotSplitCapable,
@@ -43,10 +44,13 @@ class PayoutService:
 
 	def submit(self, details: dict | str) -> PayoutAccount:
 		"""`details` go to the gateway and nowhere else, so nothing here logs or keeps them."""
-		account = payments.submit_linked_account(
-			self.gateway, PAYEE_DOCTYPE, self.team, frappe.parse_json(details)
-		)
-		self.email_owners()
+		try:
+			account = payments.submit_linked_account(
+				self.gateway, PAYEE_DOCTYPE, self.team, frappe.parse_json(details)
+			)
+		finally:
+			# Even a failed submit may have changed the bank account at the gateway.
+			self.email_owners()
 		return self.respond(account.name)
 
 	def refresh(self) -> PayoutAccount | None:
@@ -67,8 +71,11 @@ class PayoutService:
 		)
 		notify_by_email(
 			title=_("Payout details changed"),
-			message=_("{0} changed the payout details of {1}. If this was not you, contact support.").format(
-				frappe.session.user, frappe.db.get_value("Buzz Team", self.team, "team_name")
+			message=_(
+				"{0} submitted new payout details for {1}. If this was not you, contact support."
+			).format(
+				escape_html(frappe.session.user),
+				escape_html(frappe.db.get_value("Buzz Team", self.team, "team_name")),
 			),
 			recipients=[email for user in owners if (email := email_of(user))],
 		)
