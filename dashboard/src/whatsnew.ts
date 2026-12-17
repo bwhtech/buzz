@@ -3,7 +3,7 @@
 const MEDIA = "https://media.buzz.events/buzz/whatsnew"
 
 // The current release. Bump it with every new set of entries so organizers see them again.
-export const WHATS_NEW_RELEASE = "2026-12-15"
+export const WHATS_NEW_RELEASE = "2026-12-18"
 
 export interface WhatsNewEntry {
 	id: string
@@ -25,6 +25,14 @@ export function getWhatsNewEntries(): WhatsNewEntry[] {
 			icon: "lucide-bell",
 			video: `${MEDIA}/notifications-v1.mp4`,
 			poster: `${MEDIA}/notifications-v1.webp`,
+		},
+		{
+			id: "event-notifications",
+			title: __("Notifications per event"),
+			line: __("Choose email, inbox only or mute for each event from the bell in its header."),
+			icon: "lucide-bell-off",
+			video: `${MEDIA}/event-notifications-v1.mp4`,
+			poster: `${MEDIA}/event-notifications-v1.webp`,
 		},
 		{
 			id: "command-palette",
