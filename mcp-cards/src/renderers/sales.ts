@@ -31,8 +31,30 @@ function chart(values: number[]): SVGElement | null {
 	return stagger(svg, 40)
 }
 
-function dailyTotals(rows: Json[], value: (row: Json) => number): number[] {
+function dateAxis(since: string, days: number): string[] {
+	const start = new Date(`${since}T00:00:00Z`).getTime()
+	return Array.from({ length: days }, (_, index) =>
+		new Date(start + index * 86_400_000).toISOString().slice(0, 10),
+	)
+}
+
+function daysAgo(days: number): string {
+	const day = new Date()
+	day.setDate(day.getDate() - days)
+	return [day.getFullYear(), day.getMonth() + 1, day.getDate()]
+		.map((part) => String(part).padStart(2, "0"))
+		.join("-")
+}
+
+function dailyTotals(
+	rows: Json[],
+	value: (row: Json) => number,
+	since?: string,
+	days?: number,
+): number[] {
 	const byDate = new Map<string, number>()
+	// Quiet days are left out of the rows, so the axis is laid out first and filled in.
+	if (since && days) for (const day of dateAxis(since, days)) byDate.set(day, 0)
 	for (const row of rows) byDate.set(row.date, (byDate.get(row.date) ?? 0) + value(row))
 	return [...byDate.entries()]
 		.toSorted(([a], [b]) => a.localeCompare(b))
@@ -64,7 +86,16 @@ export function renderSales(summary: Json) {
 			.join(" · ")
 	const refunded = money("refunded")
 	const graph =
-		currencies.length === 1 ? chart(dailyTotals(summary.daily ?? [], (row) => row.collected)) : null
+		currencies.length === 1
+			? chart(
+					dailyTotals(
+						summary.daily ?? [],
+						(row) => row.collected,
+						daysAgo(CHART_DAYS - 1),
+						CHART_DAYS,
+					),
+				)
+			: null
 	mount(
 		caption("Sales", span("num", plural(bookings, "booking"))),
 		h(
@@ -85,7 +116,7 @@ export function renderTrend(trend: Json) {
 		.map((tier: Json) => ({ label: tier.ticket_type, count: tier.count }))
 	mount(
 		caption("Registrations", span("num", plural(trend.total ?? 0, "ticket"))),
-		chart(dailyTotals(trend.per_day ?? [], (row) => row.count)),
+		chart(dailyTotals(trend.per_day ?? [], (row) => row.count, trend.since, trend.days)),
 		list(countItems(tiers, false)),
 		trend.total ? null : footer("No registrations yet."),
 	)

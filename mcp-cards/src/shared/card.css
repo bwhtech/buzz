@@ -82,8 +82,17 @@ body {
 	color: var(--ink-3);
 }
 
+/* A long event title gives way, so the count beside it is never cut. */
+.caption .label {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .caption .status {
 	margin-left: auto;
+	flex-shrink: 0;
 	white-space: nowrap;
 }
 
