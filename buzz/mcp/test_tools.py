@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.utils import add_days, today
+from pydantic import ValidationError
 
 from buzz.api.events.exceptions import CannotManageEvent
 from buzz.api.maps.exceptions import CannotAddVenues, PlaceSearchFailed
@@ -12,6 +13,7 @@ from buzz.events.doctype.buzz_form.form_types import (
 	TALK_PROPOSAL_FORM_DOCTYPE,
 	event_form,
 )
+from buzz.mcp.registry import all_tools
 from buzz.tests.factories import (
 	BuzzEventCollaboratorFactory,
 	BuzzEventFactory,
@@ -247,6 +249,24 @@ class TestFormTools(McpToolTestCase):
 				view="form",
 				form_type="talk_proposal",
 			)
+
+	def test_ticketing_editor_closes_registration(self):
+		editor = BuzzEventCollaboratorFactory.create("accepted", event=self.event_a, ticketing_access="Edit")
+		state = self.call(
+			editor.user,
+			"manage_form",
+			action="set_state",
+			event=str(self.event_a),
+			form_type="registration",
+			closed=True,
+		)
+		self.assertTrue(state["is_closed"])
+
+	def test_form_view_refuses_another_events_form(self):
+		other = str(BuzzEventFactory.create(team=self.team_a).name)
+		other_form = event_form(other, REGISTRATION_FORM_DOCTYPE).name
+		with self.assertRaises(CannotManageEvent):
+			self.call(self.alice, "get_event_view", event=str(self.event_a), view="form", form=other_form)
 
 	def test_close_registration_and_auto_close_at(self):
 		closed_state = self.call(
@@ -580,6 +600,17 @@ class TestScheduleTools(McpToolTestCase):
 		)
 		self.assertTrue(updated["is_published"])
 
+	def test_default_track_cannot_be_removed(self):
+		event = str(BuzzEventFactory.create(team=self.team_a).name)
+		with self.assertRaises(frappe.ValidationError):
+			self.call(
+				self.alice,
+				"manage_event",
+				action="update_schedule",
+				event=event,
+				schedule={"remove_tracks": ["Main Track"]},
+			)
+
 	def test_schedule_fork_tracks_schedule_talk_adjust_times_and_publish(self):
 		event = str(BuzzEventFactory.create(team=self.team_a).name)
 		day = self.event_day(event)
@@ -697,15 +728,27 @@ class TestMyBuzzTools(McpToolTestCase):
 			self.call(self.alice, "get_my_buzz", resource="booking", id=self.booking)
 
 	def test_zoom_link_goes_only_to_the_attendee(self):
+		friend_user = UserFactory.create_once("mcp-friend@example.com").name
+		# Stored with different casing than the user's address, as typed at checkout.
 		friend = EventTicketFactory.create(
-			"submitted", event=self.event_a, booking=self.booking, attendee_email="mcp-friend@example.com"
+			"submitted", event=self.event_a, booking=self.booking, attendee_email="MCP-Friend@example.com"
 		).name
 		zoom = {"join_url": "https://zoom.example/j/1"}
 		with patch("buzz.api.tickets.services.TicketService.zoom_registration", return_value=zoom):
 			own = self.call(self.booker, "get_my_buzz", resource="ticket", id=self.ticket)
 			booked_for_friend = self.call(self.booker, "get_my_buzz", resource="ticket", id=friend)
+			attendee_view = self.call(friend_user, "get_my_buzz", resource="ticket", id=friend)
 			with self.assertRaises(REFUSED_ERRORS):
 				self.call(self.alice, "get_my_buzz", resource="ticket", id=self.ticket)
 		self.assertEqual(own["zoom_join_url"], zoom["join_url"])
+		self.assertEqual(attendee_view["zoom_join_url"], zoom["join_url"])
 		self.assertIsNone(booked_for_friend["zoom_join_url"])
 		self.assertEqual(booked_for_friend["booking"], self.booking)
+
+
+class TestArgumentRouting(McpToolTestCase):
+	def test_null_for_an_unused_argument_is_accepted(self):
+		tool = next(tool for tool in all_tools() if tool.name == "get_event_view")
+		tool.arguments.model_validate({"event": "1", "view": "overview", "question": None})
+		with self.assertRaises(ValidationError):
+			tool.arguments.model_validate({"event": "1", "view": "overview", "days": 7})

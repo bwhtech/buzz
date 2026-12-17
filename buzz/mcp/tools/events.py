@@ -148,7 +148,8 @@ class ScheduleInput(ToolArguments):
 	add_tracks: list[ScheduleTrackCreateInput] | None = None
 	update_tracks: list[ScheduleTrackUpdateInput] | None = None
 	remove_tracks: list[str] | None = Field(
-		default=None, description="Track names or titles to delete along with their items"
+		default=None,
+		description="Custom track names or titles to delete along with their items; default tracks stay",
 	)
 	add_items: list[ScheduleItemCreateInput] | None = None
 	update_items: list[ScheduleItemUpdateInput] | None = None

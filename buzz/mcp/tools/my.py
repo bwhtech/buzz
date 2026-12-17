@@ -114,7 +114,10 @@ def ensure_own_booking(booking: str) -> None:
 def ticket_detail(ticket: str) -> dict:
 	details = get_ticket_details(ticket)
 	doc, event = details.doc, details.event
-	is_attendee = bool(doc.attendee_email) and email_of(frappe.session.user) == doc.attendee_email
+	is_attendee = (
+		bool(doc.attendee_email)
+		and (email_of(frappe.session.user) or "").lower() == doc.attendee_email.lower()
+	)
 	if not is_attendee and not details.booking:
 		frappe.throw(_("This is not one of your tickets."), frappe.PermissionError)
 	return MyTicket.shape(

@@ -1,10 +1,11 @@
 from unittest.mock import patch
 
 import frappe
+from frappe.mcp.tools import ToolArguments
 from frappe.utils import add_days, today
 
 from buzz.mcp import registry
-from buzz.mcp.tools import NoArguments, read_only_tool, write_tool
+from buzz.mcp.tools import read_only_tool, write_tool
 from buzz.mcp.tools.events import EVENT_WRITE_TOOLS
 from buzz.tests.factories import BuzzEventFactory, BuzzTeamFactory
 from buzz.tests.mcp_test_case import ENDPOINT, McpTestCase
@@ -25,13 +26,17 @@ EXPECTED_TOOLS = {
 OPEN_WORLD_TOOLS = {"find_venues", "manage_event", "review_submissions", "send_announcement"}
 
 
+class NoArguments(ToolArguments):
+	pass
+
+
 class TestMcpEndpoint(McpTestCase):
 	def setUp(self):
 		super().setUp()
 		self.attendee = self.website_user("mcp-attendee@example.com")
 		self.authorization = self.bearer_for(self.attendee)
 
-	def test_registry_exposes_exactly_eight_tools(self):
+	def test_registry_exposes_exactly_nine_tools(self):
 		self.assertEqual({tool.name for tool in registry.all_tools()}, EXPECTED_TOOLS)
 
 	def test_tools_are_read_only_for_attendee(self):

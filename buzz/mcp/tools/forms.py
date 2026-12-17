@@ -1,11 +1,12 @@
 from typing import Literal
 
+import frappe
 from frappe.mcp.tools import DocumentName, ToolArguments
 from pydantic import Field, model_validator
 
 from buzz.api.forms.manage import (
 	add_form_field,
-	get_form,
+	form_detail,
 	remove_form_field,
 	resolve_form_name,
 	set_form_state,
@@ -148,7 +149,8 @@ def manage_form(
 			form_name = resolve_form_name(event, form_type, "write")
 		if auto_close_at is not None:
 			return update_form_settings(form_name, auto_close_at=auto_close_at)
-		return get_form(form_name)
+		# Opening registration is a ticketing permission, so the result skips the form's guests check.
+		return form_detail(frappe.get_doc("Buzz Form", form_name))
 
 	form_name = form or resolve_form_name(event, form_type, "write")
 	if action == "add_field":

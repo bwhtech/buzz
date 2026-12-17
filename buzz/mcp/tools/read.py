@@ -14,6 +14,7 @@ from buzz.api.events import (
 	get_event_ticket_types,
 )
 from buzz.api.events.analytics import get_registration_breakdown
+from buzz.api.events.exceptions import CannotManageEvent
 from buzz.api.forms.manage import get_form, list_event_forms, resolve_form_name
 from buzz.api.maps.venues import find_venues
 from buzz.api.proposals import get_event_proposals
@@ -154,7 +155,10 @@ def get_event_view(
 		return jsonify_value(get_event_schedule(event))
 	if view == "form":
 		form_name = form or resolve_form_name(event, form_type, "read")
-		return get_form(form_name)
+		detail = get_form(form_name)
+		if detail["event"] != str(event):
+			CannotManageEvent.throw()
+		return detail
 	if view == "sales":
 		return jsonify_value(get_transaction_summary(event))
 	if view == "trend":

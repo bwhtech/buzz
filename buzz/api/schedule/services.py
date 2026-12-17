@@ -306,9 +306,15 @@ def update_event_schedule(
 	tracks_to_delete: list[str] = []
 	for ref in remove_tracks or []:
 		target = resolve_schedule_track(current_tracks, ref)
+		if target.is_standard:
+			frappe.throw(
+				_("{0} is a default track and cannot be removed. Remove its items instead.").format(
+					target.title
+				)
+			)
 		schedule_doc.set("items", [row for row in schedule_doc.items if row.track != target.name])
 		removed_names.add(target.name)
-		if not target.is_standard and target.name not in tracks_to_delete:
+		if target.name not in tracks_to_delete:
 			tracks_to_delete.append(target.name)
 
 	active_tracks = [track for track in current_tracks if track.name not in removed_names]
@@ -352,7 +358,12 @@ def apply_track_updates(schedule_name: str, patches: list[dict]) -> None:
 	for patch in patches:
 		tracks = schedule_tracks_for(schedule_name, used_tracks)
 		target = resolve_schedule_track(tracks, patch["track"])
-		track_name = fork_standard_track(schedule_name, target.name) if target.is_standard else target.name
+		track_name = target.name
+		if target.is_standard:
+			track_name = fork_standard_track(schedule_name, target.name)
+			# Its items moved to the copy, so the standard track is no longer in use here.
+			used_tracks.discard(target.name)
+			used_tracks.add(track_name)
 		track_doc = frappe.get_doc("Buzz Schedule Track", track_name)
 		track_doc.update(
 			{field: patch[field] for field in TRACK_EDITABLE_FIELDS if patch.get(field) is not None}

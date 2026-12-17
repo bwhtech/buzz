@@ -272,18 +272,18 @@ class TestToolVisibilityAndPayloads(McpToolTestCase):
 			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS)
 			self.assertEqual(len(tools_for_user()), 1)
 
-	def test_team_owner_gets_all_eight_tools(self):
+	def test_team_owner_gets_all_nine_tools(self):
 		with self.set_user(self.alice):
 			self.assertEqual(tools_for_user(), all_tools())
 			self.assertEqual(len(tools_for_user()), 9)
 
-	def test_team_viewer_gets_only_three_read_tools(self):
+	def test_team_viewer_gets_only_four_read_tools(self):
 		viewer = BuzzTeamMembershipFactory.create(team=self.team_a, team_role="Viewer").user
 		with self.set_user(viewer):
 			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_READ_TOOLS)
 			self.assertEqual(len(tools_for_user()), 4)
 
-	def test_view_collaborator_gets_only_three_read_tools(self):
+	def test_view_collaborator_gets_only_four_read_tools(self):
 		with self.set_user(self.collaborator):
 			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_READ_TOOLS)
 

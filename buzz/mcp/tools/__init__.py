@@ -8,10 +8,6 @@ FormType = Literal["registration", "attendee", "talk_proposal", "sponsorship", "
 Audience = Literal["Guests", "Speakers", "Sponsors"]
 
 
-class NoArguments(ToolArguments):
-	pass
-
-
 class PageArguments(ToolArguments):
 	start: int = Field(default=0, ge=0)
 	limit: int = Field(default=20, ge=1, le=50)
@@ -23,7 +19,8 @@ def require(condition: bool, message: str) -> None:
 
 
 def only(args: ToolArguments, allowed: set[str] | frozenset[str], label: str) -> None:
-	extra = args.model_fields_set - allowed
+	# Some clients send every schema key, with null for the ones an action does not use.
+	extra = {name for name in args.model_fields_set - allowed if getattr(args, name) is not None}
 	require(
 		not extra,
 		f"{', '.join(sorted(extra))} not valid for {label}; it takes {', '.join(sorted(allowed))}",
