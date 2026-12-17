@@ -32,13 +32,13 @@ def needs_frappe_website_assets(navbar_template: str | None, footer_template: st
 	"""Frappe's own navbar and footer need its website CSS and JS, which event pages otherwise skip.
 	A site's own (non-standard) web template carries its styles, so it needs neither."""
 	return any(
-		not template or (template not in (BUZZ_NAVBAR, BUZZ_FOOTER) and is_standard_web_template(template))
+		not template
+		or (
+			template not in (BUZZ_NAVBAR, BUZZ_FOOTER)
+			and frappe.db.get_value("Web Template", template, "standard")
+		)
 		for template in (navbar_template, footer_template)
 	)
-
-
-def is_standard_web_template(name: str) -> bool:
-	return bool(frappe.db.get_value("Web Template", name, "standard"))
 
 
 def vary_on_accept():

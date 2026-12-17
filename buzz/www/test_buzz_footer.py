@@ -23,14 +23,7 @@ class TestBuzzFooter(IntegrationTestCase):
 		self.assertIn(buzz_navbar()["brand"]["name"], html)
 
 	def test_only_frappe_templates_need_frappe_website_assets(self):
-		if not frappe.db.exists("Web Template", "Test Custom Footer"):
-			frappe.get_doc(
-				doctype="Web Template",
-				name="Test Custom Footer",
-				type="Footer",
-				standard=0,
-				template="<footer></footer>",
-			).insert()
+		frappe.get_doc(doctype="Web Template", name="Test Custom Footer", type="Footer", standard=0).insert()
 
 		self.assertFalse(needs_frappe_website_assets(BUZZ_NAVBAR, BUZZ_FOOTER))
 		self.assertFalse(needs_frappe_website_assets(BUZZ_NAVBAR, "Test Custom Footer"))
