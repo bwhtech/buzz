@@ -58,7 +58,7 @@ function dailyTotals(
 	for (const row of rows) byDate.set(row.date, (byDate.get(row.date) ?? 0) + value(row))
 	return [...byDate.entries()]
 		.toSorted(([a], [b]) => a.localeCompare(b))
-		.slice(-CHART_DAYS)
+		.slice(-(days ?? CHART_DAYS))
 		.map(([, total]) => total)
 }
 

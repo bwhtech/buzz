@@ -55,10 +55,10 @@ function discountLabel(coupon: Json): string {
 	return amounts.length ? `${amounts.join(" · ")} off` : "Discount"
 }
 
-function scopeLabel(coupon: Json, titles: Map<string, string>): string {
-	if (coupon.applies_to_all_ticket_types) return "All tiers"
-	const names = (coupon.ticket_types ?? []).map((name: string) => titles.get(name))
-	if (names.length && names.every(Boolean)) return `${names.join(", ")} only`
+function scopeLabel(types: string[] = [], titles: Map<string, string>): string {
+	if (!types.length) return "All tiers"
+	const names = types.map((name) => titles.get(name))
+	if (names.every(Boolean)) return `${names.join(", ")} only`
 	return plural(names.length, "tier")
 }
 
@@ -69,26 +69,21 @@ function couponItem(coupon: Json, titles: Map<string, string>): HTMLElement {
 	return item(
 		[
 			span("code", coupon.code),
-			span("muted", ` · ${discountLabel(coupon)} · ${scopeLabel(coupon, titles)}`),
+			span(
+				"muted",
+				` · ${discountLabel(coupon)} · ${scopeLabel(coupon.applies_to_all_ticket_types ? [] : coupon.ticket_types, titles)}`,
+			),
 		],
 		coupon.status && coupon.status !== "Active" ? span("muted", coupon.status) : null,
 		span("num soft", usage),
 	)
 }
 
-function addOnScope(addOn: Json, titles: Map<string, string>): string {
-	const types: string[] = addOn.ticket_types ?? []
-	if (!types.length) return "All tiers"
-	const names = types.map((name) => titles.get(name))
-	if (names.every(Boolean)) return `${names.join(", ")} only`
-	return plural(names.length, "tier")
-}
-
 function addOnItem(addOn: Json, titles: Map<string, string>): HTMLElement {
 	const price =
 		addOn.price > 0 && addOn.currency ? formatMoney(addOn.price, addOn.currency) : "Free"
 	const choices = (addOn.options ?? []).length ? addOn.options.join(", ") : null
-	const details = [price, choices, addOnScope(addOn, titles)].filter(Boolean)
+	const details = [price, choices, scopeLabel(addOn.ticket_types, titles)].filter(Boolean)
 	return item(
 		[span("strong", addOn.title), span("muted", ` · ${details.join(" · ")}`)],
 		addOn.enabled === false ? span("muted", "Disabled") : null,
@@ -101,7 +96,8 @@ export function renderTickets(data: Json) {
 	const coupons = couponsOf(data)
 	const titles = new Map<string, string>(tiers.map((tier: Json) => [tier.name, tier.title]))
 	const isCoupons = "coupons" in data || (coupons.length > 0 && !tiers.length && !addOns.length)
-	const isSingleAddOn = "user_selects_option" in data && !Array.isArray(data.ticket_types)
+	// The tickets view lists add_ons; a single add-on result is the add-on itself.
+	const isSingleAddOn = "user_selects_option" in data && !("add_ons" in data)
 	const sold = tiers.reduce((total, tier) => total + (tier.tickets_sold ?? 0), 0)
 	const label = isCoupons
 		? "Coupons"
@@ -110,7 +106,7 @@ export function renderTickets(data: Json) {
 			: tiers.length === 1 && !data.ticket_types
 				? "Ticket tier"
 				: "Tickets"
-	const event = Array.isArray(data.ticket_types) && !isCoupons ? data.title : null
+	const event = "add_ons" in data && !isCoupons ? data.title : null
 	const summary = isCoupons
 		? plural(coupons.length, "coupon")
 		: isSingleAddOn
