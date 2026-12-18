@@ -53,6 +53,10 @@ class BuzzGatewaySettings(Document, PaymentGatewayBase):
 		status = hub.call_hub("get_status", order_id=session_id)
 		return "Paid" if status in HUB_REFUNDED_STATUSES else status
 
+	def get_transaction_ref(self, session_id: str) -> str:
+		# The hub order id is what the hub's ledger and payouts name the payment by.
+		return session_id
+
 	def refund_payment(
 		self,
 		session_id: str,

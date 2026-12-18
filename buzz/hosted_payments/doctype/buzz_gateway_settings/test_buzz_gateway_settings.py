@@ -40,6 +40,9 @@ class TestBuzzGatewaySettings(BuzzGatewayTestCase):
 		payment_testing.pay(self.hub_payment_request(session.session_id))
 		self.assertEqual(self.gateway.get_payment_status(session.session_id), "Paid")
 
+	def test_transaction_ref_is_the_hub_order(self):
+		self.assertEqual(self.gateway.get_transaction_ref("ORDER-1"), "ORDER-1")
+
 	def test_currencies_come_from_the_hub_and_are_cached(self):
 		self.enterContext(self.change_settings("Buzz Settings", hosted_payment_currencies="INR, USD"))
 		self.assertEqual(self.gateway.supported_currencies(), ("INR", "USD"))
