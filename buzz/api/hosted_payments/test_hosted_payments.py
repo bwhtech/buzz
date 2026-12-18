@@ -125,6 +125,13 @@ class TestHostedPaymentsAPI(HostedPaymentsTestCase):
 		)
 		self.assertTrue(frappe.db.exists("Hosted Payment", order.order_id))
 
+	def test_a_site_name_with_an_underscore_is_its_own_site(self):
+		self.connect_site("http://test_site:8000")
+		order = self.create_order(
+			return_url="http://test_site:8000/return", webhook_url="http://test_site:8000/hook"
+		)
+		self.assertTrue(frappe.db.exists("Hosted Payment", order.order_id))
+
 	def test_customer_with_an_invalid_email_is_rejected(self):
 		with self.assertRaises(InvalidCustomer):
 			self.create_order(customer={"email": "not-an-email"}, reference="PRO-GPR-BAD-EMAIL")

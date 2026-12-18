@@ -27,7 +27,8 @@ RETURN_PATH = "/api/method/buzz.api.hosted_payments.return_to_site"
 PAY_PAGE_PATH = "/pay"
 DEFAULT_PORTS = {"http": 80, "https": 443}
 UNSAFE_URL_CHARACTERS = re.compile(r"[\\\s\x00-\x1f\x7f]")
-PLAIN_AUTHORITY = re.compile(r"[a-z0-9.-]+(:[0-9]{1,5})?", re.IGNORECASE)
+# "_" too: site names such as test_site use it, and browsers read it as part of the host.
+PLAIN_AUTHORITY = re.compile(r"[a-z0-9._-]+(:[0-9]{1,5})?", re.IGNORECASE)
 
 
 class HostedPayments:
