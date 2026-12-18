@@ -194,7 +194,8 @@ class TestRefundSettledByAnotherWorker(SnapshotIsolation, BookingRefundTestCase)
 		frappe.db.rollback()
 		with other_connection() as database:
 			for name in cls.settled_elsewhere:
-				database.delete("Event Booking Refund", {"name": name})
+				# Raw SQL: on version-16, Database.delete runs on frappe.db, not on this connection.
+				database.sql("delete from `tabEvent Booking Refund` where name = %s", name)
 			database.commit()
 
 	def settle_refund_elsewhere(self, amount: float) -> None:
