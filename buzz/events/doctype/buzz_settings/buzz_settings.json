@@ -465,7 +465,6 @@
   },
   {
    "default": "https://buzz.events",
-   "depends_on": "list_on_buzz_events",
    "fieldname": "buzz_events_url",
    "fieldtype": "Data",
    "label": "buzz.events URL",
@@ -476,7 +475,6 @@
    "fieldtype": "Column Break"
   },
   {
-   "depends_on": "list_on_buzz_events",
    "description": "From the integration user buzz.events gave your team.",
    "fieldname": "buzz_events_api_key",
    "fieldtype": "Data",
@@ -484,7 +482,6 @@
    "mandatory_depends_on": "list_on_buzz_events"
   },
   {
-   "depends_on": "list_on_buzz_events",
    "fieldname": "buzz_events_api_secret",
    "fieldtype": "Password",
    "label": "API Secret",
@@ -552,7 +549,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-18 14:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Settings",
