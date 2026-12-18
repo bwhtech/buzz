@@ -4,6 +4,7 @@ from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE, 
 from buzz.mcp.registry import all_tools, tools_for_user
 from buzz.mcp.tools.my import ATTENDEE_TOOLS
 from buzz.mcp.tools.read import ORGANIZER_READ_TOOLS
+from buzz.mcp.ui_resources import tool_definition
 from buzz.tests.factories import (
 	BuzzCouponCodeFactory,
 	BuzzEventCollaboratorFactory,
@@ -12,6 +13,9 @@ from buzz.tests.factories import (
 	TicketAddOnFactory,
 )
 from buzz.tests.mcp_test_case import REFUSED_ERRORS, McpToolTestCase
+
+# The argument that picks what a tool does, for tools that do more than one thing.
+DISCRIMINATORS = ("action", "view", "resource", "kind")
 
 # The collaborator holds View on the event's details and guests, nothing else.
 MATRIX = """
@@ -245,6 +249,20 @@ class TestPermissionMatrix(McpToolTestCase):
 	def test_every_tool_is_covered_in_the_matrix(self):
 		tools_in_matrix = {variant.split(":", 1)[0] for variant in parse_matrix(MATRIX)}
 		self.assertEqual(tools_in_matrix, {tool.name for tool in all_tools()})
+
+	def test_every_action_of_every_tool_has_a_case(self):
+		"""Reads each tool's definition as tools/list sends it, so a new action needs a matrix row."""
+		covered = {
+			(name, arguments.get(field))
+			for name, arguments in self.cases().values()
+			for field in (*DISCRIMINATORS, None)
+		}
+		for tool in all_tools():
+			properties = tool_definition(tool)["inputSchema"]["properties"]
+			field = next((field for field in DISCRIMINATORS if field in properties), None)
+			for value in properties[field]["enum"] if field else [None]:
+				with self.subTest(tool=tool.name, value=value):
+					self.assertIn((tool.name, value), covered)
 
 	def test_matrix(self):
 		personas = self.personas()
