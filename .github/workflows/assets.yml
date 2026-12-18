@@ -1,0 +1,42 @@
+name: Pre-build assets
+
+# Builds Buzz's esbuild bundles, dashboard SPA, and islands on every push to
+# develop or main and publishes buzz-<commit>.tar.gz (+ .sha256) to the
+# `assets-<branch>` GitHub release. Pilot benches and the Frappe Marketplace
+# validator download these instead of rebuilding (Vite exceeds the 1 GiB
+# marketplace asset-build memory cap).
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit SHA or tag to build (defaults to the branch head)"
+        type: string
+        required: false
+        default: ""
+      frappe-branch:
+        description: "Frappe branch to build against (leave empty for branch default)"
+        type: string
+        required: false
+        default: ""
+
+# Pushes in quick succession must not race on creating or pruning the assets-<branch> release.
+concurrency:
+  group: assets-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  assets:
+    name: Pre-build assets
+    if: github.repository == 'bwhtech/buzz'
+    uses: frappe/pilot/.github/workflows/app-assets.yml@develop
+    with:
+      ref: ${{ inputs.ref }}
+      # main targets Frappe v16; develop builds against Frappe develop.
+      frappe-branch: ${{ inputs.frappe-branch || (github.ref_name == 'main' && 'version-16' || 'develop') }}
+    permissions:
+      contents: write
