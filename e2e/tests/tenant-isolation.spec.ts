@@ -38,16 +38,18 @@ test.describe("Tenant isolation", () => {
 	let booking: string
 
 	test.beforeAll(async ({ request }) => {
-		const [, attendee] = await Promise.all(
-			[OUTSIDER, ATTENDEE].map((user) =>
-				createUserWithRoles(request, {
+		const ids: string[] = []
+		for (const user of [OUTSIDER, ATTENDEE]) {
+			ids.push(
+				await createUserWithRoles(request, {
 					email: user.email,
 					firstName: "Isolated",
 					password: user.password,
 					roles: ["Buzz User"],
 				}),
-			),
-		)
+			)
+		}
+		const attendee = ids[1]
 		const team = await ensureTestTeam(request)
 		event = (
 			await createDoc<NamedDoc>(request, "Buzz Event", {

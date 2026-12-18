@@ -49,6 +49,15 @@ export default defineConfig({
 			testMatch: /auth\.setup\.ts/,
 		},
 		{
+			// Every seeded user is created here, serially: parallel setups deadlock on User.
+			name: "users-setup",
+			testMatch: /users\.setup\.ts/,
+			use: {
+				storageState: authFile,
+			},
+			dependencies: ["setup"],
+		},
+		{
 			name: "event-setup",
 			testMatch: /\/event\.setup\.ts$/,
 			use: {
@@ -115,7 +124,7 @@ export default defineConfig({
 			use: {
 				storageState: authFile,
 			},
-			dependencies: ["setup"],
+			dependencies: ["users-setup"],
 		},
 		{
 			name: "check-in-chromium",
@@ -139,7 +148,7 @@ export default defineConfig({
 			use: {
 				storageState: authFile,
 			},
-			dependencies: ["setup"],
+			dependencies: ["users-setup"],
 		},
 		{
 			name: "tickets-chromium",
@@ -156,7 +165,7 @@ export default defineConfig({
 			use: {
 				storageState: authFile,
 			},
-			dependencies: ["setup"],
+			dependencies: ["users-setup"],
 		},
 		{
 			// Its own user: the spec rewrites the session user's profile, which the shared
@@ -210,7 +219,7 @@ export default defineConfig({
 			use: {
 				storageState: authFile,
 			},
-			dependencies: ["setup"],
+			dependencies: ["users-setup"],
 		},
 		{
 			name: "custom-forms-chromium",
@@ -262,7 +271,7 @@ export default defineConfig({
 			use: {
 				storageState: authFile,
 			},
-			dependencies: ["setup"],
+			dependencies: ["users-setup"],
 		},
 		{
 			// The organizer runs on the shared session; the requester gets a context of their own.
@@ -277,10 +286,18 @@ export default defineConfig({
 		{
 			name: "onboarding-setup",
 			testMatch: /onboarding\.setup\.ts/,
+			teardown: "onboarding-teardown",
 			use: {
 				storageState: authFile,
 			},
-			dependencies: ["setup"],
+			dependencies: ["users-setup"],
+		},
+		{
+			name: "onboarding-teardown",
+			testMatch: /onboarding\.teardown\.ts/,
+			use: {
+				storageState: authFile,
+			},
 		},
 		{
 			// Each flow runs as a user of its own (see onboarding.setup.ts).
