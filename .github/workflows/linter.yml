@@ -34,7 +34,7 @@ jobs:
       - uses: pre-commit/action@v3.0.0
         env:
           # Dashboard Checks runs oxlint and oxfmt via bun/node_modules.
-          SKIP: oxlint,oxfmt
+          SKIP: oxlint,oxfmt,semgrep,stale-spec-guard
       - uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true

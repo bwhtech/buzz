@@ -1,25 +1,15 @@
 import { test as setup } from "@playwright/test"
 
-import {
-	SETTINGS_EMAIL,
-	SETTINGS_FIRST_NAME,
-	SETTINGS_PASSWORD,
-	SETTINGS_STATE_PATH,
-} from "../data/user-settings"
-import { createUserWithRoles, saveLoginState } from "../helpers/auth"
-import { createDoc, ensureTestTeam, getList, updateDoc } from "../helpers/frappe"
+import { SETTINGS_EMAIL, SETTINGS_PASSWORD, SETTINGS_STATE_PATH } from "../data/user-settings"
+import { saveLoginState } from "../helpers/auth"
+import { createDoc, ensureTestTeam, getList, updateDoc, userId } from "../helpers/frappe"
 
 setup("seed the settings user", async ({ request, baseURL }) => {
 	const team = await ensureTestTeam(request)
 
-	const id = await createUserWithRoles(request, {
-		email: SETTINGS_EMAIL,
-		firstName: SETTINGS_FIRST_NAME,
-		password: SETTINGS_PASSWORD,
-		roles: ["Buzz User"],
-	})
+	const id = (await userId(request, SETTINGS_EMAIL))!
 
-	// createUserWithRoles resets the name; the bio is this spec's other subject.
+	// The spec edits the name and bio, so every run starts them blank.
 	await updateDoc(request, "User", id, { last_name: "", bio: "" })
 
 	// The manager shell is gated on team membership, which is what get_my_teams reads.

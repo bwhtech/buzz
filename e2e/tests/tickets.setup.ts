@@ -12,7 +12,7 @@ import {
 	TICKETS_EVENT_TITLE,
 	TRANSFER_EVENT_TITLE,
 } from "../data/tickets"
-import { createUserWithRoles, saveLoginState } from "../helpers/auth"
+import { saveLoginState } from "../helpers/auth"
 import {
 	callMethod,
 	createDoc,
@@ -22,6 +22,7 @@ import {
 	ensureTestTeam,
 	getList,
 	openRegistrations,
+	userId,
 } from "../helpers/frappe"
 
 interface NamedDoc {
@@ -165,12 +166,7 @@ setup("seed tickets for the attendee", async ({ request, baseURL }) => {
 	const team = await ensureTestTeam(request)
 	const host = await ensureEventHost(request, HOST, team)
 
-	const attendeeId = await createUserWithRoles(request, {
-		email: ATTENDEE_EMAIL,
-		firstName: "Tickets Attendee",
-		password: ATTENDEE_PASSWORD,
-		roles: ["Buzz User"],
-	})
+	const attendeeId = (await userId(request, ATTENDEE_EMAIL))!
 
 	const seeded: SeededEvent[] = []
 	for (const spec of EVENTS) seeded.push(await seedEvent(request, team, host, spec))

@@ -19,6 +19,7 @@ def email_event_header(event) -> dict:
 	return frappe._dict(
 		month=start.strftime("%b").upper(),
 		day=start.day,
+		date=start.strftime("%a, %-d %b"),
 		title=event.title,
 		start_time=f"{start.strftime('%-I:%M %p')} {label}".strip(),
 		venue=event.get_venue_name() or OnlineMeeting(event).label,

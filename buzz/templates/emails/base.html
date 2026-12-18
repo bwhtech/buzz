@@ -35,19 +35,14 @@
                       <div style="font-size:18px;font-weight:600;line-height:22px">{{ event_header.day }}</div>
                     </div>
                   </td>
-                  <td style="padding:22px 14px 0;vertical-align:top">
+                  <td style="padding:22px 24px 0 14px;vertical-align:top">
                     <div style="font-size:16px;font-weight:600;line-height:22px">{{ event_header.title }}</div>
-                    <div style="font-size:13px;color:#7c7c7c;margin-top:3px">{{ event_header.start_time }}</div>
+                    <div style="font-size:13px;color:#7c7c7c;margin-top:3px">{{ event_header.date }} · {{ event_header.start_time }}</div>
                   </td>
-                  {% if event_header.url %}
-                  <td align="right" style="padding:22px 24px 0 0;vertical-align:top;white-space:nowrap">
-                    <a href="{{ event_header.url }}" style="display:inline-block;border:1px solid #e2e2e2;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:500;color:#171717;text-decoration:none">View event</a>
-                  </td>
-                  {% endif %}
                 </tr>
                 {% if event_header.venue %}
                 <tr>
-                  <td colspan="3" style="padding:14px 24px 18px">
+                  <td colspan="2" style="padding:14px 24px {{ '0' if event_header.url else '18px' }}">
                     {%- set venue_link = event_header.locations_url if event_header.locations else event_header.venue_map_url -%}
                     {% if venue_link %}<a href="{{ venue_link | e }}" style="color:#525252;text-decoration:none;font-size:13px;line-height:20px">{% else %}<span style="color:#525252;font-size:13px;line-height:20px">{% endif %}
                       <img src="{{ frappe.get_url('/assets/buzz/images/map-pin.png') }}" alt="" width="14" height="14" style="display:inline-block;width:14px;height:14px;vertical-align:-2px;border:0;margin-right:4px" />{{ event_header.locations[0].venue_name if event_header.locations else event_header.venue }}
@@ -56,6 +51,15 @@
                     {% if venue_link %}</a>{% else %}</span>{% endif %}
                   </td>
                 </tr>
+                {% endif %}
+                {% if event_header.url %}
+                <tr>
+                  <td colspan="2" style="padding:16px 24px 20px">
+                    <a href="{{ event_header.url }}" style="display:block;border:1px solid #e2e2e2;border-radius:8px;padding:11px 0;text-align:center;font-size:14px;font-weight:500;color:#171717;text-decoration:none">View event</a>
+                  </td>
+                </tr>
+                {% elif not event_header.venue %}
+                <tr><td colspan="2" style="padding:0 0 20px"></td></tr>
                 {% endif %}
               </table>
               {% endif %}

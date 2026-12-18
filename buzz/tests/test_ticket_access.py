@@ -1,5 +1,6 @@
 import frappe
 
+from buzz.permissions import belongs_to_user, my_bookings
 from buzz.tests.base_test_cases import TeamPermissionTestCase
 from buzz.tests.factories import (
 	BuzzEventFactory,
@@ -93,6 +94,12 @@ class TestNonMemberCarveOuts(TicketAccessTestCase):
 		self.assertTrue(self.has_permission_as(self.outsider, "read", "Event Booking", mine))
 		self.assertFalse(self.has_permission_as(self.outsider, "write", "Event Booking", mine))
 		self.assertFalse(self.has_permission_as(self.outsider, "write", "Event Booking", theirs))
+
+	def test_guest_never_owns_a_guest_booking(self):
+		booking = frappe.get_doc("Event Booking", self.create_booking("Guest", owner="Guest"))
+
+		self.assertFalse(belongs_to_user(booking, "Guest"))
+		self.assertNotIn(booking.name, my_bookings("Guest").run(pluck=True))
 
 	def test_nobody_deletes_a_booking_from_the_portal(self):
 		# Bookings are cancelled, never deleted, so even the buyer has no delete.

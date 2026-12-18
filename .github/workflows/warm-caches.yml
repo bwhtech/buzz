@@ -40,7 +40,7 @@ jobs:
       - name: Find the legs whose frappe head moved
         id: check
         run: |
-          bwh_sha=$(git ls-remote https://github.com/bwhtech/bwh_payments v1-stable | cut -c1-12)
+          bwh_sha=$(git ls-remote https://github.com/bwhtech/bwh_payments develop | cut -c1-12)
           action_hash=$(cat .github/actions/setup-bench/* | sha256sum | cut -c1-12)
           legs=()
           # Each leg mirrors the CI job whose caches it feeds.
