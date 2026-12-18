@@ -310,6 +310,11 @@ class TestCommunicationTemplate(CommunicationsTestCase):
 		self.assertIn("reply to this email", html)
 		self.assertNotIn("Unsubscribe", html)
 
+	def test_the_header_shows_the_weekday_and_date_beside_the_time(self):
+		html = self.sent_email_html(start_date="2027-06-19", end_date="2027-06-19")
+
+		self.assertIn("Sat, 19 Jun · ", html)
+
 	def test_shows_the_banner_only_when_the_event_has_one(self):
 		self.assertNotIn("data-banner", self.sent_email_html())
 
