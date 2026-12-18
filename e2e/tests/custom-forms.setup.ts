@@ -12,7 +12,7 @@ import {
 	CUSTOM_FORMS_EVENT_ROUTE,
 	MEMBERS_ONLY_FORM_ROUTE,
 } from "../data/custom-forms"
-import { createUserWithRoles, saveLoginState } from "../helpers/auth"
+import { saveLoginState } from "../helpers/auth"
 import {
 	createDoc,
 	docExists,
@@ -105,13 +105,6 @@ setup("setup custom forms on test event", async ({ request, baseURL }) => {
 	expect(publishedForms.length).toBe(forms.length)
 
 	await setRegistrationQuestions(request, eventName)
-	await createUserWithRoles(request, {
-		email: ATTENDEE_EMAIL,
-		firstName: "Attendee",
-		password: ATTENDEE_PASSWORD,
-		roles: ["Buzz User"],
-		userType: "Website User",
-	})
 	await saveLoginState(baseURL!, {
 		email: ATTENDEE_EMAIL,
 		password: ATTENDEE_PASSWORD,

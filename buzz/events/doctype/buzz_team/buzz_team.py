@@ -176,6 +176,7 @@ class BuzzTeam(WebsiteGenerator):
 				"team": self.name,
 				"user": self.flags.owner_user or frappe.session.user,
 				"team_role": "Owner",
+				"enabled": 1,
 			}
 		).insert(ignore_permissions=True)
 		create_team_settings(self.name)

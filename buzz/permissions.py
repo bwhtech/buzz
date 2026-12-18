@@ -189,6 +189,8 @@ def events_with_transactions_access(user: str) -> QueryBuilder:
 
 def my_bookings(user: str) -> QueryBuilder:
 	booking = frappe.qb.DocType("Event Booking")
+	if user == "Guest":
+		return frappe.qb.from_(booking).select(booking.name).where(booking.name.isnull())
 	return (
 		frappe.qb.from_(booking).select(booking.name).where((booking.user == user) | (booking.owner == user))
 	)
@@ -196,6 +198,8 @@ def my_bookings(user: str) -> QueryBuilder:
 
 def belongs_to_user(doc, user: str) -> bool:
 	"""Whether `doc` names `user`, whether or not they are the one who created it."""
+	if user == "Guest":
+		return False
 	if doc.owner == user:
 		return True
 
@@ -532,7 +536,7 @@ def derived_criterion(user: str, doctype: str | None) -> Criterion | None:
 	criterion = table.event.isin(events_with_section_access(user, DOCTYPE_SECTION[doctype]))
 	if doctype == "Buzz Schedule Track":
 		criterion |= table.is_standard == 1
-	if doctype in OWNER_VISIBLE_DOCTYPES:
+	if doctype in OWNER_VISIBLE_DOCTYPES and user != "Guest":
 		criterion |= table.owner == user
 
 		identity_field = IDENTITY_FIELDS.get(doctype)
