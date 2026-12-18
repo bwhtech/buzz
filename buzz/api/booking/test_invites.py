@@ -1,7 +1,4 @@
-from unittest.mock import patch
-
 import frappe
-from frappe.core.doctype.user.user import throttle_user_creation
 from frappe.utils import add_days, get_user_by_email, today
 
 from buzz.api.booking.exceptions import (
@@ -23,14 +20,18 @@ from buzz.api.booking.invites import (
 )
 from buzz.api.booking.requests import reopen_request
 from buzz.api.booking.services import get_booking_access_token
+from buzz.api.events import get_my_events
 from buzz.api.events.exceptions import CannotManageEvent
-from buzz.events.doctype.buzz_team.buzz_team import personal_team_of
+from buzz.api.events.services import event_guests
+from buzz.api.tickets import get_ticket_details
+from buzz.api.tickets.services import TicketService
 from buzz.tests.base_test_cases import BookingTestCase
 from buzz.tests.factories import (
 	BuzzEventFactory,
 	EventBookingFactory,
 	EventTicketFactory,
 	EventTicketTypeFactory,
+	UserFactory,
 )
 from buzz.tests.utils import html_part, mute_outgoing_email
 
@@ -64,6 +65,20 @@ class InviteTestCase(BookingTestCase):
 		)
 		return [html_part(message) for message in rows]
 
+	def email_recipients_of(self, name: str) -> list[str]:
+		queues = frappe.get_all(
+			"Email Queue",
+			filters={"reference_doctype": "Event Booking", "reference_name": name},
+			pluck="name",
+		)
+		if not queues:
+			return []
+		return frappe.get_all(
+			"Email Queue Recipient",
+			filters={"parent": ["in", queues]},
+			pluck="recipient",
+		)
+
 
 class TestInviteAccepted(InviteTestCase):
 	def test_invite_is_a_free_draft_emailed_with_its_link(self):
@@ -72,9 +87,19 @@ class TestInviteAccepted(InviteTestCase):
 		booking = self.booking(name)
 		self.assertEqual((booking.status, booking.docstatus, booking.request_type), ("Invited", 0, "Invite"))
 		self.assertEqual(booking.total_amount, 0)
-		self.assertEqual(booking.user, get_user_by_email("invitee-one@example.com"))
+		self.assertEqual(booking.user, "Guest")
+		self.assertFalse(get_user_by_email("invitee-one@example.com"))
 		self.assertEqual(frappe.db.count("Event Ticket", {"booking": name}), 0)
+		self.assertEqual(self.email_recipients_of(name), ["invitee-one@example.com"])
 		self.assertIn(f"/b/invite/{name}?token={get_booking_access_token(name)}", self.emails_of(name)[0])
+
+	def test_inviting_an_existing_user_links_their_account(self):
+		existing = UserFactory.create_once("existing-invitee@example.com").name
+
+		name = self.invite("existing-invitee@example.com")
+
+		self.assertEqual(self.booking(name).user, existing)
+		self.assertEqual(self.email_recipients_of(name), ["existing-invitee@example.com"])
 
 	def test_guest_reads_the_invite_with_its_token(self):
 		name = self.invite("invitee-two@example.com")
@@ -250,17 +275,6 @@ class TestInviteBatch(InviteTestCase):
 		with self.assertRaises(TooManyInvites):
 			send_invites(str(self.event.name), rows)
 
-	def test_a_batch_skips_the_sign_up_throttle_only_while_inviting(self):
-		with (
-			patch.object(frappe, "in_test", False),
-			patch.object(frappe.db, "get_creation_count", return_value=1000),
-			patch("frappe.enqueue"),
-		):
-			self.invite("throttled@example.com")
-
-			with self.assertRaises(frappe.ValidationError):
-				throttle_user_creation()
-
 	def test_only_the_guest_list_editors_invite(self):
 		with self.set_user(self.outsider), self.assertRaises(CannotManageEvent):
 			self.invite("nobody@example.com")
@@ -298,8 +312,43 @@ class TestAddDirectly(InviteTestCase):
 		booking = self.booking(outcome.booking)
 		self.assertEqual(outcome.status, "added")
 		self.assertEqual((booking.status, booking.docstatus, booking.total_amount), ("Confirmed", 1, 0))
+		self.assertEqual(booking.user, "Guest")
+		self.assertFalse(get_user_by_email("direct@example.com"))
 		ticket = frappe.get_doc("Event Ticket", {"booking": outcome.booking})
 		self.assertEqual((ticket.first_name, ticket.last_name), ("Ananya", "Das"))
+		guest_emails = [guest.attendee_email for guest in event_guests(str(self.event.name)).guests]
+		self.assertIn("direct@example.com", guest_emails)
+
+	def test_adding_an_existing_user_directly_links_their_account(self):
+		existing = UserFactory.create_once("existing-direct@example.com").name
+		rows = [
+			{
+				"email": "existing-direct@example.com",
+				"first_name": "Kavya",
+				"ticket_type": str(self.paid_ticket_type.name),
+			}
+		]
+
+		outcome = add_guests(str(self.event.name), rows)[0]
+
+		self.assertEqual(outcome.status, "added")
+		self.assertEqual(self.booking(outcome.booking).user, existing)
+
+	def test_guest_who_signs_up_later_sees_and_manages_their_ticket(self):
+		email = "later-signup@example.com"
+		rows = [{"email": email, "first_name": "Nikhil", "ticket_type": str(self.paid_ticket_type.name)}]
+		outcome = add_guests(str(self.event.name), rows)[0]
+		ticket = frappe.get_doc("Event Ticket", {"booking": outcome.booking})
+		self.assertFalse(get_user_by_email(email))
+
+		user = UserFactory.create_once(email).name
+		with self.set_user(user):
+			my_events = get_my_events()
+			attending = [row.name for row in [*my_events.upcoming, *my_events.past]]
+			self.assertIn(str(self.event.name), attending)
+			self.assertIn(ticket.name, frappe.get_list("Event Ticket", pluck="name"))
+			self.assertEqual(get_ticket_details(ticket.name).doc.name, ticket.name)
+			self.assertTrue(TicketService(ticket.name).may_manage(ticket))
 
 	def test_adding_directly_needs_a_name(self):
 		rows = [{"email": "nameless@example.com", "ticket_type": str(self.paid_ticket_type.name)}]
@@ -308,23 +357,18 @@ class TestAddDirectly(InviteTestCase):
 			add_guests(str(self.event.name), rows)
 
 
-class TestInviteNewUserWithPersonalTeams(InviteTestCase):
-	"""A new guest's account gets a personal team on sign-up, so its owner row must stay enabled."""
+class TestInviteNewEmailWithoutUser(InviteTestCase):
+	"""Inviting or adding an unknown address creates no User and fires no sign-up hooks."""
 
-	def assert_owns_an_enabled_personal_team(self, email: str):
-		team = personal_team_of(get_user_by_email(email))
-		self.assertTrue(team)
-		self.assertEqual(
-			frappe.db.get_value("Buzz Team Membership", {"team": team, "team_role": "Owner"}, "enabled"), 1
-		)
-
-	def test_inviting_a_new_user_gives_them_a_personal_team(self):
+	def test_inviting_a_new_email_creates_no_user_even_with_personal_teams_enabled(self):
 		with self.change_settings("Buzz Settings", enable_personal_teams=1, create_personal_team_on_signup=1):
-			self.invite("new-invitee@example.com")
+			name = self.invite("new-invitee@example.com")
 
-		self.assert_owns_an_enabled_personal_team("new-invitee@example.com")
+		self.assertEqual(self.booking(name).user, "Guest")
+		self.assertFalse(get_user_by_email("new-invitee@example.com"))
+		self.assertEqual(self.email_recipients_of(name), ["new-invitee@example.com"])
 
-	def test_adding_a_new_user_directly_gives_them_a_personal_team(self):
+	def test_adding_a_new_email_directly_creates_no_user_even_with_personal_teams_enabled(self):
 		row = {
 			"email": "new-direct@example.com",
 			"first_name": "Ravi",
@@ -335,7 +379,8 @@ class TestInviteNewUserWithPersonalTeams(InviteTestCase):
 			outcome = add_guests(str(self.event.name), [row])[0]
 
 		self.assertEqual(outcome.status, "added")
-		self.assert_owns_an_enabled_personal_team("new-direct@example.com")
+		self.assertEqual(self.booking(outcome.booking).user, "Guest")
+		self.assertFalse(get_user_by_email("new-direct@example.com"))
 
 
 class TestInviteSheet(InviteTestCase):

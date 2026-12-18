@@ -468,10 +468,16 @@ class EventBooking(Document):
 		)
 
 	def send_booking_email(
-		self, template: str | None, builtin: str, subject: str, always: bool = False, **extra_args
+		self,
+		template: str | None,
+		builtin: str,
+		subject: str,
+		always: bool = False,
+		recipient: str | None = None,
+		**extra_args,
 	) -> None:
 		"""`always` sends it even when the event mutes booking confirmations."""
-		recipient = self.get_booking_email_recipient(always)
+		recipient = recipient or self.get_booking_email_recipient(always)
 		if not recipient:
 			return
 
