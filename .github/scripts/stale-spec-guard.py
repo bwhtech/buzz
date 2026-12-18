@@ -10,6 +10,7 @@ usage: stale-spec-guard.py [<base> <head> | <base>...<head>]
 Without arguments the range is the pushed commits under pre-commit, HEAD^1..HEAD in CI, and
 otherwise the commits ahead of the branch's upstream (or upstream/develop).
 """
+
 import os
 import re
 import subprocess
@@ -83,9 +84,10 @@ def default_range():
 		return [f"{base}...{head}"]
 	if os.environ.get("GITHUB_ACTIONS") == "true":
 		return ["HEAD^1", "HEAD"]
-	has_upstream = subprocess.run(
-		["git", "rev-parse", "--verify", "-q", "@{upstream}"], capture_output=True
-	).returncode == 0
+	has_upstream = (
+		subprocess.run(["git", "rev-parse", "--verify", "-q", "@{upstream}"], capture_output=True).returncode
+		== 0
+	)
 	return ["@{upstream}...HEAD" if has_upstream else "upstream/develop...HEAD"]
 
 
@@ -98,16 +100,13 @@ def main():
 		print(f"stale-spec-guard: skipped, {error.stderr.strip()}")
 		return
 	head = rng[-1].split("...")[-1]
-	removed = {
-		text: path
-		for text, path in removed_strings(diff).items()
-		if not still_in_source(text, head)
-	}
+	removed = {text: path for text, path in removed_strings(diff).items() if not still_in_source(text, head)}
 	if not removed:
 		return
 	edited = set(git("diff", "--name-only", *rng, "--", "e2e").split())
 	for path in spec_files(edited):
-		with open(path, encoding="utf-8", errors="replace") as handle:
+		# Paths come from walking e2e/ in the checkout, never from user input.
+		with open(path, encoding="utf-8", errors="replace") as handle:  # nosemgrep
 			for number, line in enumerate(handle, 1):
 				for text, source in removed.items():
 					if any(f"{q}{text}{q}" in line for q in "\"'`"):

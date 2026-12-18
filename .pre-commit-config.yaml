@@ -1,4 +1,4 @@
-exclude: "node_modules|.git"
+exclude: 'node_modules|^\.git/'
 default_stages: [pre-commit]
 default_install_hook_types: [pre-commit, pre-push]
 fail_fast: false
@@ -67,13 +67,12 @@ repos:
         files: ^(dashboard/|buzz/public/js/)
         stages: [pre-push]
 
-      # Same rules as the Semgrep step in CI, on the pushed Python files only.
+      # Same rules as the Semgrep step in CI, on every pushed Python file (CI scans them all).
       - id: semgrep
         name: "Run Semgrep rules"
         entry: .github/scripts/semgrep-changed.sh
         language: system
         types: [python]
-        files: ^buzz/
         stages: [pre-push]
 
       # Warns when a spec still looks for UI text the push removes. Never fails.
