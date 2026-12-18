@@ -385,6 +385,16 @@ class TestPaidRegistrationRequests(RequestTestCase):
 		with self.set_user("Guest"):
 			self.assertTrue(get_request_payment_link(name, token).payment_link)
 
+	def test_payment_link_for_a_guest_booking_still_needs_the_token(self):
+		ticket_type = self.paid_ticket_type()
+		name = self.request_to_join(ticket_type.name)
+		approve_request(name)
+		frappe.db.set_value("Event Booking", name, "user", "Guest")
+
+		with self.set_user("Guest"):
+			self.assertRaises(frappe.PermissionError, get_request_payment_link, name)
+			self.assertTrue(get_request_payment_link(name, get_booking_access_token(name)).payment_link)
+
 	def test_offer_window_follows_the_event_setting(self):
 		self.set_event({"payment_offer_hours": "24"})
 		ticket_type = self.paid_ticket_type()
