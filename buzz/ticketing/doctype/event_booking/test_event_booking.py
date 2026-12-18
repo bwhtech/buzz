@@ -184,6 +184,14 @@ class TestHiddenTicketBooking(CouponTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self.book_hidden(code.name)
 
+	def test_once_per_buyer_access_code_blocks_the_buyers_second_booking(self):
+		# An access code without a discount is recorded in `access_code` only.
+		code = self.create_access_code(once_per_buyer=1)
+		self.book_hidden(code.name).submit()
+
+		with self.assertRaisesRegex(frappe.ValidationError, "already used"):
+			self.book_hidden(code.name)
+
 	def test_expired_access_code_is_refused(self):
 		code = self.create_access_code(expires_on=frappe.utils.add_days(frappe.utils.today(), -1))
 

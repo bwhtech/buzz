@@ -315,7 +315,9 @@ class BuzzCouponCode(Document):
 	def eligible_subtotal(self, booking: "EventBooking") -> float:
 		"""The eligible tickets with their add-ons."""
 		attendees = self.eligible_attendees(booking)
-		return sum(flt(attendee.amount) + flt(attendee.add_on_total) for attendee in attendees)
+		subtotal = sum(flt(attendee.amount) + flt(attendee.add_on_total) for attendee in attendees)
+		# Rounded like the booking's net amount, so a flat discount capped here can't exceed it.
+		return flt(subtotal, booking.precision("net_amount"))
 
 	def times_used(self, exclude: str | None = None) -> int:
 		return frappe.db.count("Event Booking", self.usage_filters(exclude))
@@ -325,7 +327,7 @@ class BuzzCouponCode(Document):
 		used = (
 			frappe.qb.from_(submitted)
 			.select(Count(submitted.name))
-			.where((submitted.coupon_code == self.name) & (submitted.docstatus == 1))
+			.where((getattr(submitted, self.usage_field) == self.name) & (submitted.docstatus == 1))
 			.where(submitted.name != cstr(booking.name))
 		)
 		return count_for_buyer(used, booking)
