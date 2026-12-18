@@ -7,7 +7,6 @@ from frappe.rate_limiter import rate_limit
 from frappe.utils import get_fullname, get_url, getdate, today
 
 from buzz.api.booking.exceptions import InviteExpired, InviteNotFound, InviteNotOpen, TooManyInvites
-from buzz.api.booking.guests import get_or_create_guest_user
 from buzz.api.booking.schemas import InviteDetails, InviteOutcome, InviteRequest, InviteSheetRow
 from buzz.api.booking.services import get_booking_access_token, success_path, verify_booking_access_token
 from buzz.api.events.services import manageable_event
@@ -46,7 +45,9 @@ class InviteService:
 	def send(self, invites: list[dict], message: str | None) -> list[InviteOutcome]:
 		if len(message or "") > MESSAGE_LIMIT:
 			frappe.throw(_("Keep the message under {0} characters").format(MESSAGE_LIMIT))
-		return self.each_new_guest(self.validate_batch(invites), lambda row: self.invite(row, message))
+		return self.each_new_guest(
+			self.validate_batch(invites), lambda row, user: self.invite(row, message, user)
+		)
 
 	def preview(self, message: str | None) -> str:
 		"""The invite email as a guest would get it, with a placeholder accept link."""
@@ -71,46 +72,15 @@ class InviteService:
 
 	def each_new_guest(self, rows: list[InviteRequest], act) -> list[InviteOutcome]:
 		"""Runs `act` once per new email; repeats are dropped, existing guests reported as skipped."""
-		unique_rows, seen = [], set()
-		for row in rows:
-			row.email = row.email.lower()
-			if row.email in seen:
-				continue
-			seen.add(row.email)
-			unique_rows.append(row)
+		unique_rows = deduplicate_rows(rows)
 		if not unique_rows:
 			return []
 		emails = [row.email for row in unique_rows]
 		event = str(self.event.name)
-		registered = {
-			email.lower()
-			for email in frappe.get_all(
-				"Event Ticket",
-				filters={"event": event, "attendee_email": ["in", emails], "docstatus": 1},
-				pluck="attendee_email",
-			)
-			if email
-		}
+		registered = registered_emails(event, emails)
 		remaining = [email for email in emails if email not in registered]
-		# An invite is a draft booking for the invitee's user, whose ID is not their email.
-		email_by_user = {row.name: email for email, row in users_by_email(remaining).items()}
-		already_invited = (
-			{
-				email_by_user[user]
-				for user in frappe.get_all(
-					"Event Booking",
-					filters={
-						"event": event,
-						"user": ["in", list(email_by_user)],
-						"docstatus": 0,
-						"status": ["in", list(OPEN)],
-					},
-					pluck="user",
-				)
-			}
-			if email_by_user
-			else set()
-		)
+		existing_users = users_by_email(remaining)
+		already_invited = open_booking_emails(event, remaining, existing_users)
 		outcomes = []
 		for row in unique_rows:
 			if row.email in registered:
@@ -118,7 +88,8 @@ class InviteService:
 			elif row.email in already_invited:
 				outcomes.append(InviteOutcome(email=row.email, status="already invited"))
 			else:
-				outcomes.append(act(row))
+				user = existing_users[row.email].name if row.email in existing_users else "Guest"
+				outcomes.append(act(row, user))
 		return outcomes
 
 	def read_sheet(self, file_url: str | None, text: str | None) -> list[InviteSheetRow]:
@@ -138,17 +109,17 @@ class InviteService:
 	def host_name(self) -> str:
 		return get_fullname(frappe.session.user)
 
-	def invite(self, row: InviteRequest, message: str | None) -> InviteOutcome:
-		booking = self.create_booking(row)
+	def invite(self, row: InviteRequest, message: str | None, user: str = "Guest") -> InviteOutcome:
+		booking = self.create_booking(row, user)
 		send_invite_email(booking, message, event_title=self.event.title, host=self.host_name)
 		return InviteOutcome(email=row.email, status="invited", booking=booking.name)
 
-	def add_one(self, row: InviteRequest) -> InviteOutcome:
-		booking = self.create_booking(row)
+	def add_one(self, row: InviteRequest, user: str = "Guest") -> InviteOutcome:
+		booking = self.create_booking(row, user)
 		booking.submit()
 		return InviteOutcome(email=row.email, status="added", booking=booking.name)
 
-	def create_booking(self, row: InviteRequest) -> "EventBooking":
+	def create_booking(self, row: InviteRequest, user: str = "Guest") -> "EventBooking":
 		"""A draft the guest submits by accepting; the organizer's pick overrides capacity and hidden tiers."""
 		email = row.email
 		first_name = row.first_name or email.split("@")[0]
@@ -156,7 +127,7 @@ class InviteService:
 			{
 				"doctype": "Event Booking",
 				"event": self.event.name,
-				"user": invited_user(email, f"{first_name} {row.last_name or ''}"),
+				"user": user,
 				"request_type": "Invite",
 				"status": "Invited",
 				"buyer_email": email,
@@ -174,20 +145,48 @@ class InviteService:
 		return booking.insert(ignore_permissions=True)
 
 
+def deduplicate_rows(rows: list[InviteRequest]) -> list[InviteRequest]:
+	unique, seen = [], set()
+	for row in rows:
+		row.email = row.email.strip().lower()
+		if row.email not in seen:
+			seen.add(row.email)
+			unique.append(row)
+	return unique
+
+
+def registered_emails(event: str, emails: list[str]) -> set[str]:
+	rows = frappe.get_all(
+		"Event Ticket",
+		filters={"event": event, "attendee_email": ["in", emails], "docstatus": 1},
+		pluck="attendee_email",
+	)
+	return {email.lower() for email in rows if email}
+
+
+def open_booking_emails(event: str, emails: list[str], existing_users: dict) -> set[str]:
+	"""Addresses that already have an open draft booking on `event`, whether linked to a User or Guest."""
+	if not emails:
+		return set()
+	email_by_user = {row.name: email for email, row in existing_users.items()}
+	booking = frappe.qb.DocType("Event Booking")
+	match = booking.buyer_email.isin(emails)
+	if email_by_user:
+		match = match | booking.user.isin(list(email_by_user))
+	rows = (
+		frappe.qb.from_(booking)
+		.select(booking.buyer_email, booking.user)
+		.where((booking.event == event) & (booking.docstatus == 0) & booking.status.isin(list(OPEN)) & match)
+	).run(as_dict=True)
+	matched = {row.buyer_email.lower() for row in rows if row.buyer_email}
+	matched.update(email_by_user[row.user] for row in rows if row.user in email_by_user)
+	return matched
+
+
 def sheet_row(cells: list[str], columns: dict) -> InviteSheetRow:
 	return InviteSheetRow(
 		**{field: cells[columns[field]] if field in columns else "" for field in SHEET_FIELDS}
 	)
-
-
-def invited_user(email: str, full_name: str) -> str:
-	"""The organizer invites a capped, permissioned batch, so it skips the sign-up throttle."""
-	importing = frappe.flags.in_import
-	frappe.flags.in_import = True
-	try:
-		return get_or_create_guest_user(email, full_name)
-	finally:
-		frappe.flags.in_import = importing
 
 
 def send_invite_email(
@@ -203,6 +202,7 @@ def send_invite_email(
 		builtin="booking_invite",
 		subject=_("You're invited to {0}").format(resolved_title),
 		always=True,
+		recipient=booking.attendees[0].email,
 		accept_url=accept_url,
 		message=(message or "").strip() or None,
 		host=host or get_fullname(frappe.session.user),
