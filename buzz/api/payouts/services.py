@@ -15,6 +15,16 @@ from buzz.permissions import team_role_of
 from buzz.users import email_of
 
 PAYEE_DOCTYPE = "Buzz Team"
+ACCOUNT_FIELDS = ("name", "gateway", "status", "requirements")
+
+
+def parse_details(details: dict | str) -> dict:
+	"""Parse without letting a bad string reach a traceback: it may hold PAN or bank details."""
+	try:
+		return frappe.parse_json(details)
+	except ValueError:
+		pass
+	frappe.throw(_("Payout details are not valid JSON."))
 
 
 def resolve_gateway() -> str:
@@ -40,30 +50,34 @@ class PayoutService:
 		self.gateway = resolve_gateway()
 
 	def account(self) -> PayoutAccount | None:
-		return self.respond(payments.get_linked_account(self.gateway, PAYEE_DOCTYPE, self.team))
+		name = payments.get_linked_account(self.gateway, PAYEE_DOCTYPE, self.team)
+		return name and self.respond(
+			frappe.db.get_value("Gateway Linked Account", name, ACCOUNT_FIELDS, as_dict=True)
+		)
 
 	def submit(self, details: dict | str) -> PayoutAccount:
 		"""`details` go to the gateway and nowhere else, so nothing here logs or keeps them."""
+		details = parse_details(details)
 		try:
-			account = payments.submit_linked_account(
-				self.gateway, PAYEE_DOCTYPE, self.team, frappe.parse_json(details)
-			)
-		finally:
-			# Even a failed submit may have changed the bank account at the gateway.
+			account = payments.submit_linked_account(self.gateway, PAYEE_DOCTYPE, self.team, details)
+		except Exception:
+			# A failed submit may still have changed the bank account at the gateway. The request
+			# rolls back on error, so the owners' email is committed before the error leaves.
 			self.email_owners()
-		return self.respond(account.name)
+			frappe.db.commit()  # nosemgrep: frappe-manual-commit
+			raise
+		self.email_owners()
+		return self.respond(account)
 
 	def refresh(self) -> PayoutAccount | None:
 		name = payments.get_linked_account(self.gateway, PAYEE_DOCTYPE, self.team)
-		return self.respond(name and payments.sync_linked_account(name).name)
+		return name and self.respond(payments.sync_linked_account(name))
 
-	def respond(self, name: str | None) -> PayoutAccount | None:
-		if not name:
-			return None
-		account = frappe.db.get_value(
-			"Gateway Linked Account", name, ["name", "gateway", "status", "requirements"], as_dict=True
+	def respond(self, account) -> PayoutAccount:
+		fields = {field: account.get(field) for field in ACCOUNT_FIELDS}
+		return PayoutAccount(
+			**{**fields, "requirements": frappe.parse_json(account.get("requirements") or "[]")}
 		)
-		return PayoutAccount(**{**account, "requirements": frappe.parse_json(account.requirements or "[]")})
 
 	def email_owners(self) -> None:
 		owners = frappe.get_all(

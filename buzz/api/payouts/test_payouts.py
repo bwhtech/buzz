@@ -130,6 +130,26 @@ class TestPayoutAccount(PayoutApiTestCase):
 		self.sendmail.assert_called_once()
 		self.assertIn("&lt;b&gt;Asha&lt;/b&gt;", self.sendmail.call_args.kwargs["args"]["message"])
 
+	def test_the_refused_submit_email_is_committed_before_the_error_leaves(self):
+		payment_testing.StubPayUClient.fail_next_onboarding_call("bank")
+		calls = frappe._dict(commit_after_mail=False)
+		self.sendmail.side_effect = lambda *args, **kwargs: calls.update(mailed=True)
+
+		def commit():
+			calls.commit_after_mail = calls.commit_after_mail or bool(calls.get("mailed"))
+
+		with patch("frappe.db.commit", side_effect=commit), self.assertRaises(frappe.ValidationError):
+			submit_payout_account(self.team, DETAILS)
+
+		self.assertTrue(calls.commit_after_mail)
+
+	def test_malformed_details_are_refused_without_echoing_them(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "not valid JSON") as error:
+			submit_payout_account(self.team, '{"pan": "ABCTE1234F",')
+
+		self.assertNotIn("ABCTE1234F", str(error.exception))
+		self.assertIsNone(error.exception.__context__)
+
 	def test_refresh_shows_requirements_then_active(self):
 		mid = frappe.parse_json(
 			frappe.db.get_value(
