@@ -78,7 +78,7 @@ runs:
         {
           echo "python $(python --version) bench $(bench --version)"
           git ls-remote https://github.com/frappe/frappe "${FRAPPE_BRANCH:-HEAD}" | head -1
-          git ls-remote https://github.com/bwhtech/bwh_payments v1-stable
+          git ls-remote https://github.com/bwhtech/bwh_payments develop
           echo "frappe_factory_bot $FACTORY_BOT_COMMIT"
         } > "${RUNNER_TEMP}/bench-commits.txt"
         cat "${RUNNER_TEMP}/bench-commits.txt"
@@ -129,7 +129,7 @@ runs:
       working-directory: /home/runner/frappe-bench
       run: |
         # buzz lists bwhtech/bwh_payments in required_apps, so it must precede install-app.
-        bench get-app --skip-assets --branch v1-stable https://github.com/bwhtech/bwh_payments
+        bench get-app --skip-assets --branch develop https://github.com/bwhtech/bwh_payments
 
         # Test-only: buzz/tests/factories imports frappe_factory_bot. No install-app —
         # the app ships no DocTypes, and get-app already pip-installs it into the env.
@@ -150,7 +150,7 @@ runs:
       run: |
         git -C apps/frappe fetch --depth 1 https://github.com/frappe/frappe "${FRAPPE_BRANCH:-HEAD}"
         git -C apps/frappe reset --hard FETCH_HEAD
-        git -C apps/bwh_payments fetch --depth 1 https://github.com/bwhtech/bwh_payments v1-stable
+        git -C apps/bwh_payments fetch --depth 1 https://github.com/bwhtech/bwh_payments develop
         git -C apps/bwh_payments reset --hard FETCH_HEAD
         if [ "$(git -C apps/frappe_factory_bot rev-parse HEAD)" != "$FACTORY_BOT_COMMIT" ]; then
           git -C apps/frappe_factory_bot fetch --depth 1 https://github.com/harshtandiya/frappe_factory_bot "$FACTORY_BOT_COMMIT"

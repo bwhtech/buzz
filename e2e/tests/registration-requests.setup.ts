@@ -10,7 +10,7 @@ import {
 	REQUESTS_EVENT_TITLE,
 	REQUESTS_TICKET_TITLE,
 } from "../data/registration-requests"
-import { createUserWithRoles, saveLoginState } from "../helpers/auth"
+import { saveLoginState } from "../helpers/auth"
 import {
 	callMethod,
 	createDoc,
@@ -20,7 +20,6 @@ import {
 	ensureTestTeam,
 	getList,
 	openRegistrations,
-	updateDoc,
 } from "../helpers/frappe"
 
 interface NamedDoc {
@@ -125,14 +124,6 @@ setup("seed events that require approval", async ({ request, baseURL }) => {
 		prices: [{ currency: "INR", price: 500 }],
 	})
 
-	const requesterId = await createUserWithRoles(request, {
-		email: REQUESTER.email,
-		firstName: REQUESTER.name,
-		password: REQUESTER_PASSWORD,
-		roles: ["Buzz User"],
-	})
-	// A site with onboarding on would otherwise gate the requester behind the profile step.
-	await updateDoc(request, "User", requesterId, { buzz_onboarding_status: "Completed" })
 	await saveLoginState(baseURL!, {
 		email: REQUESTER.email,
 		password: REQUESTER_PASSWORD,

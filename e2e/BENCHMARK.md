@@ -25,3 +25,6 @@ Typical results:
 
 A test that clicks through a flow without checking its result, or that checks only that the
 page rendered, cannot reach 8. Assert what a person or the database would see afterwards.
+
+Do not assert toast copy (for example "Form saved"): the text changes with the UI and fails
+the spec for nothing. Reload the page and assert the saved state instead.

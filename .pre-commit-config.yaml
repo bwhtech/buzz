@@ -1,4 +1,4 @@
-exclude: "node_modules|.git"
+exclude: 'node_modules|^\.git/'
 default_stages: [pre-commit]
 default_install_hook_types: [pre-commit, pre-push]
 fail_fast: false
@@ -67,8 +67,27 @@ repos:
         files: ^(dashboard/|buzz/public/js/)
         stages: [pre-push]
 
+      # Same rules as the Semgrep step in CI, on every pushed Python file (CI scans them all).
+      - id: semgrep
+        name: "Run Semgrep rules"
+        entry: .github/scripts/semgrep-changed.sh
+        language: system
+        types: [python]
+        stages: [pre-push]
+
+      # Warns when a spec still looks for UI text the push removes. Never fails.
+      - id: stale-spec-guard
+        name: "Check specs for removed UI text"
+        entry: .github/scripts/stale-spec-guard.py
+        language: system
+        pass_filenames: false
+        always_run: false
+        files: ^(dashboard/src/|buzz/public/js/)
+        verbose: true
+        stages: [pre-push]
+
 ci:
   autoupdate_schedule: weekly
-  # Needs the dashboard's node_modules.
-  skip: [dashboard-typecheck]
+  # dashboard-typecheck needs the dashboard's node_modules. The others run in the CI workflows.
+  skip: [dashboard-typecheck, semgrep, stale-spec-guard]
   submodules: false
