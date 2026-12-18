@@ -187,14 +187,26 @@ class TestHostedPayout(HostedPayoutTestCase):
 		payout = self.payout_with_payments()
 		self.assertEqual(self.line_values(payout), [(order_id, "upi", 0, 0, 300, 0, -300)])
 		self.assertEqual(payout.total_net, -300)
-		self.submit(payout, transfer_reference="UTR-1002")
 		self.assertEqual(self.payout_of(order_id), first.name)
+
+	def test_negative_payout_is_rejected_and_its_refund_waits_for_payments(self):
+		order_id = self.paid_order(1000)
+		self.submit(self.payout_with_payments())
+		self.refund(order_id, 300)
+		with self.assertRaisesRegex(frappe.ValidationError, "refunds are more than the payments"):
+			self.submit(self.payout_with_payments(), transfer_reference="UTR-1002")
+		next_order = self.paid_order(500)
+		payout = self.submit(self.payout_with_payments(), transfer_reference="UTR-1003")
+		self.assertEqual(payout.total_net, 183.5)
+		self.assertEqual(self.payout_of(next_order), payout.name)
+		self.assertEqual(frappe.db.get_value("Hosted Payment", order_id, "deducted_refund_amount"), 300)
 
 	def test_refund_is_carried_forward_once(self):
 		order_id = self.paid_order(1000)
 		self.refund(order_id, 100)
 		self.submit(self.payout_with_payments())
 		self.refund(order_id, 300)
+		self.paid_order(1000)
 		self.submit(self.payout_with_payments(), transfer_reference="UTR-1002")
 		self.refund(order_id, 200)
 		payout = self.payout_with_payments()
@@ -204,6 +216,7 @@ class TestHostedPayout(HostedPayoutTestCase):
 		order_id = self.paid_order(1000)
 		self.submit(self.payout_with_payments())
 		self.refund(order_id, 300)
+		self.paid_order(1000)
 		first, second = self.payout_with_payments(), self.payout_with_payments()
 		self.submit(first, transfer_reference="UTR-1002")
 		with self.assertRaises(frappe.ValidationError):
@@ -224,14 +237,16 @@ class TestHostedPayout(HostedPayoutTestCase):
 		order_id = self.paid_order(1000)
 		self.submit(self.payout_with_payments())
 		self.refund(order_id, 300)
+		self.paid_order(1000)
 		self.submit(self.payout_with_payments(), transfer_reference="UTR-1002").cancel()
 		payout = self.payout_with_payments()
-		self.assertEqual(self.line_values(payout), [(order_id, "upi", 0, 0, 300, 0, -300)])
+		self.assertIn((order_id, "upi", 0, 0, 300, 0, -300), self.line_values(payout))
 
 	def test_payout_whose_refunds_a_later_payout_deducted_cannot_be_cancelled(self):
 		order_id = self.paid_order(1000)
 		first = self.submit(self.payout_with_payments())
 		self.refund(order_id, 300)
+		self.paid_order(1000)
 		self.submit(self.payout_with_payments(), transfer_reference="UTR-1002")
 		with self.assertRaises(frappe.ValidationError):
 			first.cancel()

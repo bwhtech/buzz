@@ -23,7 +23,8 @@ def cancel(payout: str):
 
 
 class TestOverlappingPayouts(SnapshotIsolation, IntegrationTestCase):
-	"""A payment settled by one payout and refunded after it, so two draft payouts carry the refund forward.
+	"""A payment settled by one payout and refunded after it, so two draft payouts carry the refund forward
+	with a later payment.
 
 	Every write is committed from sessions of their own, as concurrent requests make them.
 	"""
@@ -43,6 +44,8 @@ class TestOverlappingPayouts(SnapshotIsolation, IntegrationTestCase):
 		frappe.db.set_value(
 			"Hosted Payment", order_id, {"refunded_amount": 300, "status": "Partially Refunded"}
 		)
+		# A later payment covers the refund, since a payout cannot be negative.
+		HostedPaymentFactory.create("paid", team=team, amount=1000)
 		return team, order_id, settled_by.name, [self.drafted_payout(team).name for _ in range(2)]
 
 	def drafted_payout(self, team: str):

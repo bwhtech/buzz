@@ -68,6 +68,11 @@ class HostedPayout(Document):
 		if not self.lines:
 			frappe.throw(_("Get payments before you submit the payout."))
 		self.validate_lines()
+		# Nothing here tracks money a team pays back, so refunds wait for payments that cover them.
+		if flt(self.total_net) < 0:
+			frappe.throw(
+				_("The refunds are more than the payments. Submit them with a later payout that covers them.")
+			)
 
 	def validate_lines(self) -> None:
 		"""Each line is what Get Payments makes of its payment as locked now, at the rates it froze, never what
