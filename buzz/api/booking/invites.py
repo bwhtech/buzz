@@ -181,13 +181,20 @@ def sheet_row(cells: list[str], columns: dict) -> InviteSheetRow:
 
 
 def invited_user(email: str, full_name: str) -> str:
-	"""The organizer invites a capped, permissioned batch, so it skips the sign-up throttle."""
-	importing = frappe.flags.in_import
-	frappe.flags.in_import = True
+	"""The organizer invites a capped, permissioned batch, so it skips the sign-up throttle.
+
+	Lifts the throttle's limit rather than setting `in_import`, which would also skip field
+	defaults on every document the new user's sign-up hooks create.
+	"""
+	conf = frappe.local.conf
+	limit = conf.pop("throttle_user_limit", None)
+	conf["throttle_user_limit"] = float("inf")
 	try:
 		return get_or_create_guest_user(email, full_name)
 	finally:
-		frappe.flags.in_import = importing
+		conf.pop("throttle_user_limit")
+		if limit is not None:
+			conf["throttle_user_limit"] = limit
 
 
 def send_invite_email(

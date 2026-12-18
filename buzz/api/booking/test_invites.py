@@ -1,4 +1,7 @@
+from unittest.mock import patch
+
 import frappe
+from frappe.core.doctype.user.user import throttle_user_creation
 from frappe.utils import add_days, get_user_by_email, today
 
 from buzz.api.booking.exceptions import (
@@ -21,6 +24,7 @@ from buzz.api.booking.invites import (
 from buzz.api.booking.requests import reopen_request
 from buzz.api.booking.services import get_booking_access_token
 from buzz.api.events.exceptions import CannotManageEvent
+from buzz.events.doctype.buzz_team.buzz_team import personal_team_of
 from buzz.tests.base_test_cases import BookingTestCase
 from buzz.tests.factories import (
 	BuzzEventFactory,
@@ -246,6 +250,17 @@ class TestInviteBatch(InviteTestCase):
 		with self.assertRaises(TooManyInvites):
 			send_invites(str(self.event.name), rows)
 
+	def test_a_batch_skips_the_sign_up_throttle_only_while_inviting(self):
+		with (
+			patch.object(frappe, "in_test", False),
+			patch.object(frappe.db, "get_creation_count", return_value=1000),
+			patch("frappe.enqueue"),
+		):
+			self.invite("throttled@example.com")
+
+			with self.assertRaises(frappe.ValidationError):
+				throttle_user_creation()
+
 	def test_only_the_guest_list_editors_invite(self):
 		with self.set_user(self.outsider), self.assertRaises(CannotManageEvent):
 			self.invite("nobody@example.com")
@@ -291,6 +306,36 @@ class TestAddDirectly(InviteTestCase):
 
 		with self.assertRaises(frappe.ValidationError):
 			add_guests(str(self.event.name), rows)
+
+
+class TestInviteNewUserWithPersonalTeams(InviteTestCase):
+	"""A new guest's account gets a personal team on sign-up, so its owner row must stay enabled."""
+
+	def assert_owns_an_enabled_personal_team(self, email: str):
+		team = personal_team_of(get_user_by_email(email))
+		self.assertTrue(team)
+		self.assertEqual(
+			frappe.db.get_value("Buzz Team Membership", {"team": team, "team_role": "Owner"}, "enabled"), 1
+		)
+
+	def test_inviting_a_new_user_gives_them_a_personal_team(self):
+		with self.change_settings("Buzz Settings", enable_personal_teams=1, create_personal_team_on_signup=1):
+			self.invite("new-invitee@example.com")
+
+		self.assert_owns_an_enabled_personal_team("new-invitee@example.com")
+
+	def test_adding_a_new_user_directly_gives_them_a_personal_team(self):
+		row = {
+			"email": "new-direct@example.com",
+			"first_name": "Ravi",
+			"ticket_type": str(self.paid_ticket_type.name),
+		}
+
+		with self.change_settings("Buzz Settings", enable_personal_teams=1, create_personal_team_on_signup=1):
+			outcome = add_guests(str(self.event.name), [row])[0]
+
+		self.assertEqual(outcome.status, "added")
+		self.assert_owns_an_enabled_personal_team("new-direct@example.com")
 
 
 class TestInviteSheet(InviteTestCase):
