@@ -36,7 +36,6 @@ EVENT_ALLOWED = {
 	"create": COMMON_EVENT_FIELDS | {"team"},
 	"update": COMMON_EVENT_FIELDS | {"event"},
 	"create_venue": frozenset({"action", "team", "new_venue"}),
-	"update_schedule": frozenset({"action", "event", "schedule"}),
 }
 TICKETING_ALLOWED = {
 	"create_ticket": frozenset({"action", "event", "ticket"}),
@@ -140,7 +139,8 @@ class ScheduleItemUpdateInput(ScheduleItemFields):
 	)
 
 
-class ScheduleInput(ToolArguments):
+class UpdateScheduleArguments(ToolArguments):
+	event: DocumentName = Field(description="Event name from get_my_buzz(resource='events').")
 	is_published: bool | None = Field(default=None, description="Publish or unpublish the public schedule")
 	days: list[ScheduleDayInput] | None = Field(
 		default=None, description="Replaces schedule days (ordered list of {date, label})"
@@ -157,12 +157,12 @@ class ScheduleInput(ToolArguments):
 
 	@model_validator(mode="after")
 	def validate_non_empty(self):
-		require(bool(self.model_fields_set), "schedule must include at least one change")
+		require(bool(self.model_fields_set - {"event"}), "Pass at least one schedule change")
 		return self
 
 
 class ManageEventArguments(ToolArguments):
-	action: Literal["create", "update", "create_venue", "update_schedule"]
+	action: Literal["create", "update", "create_venue"]
 	team: str | None = Field(
 		default=None,
 		min_length=1,
@@ -170,7 +170,7 @@ class ManageEventArguments(ToolArguments):
 	)
 	event: DocumentName | None = Field(
 		default=None,
-		description="Event name from get_my_buzz(resource='events'). Required for update and update_schedule.",
+		description="Event name from get_my_buzz(resource='events'). Required for update.",
 	)
 	title: str | None = Field(default=None, min_length=1)
 	start_date: str | None = Field(default=None, pattern=DATE, description="YYYY-MM-DD")
@@ -193,9 +193,6 @@ class ManageEventArguments(ToolArguments):
 	show_countdown: bool | None = Field(
 		default=None, description="Show or hide the countdown on the event page"
 	)
-	schedule: ScheduleInput | None = Field(
-		default=None, description="Schedule/programme changes when action is update_schedule."
-	)
 
 	@model_validator(mode="after")
 	def validate_action(self):
@@ -205,15 +202,10 @@ class ManageEventArguments(ToolArguments):
 			require(bool(self.team) and bool(self.title), "team and title are required for create")
 		elif self.action == "update":
 			require(self.event is not None, "event is required for update")
-		elif self.action == "create_venue":
+		else:
 			require(
 				bool(self.team) and self.new_venue is not None,
 				"team and new_venue are required for create_venue",
-			)
-		else:
-			require(
-				self.event is not None and self.schedule is not None,
-				"event and schedule are required for update_schedule",
 			)
 		return self
 
@@ -395,13 +387,10 @@ def manage_event(
 	event: str | None,
 	title: str | None,
 	new_venue: dict | None,
-	schedule: dict | None = None,
 	**fields,
 ) -> dict:
 	if action == "create_venue":
 		return create_venue(team=team, **new_venue)
-	if action == "update_schedule":
-		return jsonify_value(update_event_schedule(event, **schedule))
 	if action == "create":
 		if new_venue:
 			fields["venue"] = create_venue(team=team, **new_venue)["name"]
@@ -443,17 +432,30 @@ def manage_ticketing(
 	return jsonify_value(update_add_on(add_on, **add_on_data))
 
 
+def update_schedule(event: str, **changes) -> dict:
+	return jsonify_value(update_event_schedule(event, **changes))
+
+
 MANAGE_EVENT = write_tool(
 	name="manage_event",
 	description=(
-		"Create an event, update event details (or publish it), save a team venue, or edit the event's "
-		"schedule/programme (days, tracks, talks, breaks, publish). Pass new_venue to create and link "
-		"a venue in one call, or action='create_venue' to save one. Changing the date, time, time zone, "
-		"venue or medium of a published event emails every guest, so confirm with the user first."
+		"Create an event, update its details or publish it, or save a team venue. new_venue creates "
+		"and links a venue in one call. Changing a published event's date, time, venue or medium "
+		"emails every guest: confirm first."
 	),
 	arguments=ManageEventArguments,
 	handler=manage_event,
 	open_world=True,
+)
+
+UPDATE_SCHEDULE = write_tool(
+	name="update_schedule",
+	description=(
+		"Edit an event's schedule: days, tracks, sessions, talks and breaks, or publish it. "
+		"Get track, item and talk names from get_event_view(view='schedule')."
+	),
+	arguments=UpdateScheduleArguments,
+	handler=update_schedule,
 )
 
 MANAGE_TICKETING = write_tool(
@@ -466,4 +468,4 @@ MANAGE_TICKETING = write_tool(
 	handler=manage_ticketing,
 )
 
-EVENT_WRITE_TOOLS = (MANAGE_EVENT, MANAGE_TICKETING)
+EVENT_WRITE_TOOLS = (MANAGE_EVENT, UPDATE_SCHEDULE, MANAGE_TICKETING)

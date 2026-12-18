@@ -251,10 +251,9 @@ def find_team_venues(team: str, search: str | None) -> dict:
 GET_EVENT_VIEW = read_only_tool(
 	name="get_event_view",
 	description=(
-		"Inspect an event's overview, ticket tiers and add-ons, coupons, form questions, "
-		"schedule/programme (days, tracks, item types, sessions and accepted talks), sales summary, "
-		"registration trend, answer breakdown, sponsorship enquiries, or announcement recipient preview. "
-		"Each view renders an inline Buzz card."
+		"Inspect one view of an event: overview, ticket tiers and add-ons, coupons, form questions, "
+		"schedule with tracks and accepted talks, sales, registration trend, answer breakdown, "
+		"sponsorship enquiries, or an announcement's recipient count."
 	),
 	arguments=EventViewArguments,
 	handler=get_event_view,

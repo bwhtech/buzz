@@ -149,9 +149,8 @@ def ticket_detail(ticket: str) -> dict:
 GET_MY_BUZZ = read_only_tool(
 	name="get_my_buzz",
 	description=(
-		"Read the signed-in user's own events, bookings, one booking, one ticket, or teams. "
-		"resource='events' lists events hosted or attended; 'bookings' pages bookings; "
-		"'booking' and 'ticket' fetch one record by id; 'teams' lists teams for creating events."
+		"Read the signed-in user's own events (hosted or attended), bookings, one booking or ticket "
+		"by id, or teams. Start here to find the event and team names other tools take."
 	),
 	arguments=MyBuzzArguments,
 	handler=get_my_buzz,

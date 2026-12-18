@@ -577,26 +577,23 @@ class TestScheduleTools(McpToolTestCase):
 		with self.assertRaises(CannotManageEvent):
 			self.call(
 				viewer,
-				"manage_event",
-				action="update_schedule",
+				"update_schedule",
 				event=str(self.event_a),
-				schedule={"is_published": True},
+				is_published=True,
 			)
 		with self.assertRaises(CannotManageEvent):
 			self.call(
 				ticketing_editor,
-				"manage_event",
-				action="update_schedule",
+				"update_schedule",
 				event=str(self.event_a),
-				schedule={"is_published": True},
+				is_published=True,
 			)
 
 		updated = self.call(
 			talks_editor,
-			"manage_event",
-			action="update_schedule",
+			"update_schedule",
 			event=str(self.event_a),
-			schedule={"is_published": True},
+			is_published=True,
 		)
 		self.assertTrue(updated["is_published"])
 
@@ -605,10 +602,9 @@ class TestScheduleTools(McpToolTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self.call(
 				self.alice,
-				"manage_event",
-				action="update_schedule",
+				"update_schedule",
 				event=event,
-				schedule={"remove_tracks": ["Main Track"]},
+				remove_tracks=["Main Track"],
 			)
 
 	def test_schedule_fork_tracks_schedule_talk_adjust_times_and_publish(self):
@@ -618,17 +614,14 @@ class TestScheduleTools(McpToolTestCase):
 
 		first = self.call(
 			self.alice,
-			"manage_event",
-			action="update_schedule",
+			"update_schedule",
 			event=event,
-			schedule={
-				"update_tracks": [{"track": "Main Track", "title": "Main Stage", "capacity": 200}],
-				"add_tracks": [{"title": "Workshop Room", "capacity": 50}],
-				"add_items": [
-					{"date": day, "start_time": "09:00:00", "talk": str(talk.name)},
-					{"date": day, "start_time": "10:30:00", "type": "Break"},
-				],
-			},
+			update_tracks=[{"track": "Main Track", "title": "Main Stage", "capacity": 200}],
+			add_tracks=[{"title": "Workshop Room", "capacity": 50}],
+			add_items=[
+				{"date": day, "start_time": "09:00:00", "talk": str(talk.name)},
+				{"date": day, "start_time": "10:30:00", "type": "Break"},
+			],
 		)
 
 		self.assertIsNotNone(first["schedule"])
@@ -652,16 +645,13 @@ class TestScheduleTools(McpToolTestCase):
 		# Shift start_time (preserving duration) and resize duration_minutes (recomputing end_time).
 		second = self.call(
 			self.alice,
-			"manage_event",
-			action="update_schedule",
+			"update_schedule",
 			event=event,
-			schedule={
-				"is_published": True,
-				"update_items": [
-					{"name": talk_item["name"], "start_time": "09:15:00", "track": "Workshop Room"},
-					{"name": break_item["name"], "duration_minutes": 45},
-				],
-			},
+			is_published=True,
+			update_items=[
+				{"name": talk_item["name"], "start_time": "09:15:00", "track": "Workshop Room"},
+				{"name": break_item["name"], "duration_minutes": 45},
+			],
 		)
 		self.assertTrue(second["is_published"])
 		by_name = {item["name"]: item for item in second["items"]}
@@ -685,10 +675,10 @@ class TestScheduleTools(McpToolTestCase):
 
 		cleaned = self.call(
 			self.alice,
-			"manage_event",
-			action="update_schedule",
+			"update_schedule",
 			event=event,
-			schedule={"remove_tracks": ["Workshop Room"], "remove_items": [break_item["name"]]},
+			remove_tracks=["Workshop Room"],
+			remove_items=[break_item["name"]],
 		)
 		self.assertEqual(cleaned["items"], [])
 		self.assertEqual([track["title"] for track in cleaned["tracks"]], ["Main Stage"])
@@ -702,18 +692,16 @@ class TestScheduleTools(McpToolTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			self.call(
 				self.alice,
-				"manage_event",
-				action="update_schedule",
+				"update_schedule",
 				event=str(self.event_a),
-				schedule={"add_items": [{"date": day, "start_time": "09:00:00", "talk": str(other_talk)}]},
+				add_items=[{"date": day, "start_time": "09:00:00", "talk": str(other_talk)}],
 			)
 		with self.assertRaises(frappe.ValidationError):
 			self.call(
 				self.alice,
-				"manage_event",
-				action="update_schedule",
+				"update_schedule",
 				event=str(self.event_a),
-				schedule={"add_items": [{"date": day, "start_time": "09:00:00", "track": other_track}]},
+				add_items=[{"date": day, "start_time": "09:00:00", "track": other_track}],
 			)
 
 

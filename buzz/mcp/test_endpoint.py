@@ -6,7 +6,6 @@ from frappe.utils import add_days, today
 
 from buzz.mcp import registry
 from buzz.mcp.tools import read_only_tool, write_tool
-from buzz.mcp.tools.events import EVENT_WRITE_TOOLS
 from buzz.tests.factories import BuzzEventFactory, BuzzTeamFactory
 from buzz.tests.mcp_test_case import ENDPOINT, McpTestCase
 
@@ -18,12 +17,28 @@ EXPECTED_TOOLS = {
 	"list_event_records",
 	"find_venues",
 	"manage_event",
+	"update_schedule",
 	"manage_ticketing",
 	"manage_form",
 	"review_submissions",
 	"send_announcement",
 }
-OPEN_WORLD_TOOLS = {"find_venues", "manage_event", "review_submissions", "send_announcement"}
+READ = {"readOnlyHint": True, "openWorldHint": False}
+WRITE = {"readOnlyHint": False, "destructiveHint": True, "idempotentHint": False, "openWorldHint": False}
+# Every write tool overwrites, removes or emails, so all are destructive. Open world: the tool
+# reaches Google Places or emails people outside the conversation.
+EXPECTED_HINTS = {
+	"get_my_buzz": READ,
+	"get_event_view": READ,
+	"list_event_records": READ,
+	"find_venues": READ | {"openWorldHint": True},
+	"manage_event": WRITE | {"openWorldHint": True},
+	"update_schedule": WRITE,
+	"manage_ticketing": WRITE,
+	"manage_form": WRITE,
+	"review_submissions": WRITE | {"openWorldHint": True},
+	"send_announcement": WRITE | {"openWorldHint": True},
+}
 
 
 class NoArguments(ToolArguments):
@@ -36,7 +51,7 @@ class TestMcpEndpoint(McpTestCase):
 		self.attendee = self.website_user("mcp-attendee@example.com")
 		self.authorization = self.bearer_for(self.attendee)
 
-	def test_registry_exposes_exactly_nine_tools(self):
+	def test_registry_exposes_exactly_ten_tools(self):
 		self.assertEqual({tool.name for tool in registry.all_tools()}, EXPECTED_TOOLS)
 
 	def test_tools_are_read_only_for_attendee(self):
@@ -44,38 +59,15 @@ class TestMcpEndpoint(McpTestCase):
 		self.assertEqual([tool["name"] for tool in tools], ["get_my_buzz"])
 		self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
 
-	def test_write_tools_carry_their_hints(self):
-		with patch("buzz.mcp.registry.tools_for_user", return_value=EVENT_WRITE_TOOLS):
+	def test_every_tool_carries_its_expected_hints(self):
+		with patch("buzz.mcp.registry.tools_for_user", return_value=registry.all_tools()):
 			tools = self.rpc("tools/list", authorization=self.authorization).json["result"]["tools"]
 		hints = {tool["name"]: tool["annotations"] for tool in tools}
-		self.assertEqual(
-			hints["manage_event"],
-			{
-				"title": "Manage event",
-				"readOnlyHint": False,
-				"destructiveHint": True,
-				"idempotentHint": False,
-				"openWorldHint": True,
-			},
-		)
-		self.assertEqual(
-			hints["manage_ticketing"],
-			{
-				"title": "Manage ticketing",
-				"readOnlyHint": False,
-				"destructiveHint": True,
-				"idempotentHint": False,
-				"openWorldHint": False,
-			},
-		)
-
-	def test_every_tool_has_a_title_and_directory_annotations(self):
-		for tool in registry.all_tools():
-			annotations = tool.definition()["annotations"]
-			self.assertTrue(annotations["title"], tool.name)
-			self.assertEqual(annotations["openWorldHint"], tool.name in OPEN_WORLD_TOOLS, tool.name)
-			if not annotations["readOnlyHint"]:
-				self.assertTrue(annotations["destructiveHint"], tool.name)
+		self.assertEqual(hints.keys(), EXPECTED_HINTS.keys())
+		for name, expected in EXPECTED_HINTS.items():
+			with self.subTest(tool=name):
+				title = name.replace("_", " ").capitalize()
+				self.assertEqual(hints[name], {"title": title, **expected})
 
 	def test_unknown_tool(self):
 		response = self.rpc("tools/call", {"name": "delete_document"}, authorization=self.authorization)
@@ -101,48 +93,35 @@ class TestMcpEndpoint(McpTestCase):
 			("list_event_records", {"resource": "guests"}),
 			("manage_event", {"action": "create", "event": "1", "title": "Oops"}),
 			("manage_event", {"action": "update", "team": "t-1", "event": "1"}),
+			("manage_event", {"action": "update_schedule", "event": "1", "is_published": True}),
+			("update_schedule", {"event": "1", "title": "Oops", "is_published": True}),
+			("update_schedule", {"event": "1"}),
 			(
-				"manage_event",
+				"update_schedule",
 				{
-					"action": "update_schedule",
 					"event": "1",
-					"title": "Oops",
-					"schedule": {"is_published": True},
-				},
-			),
-			("manage_event", {"action": "update_schedule", "event": "1", "schedule": {}}),
-			(
-				"manage_event",
-				{
-					"action": "update_schedule",
-					"event": "1",
-					"schedule": {
-						"add_items": [
-							{
-								"date": future_day,
-								"start_time": "09:00:00",
-								"end_time": "10:00:00",
-								"duration_minutes": 60,
-							}
-						]
-					},
+					"add_items": [
+						{
+							"date": future_day,
+							"start_time": "09:00:00",
+							"end_time": "10:00:00",
+							"duration_minutes": 60,
+						}
+					],
 				},
 			),
 			(
-				"manage_event",
+				"update_schedule",
 				{
-					"action": "update_schedule",
 					"event": "1",
-					"schedule": {
-						"add_items": [
-							{
-								"date": future_day,
-								"start_time": "09:00:00",
-								"all_tracks": True,
-								"track": "Main Track",
-							}
-						]
-					},
+					"add_items": [
+						{
+							"date": future_day,
+							"start_time": "09:00:00",
+							"all_tracks": True,
+							"track": "Main Track",
+						}
+					],
 				},
 			),
 			(

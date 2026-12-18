@@ -42,7 +42,7 @@ find_venues                             yes    no            no               no
 manage_event:create                     yes    no            no               no      no
 manage_event:update                     yes    no            no               no      no
 manage_event:create_venue               yes    no            no               no      no
-manage_event:update_schedule            yes    no            no               no      no
+update_schedule                         yes    no            no               no      no
 manage_ticketing:create_ticket          yes    no            no               no      no
 manage_ticketing:update_ticket          yes    no            no               no      no
 manage_ticketing:create_coupon          yes    no            no               no      no
@@ -145,10 +145,7 @@ class TestPermissionMatrix(McpToolTestCase):
 					"new_venue": {"venue_name": "Matrix Hall", "address": "1 Main St"},
 				},
 			),
-			"manage_event:update_schedule": (
-				"manage_event",
-				{"action": "update_schedule", "event": event, "schedule": {"is_published": False}},
-			),
+			"update_schedule": ("update_schedule", {"event": event, "is_published": False}),
 			"manage_ticketing:create_ticket": (
 				"manage_ticketing",
 				{"action": "create_ticket", "event": event, "ticket": {"title": "Matrix Tier"}},
@@ -272,10 +269,10 @@ class TestToolVisibilityAndPayloads(McpToolTestCase):
 			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS)
 			self.assertEqual(len(tools_for_user()), 1)
 
-	def test_team_owner_gets_all_nine_tools(self):
+	def test_team_owner_gets_all_ten_tools(self):
 		with self.set_user(self.alice):
 			self.assertEqual(tools_for_user(), all_tools())
-			self.assertEqual(len(tools_for_user()), 9)
+			self.assertEqual(len(tools_for_user()), 10)
 
 	def test_team_viewer_gets_only_four_read_tools(self):
 		viewer = BuzzTeamMembershipFactory.create(team=self.team_a, team_role="Viewer").user
@@ -287,12 +284,37 @@ class TestToolVisibilityAndPayloads(McpToolTestCase):
 		with self.set_user(self.collaborator):
 			self.assertEqual(tools_for_user(), ATTENDEE_TOOLS + ORGANIZER_READ_TOOLS)
 
-	def test_edit_collaborator_gets_write_tools(self):
-		editor = BuzzEventCollaboratorFactory.create(
-			"accepted", event=self.event_a, ticketing_access="Edit"
-		).user
-		with self.set_user(editor):
-			self.assertEqual(tools_for_user(), all_tools())
+	def test_edit_collaborator_gets_only_the_write_tools_of_their_sections(self):
+		expected = {
+			"details": {"manage_event"},
+			"talks": {"update_schedule", "manage_form", "review_submissions"},
+			"ticketing": {"manage_ticketing", "manage_form"},
+			"guests": {"manage_form", "review_submissions"},
+			"sponsors": {"manage_form"},
+			"communications": {"send_announcement"},
+			"payments": set(),
+		}
+		read_tools = {tool.name for tool in ATTENDEE_TOOLS + ORGANIZER_READ_TOOLS}
+		for section, writes in expected.items():
+			with self.subTest(section=section):
+				editor = BuzzEventCollaboratorFactory.create(
+					"accepted", event=self.event_a, **{f"{section}_access": "Edit"}
+				).user
+				with self.set_user(editor):
+					self.assertEqual({tool.name for tool in tools_for_user()}, read_tools | writes)
+
+	def test_listed_write_tools_succeed_for_their_section_editor(self):
+		"""A section editor's listed write tools pass the event's own permission check."""
+		editor = BuzzEventCollaboratorFactory.create("accepted", event=self.event_a, talks_access="Edit").user
+		self.call(editor, "update_schedule", event=str(self.event_a), is_published=False)
+		self.call(
+			editor,
+			"manage_form",
+			action="set_state",
+			event=str(self.event_a),
+			form_type="talk_proposal",
+			closed=True,
+		)
 
 	def test_desk_user_gets_write_tools(self):
 		with self.set_user("Administrator"):
