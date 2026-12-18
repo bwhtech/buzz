@@ -144,6 +144,19 @@ class TestHostedPaymentsAPI(HostedPaymentsTestCase):
 			self.create_order(return_url="javascript:alert(1)", reference="PRO-GPR-REJECTED")
 		self.assertFalse(frappe.db.exists("Hosted Payment", {"reference": "PRO-GPR-REJECTED"}))
 
+	def test_order_is_not_committed_while_the_gateway_is_called(self):
+		"""Live clients commit as they log each call; tests already ignore commits, so the depth is checked."""
+		outside, during_call = frappe.db._disable_transaction_control, []
+
+		def refuse(payload):
+			during_call.append(frappe.db._disable_transaction_control)
+			raise GatewayRefusedError("Authentication failed")
+
+		with patch.object(StubRazorpayClient, "create_order", side_effect=refuse):
+			with self.assertRaises(GatewayRefusedError):
+				self.create_order(reference="PRO-GPR-REFUSED")
+		self.assertGreater(during_call[0], outside)
+
 	def test_currencies_are_the_hub_list(self):
 		self.enterContext(self.change_settings("Buzz Settings", hosted_payment_currencies="inr, USD"))
 		with self.set_user(self.integration):

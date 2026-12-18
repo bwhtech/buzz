@@ -6,6 +6,7 @@ from bwh_payments import api as payments
 from bwh_payments.bwh_payments.doctype.gateway_payment_request.gateway_payment_request import (
 	REFUNDABLE_STATUSES,
 )
+from bwh_payments.bwh_payments.utils import without_commits
 from frappe import _
 from frappe.utils import get_url
 
@@ -112,8 +113,10 @@ class HostedPayments:
 		currency = currency.upper()
 		self.validate_site_urls(return_url, webhook_url)
 		self.validate_currency(currency)
-		payment = self.insert_payment(amount, currency, reference, customer, return_url, webhook_url)
-		self.open_checkout(payment)
+		# Live gateway clients commit as they log each call, which would keep the order the gateway refused.
+		with without_commits():
+			payment = self.insert_payment(amount, currency, reference, customer, return_url, webhook_url)
+			self.open_checkout(payment)
 		return HostedOrder(order_id=payment.name, checkout_url=get_url(pay_page_path(payment.name)))
 
 	def insert_payment(
