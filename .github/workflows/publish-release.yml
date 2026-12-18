@@ -1,0 +1,17 @@
+name: Publish Release
+
+on:
+  push:
+    branches:
+      - develop
+  workflow_dispatch:
+
+jobs:
+  publish:
+    uses: frappe/marketplace/.github/workflows/publish-release.yml@main
+    with:
+      app: buzz
+      branch: develop
+      channel: stable
+    secrets:
+      registry_token: ${{ secrets.MARKETPLACE_PR_TOKEN }}
