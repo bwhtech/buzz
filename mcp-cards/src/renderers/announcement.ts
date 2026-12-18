@@ -45,8 +45,8 @@ export function renderAnnouncementDraft(draft: Json) {
 		: !draft.can_send
 			? "Preview only"
 			: draft.count
-			? "Add a subject and message to send"
-			: "Nobody matches this audience"
+				? "Add a subject and message to send"
+				: "Nobody matches this audience"
 	mount(
 		caption("Announcement", status("Draft")),
 		fields([
