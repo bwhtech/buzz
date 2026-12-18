@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, add_to_date, now_datetime, today
+from frappe.utils import add_days, add_to_date, getdate, now_datetime, today
 
 from buzz.api.checkin import checkin_ticket, undo_checkin
 from buzz.api.communications import (
@@ -309,6 +309,12 @@ class TestCommunicationTemplate(CommunicationsTestCase):
 		self.assertIn(f"/events/{route}", html)
 		self.assertIn("reply to this email", html)
 		self.assertNotIn("Unsubscribe", html)
+
+	def test_the_header_shows_the_weekday_and_date_beside_the_time(self):
+		day = add_days(today(), 30)
+		html = self.sent_email_html(start_date=day, end_date=day)
+
+		self.assertIn(getdate(day).strftime("%a, %-d %b · "), html)
 
 	def test_shows_the_banner_only_when_the_event_has_one(self):
 		self.assertNotIn("data-banner", self.sent_email_html())
