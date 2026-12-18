@@ -3,9 +3,11 @@ import json
 from unittest.mock import MagicMock, patch
 
 import frappe
+from frappe.mcp.tools import success_result
+from frappe.tests import UnitTestCase
 
 from buzz.mcp import registry
-from buzz.mcp.server import instructions
+from buzz.mcp.server import MAX_RESULT_CHARACTERS, capped_write, instructions, pages
 from buzz.mcp.tools.my import ATTENDEE_TOOLS
 from buzz.mcp.tools.read import ORGANIZER_READ_TOOLS
 from buzz.mcp.ui_resources import tool_definition
@@ -54,7 +56,7 @@ class TestToolCoverage(McpTestCase):
 		self.organizer = self.fresh_user()
 		self.team = BuzzTeamFactory.create_owned_by(self.organizer).name
 		self.event = str(BuzzEventFactory.create(team=self.team).name)
-		self.addCleanup(self.delete_committed_event)
+		self.addCleanup(self.delete_committed_event, self.team, self.event)
 
 	def listed(self, user: str, query: str = "") -> list[dict]:
 		response = self.rpc("tools/list", authorization=self.bearer_for(user), path=ENDPOINT + query)
@@ -158,27 +160,68 @@ class TestToolCoverage(McpTestCase):
 		self.assertEqual(response.status_code, 400)
 		self.assertIn("billing", response.json["error"]["message"])
 
+	def test_unclear_narrowing_is_refused(self):
+		for query in ("?read_only=tru", "?toolsets=", "?toolsets=,", "?toolsets=comms&toolsets=events"):
+			with self.subTest(query=query):
+				response = self.rpc(
+					"tools/list", authorization=self.bearer_for(self.organizer), path=ENDPOINT + query
+				)
+				self.assertEqual(response.status_code, 400)
+
+	def test_bare_read_only_and_toolset_case(self):
+		self.assertEqual(self.listed_names(self.organizer, "?read_only"), READ_TOOLS)
+		self.assertEqual(
+			self.listed_names(self.organizer, "?toolsets=Comms"), READ_TOOLS | {"send_announcement"}
+		)
+
+	def test_tool_outside_toolsets_cannot_be_called(self):
+		response = self.rpc(
+			"tools/call",
+			{"name": "update_schedule", "arguments": {"event": self.event, "is_published": True}},
+			authorization=self.bearer_for(self.organizer),
+			path=ENDPOINT + "?toolsets=comms",
+		)
+		self.assertEqual(response.status_code, 404)
+
+	def test_every_write_tool_is_in_a_toolset(self):
+		writes = {tool.name for tool in registry.organizer_write_tools()}
+		self.assertEqual(registry.WRITE_TOOL_SECTIONS.keys(), writes)
+		self.assertEqual(set().union(*registry.TOOLSETS.values()), writes)
+
+	def test_cards_offer_no_button_for_an_unlisted_tool(self):
+		authorization = self.bearer_for(self.organizer)
+		overview = {"event": self.event, "view": "overview"}
+		preview = {"event": self.event, "view": "announcement_preview", "audience": "Guests"}
+		for query, can_write, can_send in (("", True, True), ("?read_only=true", False, False)):
+			with self.subTest(query=query):
+				path = ENDPOINT + query
+				event = self.call_tool("get_event_view", overview, authorization=authorization, path=path)
+				draft = self.call_tool("get_event_view", preview, authorization=authorization, path=path)
+				self.assertEqual(event["structuredContent"]["can_write"], can_write)
+				self.assertEqual(draft["structuredContent"]["can_send"], can_send)
+
 	def collaborator(self, **access) -> str:
 		row = BuzzEventCollaboratorFactory.create("accepted", event=self.event, **access)
 		self.addCleanup(self.delete_committed, "User", row.user)
 		self.addCleanup(self.delete_committed, "Buzz Event Collaborator", row.name)
 		return row.user
 
-	def delete_committed_event(self):
-		for doctype in ("Buzz Form", "Buzz Event Collaborator"):
-			for name in frappe.get_all(doctype, filters={"event": self.event}, pluck="name"):
-				frappe.delete_doc(doctype, name, force=True)
-		frappe.delete_doc_if_exists("Buzz Event", self.event, force=True)
-		for host in frappe.get_all("Event Host", filters={"team": self.team}, pluck="name"):
-			frappe.delete_doc("Event Host", host, force=True)
-		frappe.delete_doc_if_exists("Buzz Team Settings", self.team, force=True)
-		for member in frappe.get_all("Buzz Team Membership", filters={"team": self.team}, pluck="name"):
-			frappe.delete_doc("Buzz Team Membership", member, force=True, ignore_on_trash=True)
-		frappe.delete_doc_if_exists("Buzz Team", self.team, force=True)
-		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- removes committed HTTP fixture tree
-
 
 class TestInstructions(McpTestCase):
+	def test_initialize_describes_only_the_narrowed_tools(self):
+		authorization = self.bearer_for("Administrator")
+		params = {
+			"protocolVersion": "2025-06-18",
+			"capabilities": {},
+			"clientInfo": {"name": "t", "version": "1"},
+		}
+		full = self.rpc("initialize", params, authorization=authorization)
+		narrowed = self.rpc(
+			"initialize", params, authorization=authorization, path=ENDPOINT + "?read_only=true"
+		)
+		self.assertIn("Write tools", full.json["result"]["instructions"])
+		self.assertNotIn("Write tools", narrowed.json["result"]["instructions"])
+
 	def test_attendee_instructions_mention_no_write_tool(self):
 		text = instructions(ATTENDEE_TOOLS)
 		self.assertIn("get_my_buzz", text)
@@ -196,3 +239,17 @@ class TestInstructions(McpTestCase):
 		text = instructions(registry.all_tools())
 		for action in ("sending an announcement", "declining a guest", "form question", "emails every guest"):
 			self.assertIn(action, text)
+
+
+class TestResultCap(UnitTestCase):
+	def test_limit_is_suggested_only_where_the_view_takes_one(self):
+		tools = {tool.name: tool for tool in registry.all_tools()}
+		arguments = tools["get_event_view"].arguments
+		self.assertTrue(pages(arguments.model_validate({"event": "1", "view": "sponsors"})))
+		self.assertFalse(pages(arguments.model_validate({"event": "1", "view": "schedule"})))
+
+	def test_oversized_write_result_reports_the_saved_change(self):
+		big = success_result({"text": "x" * (MAX_RESULT_CHARACTERS + 1)})
+		result = capped_write(big)
+		self.assertFalse(result["isError"])
+		self.assertTrue(result["structuredContent"]["saved"])

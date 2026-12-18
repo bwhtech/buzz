@@ -1,3 +1,4 @@
+import frappe
 from pydantic import ValidationError
 
 from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE, event_form
@@ -252,9 +253,16 @@ class TestPermissionMatrix(McpToolTestCase):
 
 	def test_every_action_of_every_tool_has_a_case(self):
 		"""Reads each tool's definition as tools/list sends it, so a new action needs a matrix row."""
+		# cases() saves fixtures on the shared event; undo them so test_matrix can build its own.
+		frappe.db.savepoint("matrix_cases")
+		try:
+			cases = self.cases()
+		finally:
+			frappe.db.rollback(save_point="matrix_cases")
+		self.assertEqual(cases.keys(), parse_matrix(MATRIX).keys())
 		covered = {
 			(name, arguments.get(field))
-			for name, arguments in self.cases().values()
+			for name, arguments in cases.values()
 			for field in (*DISCRIMINATORS, None)
 		}
 		for tool in all_tools():

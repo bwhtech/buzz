@@ -17,6 +17,7 @@ from buzz.api.events.ticket_types import (
 from buzz.api.maps.venues import create_venue
 from buzz.api.schedule.services import update_event_schedule
 from buzz.api.schemas import jsonify_value
+from buzz.mcp.registry import lists_tool
 from buzz.mcp.tools import only, require, write_tool
 from buzz.permissions import event_section_permissions
 
@@ -157,7 +158,9 @@ class UpdateScheduleArguments(ToolArguments):
 
 	@model_validator(mode="after")
 	def validate_non_empty(self):
-		require(bool(self.model_fields_set - {"event"}), "Pass at least one schedule change")
+		# Some clients send every schema key, with null for the ones they leave alone.
+		changes = [name for name in self.model_fields_set - {"event"} if getattr(self, name) is not None]
+		require(bool(changes), "Pass at least one schedule change")
 		return self
 
 
@@ -365,6 +368,7 @@ def event_overview(event: str) -> dict:
 	can_see_tiers = event_section_permissions(event, "ticketing", team=detail.team or "")["can_read"]
 	return {
 		**detail.__json__(),
+		"can_write": detail.can_write and lists_tool("manage_event"),
 		"team_name": detail.primary_host.label if detail.primary_host else None,
 		"ticket_type_count": frappe.db.count("Event Ticket Type", {"event": event})
 		if can_see_tiers

@@ -307,15 +307,3 @@ class TestMcpAccess(McpTestCase):
 		self.assertIsNone(content["schedule"])
 		self.assertEqual([track["name"] for track in content["tracks"]], ["Main Track"])
 		self.assertFalse(frappe.db.exists("Buzz Schedule", {"event": event}))
-
-	def delete_committed_event(self, team: str, event: str):
-		for form in frappe.get_all("Buzz Form", filters={"event": event}, pluck="name"):
-			frappe.delete_doc("Buzz Form", form, force=True)
-		frappe.delete_doc_if_exists("Buzz Event", event, force=True)
-		for host in frappe.get_all("Event Host", filters={"team": team}, pluck="name"):
-			frappe.delete_doc("Event Host", host, force=True)
-		frappe.delete_doc_if_exists("Buzz Team Settings", team, force=True)
-		for member in frappe.get_all("Buzz Team Membership", filters={"team": team}, pluck="name"):
-			frappe.delete_doc("Buzz Team Membership", member, force=True, ignore_on_trash=True)
-		frappe.delete_doc_if_exists("Buzz Team", team, force=True)
-		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- removes committed HTTP fixture tree

@@ -36,9 +36,9 @@ class McpServer:
 		self.check_request()
 		payload = transport.parse_body(self.request)
 		params = self.read_envelope(payload)
-		self.narrowing = registry.Narrowing.from_request(self.request)
 		if "id" not in payload:
 			return Response(status=202)
+		self.narrowing = registry.Narrowing.from_request(self.request)
 		self.context.method = payload["method"]
 		result = self.dispatch(self.context.method, params)
 		return transport.json_response(
@@ -113,9 +113,10 @@ class McpServer:
 			arguments = tool.arguments.model_validate(params.get("arguments", {}))
 		except ValidationError as error:
 			return error_result(validation_message(error))
-		if tool.annotations.get("readOnlyHint") is True:
-			return capped(tool, run_read_only(tool, arguments))
-		return capped(tool, run_tool(tool, arguments))
+		with registry.narrowed(self.narrowing):
+			if tool.annotations.get("readOnlyHint") is True:
+				return capped_read(arguments, run_read_only(tool, arguments))
+			return capped_write(run_tool(tool, arguments))
 
 	def configuration(self) -> dict[str, Any]:
 		return {
@@ -173,12 +174,34 @@ def tag_agent(params: dict) -> None:
 		frappe.auth.set_agent(transport.agent_name(params), "MCP")
 
 
-def capped(tool: Tool, result: dict) -> dict:
-	if len(result["content"][0]["text"]) <= MAX_RESULT_CHARACTERS:
+def too_large(result: dict) -> bool:
+	return len(result["content"][0]["text"]) > MAX_RESULT_CHARACTERS
+
+
+def capped_read(arguments: ToolArguments, result: dict) -> dict:
+	if not too_large(result):
 		return result
-	if "limit" in tool.arguments.model_fields:
+	if pages(arguments):
 		return error_result("The result is too large. Pass a smaller limit and page with start.")
-	return error_result("The result is too large. Ask for a narrower view or fewer changes at once.")
+	return error_result("The result is too large. Ask for a narrower view.")
+
+
+def pages(arguments: ToolArguments) -> bool:
+	"""Whether this view or resource takes a limit, which some views of a paged tool refuse."""
+	try:
+		type(arguments).model_validate({**arguments.model_dump(exclude_unset=True), "limit": 1})
+	except ValidationError:
+		return False
+	return True
+
+
+def capped_write(result: dict) -> dict:
+	# The change is already saved, so an error here would invite the agent to repeat it.
+	if not too_large(result) or result.get("isError"):
+		return result
+	return success_result(
+		{"saved": True, "note": "Saved. The result is too large to show; read it back with get_event_view."}
+	)
 
 
 def capabilities() -> dict[str, Any]:
