@@ -26,6 +26,7 @@ class BuzzSettings(Document):
 		app_logo: DF.AttachImage | None
 		app_logo_dark: DF.AttachImage | None
 		auto_send_pitch_deck: DF.Check
+		bulk_email_account: DF.Link | None
 		buzz_events_api_key: DF.Data | None
 		buzz_events_api_secret: DF.Password | None
 		buzz_events_url: DF.Data | None
@@ -48,6 +49,7 @@ class BuzzSettings(Document):
 		mcp_calls_per_day: DF.Int
 		mcp_calls_per_hour: DF.Int
 		mcp_requests_per_minute: DF.Int
+		resend_webhook_secret: DF.Password | None
 		show_hosting_banner: DF.Check
 		support_email: DF.Data | None
 	# end: auto-generated types
@@ -57,6 +59,13 @@ class BuzzSettings(Document):
 		self.validate_transfer_days()
 		self.validate_app_logos()
 		self.validate_buzz_events_url()
+		self.validate_bulk_email_account()
+
+	def validate_bulk_email_account(self):
+		if not self.bulk_email_account:
+			return
+		if not frappe.db.get_value("Email Account", self.bulk_email_account, "enable_outgoing"):
+			frappe.throw(_("Bulk Email Account must have Outgoing enabled."))
 
 	def on_update(self):
 		listing_changed = any(self.has_value_changed(field) for field in LISTING_FIELDS)

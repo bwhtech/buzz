@@ -32,6 +32,7 @@ from buzz.api.booking.schemas import (
 )
 from buzz.api.filters.conditions import form_questions_by_doctype
 from buzz.api.forms.answers import CustomAnswers
+from buzz.emails import validate_deliverable_email
 from buzz.events.doctype.buzz_form.form_types import (
 	ATTENDEE_FORM_DOCTYPE,
 	REGISTRATION_FORM_DOCTYPE,
@@ -204,6 +205,7 @@ class BookingService:
 		if not self.request.guest_email:
 			frappe.throw(_("Email is required for guest booking"))
 		validate_email_address(self.request.guest_email, throw=True)
+		validate_deliverable_email(self.request.guest_email)
 		self.verify_guest()
 		return get_or_create_guest_user(self.request.guest_email, self.guest_full_name())
 
@@ -240,6 +242,7 @@ class BookingService:
 		booking.buyer_phone = request.buyer_phone or request.guest_phone
 		if booking.buyer_email:
 			validate_email_address(booking.buyer_email, throw=True)
+			validate_deliverable_email(booking.buyer_email)
 		if booking.buyer_phone:
 			validate_phone_number_with_country_code(booking.buyer_phone, _("Phone Number"))
 

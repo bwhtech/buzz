@@ -51,6 +51,9 @@
   "google_places_api_key",
   "google_maps_embed_api_key",
   "communications_tab",
+  "email_delivery_section",
+  "bulk_email_account",
+  "resend_webhook_secret",
   "ticketing_emails_section",
   "default_ticket_email_template",
   "default_booking_confirmation_email_template",
@@ -286,6 +289,24 @@
    "label": "Communications"
   },
   {
+   "fieldname": "email_delivery_section",
+   "fieldtype": "Section Break",
+   "label": "Email Delivery"
+  },
+  {
+   "description": "Dedicated outgoing Email Account for community announcements, digests, event communications, reminders, and guest invites. Falls back to the default outgoing account when unset.",
+   "fieldname": "bulk_email_account",
+   "fieldtype": "Link",
+   "label": "Bulk Email Account",
+   "options": "Email Account"
+  },
+  {
+   "description": "Svix signing secret (whsec_...) from Resend webhooks for automatic hard-bounce and spam-complaint suppression.",
+   "fieldname": "resend_webhook_secret",
+   "fieldtype": "Password",
+   "label": "Resend Webhook Signing Secret"
+  },
+  {
    "description": "Seeds new teams only. Existing teams read their own Buzz Team Settings.",
    "fieldname": "ticketing_emails_section",
    "fieldtype": "Section Break",
@@ -504,7 +525,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-02 16:30:00.000000",
+ "modified": "2026-12-19 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Settings",

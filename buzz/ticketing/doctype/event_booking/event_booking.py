@@ -441,9 +441,9 @@ class EventBooking(Document):
 	def send_booking_confirmation_email(self):
 		event_doc = frappe.get_cached_doc("Buzz Event", str(self.event))
 		team_settings = get_event_team_settings(self.event)
-		subject = _("Your booking for {0} is confirmed ✅")
+		subject = _("Your booking for {0} is confirmed")
 		if self.is_free_approved_request:
-			subject = _("You're approved for {0}: your booking is confirmed ✅")
+			subject = _("You're approved for {0}: your booking is confirmed")
 		# Fallback to the team default if event-level not set
 		self.send_booking_email(
 			template=(
@@ -474,6 +474,7 @@ class EventBooking(Document):
 		subject: str,
 		always: bool = False,
 		recipient: str | None = None,
+		sender: str | None = None,
 		**extra_args,
 	) -> None:
 		"""`always` sends it even when the event mutes booking confirmations."""
@@ -498,6 +499,8 @@ class EventBooking(Document):
 			raw_html=full_document,
 			add_css=not full_document,
 			args=args,
+			sender=sender,
+			auto_submitted="auto-generated",
 			reference_doctype=self.doctype,
 			reference_name=self.name,
 		)

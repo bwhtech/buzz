@@ -4,6 +4,7 @@ import frappe
 from frappe.utils import get_url, now_datetime
 
 from buzz.api.followers.services import UNSUBSCRIBE_METHOD, emailable_followers_of
+from buzz.emails import bulk_email_sender, send_bulk_emails
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings
 from buzz.users import email_of
 
@@ -94,22 +95,22 @@ def dispatch_communication(name: str) -> None:
 			CATEGORY_BY_TRIGGER[doc.trigger_type],
 			exclude_event=doc.event if doc.exclude_registered else None,
 		)
+		sent_count = 0
 		if recipients:
-			frappe.sendmail(
+			sent_count = send_bulk_emails(
 				recipients=recipients,
 				subject=doc.subject,
-				message=render(doc),
-				raw_html=True,
-				add_css=False,
+				html=render(doc),
+				sender=bulk_email_sender(),
 				reply_to=reply_to(doc),
 				reference_doctype=doc.doctype,
 				reference_name=doc.name,
-				# No send_after: frappe drops it past 100 recipients. The scheduler already waited.
-				add_unsubscribe_link=1,
+				# Automated digests/reminders/new-event alerts carry RFC 3834 Auto-Submitted.
+				auto_submitted="auto-generated" if doc.trigger_type != "Manual" else None,
 				unsubscribe_method=UNSUBSCRIBE_METHOD,
 				unsubscribe_params={"team": doc.team},
 			)
-		doc.db_set({"status": "Sent", "recipient_count": len(recipients), "sent_at": now_datetime()})
+		doc.db_set({"status": "Sent", "recipient_count": sent_count, "sent_at": now_datetime()})
 	except Exception:
 		frappe.db.rollback(save_point="dispatch_communication")
 		doc.db_set("status", "Failed")

@@ -233,6 +233,13 @@ def _emailable_query(team: str, category: str, exclude_event: str | None, *, cou
 		Coalesce(prefs.mute_all_community_emails, 0) == 0,
 		(override == "Enabled") | ((override == "") & (Coalesce(prefs[pref_field], 1) == 1)),
 	]
+	suppressed_table = frappe.qb.DocType("Buzz Suppressed Email")
+	suppressed_rows = (
+		frappe.qb.from_(suppressed_table)
+		.select(suppressed_table.email)
+		.where(suppressed_table.email.isnotnull())
+	)
+	criteria.append(user.email.notin(suppressed_rows))
 	if exclude_event:
 		ticket = frappe.qb.DocType("Event Ticket")
 		holders = (
@@ -294,4 +301,8 @@ def email_unsubscribe(team: str, email: str, action: str, signed_params: dict) -
 		)
 	if not frappe.in_test:
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+	request = getattr(frappe.local, "request", None)
+	if getattr(request, "method", "GET") == "POST":
+		frappe.response["message"] = "ok"
+		return
 	frappe.respond_as_web_page(title, message, indicator_color="green")

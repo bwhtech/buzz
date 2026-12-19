@@ -5,7 +5,8 @@ import frappe
 from frappe.model.document import Document
 
 from buzz.api.communications.exceptions import NoRecipients
-from buzz.api.communications.services import recipients_of
+from buzz.api.communications.services import EVENT_UNSUBSCRIBE_METHOD, recipients_of
+from buzz.emails import bulk_email_sender, send_bulk_emails
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
 from buzz.users import email_of
 
@@ -19,20 +20,18 @@ class EventCommunication(Document):
 
 	def after_insert(self):
 		event = frappe.get_cached_doc("Buzz Event", self.event)
-		frappe.sendmail(
+		send_bulk_emails(
 			recipients=self.recipients,
 			subject=self.subject or event.title,
-			message=self.render(event),
-			raw_html=True,
-			add_css=False,
+			html=self.render(event),
+			sender=bulk_email_sender(),
 			# No team support address yet: replies reach whoever pressed Send.
 			reply_to=get_event_team_settings(self.event).support_email or email_of(self.owner),
 			reference_doctype=self.doctype,
 			reference_name=self.name,
 			send_after=self.scheduled_at,
-			# Not queue_separately: that opens SMTP at queue time. One row still mails each
-			# recipient on its own at flush, and past 100 recipients frappe batches by itself.
-			add_unsubscribe_link=0,
+			unsubscribe_method=EVENT_UNSUBSCRIBE_METHOD,
+			unsubscribe_params={"event": str(self.event)},
 		)
 
 	def render(self, event) -> str:
