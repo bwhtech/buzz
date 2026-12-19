@@ -207,7 +207,8 @@ class SponsorshipEnquiry(Document):
 			""",
 			event=event,
 			recipients=[self.contact_recipient],
-			subject=f"[Payment Pending] Your Sponsorship for {event.title} has been Approved!",
+			subject=f"Your sponsorship enquiry for {event.title} was approved",
+			auto_submitted="auto-generated",
 			reference_doctype=self.doctype,
 			reference_name=self.name,
 		)

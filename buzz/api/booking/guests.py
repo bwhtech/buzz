@@ -11,7 +11,7 @@ from frappe.email.doctype.email_account.email_account import EmailAccount
 from frappe.utils import get_user_by_email, validate_email_address, validate_phone_number_with_country_code
 
 from buzz.api.booking.exceptions import InvalidOTP, OTPExpired, TooManyOTPAttempts
-from buzz.emails import send_message_email
+from buzz.emails import send_message_email, validate_deliverable_email
 
 
 def email_otp_available() -> bool:
@@ -59,6 +59,7 @@ def send_booking_otp(event: int, identifier: str) -> dict | None:
 	if channel == "email":
 		identifier = identifier.lower()
 		validate_email_address(identifier, throw=True)
+		validate_deliverable_email(identifier)
 	else:
 		# Validate only, never rewrite: the cache key below is rebuilt from the submitted
 		# phone in BookingService.verify_guest, so normalising here would break verification.
@@ -87,7 +88,8 @@ def deliver_otp(channel: str, identifier: str, otp_code: str) -> None:
 					f"<p>{_('It expires in 10 minutes.')}</p>"
 				),
 				recipients=[identifier],
-				subject=_("Your Booking Verification Code"),
+				subject=_("Your booking verification code"),
+				auto_submitted="auto-generated",
 				now=True,
 			)
 		else:

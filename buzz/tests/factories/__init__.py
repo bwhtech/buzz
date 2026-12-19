@@ -9,6 +9,7 @@ from buzz.tests.factories.buzz_form_factory import BuzzFormFactory
 from buzz.tests.factories.buzz_schedule_factory import BuzzScheduleFactory
 from buzz.tests.factories.buzz_schedule_item_type_factory import BuzzScheduleItemTypeFactory
 from buzz.tests.factories.buzz_schedule_track_factory import BuzzScheduleTrackFactory
+from buzz.tests.factories.buzz_suppressed_email_factory import BuzzSuppressedEmailFactory
 from buzz.tests.factories.buzz_tag_factory import BuzzTagFactory
 from buzz.tests.factories.buzz_team_factory import BuzzTeamFactory
 from buzz.tests.factories.buzz_team_membership_factory import BuzzTeamMembershipFactory
@@ -18,6 +19,7 @@ from buzz.tests.factories.communication_factory import CommunicationFactory
 from buzz.tests.factories.community_communication_factory import CommunityCommunicationFactory
 from buzz.tests.factories.community_event_request_factory import CommunityEventRequestFactory
 from buzz.tests.factories.community_follower_factory import CommunityFollowerFactory
+from buzz.tests.factories.email_account_factory import EmailAccountFactory
 from buzz.tests.factories.email_template_factory import EmailTemplateFactory
 from buzz.tests.factories.event_booking_factory import EventBookingFactory
 from buzz.tests.factories.event_booking_refund_factory import EventBookingRefundFactory
@@ -64,6 +66,7 @@ __all__ = [
 	"BuzzScheduleFactory",
 	"BuzzScheduleItemTypeFactory",
 	"BuzzScheduleTrackFactory",
+	"BuzzSuppressedEmailFactory",
 	"BuzzTagFactory",
 	"BuzzTeamFactory",
 	"BuzzTeamMembershipFactory",
@@ -73,6 +76,7 @@ __all__ = [
 	"CommunityCommunicationFactory",
 	"CommunityEventRequestFactory",
 	"CommunityFollowerFactory",
+	"EmailAccountFactory",
 	"EmailTemplateFactory",
 	"EventBookingFactory",
 	"EventBookingRefundFactory",

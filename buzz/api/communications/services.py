@@ -3,7 +3,7 @@ from datetime import datetime
 import frappe
 from frappe.query_builder import Criterion
 from frappe.query_builder.functions import Count
-from frappe.utils import validate_email_address
+from frappe.utils import escape_html, get_url, validate_email_address
 
 from buzz.api.communications.exceptions import CannotSendCommunication, UnknownAudience
 from buzz.api.communications.schemas import (
@@ -20,6 +20,26 @@ from buzz.api.sponsorships.sponsors import sponsor_filter_fields
 from buzz.api.teams.exceptions import CannotEditTeam
 from buzz.permissions import can_manage_members, has_section_permission
 from buzz.users import user_full_name, user_full_names
+
+EVENT_UNSUBSCRIBE_METHOD = "/api/method/buzz.api.communications.email_unsubscribe"
+
+
+def _exclude_suppressed_and_unsubscribed(query, email_col, event_id: str):
+	suppressed = frappe.qb.DocType("Buzz Suppressed Email")
+	suppressed_rows = frappe.qb.from_(suppressed).select(suppressed.email).where(suppressed.email.isnotnull())
+	unsub = frappe.qb.DocType("Email Unsubscribe")
+	unsub_rows = (
+		frappe.qb.from_(unsub)
+		.select(unsub.email)
+		.where(
+			unsub.email.isnotnull()
+			& (
+				(unsub.global_unsubscribe == 1)
+				| ((unsub.reference_doctype == "Buzz Event") & (unsub.reference_name == str(event_id)))
+			)
+		)
+	)
+	return query.where(email_col.notin(suppressed_rows) & email_col.notin(unsub_rows))
 
 
 def _recipient_query(event: str, audience: str, filters: str | None, *, count_only: bool = False):
@@ -46,7 +66,7 @@ def _recipient_query(event: str, audience: str, filters: str | None, *, count_on
 		)
 		if extra_criteria:
 			query = query.where(Criterion.all(extra_criteria))
-		return query
+		return _exclude_suppressed_and_unsubscribed(query, ticket.attendee_email, event_id)
 
 	if audience == "Speakers":
 		proposal = frappe.qb.DocType("Talk Proposal")
@@ -77,7 +97,7 @@ def _recipient_query(event: str, audience: str, filters: str | None, *, count_on
 		)
 		if not count_only:
 			query = query.orderby(speaker.email)
-		return query
+		return _exclude_suppressed_and_unsubscribed(query, speaker.email, event_id)
 
 	if audience == "Sponsors":
 		sponsor = frappe.qb.DocType("Event Sponsor")
@@ -95,7 +115,7 @@ def _recipient_query(event: str, audience: str, filters: str | None, *, count_on
 		)
 		if extra_criteria:
 			query = query.where(Criterion.all(extra_criteria))
-		return query
+		return _exclude_suppressed_and_unsubscribed(query, sponsor.contact_email, event_id)
 
 	UnknownAudience.throw(audience=audience)
 
@@ -214,3 +234,39 @@ def update_team_support_email(team: str, support_email: str) -> None:
 		validate_email_address(support_email, throw=True)
 	frappe.db.set_value("Buzz Team Settings", team, "support_email", support_email or None)
 	frappe.clear_document_cache("Buzz Team Settings", team)
+
+
+def email_unsubscribe(event: str, email: str) -> None:
+	"""Unsubscribe `email` from non-essential updates/communications for `event`."""
+	address = email.strip().lower()
+	existing = frappe.db.exists(
+		"Email Unsubscribe",
+		{"email": address, "reference_doctype": "Buzz Event", "reference_name": str(event)},
+	)
+	if not existing:
+		try:
+			frappe.get_doc(
+				{
+					"doctype": "Email Unsubscribe",
+					"email": address,
+					"reference_doctype": "Buzz Event",
+					"reference_name": str(event),
+				}
+			).insert(ignore_permissions=True)
+		except frappe.DuplicateEntryError:
+			frappe.clear_last_message()
+	if not frappe.in_test:
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+	request = getattr(frappe.local, "request", None)
+	if getattr(request, "method", "GET") == "POST":
+		frappe.response["message"] = "ok"
+		return
+	event_title = escape_html(frappe.db.get_value("Buzz Event", str(event), "title") or str(event))
+	manage_link = f'<a href="{get_url("/b/manage/events")}">{frappe._("My tickets")}</a>'
+	frappe.respond_as_web_page(
+		frappe._("Unsubscribed"),
+		frappe._("You will get no more update emails for {0}. Visit {1} for your tickets.").format(
+			frappe.bold(event_title), manage_link
+		),
+		indicator_color="green",
+	)

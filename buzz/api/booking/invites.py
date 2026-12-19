@@ -9,9 +9,11 @@ from frappe.utils import get_fullname, get_url, getdate, today
 from buzz.api.booking.exceptions import InviteExpired, InviteNotFound, InviteNotOpen, TooManyInvites
 from buzz.api.booking.schemas import InviteDetails, InviteOutcome, InviteRequest, InviteSheetRow
 from buzz.api.booking.services import get_booking_access_token, success_path, verify_booking_access_token
+from buzz.api.emails.services import suppressed_emails
 from buzz.api.events.services import manageable_event
 from buzz.api.imports.sponsors import normalize
 from buzz.api.imports.spreadsheet import Spreadsheet
+from buzz.emails import bulk_email_sender, validate_deliverable_email
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
 from buzz.users import users_by_email
 
@@ -79,12 +81,15 @@ class InviteService:
 		event = str(self.event.name)
 		registered = registered_emails(event, emails)
 		remaining = [email for email in emails if email not in registered]
+		suppressed = suppressed_emails(remaining)
 		existing_users = users_by_email(remaining)
 		already_invited = open_booking_emails(event, remaining, existing_users)
 		outcomes = []
 		for row in unique_rows:
 			if row.email in registered:
 				outcomes.append(InviteOutcome(email=row.email, status="registered"))
+			elif row.email in suppressed:
+				outcomes.append(InviteOutcome(email=row.email, status="suppressed"))
 			elif row.email in already_invited:
 				outcomes.append(InviteOutcome(email=row.email, status="already invited"))
 			else:
@@ -103,7 +108,10 @@ class InviteService:
 	def validate_batch(self, invites: list[dict]) -> list[InviteRequest]:
 		if len(invites) > INVITE_LIMIT:
 			TooManyInvites.throw(limit=INVITE_LIMIT)
-		return [InviteRequest.model_validate(row) for row in invites]
+		rows = [InviteRequest.model_validate(row) for row in invites]
+		for row in rows:
+			validate_deliverable_email(row.email)
+		return rows
 
 	@cached_property
 	def host_name(self) -> str:
@@ -203,6 +211,7 @@ def send_invite_email(
 		subject=_("You're invited to {0}").format(resolved_title),
 		always=True,
 		recipient=booking.attendees[0].email,
+		sender=bulk_email_sender(),
 		accept_url=accept_url,
 		message=(message or "").strip() or None,
 		host=host or get_fullname(frappe.session.user),
