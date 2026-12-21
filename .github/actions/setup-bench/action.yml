@@ -351,9 +351,11 @@ runs:
           echo "skip-build=false" >> "$GITHUB_OUTPUT"
         fi
 
+    # Frappe's node_modules are needed even when restored assets skip the build: the
+    # socketio process in bench start requires socket.io from them.
     - name: Key node_modules
       id: nm-key
-      if: inputs.build-assets == 'true' && steps.assets-ready.outputs.skip-build != 'true'
+      if: inputs.build-assets == 'true'
       shell: bash -e {0}
       run: |
         echo "frappe=frappe-nm-${{ runner.os }}-$(sha256sum /home/runner/frappe-bench/apps/frappe/yarn.lock | cut -c1-16)" >> "$GITHUB_OUTPUT"
@@ -361,20 +363,20 @@ runs:
 
     - name: Restore frappe node_modules
       id: frappe-nm
-      if: inputs.build-assets == 'true' && steps.assets-ready.outputs.skip-build != 'true'
+      if: inputs.build-assets == 'true'
       uses: actions/cache/restore@v4
       with:
         path: /home/runner/frappe-bench/apps/frappe/node_modules
         key: ${{ steps.nm-key.outputs.frappe }}
 
     - name: Install frappe node_modules
-      if: inputs.build-assets == 'true' && steps.assets-ready.outputs.skip-build != 'true' && steps.frappe-nm.outputs.cache-hit != 'true'
+      if: inputs.build-assets == 'true' && steps.frappe-nm.outputs.cache-hit != 'true'
       shell: bash -e {0}
       working-directory: /home/runner/frappe-bench/apps/frappe
       run: yarn install --frozen-lockfile
 
     - name: Save frappe node_modules
-      if: inputs.build-assets == 'true' && steps.assets-ready.outputs.skip-build != 'true' && steps.frappe-nm.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
+      if: inputs.build-assets == 'true' && steps.frappe-nm.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
       uses: actions/cache/save@v4
       with:
         path: /home/runner/frappe-bench/apps/frappe/node_modules
