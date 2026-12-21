@@ -21,7 +21,7 @@ function message(text: string | undefined): HTMLElement | null {
 
 export function renderAnnouncementDraft(draft: Json) {
 	const noun = AUDIENCE_NOUN[draft.audience] ?? "recipient"
-	const ready = draft.subject && draft.message && draft.count > 0
+	const ready = draft.can_send && draft.subject && draft.message && draft.count > 0
 	// Sending emails people, so it waits for the user's click, and the server refuses it
 	// if the count changed since the user saw it.
 	const send =
@@ -42,9 +42,11 @@ export function renderAnnouncementDraft(draft: Json) {
 		)
 	const note = ready
 		? "Nothing goes out until you send"
-		: draft.count
-			? "Add a subject and message to send"
-			: "Nobody matches this audience"
+		: !draft.can_send
+			? "Preview only"
+			: draft.count
+				? "Add a subject and message to send"
+				: "Nobody matches this audience"
 	mount(
 		caption("Announcement", status("Draft")),
 		fields([

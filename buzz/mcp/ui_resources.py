@@ -15,7 +15,14 @@ UI_MIME_TYPE = "text/html;profile=mcp-app"
 CARD_PATH = Path(__file__).parent / "cards" / "card.html"
 CARD_URI = "ui://buzz/card.html"
 CARD_TOOLS = frozenset(
-	{"get_event_view", "manage_event", "manage_ticketing", "manage_form", "send_announcement"}
+	{
+		"get_event_view",
+		"manage_event",
+		"update_schedule",
+		"manage_ticketing",
+		"manage_form",
+		"send_announcement",
+	}
 )
 CARD_LISTING = {
 	"uri": CARD_URI,

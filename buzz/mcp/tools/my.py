@@ -54,9 +54,10 @@ def get_my_buzz(
 	limit: int,
 ) -> dict:
 	if resource == "events":
-		events = getattr(get_my_events({"role": [role]} if role else None), when)
+		filters = {"include_archived": True, **({"role": [role]} if role else {})}
+		events = [event for event in getattr(get_my_events(filters), when) if visible_event(event)]
 		return {
-			"events": [jsonify_value(event) for event in events[start : start + limit]],
+			"events": [event_row(event) for event in events[start : start + limit]],
 			"has_next_page": len(events) > start + limit,
 		}
 	if resource == "bookings":
@@ -66,6 +67,15 @@ def get_my_buzz(
 	if resource == "ticket":
 		return ticket_detail(id)
 	return {"teams": [jsonify_value(team) for team in get_my_teams()]}
+
+
+def visible_event(event) -> bool:
+	"""A draft is listed only to its hosts, not to someone who merely holds a ticket to it."""
+	return event.is_published or event.is_host or event.is_co_host
+
+
+def event_row(event) -> dict:
+	return jsonify_value(event) | {"status": "Published" if event.is_published else "Draft"}
 
 
 def booking_detail(booking: str) -> dict:
@@ -149,9 +159,8 @@ def ticket_detail(ticket: str) -> dict:
 GET_MY_BUZZ = read_only_tool(
 	name="get_my_buzz",
 	description=(
-		"Read the signed-in user's own events, bookings, one booking, one ticket, or teams. "
-		"resource='events' lists events hosted or attended; 'bookings' pages bookings; "
-		"'booking' and 'ticket' fetch one record by id; 'teams' lists teams for creating events."
+		"Read the signed-in user's own events (hosted or attended), bookings, one booking or ticket "
+		"by id, or teams. Start here to find the event and team names other tools take."
 	),
 	arguments=MyBuzzArguments,
 	handler=get_my_buzz,

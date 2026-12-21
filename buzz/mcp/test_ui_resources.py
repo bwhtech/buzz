@@ -5,7 +5,14 @@ from buzz.mcp.ui_resources import CARD_URI, UI_EXTENSION, UI_MIME_TYPE, card_con
 from buzz.tests.mcp_test_case import McpTestCase
 
 UNIFIED_CARD = CARD_URI
-CARD_TOOLS = {"get_event_view", "manage_event", "manage_ticketing", "manage_form", "send_announcement"}
+CARD_TOOLS = {
+	"get_event_view",
+	"manage_event",
+	"update_schedule",
+	"manage_ticketing",
+	"manage_form",
+	"send_announcement",
+}
 NON_CARD_TOOLS = {"get_my_buzz", "list_event_records", "find_venues", "review_submissions"}
 INITIALIZE = {
 	"protocolVersion": "2025-11-25",
@@ -46,6 +53,7 @@ class TestMcpUiResources(McpTestCase):
 		with patch("buzz.mcp.registry.tools_for_user", return_value=all_tools()):
 			listed = self.rpc("tools/list", authorization=self.authorization).json["result"]["tools"]
 		meta = {tool["name"]: tool.get("_meta") for tool in listed}
+		self.assertEqual(meta.keys(), CARD_TOOLS | NON_CARD_TOOLS)
 		for name in CARD_TOOLS:
 			self.assertEqual(meta[name]["ui"], {"resourceUri": UNIFIED_CARD}, name)
 		for name in NON_CARD_TOOLS:

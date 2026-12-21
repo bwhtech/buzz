@@ -74,6 +74,20 @@ class McpTestCase(IntegrationTestCase):
 		frappe.delete_doc_if_exists(doctype, name, force=True)
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- fixture cleanup for the test client's connection
 
+	def delete_committed_event(self, team: str, event: str):
+		"""Removes an event and its team that a test committed so the HTTP client could see them."""
+		for doctype in ("Buzz Form", "Buzz Event Collaborator"):
+			for name in frappe.get_all(doctype, filters={"event": event}, pluck="name"):
+				frappe.delete_doc(doctype, name, force=True)
+		frappe.delete_doc_if_exists("Buzz Event", event, force=True)
+		for host in frappe.get_all("Event Host", filters={"team": team}, pluck="name"):
+			frappe.delete_doc("Event Host", host, force=True)
+		frappe.delete_doc_if_exists("Buzz Team Settings", team, force=True)
+		for member in frappe.get_all("Buzz Team Membership", filters={"team": team}, pluck="name"):
+			frappe.delete_doc("Buzz Team Membership", member, force=True, ignore_on_trash=True)
+		frappe.delete_doc_if_exists("Buzz Team", team, force=True)
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- removes committed HTTP fixture tree
+
 	def post(
 		self, payload=None, *, authorization=None, headers=None, method="POST", path=ENDPOINT, body=None
 	):
