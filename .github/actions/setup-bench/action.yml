@@ -351,8 +351,7 @@ runs:
           echo "skip-build=false" >> "$GITHUB_OUTPUT"
         fi
 
-    # Frappe's node_modules are needed even when restored assets skip the build: the
-    # socketio process in bench start requires socket.io from them.
+    # socketio runs from apps/frappe/node_modules at runtime even when cached assets skip bench build.
     - name: Key node_modules
       id: nm-key
       if: inputs.build-assets == 'true'
