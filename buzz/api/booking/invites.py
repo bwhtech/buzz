@@ -12,6 +12,7 @@ from buzz.api.booking.services import get_booking_access_token, success_path, ve
 from buzz.api.events.services import manageable_event
 from buzz.api.imports.sponsors import normalize
 from buzz.api.imports.spreadsheet import Spreadsheet
+from buzz.emails import bulk_email_sender
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
 from buzz.users import users_by_email
 
@@ -203,6 +204,7 @@ def send_invite_email(
 		subject=_("You're invited to {0}").format(resolved_title),
 		always=True,
 		recipient=booking.attendees[0].email,
+		sender=bulk_email_sender(),
 		accept_url=accept_url,
 		message=(message or "").strip() or None,
 		host=host or get_fullname(frappe.session.user),

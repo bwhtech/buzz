@@ -294,4 +294,8 @@ def email_unsubscribe(team: str, email: str, action: str, signed_params: dict) -
 		)
 	if not frappe.in_test:
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+	request = getattr(frappe.local, "request", None)
+	if getattr(request, "method", "GET") == "POST":
+		frappe.response["message"] = "ok"
+		return
 	frappe.respond_as_web_page(title, message, indicator_color="green")

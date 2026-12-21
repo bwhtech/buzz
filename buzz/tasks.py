@@ -4,7 +4,8 @@ from frappe.query_builder.functions import Coalesce
 from frappe.utils import add_days, escape_html, formatdate, get_url, today
 
 from buzz.api.booking.cache import invalidate_event_booking_cache
-from buzz.emails import notify_by_email
+from buzz.api.communications.services import EVENT_UNSUBSCRIBE_METHOD
+from buzz.emails import bulk_email_sender, send_bulk_emails
 
 
 def unpublish_ticket_types_after_last_date():
@@ -82,19 +83,57 @@ def send_feedback_requests():
 		)
 
 
-def email_ticket_holders(event_name: str, subject: str, message: str, *message_args) -> None:
-	"""`subject` and `message` take the event's title first. One queued email for every guest:
-	Frappe sends each recipient their own copy, so no guest sees another's address."""
+def email_ticket_holders(
+	event_name: str, subject: str, message: str, *message_args, essential: bool = False
+) -> None:
+	"""`subject` and `message` take the event's title first. Queues one row per guest.
+
+	`essential=True` (date/time/venue changes) skips unsubscribe filtering, sends via the default
+	transactional account at priority 1, and omits List-Unsubscribe headers and Buzz Event
+	reference fields so Frappe's queue builder never suppresses opted-out guests.
+	"""
 	filters = {"event": event_name, "docstatus": 1, "attendee_email": ("is", "set")}
 	guests = frappe.get_all("Event Ticket", filters=filters, pluck="attendee_email", distinct=True)
 	if not guests:
 		return
+	if essential:
+		recipients = list(guests)
+	else:
+		unsub = frappe.get_all(
+			"Email Unsubscribe",
+			or_filters=[
+				{"global_unsubscribe": 1},
+				{"reference_doctype": "Buzz Event", "reference_name": str(event_name)},
+			],
+			pluck="email",
+		)
+		unsub_set = {email.strip().lower() for email in unsub if email}
+		recipients = [email for email in guests if email.strip().lower() not in unsub_set]
+		if not recipients:
+			return
 	doc = frappe.get_doc("Buzz Event", event_name)
-	notify_by_email(
-		title=subject.format(doc.title),
-		message=message.format(frappe.bold(escape_html(doc.title)), *message_args),
-		event=doc,
-		recipients=guests,
-		reference_doctype="Buzz Event",
-		reference_name=doc.name,
+	title = subject.format(doc.title)
+	body = message.format(frappe.bold(escape_html(doc.title)), *message_args)
+	if not body.lstrip().startswith("<"):
+		body = f"<p>{body}</p>"
+	# nosemgrep: frappe-ssti
+	html = frappe.render_template(
+		"buzz/templates/emails/message.html",
+		{"title": title, "message": body, "event_doc": doc},
+		is_path=True,
 	)
+	try:
+		send_bulk_emails(
+			recipients=recipients,
+			subject=title,
+			html=html,
+			sender=None if essential else bulk_email_sender(),
+			send_priority=1 if essential else 0,
+			reference_doctype=None if essential else "Buzz Event",
+			reference_name=None if essential else doc.name,
+			auto_submitted="auto-generated",
+			unsubscribe_method=None if essential else EVENT_UNSUBSCRIBE_METHOD,
+			unsubscribe_params=None if essential else {"event": str(doc.name)},
+		)
+	except Exception:
+		frappe.log_error(title=f"Could not email: {title}")

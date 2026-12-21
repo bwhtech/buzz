@@ -256,6 +256,7 @@ for _event in ("on_update", "on_trash"):
 # Inbox-only rows, and news Buzz already emails itself such as mentions, send no Frappe email.
 notification_skip_email_types = ["Buzz Inbox", "Buzz Mention"]
 extend_doctype_class = {"Comment": ["buzz.comments.TeamComment"]}
+make_email_body_message = ["buzz.emails.prepare_email_headers"]
 
 fixtures = [
 	{"dt": "Role", "filters": {"name": ["in", ["Buzz User", "Event Manager", "Frontdesk Manager"]]}},

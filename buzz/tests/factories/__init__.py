@@ -18,6 +18,7 @@ from buzz.tests.factories.communication_factory import CommunicationFactory
 from buzz.tests.factories.community_communication_factory import CommunityCommunicationFactory
 from buzz.tests.factories.community_event_request_factory import CommunityEventRequestFactory
 from buzz.tests.factories.community_follower_factory import CommunityFollowerFactory
+from buzz.tests.factories.email_account_factory import EmailAccountFactory
 from buzz.tests.factories.email_template_factory import EmailTemplateFactory
 from buzz.tests.factories.event_booking_factory import EventBookingFactory
 from buzz.tests.factories.event_booking_refund_factory import EventBookingRefundFactory
@@ -75,6 +76,7 @@ __all__ = [
 	"CommunityCommunicationFactory",
 	"CommunityEventRequestFactory",
 	"CommunityFollowerFactory",
+	"EmailAccountFactory",
 	"EmailTemplateFactory",
 	"EventBookingFactory",
 	"EventBookingRefundFactory",

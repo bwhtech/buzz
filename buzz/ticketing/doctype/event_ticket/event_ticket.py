@@ -137,7 +137,7 @@ class EventTicket(Document):
 		if not ticket_template:
 			ticket_template = team_settings.default_ticket_email_template
 
-		subject = frappe._("Your ticket to {0} 🎟️").format(event_title)
+		subject = frappe._("Your ticket to {0}").format(event_title)
 		meeting = OnlineMeeting(event_doc, self)
 		args = {
 			"doc": self,
@@ -185,6 +185,7 @@ class EventTicket(Document):
 			raw_html=full_document,
 			add_css=not full_document,
 			args=args,
+			auto_submitted="auto-generated",
 			reference_doctype=self.doctype,
 			reference_name=self.name,
 			now=now,
