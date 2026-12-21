@@ -12,7 +12,7 @@ from buzz.api.booking.services import get_booking_access_token, success_path, ve
 from buzz.api.events.services import manageable_event
 from buzz.api.imports.sponsors import normalize
 from buzz.api.imports.spreadsheet import Spreadsheet
-from buzz.emails import bulk_email_sender, validate_deliverable_email
+from buzz.emails import bulk_email_sender
 from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_event_team_settings
 from buzz.users import users_by_email
 
@@ -104,10 +104,7 @@ class InviteService:
 	def validate_batch(self, invites: list[dict]) -> list[InviteRequest]:
 		if len(invites) > INVITE_LIMIT:
 			TooManyInvites.throw(limit=INVITE_LIMIT)
-		rows = [InviteRequest.model_validate(row) for row in invites]
-		for row in rows:
-			validate_deliverable_email(row.email)
-		return rows
+		return [InviteRequest.model_validate(row) for row in invites]
 
 	@cached_property
 	def host_name(self) -> str:

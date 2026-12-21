@@ -1,4 +1,5 @@
 import hmac
+from contextlib import suppress
 from email import policy
 from email.mime.text import MIMEText
 from email.utils import make_msgid
@@ -8,7 +9,7 @@ import frappe
 from bs4 import BeautifulSoup
 from frappe import _
 from frappe.email.email_body import get_utf8_charset
-from frappe.utils import escape_html, get_url, parse_addr
+from frappe.utils import cint, escape_html, get_url, parse_addr
 from frappe.utils.verified_command import _sign_message
 
 from buzz.events.doctype.event_venue.details import venue_details
@@ -25,32 +26,10 @@ PROMOTED_HEADERS = {
 	"X-Buzz-Precedence": "Precedence",
 }
 BULK_SYNC_QUEUE_LIMIT = 50
+BULK_DELIVERY_BATCH_SIZE = 500
+BULK_FAILURE_THRESHOLD_PERCENT = 0.33
+BULK_FAILURE_THRESHOLD_COUNT = 10
 NON_WEB_URL_SCHEMES = ("cid", "data", "javascript", "mailto", "tel")
-
-# Unmistakable TLD and freemail domain typos observed in real signups (e.g. drinksilt.con).
-TYPO_TLDS = {
-	"con": "com",
-	"cmo": "com",
-	"comm": "com",
-	"coom": "com",
-	"cim": "com",
-	"ocm": "com",
-	"ogr": "org",
-	"orgg": "org",
-	"nte": "net",
-	"ner": "net",
-}
-TYPO_DOMAINS = {
-	"gamil.com": "gmail.com",
-	"gmial.com": "gmail.com",
-	"gmal.com": "gmail.com",
-	"gnail.com": "gmail.com",
-	"gmail.con": "gmail.com",
-	"hotmial.com": "hotmail.com",
-	"yaho.com": "yahoo.com",
-	"outlok.com": "outlook.com",
-	"outllok.com": "outlook.com",
-}
 
 
 def sender_domain(sender: str | None) -> str:
@@ -192,27 +171,6 @@ def verify_signed_query(allow_post: bool = True) -> bool:
 	return False
 
 
-def validate_deliverable_email(email: str) -> None:
-	"""Reject unmistakable typo domains (like .con or gamil.com) before queueing/bouncing."""
-	address = (email or "").strip().lower()
-	if "@" not in address:
-		return
-	local, domain = address.rsplit("@", 1)
-	if domain in TYPO_DOMAINS:
-		frappe.throw(
-			_("Did you mean {0}@{1}? Please check the email address.").format(local, TYPO_DOMAINS[domain])
-		)
-	if "." in domain:
-		tld = domain.rsplit(".", 1)[1]
-		if tld in TYPO_TLDS:
-			base = domain.rsplit(".", 1)[0]
-			frappe.throw(
-				_("Did you mean {0}@{1}.{2}? Please check the email address.").format(
-					local, base, TYPO_TLDS[tld]
-				)
-			)
-
-
 def bulk_email_sender() -> str | None:
 	"""Formatted sender from Buzz Settings.bulk_email_account, or None to use site default."""
 	account_name = frappe.get_cached_value("Buzz Settings", "Buzz Settings", "bulk_email_account")
@@ -236,6 +194,51 @@ def _dedupe_recipients(recipients: list[str]) -> list[str]:
 	return unique
 
 
+def deliver_queued_batch(queue_names: list[str]) -> int:
+	"""Send queued rows reusing one SMTPServer or FrappeMail client across the batch."""
+	if (
+		not queue_names
+		or frappe.are_emails_muted()
+		or cint(frappe.db.get_default("suspend_email_queue")) == 1
+	):
+		return 0
+
+	sent = 0
+	failed = 0
+	smtp_server_instance = None
+	frappe_mail_client = None
+	try:
+		for name in queue_names:
+			q = frappe.get_doc("Email Queue", name)
+			if not q.can_send_now():
+				continue
+			if smtp_server_instance is None and frappe_mail_client is None:
+				email_account = q.get_email_account(raise_error=True)
+				if email_account.service == "Frappe Mail":
+					frappe_mail_client = email_account.get_frappe_mail_client()
+				else:
+					smtp_server_instance = email_account.get_smtp_server()
+			try:
+				q.send(
+					smtp_server_instance=smtp_server_instance,
+					frappe_mail_client=frappe_mail_client,
+				)
+				sent += 1
+			except Exception:
+				q.log_error()
+				failed += 1
+				if (
+					failed >= BULK_FAILURE_THRESHOLD_COUNT
+					and failed / (sent + failed) > BULK_FAILURE_THRESHOLD_PERCENT
+				):
+					break
+	finally:
+		if smtp_server_instance:
+			with suppress(Exception):
+				smtp_server_instance.quit()
+	return sent
+
+
 def queue_bulk_emails(
 	recipients: list[str],
 	subject: str,
@@ -249,10 +252,12 @@ def queue_bulk_emails(
 	auto_submitted: str | None = None,
 	unsubscribe_method: str | None = None,
 	unsubscribe_params: dict | None = None,
+	deliver_now: bool = False,
 ) -> None:
 	"""Queue one Email Queue row per recipient so each gets a unique Message-Id and RFC 8058 headers."""
 	from frappe.email.queue import get_unsubcribed_url
 
+	queue_names: list[str] = []
 	for email in recipients:
 		unsub_url = None
 		body = html
@@ -265,7 +270,7 @@ def queue_bulk_emails(
 			escaped = escape_html(unsub_url)
 			body = body.replace(" <!--unsubscribe_url-->", escaped).replace("<!--unsubscribe_url-->", escaped)
 
-		frappe.sendmail(
+		queued = frappe.sendmail(
 			recipients=[email],
 			subject=subject,
 			message=body,
@@ -282,6 +287,12 @@ def queue_bulk_emails(
 			auto_submitted=auto_submitted,
 			email_headers=headers,
 		)
+		if queued and getattr(queued, "name", None):
+			queue_names.append(queued.name)
+
+	if deliver_now and queue_names and not send_after and not frappe.in_test:
+		frappe.db.commit()  # nosemgrep: frappe-manual-commit
+		deliver_queued_batch(queue_names)
 
 
 def send_bulk_emails(
@@ -304,8 +315,7 @@ def send_bulk_emails(
 	if not deliverable:
 		return 0
 
-	kwargs = {
-		"recipients": deliverable,
+	common_kwargs = {
 		"subject": subject,
 		"html": html,
 		"sender": sender,
@@ -318,15 +328,30 @@ def send_bulk_emails(
 		"unsubscribe_method": unsubscribe_method,
 		"unsubscribe_params": unsubscribe_params,
 	}
-	if len(deliverable) > BULK_SYNC_QUEUE_LIMIT and not frappe.in_test:
-		frappe.enqueue(
-			"buzz.emails.queue_bulk_emails",
-			queue="long",
-			enqueue_after_commit=True,
-			**kwargs,
-		)
+	if frappe.in_test:
+		queue_bulk_emails(recipients=deliverable, deliver_now=False, **common_kwargs)
+	elif send_after is None:
+		for start in range(0, len(deliverable), BULK_DELIVERY_BATCH_SIZE):
+			frappe.enqueue(
+				"buzz.emails.queue_bulk_emails",
+				queue="long",
+				enqueue_after_commit=True,
+				recipients=deliverable[start : start + BULK_DELIVERY_BATCH_SIZE],
+				deliver_now=True,
+				**common_kwargs,
+			)
+	elif len(deliverable) > BULK_SYNC_QUEUE_LIMIT:
+		for start in range(0, len(deliverable), BULK_DELIVERY_BATCH_SIZE):
+			frappe.enqueue(
+				"buzz.emails.queue_bulk_emails",
+				queue="long",
+				enqueue_after_commit=True,
+				recipients=deliverable[start : start + BULK_DELIVERY_BATCH_SIZE],
+				deliver_now=False,
+				**common_kwargs,
+			)
 	else:
-		queue_bulk_emails(**kwargs)
+		queue_bulk_emails(recipients=deliverable, deliver_now=False, **common_kwargs)
 	return len(deliverable)
 
 

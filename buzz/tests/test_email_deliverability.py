@@ -1,7 +1,7 @@
 import email.utils
 from email import message_from_bytes
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qsl, urlparse
 
 import frappe
@@ -18,8 +18,9 @@ from buzz.api.followers import email_unsubscribe as follower_unsubscribe
 from buzz.api.followers.services import UNSUBSCRIBE_METHOD
 from buzz.emails import (
 	bulk_email_sender,
+	deliver_queued_batch,
 	html_to_clean_plain_text,
-	validate_deliverable_email,
+	send_bulk_emails,
 )
 from buzz.tasks import email_ticket_holders
 from buzz.tests.factories import (
@@ -429,16 +430,117 @@ class TestEmailDeliverability(IntegrationTestCase):
 		)[0]
 		self.assertIn(default_email, txn_sender)
 
-	def test_typo_domain_guard(self):
-		for bad in ("buyer@drinksilt.con", "alice@gamil.com", "bob@outlook.cmo"):
-			with self.subTest(email=bad), self.assertRaises(frappe.ValidationError):
-				validate_deliverable_email(bad)
+	def test_deliver_queued_batch_reuses_single_smtp_connection_and_quits(self):
+		send_bulk_emails(
+			[self.fan1_email, self.fan2_email],
+			"Batch",
+			"<p>Hi</p>",
+			reference_doctype="Buzz Event",
+			reference_name=self.event.name,
+		)
+		queue_names = frappe.get_all(
+			"Email Queue",
+			filters={"reference_doctype": "Buzz Event", "reference_name": self.event.name},
+			pluck="name",
+		)
+		self.assertEqual(len(queue_names), 2)
 
-		for good in (
-			"user@example.com",
-			"team@buzz.events",
-			"alice@gmail.com",
-			"attendee@company.om",
-			"attendee@company.cm",
+		mock_smtp = MagicMock()
+		mock_get_smtp = MagicMock(return_value=mock_smtp)
+		account = SimpleNamespace(service="Custom", get_smtp_server=mock_get_smtp)
+		with (
+			patch("frappe.are_emails_muted", return_value=False),
+			patch(
+				"frappe.email.doctype.email_queue.email_queue.EmailQueue.get_email_account",
+				return_value=account,
+			),
+			patch("frappe.email.doctype.email_queue.email_queue.EmailQueue.send") as mock_send,
 		):
-			validate_deliverable_email(good)
+			sent = deliver_queued_batch(queue_names)
+
+		self.assertEqual(sent, 2)
+		mock_get_smtp.assert_called_once()
+		self.assertEqual(mock_send.call_count, 2)
+		for call in mock_send.call_args_list:
+			self.assertEqual(
+				call.kwargs,
+				{"smtp_server_instance": mock_smtp, "frappe_mail_client": None},
+			)
+		mock_smtp.quit.assert_called_once()
+
+	def test_deliver_queued_batch_handles_mute_frappe_mail_and_circuit_breaker(self):
+		with patch("frappe.get_doc") as mock_get_doc:
+			self.assertEqual(deliver_queued_batch(["EQ-1"]), 0)
+			mock_get_doc.assert_not_called()
+
+		mock_fm = MagicMock()
+		mock_get_fm = MagicMock(return_value=mock_fm)
+		fm_account = SimpleNamespace(service="Frappe Mail", get_frappe_mail_client=mock_get_fm)
+		fm_docs = []
+		for _i in range(2):
+			doc = MagicMock()
+			doc.can_send_now.return_value = True
+			doc.get_email_account.return_value = fm_account
+			fm_docs.append(doc)
+		with (
+			patch("frappe.are_emails_muted", return_value=False),
+			patch("frappe.get_doc", side_effect=fm_docs),
+		):
+			self.assertEqual(deliver_queued_batch(["EQ-1", "EQ-2"]), 2)
+		mock_get_fm.assert_called_once()
+		for doc in fm_docs:
+			doc.send.assert_called_once_with(smtp_server_instance=None, frappe_mail_client=mock_fm)
+
+		mock_smtp = MagicMock()
+		smtp_account = SimpleNamespace(service="Custom", get_smtp_server=MagicMock(return_value=mock_smtp))
+		failing_docs = []
+		for _i in range(12):
+			doc = MagicMock()
+			doc.can_send_now.return_value = True
+			doc.get_email_account.return_value = smtp_account
+			doc.send.side_effect = RuntimeError("SMTP down")
+			failing_docs.append(doc)
+		with (
+			patch("frappe.are_emails_muted", return_value=False),
+			patch("frappe.get_doc", side_effect=failing_docs),
+		):
+			self.assertEqual(deliver_queued_batch([f"EQ-{i}" for i in range(12)]), 0)
+		self.assertEqual(sum(doc.send.call_count for doc in failing_docs), 10)
+		mock_smtp.quit.assert_called_once()
+
+	def test_send_bulk_emails_enqueues_immediate_batches_and_defers_scheduled(self):
+		with (
+			patch("frappe.in_test", False),
+			patch("buzz.emails.BULK_DELIVERY_BATCH_SIZE", 2),
+			patch("frappe.enqueue") as mock_enqueue,
+		):
+			count = send_bulk_emails(
+				["a@example.com", "b@example.com", "c@example.com"],
+				"Now",
+				"<p>Hi</p>",
+			)
+			self.assertEqual(count, 3)
+			self.assertEqual(mock_enqueue.call_count, 2)
+			first, second = mock_enqueue.call_args_list
+			self.assertEqual(first.args, ("buzz.emails.queue_bulk_emails",))
+			self.assertEqual(first.kwargs["queue"], "long")
+			self.assertTrue(first.kwargs["enqueue_after_commit"])
+			self.assertTrue(first.kwargs["deliver_now"])
+			self.assertEqual(first.kwargs["recipients"], ["a@example.com", "b@example.com"])
+			self.assertEqual(second.args, ("buzz.emails.queue_bulk_emails",))
+			self.assertEqual(second.kwargs["queue"], "long")
+			self.assertTrue(second.kwargs["enqueue_after_commit"])
+			self.assertTrue(second.kwargs["deliver_now"])
+			self.assertEqual(second.kwargs["recipients"], ["c@example.com"])
+
+			mock_enqueue.reset_mock()
+			with patch("buzz.emails.queue_bulk_emails") as mock_queue:
+				send_bulk_emails(
+					["a@example.com", "b@example.com"],
+					"Later",
+					"<p>Hi</p>",
+					send_after="2099-01-01 00:00:00",
+				)
+				self.assertEqual(mock_enqueue.call_count, 0)
+				mock_queue.assert_called_once()
+				self.assertFalse(mock_queue.call_args.kwargs["deliver_now"])
