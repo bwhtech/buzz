@@ -276,6 +276,7 @@ class TestFormTools(McpToolTestCase):
 		talks_editor = BuzzEventCollaboratorFactory.create(
 			"accepted", event=self.event_a, talks_access="Edit"
 		).user
+		self.call(self.alice, "manage_form", action="set_state", form=self.form(), closed=False)
 		for user in (self.bob, talks_editor):
 			with self.subTest(user=user), self.assertRaises(CannotManageEvent):
 				self.call(user, "manage_form", action="set_state", form=self.form(), closed=True)
