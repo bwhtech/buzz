@@ -1,9 +1,4 @@
-import base64
 import email.utils
-import hashlib
-import hmac
-import json
-import time
 from email import message_from_bytes
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -14,17 +9,13 @@ from frappe.email.doctype.email_queue.email_queue import SendMailContext
 from frappe.email.queue import get_unsubcribed_url
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
-from frappe.utils.password import remove_encrypted_password, set_encrypted_password
 
-from buzz.api.booking.invites import send_invites
 from buzz.api.communications import count_recipients, send_communication
 from buzz.api.communications import email_unsubscribe as event_unsubscribe
 from buzz.api.communications.services import EVENT_UNSUBSCRIBE_METHOD
 from buzz.api.community_communications import send_communication as send_community_comm
-from buzz.api.emails import resend_webhook
-from buzz.api.emails.services import suppress_email, verify_svix_signature
 from buzz.api.followers import email_unsubscribe as follower_unsubscribe
-from buzz.api.followers.services import UNSUBSCRIBE_METHOD, emailable_followers_of
+from buzz.api.followers.services import UNSUBSCRIBE_METHOD
 from buzz.emails import (
 	bulk_email_sender,
 	html_to_clean_plain_text,
@@ -33,7 +24,6 @@ from buzz.emails import (
 from buzz.tasks import email_ticket_holders
 from buzz.tests.factories import (
 	BuzzEventFactory,
-	BuzzSuppressedEmailFactory,
 	BuzzTeamFactory,
 	BuzzTeamMembershipFactory,
 	CommunityFollowerFactory,
@@ -61,15 +51,6 @@ def _plain_part(raw: bytes) -> str:
 		):
 			return part.get_payload(decode=True).decode("utf-8", errors="replace")
 	return ""
-
-
-def _sign_svix(payload: bytes, secret: str, msg_id: str = "msg_test", timestamp: int | None = None) -> dict:
-	ts = str(int(time.time()) if timestamp is None else timestamp)
-	key = base64.b64decode(secret.removeprefix("whsec_"))
-	sig = base64.b64encode(
-		hmac.new(key, f"{msg_id}.{ts}.".encode() + payload, hashlib.sha256).digest()
-	).decode()
-	return {"svix-id": msg_id, "svix-timestamp": ts, "svix-signature": f"v1,{sig}"}
 
 
 class TestEmailDeliverability(IntegrationTestCase):
@@ -197,9 +178,15 @@ class TestEmailDeliverability(IntegrationTestCase):
 			filters={"reference_doctype": "Event Ticket", "reference_name": ticket.name},
 			pluck="name",
 		)[0]
-		tmsg = message_from_bytes(_raw_bytes(qname, self.fan1_email))
+		raw_ticket = _raw_bytes(qname, self.fan1_email)
+		tmsg = message_from_bytes(raw_ticket)
 		self.assertNotIn("🎟", tmsg["Subject"])
 		self.assertEqual(tmsg["Auto-Submitted"], "auto-generated")
+		inline_pngs = [
+			part for part in tmsg.walk() if part.get_content_type() == "image/png" and part.get("Content-ID")
+		]
+		self.assertEqual(len(inline_pngs), 1)
+		self.assertIn('src="cid:', html_part(raw_ticket.decode("utf-8", errors="replace")))
 
 		enq = SponsorshipEnquiryFactory.create(
 			event=self.event.name, company_name="Acme Corp", contact_email="sponsor@example.com"
@@ -300,18 +287,39 @@ class TestEmailDeliverability(IntegrationTestCase):
 		with self.set_user(self.manager):
 			self.assertEqual(count_recipients(str(self.event.name), "Guests").count, 1)
 
-		# Daily reminder skips unsubscribed fan and sets Auto-Submitted
+		# Daily reminder skips unsubscribed fan and sets Auto-Submitted + low priority
 		email_ticket_holders(self.event.name, "Reminder: {0}", "See you at {0}")
 		rem_rows = frappe.get_all(
 			"Email Queue",
 			filters={"reference_doctype": "Buzz Event", "reference_name": self.event.name},
-			fields=["name"],
+			fields=["name", "priority"],
 		)
 		self.assertEqual(len(rem_rows), 1)
+		self.assertEqual(rem_rows[0].priority, 0)
 		rem_recip = frappe.db.get_value("Email Queue Recipient", {"parent": rem_rows[0].name}, "recipient")
 		rem_msg = message_from_bytes(_raw_bytes(rem_rows[0].name, rem_recip))
 		self.assertEqual(rem_msg["Auto-Submitted"], "auto-generated")
 		self.assertEqual(rem_msg["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click")
+
+		# Essential event changes (date/time/venue) still reach opted-out ticket holders at priority 1
+		before_essential = set(frappe.get_all("Email Queue", pluck="name"))
+		email_ticket_holders(self.event.name, "{0} has changed", "Venue changed for {0}", essential=True)
+		ess_names = [n for n in frappe.get_all("Email Queue", pluck="name") if n not in before_essential]
+		self.assertEqual(len(ess_names), 2)
+		ess_recips = set()
+		for ename in ess_names:
+			eq = frappe.db.get_value(
+				"Email Queue", ename, ["priority", "reference_doctype", "reference_name"], as_dict=True
+			)
+			self.assertEqual(eq.priority, 1)
+			self.assertIsNone(eq.reference_doctype)
+			self.assertIsNone(eq.reference_name)
+			recip = frappe.db.get_value("Email Queue Recipient", {"parent": ename}, "recipient")
+			ess_recips.add(recip)
+			emsg = message_from_bytes(_raw_bytes(ename, recip))
+			self.assertIsNone(emsg["List-Unsubscribe"])
+			self.assertEqual(emsg["Auto-Submitted"], "auto-generated")
+		self.assertSetEqual(ess_recips, {self.fan1_email, self.fan2_email})
 
 	def test_follower_rfc8058_post_mutes_follower_and_rejects_bad_sig(self):
 		url = get_unsubcribed_url(
@@ -421,107 +429,16 @@ class TestEmailDeliverability(IntegrationTestCase):
 		)[0]
 		self.assertIn(default_email, txn_sender)
 
-	def test_suppression_and_resend_svix_webhook(self):
-		secret = "whsec_" + base64.b64encode(b"super-secret-signing-key-32bytes").decode()
-		set_encrypted_password("Buzz Settings", "Buzz Settings", secret, "resend_webhook_secret")
-		frappe.clear_document_cache("Buzz Settings", "Buzz Settings")
-		self.addCleanup(remove_encrypted_password, "Buzz Settings", "Buzz Settings", "resend_webhook_secret")
-		self.addCleanup(
-			frappe.db.delete, "Buzz Suppressed Email", {"email": ["in", [self.fan1_email, self.fan2_email]]}
-		)
-		self.addCleanup(
-			frappe.db.delete, "Email Unsubscribe", {"email": ["in", [self.fan1_email, self.fan2_email]]}
-		)
-
-		# Hard bounce suppresses
-		bounce_payload = json.dumps(
-			{
-				"type": "email.bounced",
-				"data": {"to": [self.fan1_email], "bounce": {"type": "Permanent", "message": "User unknown"}},
-			}
-		).encode()
-		# Soft bounce ignored
-		soft_payload = json.dumps(
-			{
-				"type": "email.bounced",
-				"data": {"to": [self.fan2_email], "bounce": {"type": "Transient", "message": "Mailbox full"}},
-			}
-		).encode()
-		# Complaint suppresses + mutes follower + creates global Email Unsubscribe
-		complaint_payload = json.dumps(
-			{"type": "email.complained", "data": {"to": [self.fan2_email]}}
-		).encode()
-
-		self.assertTrue(verify_svix_signature(bounce_payload, _sign_svix(bounce_payload, secret), secret))
-		self.assertFalse(
-			verify_svix_signature(bounce_payload, _sign_svix(bounce_payload, secret, timestamp=1000), secret)
-		)
-
-		prev_req = getattr(frappe.local, "request", None)
-		try:
-			# Bad signature -> 401
-			frappe.local.request = SimpleNamespace(
-				method="POST",
-				headers={"svix-id": "x", "svix-timestamp": str(int(time.time())), "svix-signature": "v1,bad"},
-				get_data=lambda: bounce_payload,
-			)
-			self.assertEqual(resend_webhook()["status"], "unauthorized")
-			self.assertEqual(frappe.local.response.get("http_status_code"), 401)
-
-			# Hard bounce -> suppressed
-			frappe.local.request = SimpleNamespace(
-				method="POST",
-				headers=_sign_svix(bounce_payload, secret, "msg_1"),
-				get_data=lambda: bounce_payload,
-			)
-			self.assertEqual(resend_webhook()["suppressed"], [self.fan1_email])
-
-			# Soft bounce -> NOT suppressed
-			frappe.local.request = SimpleNamespace(
-				method="POST",
-				headers=_sign_svix(soft_payload, secret, "msg_2"),
-				get_data=lambda: soft_payload,
-			)
-			self.assertEqual(resend_webhook()["suppressed"], [])
-
-			# Spam complaint -> suppressed + muted + global unsub
-			frappe.local.request = SimpleNamespace(
-				method="POST",
-				headers=_sign_svix(complaint_payload, secret, "msg_3"),
-				get_data=lambda: complaint_payload,
-			)
-			self.assertEqual(resend_webhook()["suppressed"], [self.fan2_email])
-		finally:
-			if prev_req is None and hasattr(frappe.local, "request"):
-				delattr(frappe.local, "request")
-			elif prev_req is not None:
-				frappe.local.request = prev_req
-
-		self.assertEqual(emailable_followers_of(self.team, "announcements"), [])
-		self.assertEqual(
-			frappe.db.get_value("Community Follower", {"team": self.team, "user": self.fan2}, "is_muted"), 1
-		)
-		self.assertTrue(
-			frappe.db.exists("Email Unsubscribe", {"email": self.fan2_email, "global_unsubscribe": 1})
-		)
-
-		# InviteService skips suppressed addresses
-		outcomes = send_invites(
-			str(self.event.name),
-			[{"email": self.fan1_email, "ticket_type": str(self.ticket_type.name)}],
-		)
-		self.assertEqual(outcomes[0].status, "suppressed")
-
-	def test_suppressed_email_factory_and_typo_domain_guard(self):
-		self.addCleanup(frappe.db.delete, "Buzz Suppressed Email", {"email": "bounce-test@example.com"})
-		row = BuzzSuppressedEmailFactory.create(email="BOUNCE-TEST@example.com")
-		self.assertEqual(row.email, "bounce-test@example.com")
-		self.assertIn("bounce-test@example.com", [row.email])
-		suppress_email("bounce-test@example.com", "Hard Bounce", "Test", "retry")
-
+	def test_typo_domain_guard(self):
 		for bad in ("buyer@drinksilt.con", "alice@gamil.com", "bob@outlook.cmo"):
 			with self.subTest(email=bad), self.assertRaises(frappe.ValidationError):
 				validate_deliverable_email(bad)
 
-		for good in ("user@example.com", "team@buzz.events", "alice@gmail.com"):
+		for good in (
+			"user@example.com",
+			"team@buzz.events",
+			"alice@gmail.com",
+			"attendee@company.om",
+			"attendee@company.cm",
+		):
 			validate_deliverable_email(good)

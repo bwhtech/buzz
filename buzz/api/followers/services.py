@@ -233,13 +233,6 @@ def _emailable_query(team: str, category: str, exclude_event: str | None, *, cou
 		Coalesce(prefs.mute_all_community_emails, 0) == 0,
 		(override == "Enabled") | ((override == "") & (Coalesce(prefs[pref_field], 1) == 1)),
 	]
-	suppressed_table = frappe.qb.DocType("Buzz Suppressed Email")
-	suppressed_rows = (
-		frappe.qb.from_(suppressed_table)
-		.select(suppressed_table.email)
-		.where(suppressed_table.email.isnotnull())
-	)
-	criteria.append(user.email.notin(suppressed_rows))
 	if exclude_event:
 		ticket = frappe.qb.DocType("Event Ticket")
 		holders = (

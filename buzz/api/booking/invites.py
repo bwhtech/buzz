@@ -9,7 +9,6 @@ from frappe.utils import get_fullname, get_url, getdate, today
 from buzz.api.booking.exceptions import InviteExpired, InviteNotFound, InviteNotOpen, TooManyInvites
 from buzz.api.booking.schemas import InviteDetails, InviteOutcome, InviteRequest, InviteSheetRow
 from buzz.api.booking.services import get_booking_access_token, success_path, verify_booking_access_token
-from buzz.api.emails.services import suppressed_emails
 from buzz.api.events.services import manageable_event
 from buzz.api.imports.sponsors import normalize
 from buzz.api.imports.spreadsheet import Spreadsheet
@@ -81,15 +80,12 @@ class InviteService:
 		event = str(self.event.name)
 		registered = registered_emails(event, emails)
 		remaining = [email for email in emails if email not in registered]
-		suppressed = suppressed_emails(remaining)
 		existing_users = users_by_email(remaining)
 		already_invited = open_booking_emails(event, remaining, existing_users)
 		outcomes = []
 		for row in unique_rows:
 			if row.email in registered:
 				outcomes.append(InviteOutcome(email=row.email, status="registered"))
-			elif row.email in suppressed:
-				outcomes.append(InviteOutcome(email=row.email, status="suppressed"))
 			elif row.email in already_invited:
 				outcomes.append(InviteOutcome(email=row.email, status="already invited"))
 			else:

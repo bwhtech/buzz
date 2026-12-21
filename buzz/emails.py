@@ -33,9 +33,7 @@ TYPO_TLDS = {
 	"cmo": "com",
 	"comm": "com",
 	"coom": "com",
-	"cm": "com",
 	"cim": "com",
-	"om": "com",
 	"ocm": "com",
 	"ogr": "org",
 	"orgg": "org",
@@ -247,6 +245,7 @@ def queue_bulk_emails(
 	reference_doctype: str | None = None,
 	reference_name: str | None = None,
 	send_after=None,
+	send_priority: int = 0,
 	auto_submitted: str | None = None,
 	unsubscribe_method: str | None = None,
 	unsubscribe_params: dict | None = None,
@@ -277,6 +276,7 @@ def queue_bulk_emails(
 			reference_doctype=reference_doctype,
 			reference_name=reference_name,
 			send_after=send_after,
+			send_priority=send_priority,
 			delayed=True,
 			add_unsubscribe_link=0,
 			auto_submitted=auto_submitted,
@@ -294,16 +294,13 @@ def send_bulk_emails(
 	reference_doctype: str | None = None,
 	reference_name: str | None = None,
 	send_after=None,
+	send_priority: int = 0,
 	auto_submitted: str | None = None,
 	unsubscribe_method: str | None = None,
 	unsubscribe_params: dict | None = None,
 ) -> int:
-	"""Filter suppressed recipients and queue individualized bulk emails. Returns queued count."""
-	from buzz.api.emails.services import suppressed_emails
-
-	unique = _dedupe_recipients(recipients)
-	suppressed = suppressed_emails(unique)
-	deliverable = [email for email in unique if email.lower() not in suppressed]
+	"""Deduplicate recipients and queue individualized bulk emails. Returns queued count."""
+	deliverable = _dedupe_recipients(recipients)
 	if not deliverable:
 		return 0
 
@@ -316,6 +313,7 @@ def send_bulk_emails(
 		"reference_doctype": reference_doctype,
 		"reference_name": reference_name,
 		"send_after": send_after,
+		"send_priority": send_priority,
 		"auto_submitted": auto_submitted,
 		"unsubscribe_method": unsubscribe_method,
 		"unsubscribe_params": unsubscribe_params,

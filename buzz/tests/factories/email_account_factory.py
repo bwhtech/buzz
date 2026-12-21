@@ -18,7 +18,7 @@ class EmailAccountFactory(BaseFactory[EmailAccount]):
 			"email_id": f"sender-{suffix}@example.com",
 			"enable_outgoing": 1,
 			"default_outgoing": 0,
-			"smtp_server": "smtp.resend.com",
+			"smtp_server": "smtp.example.com",
 			"smtp_port": 587,
 			"use_tls": 1,
 			"always_use_account_email_id_as_sender": 1,

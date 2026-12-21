@@ -24,9 +24,7 @@ from buzz.users import user_full_name, user_full_names
 EVENT_UNSUBSCRIBE_METHOD = "/api/method/buzz.api.communications.email_unsubscribe"
 
 
-def _exclude_suppressed_and_unsubscribed(query, email_col, event_id: str):
-	suppressed = frappe.qb.DocType("Buzz Suppressed Email")
-	suppressed_rows = frappe.qb.from_(suppressed).select(suppressed.email).where(suppressed.email.isnotnull())
+def _exclude_unsubscribed(query, email_col, event_id: str):
 	unsub = frappe.qb.DocType("Email Unsubscribe")
 	unsub_rows = (
 		frappe.qb.from_(unsub)
@@ -39,7 +37,7 @@ def _exclude_suppressed_and_unsubscribed(query, email_col, event_id: str):
 			)
 		)
 	)
-	return query.where(email_col.notin(suppressed_rows) & email_col.notin(unsub_rows))
+	return query.where(email_col.notin(unsub_rows))
 
 
 def _recipient_query(event: str, audience: str, filters: str | None, *, count_only: bool = False):
@@ -66,7 +64,7 @@ def _recipient_query(event: str, audience: str, filters: str | None, *, count_on
 		)
 		if extra_criteria:
 			query = query.where(Criterion.all(extra_criteria))
-		return _exclude_suppressed_and_unsubscribed(query, ticket.attendee_email, event_id)
+		return _exclude_unsubscribed(query, ticket.attendee_email, event_id)
 
 	if audience == "Speakers":
 		proposal = frappe.qb.DocType("Talk Proposal")
@@ -97,7 +95,7 @@ def _recipient_query(event: str, audience: str, filters: str | None, *, count_on
 		)
 		if not count_only:
 			query = query.orderby(speaker.email)
-		return _exclude_suppressed_and_unsubscribed(query, speaker.email, event_id)
+		return _exclude_unsubscribed(query, speaker.email, event_id)
 
 	if audience == "Sponsors":
 		sponsor = frappe.qb.DocType("Event Sponsor")
@@ -115,7 +113,7 @@ def _recipient_query(event: str, audience: str, filters: str | None, *, count_on
 		)
 		if extra_criteria:
 			query = query.where(Criterion.all(extra_criteria))
-		return _exclude_suppressed_and_unsubscribed(query, sponsor.contact_email, event_id)
+		return _exclude_unsubscribed(query, sponsor.contact_email, event_id)
 
 	UnknownAudience.throw(audience=audience)
 

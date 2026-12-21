@@ -9,7 +9,6 @@ from buzz.tests.factories.buzz_form_factory import BuzzFormFactory
 from buzz.tests.factories.buzz_schedule_factory import BuzzScheduleFactory
 from buzz.tests.factories.buzz_schedule_item_type_factory import BuzzScheduleItemTypeFactory
 from buzz.tests.factories.buzz_schedule_track_factory import BuzzScheduleTrackFactory
-from buzz.tests.factories.buzz_suppressed_email_factory import BuzzSuppressedEmailFactory
 from buzz.tests.factories.buzz_tag_factory import BuzzTagFactory
 from buzz.tests.factories.buzz_team_factory import BuzzTeamFactory
 from buzz.tests.factories.buzz_team_membership_factory import BuzzTeamMembershipFactory
@@ -68,7 +67,6 @@ __all__ = [
 	"BuzzScheduleFactory",
 	"BuzzScheduleItemTypeFactory",
 	"BuzzScheduleTrackFactory",
-	"BuzzSuppressedEmailFactory",
 	"BuzzTagFactory",
 	"BuzzTeamFactory",
 	"BuzzTeamMembershipFactory",

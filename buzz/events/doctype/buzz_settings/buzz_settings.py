@@ -58,7 +58,6 @@ class BuzzSettings(Document):
 		mcp_calls_per_day: DF.Int
 		mcp_calls_per_hour: DF.Int
 		mcp_requests_per_minute: DF.Int
-		resend_webhook_secret: DF.Password | None
 		show_hosting_banner: DF.Check
 		support_email: DF.Data | None
 	# end: auto-generated types
