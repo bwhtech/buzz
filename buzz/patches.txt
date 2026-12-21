@@ -61,6 +61,7 @@ buzz.patches.add_remaining_api_indexes
 buzz.patches.split_payments_access_from_ticketing
 buzz.patches.email_buzz_updates
 buzz.patches.send_staff_news_to_inbox
+buzz.patches.create_buzz_payment_gateway
 
 [post_fixture_sync]
 buzz.patches.move_schedule_to_buzz_schedule
