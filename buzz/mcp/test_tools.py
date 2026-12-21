@@ -262,6 +262,32 @@ class TestFormTools(McpToolTestCase):
 		)
 		self.assertTrue(state["is_closed"])
 
+	def test_set_state_by_form_name(self):
+		closed = self.call(self.alice, "manage_form", action="set_state", form=self.form(), closed=True)
+		self.assertEqual((closed["name"], closed["is_closed"]), (self.form(), True))
+
+		auto_close_at = f"{add_days(today(), 30)} 10:00:00"
+		scheduled = self.call(
+			self.alice, "manage_form", action="set_state", form=self.form(), auto_close_at=auto_close_at
+		)
+		self.assertEqual(str(scheduled["auto_close_at"]), auto_close_at)
+
+	def test_set_state_by_form_name_refuses_other_teams_and_sections(self):
+		talks_editor = BuzzEventCollaboratorFactory.create(
+			"accepted", event=self.event_a, talks_access="Edit"
+		).user
+		for user in (self.bob, talks_editor):
+			with self.subTest(user=user), self.assertRaises(CannotManageEvent):
+				self.call(user, "manage_form", action="set_state", form=self.form(), closed=True)
+		self.assertFalse(self.form_is_closed())
+
+	def form_is_closed(self) -> bool:
+		return bool(
+			self.call(self.alice, "get_event_view", event=str(self.event_a), view="form", form=self.form())[
+				"is_closed"
+			]
+		)
+
 	def test_form_view_refuses_another_events_form(self):
 		other = str(BuzzEventFactory.create(team=self.team_a).name)
 		other_form = event_form(other, REGISTRATION_FORM_DOCTYPE).name
@@ -706,6 +732,21 @@ class TestScheduleTools(McpToolTestCase):
 
 
 class TestMyBuzzTools(McpToolTestCase):
+	def test_events_show_drafts_only_to_their_hosts(self):
+		hosted = self.events_of(self.alice)
+		self.assertEqual(hosted[str(self.event_a)]["status"], "Draft")
+		# The booker holds a ticket to the draft but is not on its team; Bob is on another team.
+		self.assertNotIn(str(self.event_a), self.events_of(self.booker))
+		self.assertNotIn(str(self.event_a), self.events_of(self.bob))
+
+	def test_published_events_are_labelled_published(self):
+		event = str(BuzzEventFactory.create(team=self.team_a).name)
+		self.assertEqual(self.events_of(self.alice)[event]["status"], "Published")
+
+	def events_of(self, user: str) -> dict[str, dict]:
+		events = self.call(user, "get_my_buzz", resource="events", limit=50)["events"]
+		return {str(event["name"]): event for event in events}
+
 	def test_booking_is_a_trimmed_receipt_for_its_buyer_only(self):
 		booking = self.call(self.booker, "get_my_buzz", resource="booking", id=self.booking)
 		self.assertEqual([ticket["name"] for ticket in booking["tickets"]], [self.ticket])
