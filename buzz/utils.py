@@ -194,9 +194,10 @@ def generate_ics_file(event_doc, attendee_email: str, meeting):
 
 	venue = venue_details(event_doc.venue)
 
+	host = urlparse(get_url()).hostname or ""
 	context = {
 		"uid": uuid4(),
-		"domain": urlparse(get_url()).hostname or "buzz.events",
+		"domain": host if "." in host else "buzz.events",
 		"now": now_datetime().strftime("%Y%m%dT%H%M%S"),
 		"timezone": event_doc.time_zone,
 		"start": start_dt.strftime("%Y%m%dT%H%M%S"),

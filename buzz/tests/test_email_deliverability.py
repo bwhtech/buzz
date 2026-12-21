@@ -77,9 +77,7 @@ class TestEmailDeliverability(IntegrationTestCase):
 	def setUpClass(cls):
 		super().setUpClass()
 		cls.owner = UserFactory.create_once("ed-owner@example.com").name
-		cls.team = BuzzTeamFactory.create_owned_by(cls.owner, "community").name
 		cls.manager = UserFactory.create_once("ed-manager@example.com").name
-		BuzzTeamMembershipFactory.create(team=cls.team, user=cls.manager, team_role="Manager")
 		cls.fan1_email = "ed-fan1@example.com"
 		cls.fan2_email = "ed-fan2@example.com"
 		cls.fan1 = UserFactory.create_once(cls.fan1_email).name
@@ -90,6 +88,8 @@ class TestEmailDeliverability(IntegrationTestCase):
 		self.addCleanup(frappe.clear_document_cache, "Buzz Settings", "Buzz Settings")
 		self.addCleanup(forget_outgoing_account)
 		frappe.set_user("Administrator")
+		self.team = BuzzTeamFactory.create_owned_by(self.owner, "community").name
+		BuzzTeamMembershipFactory.create(team=self.team, user=self.manager, team_role="Manager")
 		self.event = BuzzEventFactory.create(
 			team=self.team,
 			title="Deliverability Summit",
@@ -168,9 +168,11 @@ class TestEmailDeliverability(IntegrationTestCase):
 	def test_non_event_email_renders_single_logo(self):
 		from buzz.api.booking.guests import deliver_otp
 
+		before = set(frappe.get_all("Email Queue", pluck="name"))
 		deliver_otp("email", self.fan1_email, "123456")
-		qname = frappe.get_all("Email Queue", pluck="name", order_by="creation desc", limit=1)[0]
-		html = html_part(_raw_bytes(qname, self.fan1_email).decode("utf-8", errors="replace"))
+		created = [n for n in frappe.get_all("Email Queue", pluck="name") if n not in before]
+		self.assertEqual(len(created), 1)
+		html = html_part(_raw_bytes(created[0], self.fan1_email).decode("utf-8", errors="replace"))
 		self.assertEqual(html.count("buzz-wordmark-dark.png"), 1)
 
 	def test_html_to_clean_plain_text_preserves_unsubscribe_placeholder(self):
@@ -216,6 +218,12 @@ class TestEmailDeliverability(IntegrationTestCase):
 		self.assertNotIn("@buzz\n", ics)
 		self.assertNotIn("@buzz\r\n", ics)
 		self.assertRegex(ics, r"UID:[^@\s]+@[^\s]+\.[^\s]+")
+
+		with patch("frappe.utils.get_url", return_value="http://test_site:8000"):
+			fallback_ics = generate_ics_file(
+				self.event, self.fan1_email, SimpleNamespace(join_url=None, platform=None)
+			)
+		self.assertRegex(fallback_ics, r"UID:[^@\s]+@buzz\.events")
 
 	def test_community_comm_unique_message_ids_and_rfc8058_headers(self):
 		frappe.set_user(self.manager)
@@ -418,6 +426,12 @@ class TestEmailDeliverability(IntegrationTestCase):
 		set_encrypted_password("Buzz Settings", "Buzz Settings", secret, "resend_webhook_secret")
 		frappe.clear_document_cache("Buzz Settings", "Buzz Settings")
 		self.addCleanup(remove_encrypted_password, "Buzz Settings", "Buzz Settings", "resend_webhook_secret")
+		self.addCleanup(
+			frappe.db.delete, "Buzz Suppressed Email", {"email": ["in", [self.fan1_email, self.fan2_email]]}
+		)
+		self.addCleanup(
+			frappe.db.delete, "Email Unsubscribe", {"email": ["in", [self.fan1_email, self.fan2_email]]}
+		)
 
 		# Hard bounce suppresses
 		bounce_payload = json.dumps(
@@ -499,6 +513,7 @@ class TestEmailDeliverability(IntegrationTestCase):
 		self.assertEqual(outcomes[0].status, "suppressed")
 
 	def test_suppressed_email_factory_and_typo_domain_guard(self):
+		self.addCleanup(frappe.db.delete, "Buzz Suppressed Email", {"email": "bounce-test@example.com"})
 		row = BuzzSuppressedEmailFactory.create(email="BOUNCE-TEST@example.com")
 		self.assertEqual(row.email, "bounce-test@example.com")
 		self.assertIn("bounce-test@example.com", [row.email])
