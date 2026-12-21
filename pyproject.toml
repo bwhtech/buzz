@@ -64,3 +64,12 @@ indent-style = "tab"
 [tool.bench.frappe-dependencies]
 frappe = ">=16.0.0,<18.0.0"
 bwh_payments = ">=0.0.1,<1.0.0"
+
+[[tool.bench.assets]]
+build_dir = "./dashboard"
+out_dir = "./buzz/public/dashboard"
+index_html_path = "./buzz/www/dashboard.html"
+
+[[tool.bench.assets]]
+build_dir = "./dashboard"
+out_dir = "./buzz/public/islands"
