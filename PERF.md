@@ -39,6 +39,8 @@
   - *Gunicorn 23 `gthread`*: preload + 4w×4t keeps memory low and avoids GIL contention; note Gunicorn `max_requests` caveats when tuning worker recycling.
   - *Redis 7*: with a ~3.8 GiB InnoDB buffer pool, single indexed SQL reads cost ~0.4ms; Redis wins when replacing *multiple* SQL round trips or an N+1 bundle, not a single indexed read.
 
+The `perf/` scripts and results named below are kept locally and are not part of this repository.
+
 ---
 
 ## 2. Baseline & Noise Floor
@@ -196,38 +198,3 @@ The following changes would require API contract changes and were intentionally 
 3. **Keyset / cursor pagination** instead of `OFFSET` on `discovery.search_events` and `event_guests` to avoid deep-page scan cost.
 4. **HTTP caching (`ETag` / `If-None-Match` + short `Cache-Control`)** on guest-readable public discovery endpoints (`discovery.search_events`, `discovery.get_event`) so repeat clients skip JSON rendering and DB reads.
 5. **Split summary / filter-metadata endpoints** from paginated row lists in `event_guests` and `event_transactions` so page navigation does not recompute zone counts, currency totals, or payment-gateway facets on every page change.
-
----
-
-## 8. Reproducing Locally
-
-```bash
-BENCH="$HOME/pilot/benches/dev-buzz"
-
-# 1. Seed deterministic dataset & generate perf/manifest.json (gitignored)
-"$BENCH/env/bin/python" perf/seed_data.py --site dev-buzz.localhost --bench "$BENCH"
-
-# 2. Start production-mode Gunicorn (4w x 4t gthread)
-./perf/run_server.sh start
-
-# 3. Record contract lock ONCE on baseline (never re-record on PR head)
-python3 perf/contract_lock.py --record --snapshot perf/contract_snapshot.json
-
-# 4. Run trace & EXPLAIN plans
-"$BENCH/env/bin/python" perf/trace_endpoints.py --site dev-buzz.localhost --bench "$BENCH" --output perf/results/trace.json
-
-# 5. Verify contract lock (idle) and run k6 load test
-./perf/run_server.sh reset-limits
-python3 perf/contract_lock.py --verify --snapshot perf/contract_snapshot.json
-./perf/run_server.sh reset-limits
-DURATION=45s RESULT_PATH=perf/results/final.json k6 run --quiet perf/loadtest.js
-
-# 6. Check regression gate against two baseline runs
-python3 perf/check_regression.py \
-  --base-run1 perf/results/baseline_1.json \
-  --base-run2 perf/results/baseline_2.json \
-  --head perf/results/final.json
-
-# 7. Stop Gunicorn
-./perf/run_server.sh stop
-```

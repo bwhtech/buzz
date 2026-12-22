@@ -78,9 +78,3 @@ context_local.md
 # Working documents for agents; never committed
 specs/
 PROGRESS.md
-
-# Local performance benchmark artifacts (manifest contains generated API tokens)
-perf/manifest.json
-perf/contract_snapshot.json
-perf/results/
-
