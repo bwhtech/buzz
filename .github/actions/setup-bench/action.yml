@@ -78,7 +78,7 @@ runs:
         {
           echo "python $(python --version) bench $(bench --version)"
           git ls-remote https://github.com/frappe/frappe "${FRAPPE_BRANCH:-HEAD}" | head -1
-          git ls-remote https://github.com/bwhtech/bwh_payments v1-stable
+          git ls-remote https://github.com/bwhtech/bwh_payments develop
           echo "frappe_factory_bot $FACTORY_BOT_COMMIT"
         } > "${RUNNER_TEMP}/bench-commits.txt"
         cat "${RUNNER_TEMP}/bench-commits.txt"
@@ -129,7 +129,7 @@ runs:
       working-directory: /home/runner/frappe-bench
       run: |
         # buzz lists bwhtech/bwh_payments in required_apps, so it must precede install-app.
-        bench get-app --skip-assets --branch v1-stable https://github.com/bwhtech/bwh_payments
+        bench get-app --skip-assets --branch develop https://github.com/bwhtech/bwh_payments
 
         # Test-only: buzz/tests/factories imports frappe_factory_bot. No install-app —
         # the app ships no DocTypes, and get-app already pip-installs it into the env.
@@ -150,7 +150,7 @@ runs:
       run: |
         git -C apps/frappe fetch --depth 1 https://github.com/frappe/frappe "${FRAPPE_BRANCH:-HEAD}"
         git -C apps/frappe reset --hard FETCH_HEAD
-        git -C apps/bwh_payments fetch --depth 1 https://github.com/bwhtech/bwh_payments v1-stable
+        git -C apps/bwh_payments fetch --depth 1 https://github.com/bwhtech/bwh_payments develop
         git -C apps/bwh_payments reset --hard FETCH_HEAD
         if [ "$(git -C apps/frappe_factory_bot rev-parse HEAD)" != "$FACTORY_BOT_COMMIT" ]; then
           git -C apps/frappe_factory_bot fetch --depth 1 https://github.com/harshtandiya/frappe_factory_bot "$FACTORY_BOT_COMMIT"
@@ -178,60 +178,6 @@ runs:
       shell: bash -e {0}
       working-directory: /home/runner/frappe-bench
       run: PATH="${RUNNER_TEMP}/no-yarn:$PATH" bench get-app --skip-assets buzz "$GITHUB_WORKSPACE"
-
-    - name: Key node_modules
-      id: nm-key
-      if: inputs.build-assets == 'true'
-      shell: bash -e {0}
-      run: |
-        echo "frappe=frappe-nm-${{ runner.os }}-$(sha256sum /home/runner/frappe-bench/apps/frappe/yarn.lock | cut -c1-16)" >> "$GITHUB_OUTPUT"
-        echo "buzz=buzz-nm-${{ runner.os }}-$(cat /home/runner/frappe-bench/apps/buzz/yarn.lock /home/runner/frappe-bench/apps/buzz/dashboard/yarn.lock | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
-
-    - name: Restore frappe node_modules
-      id: frappe-nm
-      if: inputs.build-assets == 'true'
-      uses: actions/cache/restore@v4
-      with:
-        path: /home/runner/frappe-bench/apps/frappe/node_modules
-        key: ${{ steps.nm-key.outputs.frappe }}
-
-    - name: Install frappe node_modules
-      if: inputs.build-assets == 'true' && steps.frappe-nm.outputs.cache-hit != 'true'
-      shell: bash -e {0}
-      working-directory: /home/runner/frappe-bench/apps/frappe
-      run: yarn install --frozen-lockfile
-
-    - name: Save frappe node_modules
-      if: inputs.build-assets == 'true' && steps.frappe-nm.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
-      uses: actions/cache/save@v4
-      with:
-        path: /home/runner/frappe-bench/apps/frappe/node_modules
-        key: ${{ steps.nm-key.outputs.frappe }}
-
-    - name: Restore buzz node_modules
-      id: buzz-nm
-      if: inputs.build-assets == 'true'
-      uses: actions/cache/restore@v4
-      with:
-        path: |
-          /home/runner/frappe-bench/apps/buzz/node_modules
-          /home/runner/frappe-bench/apps/buzz/dashboard/node_modules
-        key: ${{ steps.nm-key.outputs.buzz }}
-
-    - name: Install buzz node_modules
-      if: inputs.build-assets == 'true' && steps.buzz-nm.outputs.cache-hit != 'true'
-      shell: bash -e {0}
-      working-directory: /home/runner/frappe-bench/apps/buzz
-      run: yarn install --frozen-lockfile
-
-    - name: Save buzz node_modules
-      if: inputs.build-assets == 'true' && steps.buzz-nm.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
-      uses: actions/cache/save@v4
-      with:
-        path: |
-          /home/runner/frappe-bench/apps/buzz/node_modules
-          /home/runner/frappe-bench/apps/buzz/dashboard/node_modules
-        key: ${{ steps.nm-key.outputs.buzz }}
 
     - name: Key the other apps' assets
       id: assets-key
@@ -264,7 +210,201 @@ runs:
       id: prebuilt
       if: inputs.build-assets == 'true' && steps.assets-cache.outputs.cache-hit != 'true'
       shell: bash -e {0}
-      run: bash "${GITHUB_ACTION_PATH}/prebuilt-assets.sh" "${{ inputs.frappe-branch || 'develop' }}"
+      run: bash "${GITHUB_ACTION_PATH}/prebuilt-assets.sh" frappe frappe/frappe "${{ inputs.frappe-branch || 'develop' }}"
+
+    - name: Key buzz's assets
+      id: buzz-assets-key
+      if: inputs.build-assets == 'true'
+      shell: bash -e {0}
+      env:
+        FRAPPE_BRANCH: ${{ inputs.frappe-branch }}
+      run: |
+        BRANCH_TAG="${FRAPPE_BRANCH:-develop}"
+        {
+          echo "node $(node --version)"
+          echo "frappe_branch $BRANCH_TAG"
+          git -C /home/runner/frappe-bench/apps/frappe rev-parse \
+            HEAD:esbuild HEAD:ui HEAD:package.json HEAD:yarn.lock
+          # dashboard/tailwind.icons.config.js scans buzz/**/*.html as well as buzz/public/js/**/*.ts.
+          git -C "$GITHUB_WORKSPACE" ls-files --stage -- \
+            package.json yarn.lock dashboard buzz/public ':(glob)buzz/**/*.html'
+        } > "${RUNNER_TEMP}/buzz-assets-inputs.txt"
+        echo "key=buzz-assets-${{ runner.os }}-${BRANCH_TAG}-$(sha256sum "${RUNNER_TEMP}/buzz-assets-inputs.txt" | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore buzz's assets
+      id: buzz-assets-cache
+      if: inputs.build-assets == 'true' && (steps.assets-cache.outputs.cache-hit == 'true' || steps.prebuilt.outputs.ok == 'true')
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          /home/runner/frappe-bench/apps/buzz/buzz/public/dist
+          /home/runner/frappe-bench/apps/buzz/buzz/public/dashboard
+          /home/runner/frappe-bench/apps/buzz/buzz/public/islands
+          /home/runner/frappe-bench/apps/buzz/buzz/www/dashboard.html
+          /home/runner/frappe-bench/sites/assets/.buzz-assets-manifest.json
+        key: ${{ steps.buzz-assets-key.outputs.key }}
+
+    # On Frappe develop only (never version-16, whose esbuild check must still build from source),
+    # try Buzz's prebuilt release assets when the cache missed and asset inputs match develop.
+    - name: Install buzz's prebuilt assets
+      id: buzz-prebuilt
+      if: inputs.build-assets == 'true' && inputs.frappe-branch == '' && (steps.assets-cache.outputs.cache-hit == 'true' || steps.prebuilt.outputs.ok == 'true') && steps.buzz-assets-cache.outputs.cache-hit != 'true'
+      shell: bash -e {0}
+      run: |
+        SHA=""
+        if [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [ "${GITHUB_REF_NAME}" = "develop" ]; then
+          SHA="$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD)"
+        elif [ "${GITHUB_EVENT_NAME}" = "pull_request" ] && [ "${GITHUB_BASE_REF}" = "develop" ]; then
+          changed="$(git -C "$GITHUB_WORKSPACE" diff --name-only HEAD^1 HEAD -- package.json yarn.lock dashboard buzz/public ':(glob)buzz/**/*.html')"
+          if [ -z "$changed" ]; then
+            SHA="$(git -C "$GITHUB_WORKSPACE" rev-parse HEAD^1)"
+          fi
+        fi
+        if [ -n "$SHA" ]; then
+          bash "${GITHUB_ACTION_PATH}/prebuilt-assets.sh" buzz bwhtech/buzz develop "$SHA"
+        else
+          echo "ok=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Finalize restored assets
+      id: assets-ready
+      if: inputs.build-assets == 'true'
+      shell: bash -e {0}
+      env:
+        OTHER_READY: ${{ (steps.assets-cache.outputs.cache-hit == 'true' || steps.prebuilt.outputs.ok == 'true') && 'true' || 'false' }}
+        BUZZ_CACHE_HIT: ${{ steps.buzz-assets-cache.outputs.cache-hit == 'true' && 'true' || 'false' }}
+        BUZZ_PREBUILT_OK: ${{ steps.buzz-prebuilt.outputs.ok == 'true' && 'true' || 'false' }}
+      run: |
+        if [ "$OTHER_READY" != "true" ] || { [ "$BUZZ_CACHE_HIT" != "true" ] && [ "$BUZZ_PREBUILT_OK" != "true" ]; }; then
+          echo "skip-build=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        if python3 -I - "$BUZZ_CACHE_HIT" "$BUZZ_PREBUILT_OK" <<'PY'
+        import json, sys
+        from pathlib import Path
+
+        buzz_cache_hit = sys.argv[1] == "true"
+        buzz_prebuilt_ok = sys.argv[2] == "true"
+        bench = Path("/home/runner/frappe-bench")
+        buzz_app = bench / "apps" / "buzz"
+        buzz_public = buzz_app / "buzz" / "public"
+        assets = bench / "sites" / "assets"
+        manifest_path = assets / ".buzz-assets-manifest.json"
+        prefix = "/assets/buzz/"
+
+        for required in (
+            buzz_public / "dashboard" / "index.html",
+            buzz_app / "buzz" / "www" / "dashboard.html",
+            buzz_public / "islands" / ".vite" / "manifest.json",
+        ):
+            assert required.is_file(), f"missing {required}"
+
+        if buzz_cache_hit:
+            manifest = json.loads(manifest_path.read_text())
+            assert isinstance(manifest, dict), "invalid buzz manifest"
+            assert manifest.get("assets.json"), "empty buzz assets.json entries"
+            for name in ("assets.json", "assets-rtl.json"):
+                if name not in manifest:
+                    continue
+                path = assets / name
+                current = json.loads(path.read_text()) if path.exists() else {}
+                current = {
+                    k: v for k, v in current.items() if not (isinstance(v, str) and v.startswith(prefix))
+                }
+                entries = manifest[name]
+                assert isinstance(entries, dict), name
+                for url in entries.values():
+                    assert isinstance(url, str) and url.startswith(prefix), url
+                    rel = url.removeprefix(prefix)
+                    assert rel and not rel.startswith("/") and ".." not in rel.split("/") and "\0" not in rel, url
+                    assert (buzz_public / rel).is_file(), url
+                current.update(entries)
+                path.write_text(json.dumps(current, indent=4) + "\n")
+        elif buzz_prebuilt_ok:
+            manifest = {}
+            for name in ("assets.json", "assets-rtl.json"):
+                path = assets / name
+                current = json.loads(path.read_text()) if path.exists() else {}
+                manifest[name] = {
+                    k: v for k, v in current.items() if isinstance(v, str) and v.startswith(prefix)
+                }
+            assert manifest["assets.json"], "empty buzz assets.json entries after prebuilt install"
+            manifest_path.write_text(json.dumps(manifest, indent=4) + "\n")
+
+        assets.mkdir(parents=True, exist_ok=True)
+        for app_dir in sorted((bench / "apps").iterdir()):
+            if not app_dir.is_dir():
+                continue
+            public = app_dir / app_dir.name / "public"
+            if not public.is_dir():
+                continue
+            link = assets / app_dir.name
+            if link.is_symlink():
+                link.unlink()
+            if not link.exists():
+                link.symlink_to(public.resolve())
+        PY
+        then
+          echo "skip-build=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "::warning::Restored buzz assets were incomplete; falling back to bench build."
+          echo "skip-build=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    # socketio runs from apps/frappe/node_modules at runtime even when cached assets skip bench build.
+    - name: Key node_modules
+      id: nm-key
+      if: inputs.build-assets == 'true'
+      shell: bash -e {0}
+      run: |
+        echo "frappe=frappe-nm-${{ runner.os }}-$(sha256sum /home/runner/frappe-bench/apps/frappe/yarn.lock | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        echo "buzz=buzz-nm-${{ runner.os }}-$(cat /home/runner/frappe-bench/apps/buzz/yarn.lock /home/runner/frappe-bench/apps/buzz/dashboard/yarn.lock | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+
+    - name: Restore frappe node_modules
+      id: frappe-nm
+      if: inputs.build-assets == 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: /home/runner/frappe-bench/apps/frappe/node_modules
+        key: ${{ steps.nm-key.outputs.frappe }}
+
+    - name: Install frappe node_modules
+      if: inputs.build-assets == 'true' && steps.frappe-nm.outputs.cache-hit != 'true'
+      shell: bash -e {0}
+      working-directory: /home/runner/frappe-bench/apps/frappe
+      run: yarn install --frozen-lockfile
+
+    - name: Save frappe node_modules
+      if: inputs.build-assets == 'true' && steps.frappe-nm.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: /home/runner/frappe-bench/apps/frappe/node_modules
+        key: ${{ steps.nm-key.outputs.frappe }}
+
+    - name: Restore buzz node_modules
+      id: buzz-nm
+      if: inputs.build-assets == 'true' && steps.assets-ready.outputs.skip-build != 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          /home/runner/frappe-bench/apps/buzz/node_modules
+          /home/runner/frappe-bench/apps/buzz/dashboard/node_modules
+        key: ${{ steps.nm-key.outputs.buzz }}
+
+    - name: Install buzz node_modules
+      if: inputs.build-assets == 'true' && steps.assets-ready.outputs.skip-build != 'true' && steps.buzz-nm.outputs.cache-hit != 'true'
+      shell: bash -e {0}
+      working-directory: /home/runner/frappe-bench/apps/buzz
+      run: yarn install --frozen-lockfile
+
+    - name: Save buzz node_modules
+      if: inputs.build-assets == 'true' && steps.assets-ready.outputs.skip-build != 'true' && steps.buzz-nm.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          /home/runner/frappe-bench/apps/buzz/node_modules
+          /home/runner/frappe-bench/apps/buzz/dashboard/node_modules
+        key: ${{ steps.nm-key.outputs.buzz }}
 
     - name: Key the base site
       id: base-site-key
@@ -291,7 +431,7 @@ runs:
       shell: bash -e {0}
       working-directory: /home/runner/frappe-bench
       env:
-        BUILD_ASSETS: ${{ inputs.build-assets }}
+        BUILD_ASSETS: ${{ inputs.build-assets == 'true' && steps.assets-ready.outputs.skip-build != 'true' && 'true' || 'false' }}
         # With the other apps' assets in place only buzz is built; the build overwrites its entries in assets.json.
         BUILD_APP: ${{ (steps.assets-cache.outputs.cache-hit == 'true' || steps.prebuilt.outputs.ok == 'true') && 'buzz' || '' }}
         EXTRA_APP_URL: ${{ inputs.extra-app-url }}
@@ -354,10 +494,27 @@ runs:
           "sites/$SITE/site_config.json" > "${RUNNER_TEMP}/site_config.json"
         cat "${RUNNER_TEMP}/site_config.json" > "sites/$SITE/site_config.json"
 
-        if [ -n "$build_pid" ] && ! wait "$build_pid"; then
-          echo "Asset build failed:"
-          cat "${RUNNER_TEMP}/build.log"
-          exit 1
+        if [ -n "$build_pid" ]; then
+          if ! wait "$build_pid"; then
+            echo "Asset build failed:"
+            cat "${RUNNER_TEMP}/build.log"
+            exit 1
+          fi
+          python3 -I - <<'PY'
+        import json
+        from pathlib import Path
+
+        assets = Path("sites/assets")
+        prefix = "/assets/buzz/"
+        manifest = {}
+        for name in ("assets.json", "assets-rtl.json"):
+            path = assets / name
+            current = json.loads(path.read_text()) if path.exists() else {}
+            manifest[name] = {
+                k: v for k, v in current.items() if isinstance(v, str) and v.startswith(prefix)
+            }
+        (assets / ".buzz-assets-manifest.json").write_text(json.dumps(manifest, indent=4) + "\n")
+        PY
         fi
 
     - name: Save base site SQL
@@ -377,3 +534,15 @@ runs:
           /home/runner/frappe-bench/sites/assets/assets.json
           /home/runner/frappe-bench/sites/assets/assets-rtl.json
         key: ${{ steps.assets-key.outputs.key }}
+
+    - name: Save buzz's assets
+      if: inputs.build-assets == 'true' && steps.buzz-assets-cache.outputs.cache-hit != 'true' && inputs.save-cache == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          /home/runner/frappe-bench/apps/buzz/buzz/public/dist
+          /home/runner/frappe-bench/apps/buzz/buzz/public/dashboard
+          /home/runner/frappe-bench/apps/buzz/buzz/public/islands
+          /home/runner/frappe-bench/apps/buzz/buzz/www/dashboard.html
+          /home/runner/frappe-bench/sites/assets/.buzz-assets-manifest.json
+        key: ${{ steps.buzz-assets-key.outputs.key }}

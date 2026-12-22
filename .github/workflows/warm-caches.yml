@@ -40,7 +40,7 @@ jobs:
       - name: Find the legs whose frappe head moved
         id: check
         run: |
-          bwh_sha=$(git ls-remote https://github.com/bwhtech/bwh_payments v1-stable | cut -c1-12)
+          bwh_sha=$(git ls-remote https://github.com/bwhtech/bwh_payments develop | cut -c1-12)
           action_hash=$(cat .github/actions/setup-bench/* | sha256sum | cut -c1-12)
           legs=()
           # Each leg mirrors the CI job whose caches it feeds.
@@ -134,10 +134,12 @@ jobs:
       # the 10 GB budget. Keep the newest two per ref and frappe branch.
       - name: Delete all but the newest two per ref and frappe branch
         run: |
-          gh cache list --key bench- --limit 1000 --json id,key,ref,createdAt \
-            | jq -r 'group_by([.ref, (.key | sub("-[0-9a-f]{16}$"; ""))])
-                | .[] | sort_by(.createdAt) | reverse | .[2:][] | .id' \
-            | while read -r id; do
-                echo "Deleting cache $id"
-                gh cache delete "$id"
-              done
+          for prefix in bench- buzz-assets-; do
+            gh cache list --key "$prefix" --limit 1000 --json id,key,ref,createdAt \
+              | jq -r 'group_by([.ref, (.key | sub("-[0-9a-f]{16}$"; ""))])
+                  | .[] | sort_by(.createdAt) | reverse | .[2:][] | .id' \
+              | while read -r id; do
+                  echo "Deleting cache $id"
+                  gh cache delete "$id"
+                done
+          done

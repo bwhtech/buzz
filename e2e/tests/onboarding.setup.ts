@@ -1,8 +1,8 @@
 import { test as setup } from "@playwright/test"
 
 import { ONBOARDING_PASSWORD, ONBOARDING_USERS } from "../data/onboarding"
-import { createUserWithRoles, saveLoginState } from "../helpers/auth"
-import { updateDoc } from "../helpers/frappe"
+import { saveLoginState } from "../helpers/auth"
+import { updateDoc, userId } from "../helpers/frappe"
 
 setup("seed the onboarding users", async ({ request, baseURL }) => {
 	await updateDoc(request, "Buzz Settings", "Buzz Settings", {
@@ -12,14 +12,7 @@ setup("seed the onboarding users", async ({ request, baseURL }) => {
 	})
 
 	for (const user of Object.values(ONBOARDING_USERS)) {
-		const id = await createUserWithRoles(request, {
-			email: user.email,
-			firstName: user.firstName,
-			password: ONBOARDING_PASSWORD,
-			roles: ["Buzz User"],
-			userType: "Website User",
-			onboarding: "Pending",
-		})
+		const id = (await userId(request, user.email))!
 		await updateDoc(request, "User", id, { username: user.username })
 		await saveLoginState(baseURL!, {
 			email: user.email,

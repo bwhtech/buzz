@@ -5,7 +5,6 @@ Every self endpoint acts on the session user; none takes a user argument.
 
 import frappe
 from frappe.rate_limiter import rate_limit
-from frappe.utils.verified_command import verify_request
 
 from buzz.api.followers import services
 from buzz.api.followers.schemas import (
@@ -110,7 +109,7 @@ def get_community_followers(
 	return services.community_followers(team, search, sort, page, page_length)
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
 def email_unsubscribe(
 	team: str,
 	email: str | None = None,
@@ -118,11 +117,10 @@ def email_unsubscribe(
 	name: str | None = None,
 	action: str = "mute",
 ) -> None:
-	"""The signed "Mute or unfollow" link in follower emails. Mutes, or unfollows with `action=unfollow`.
+	"""The signed "Mute or unfollow" link and RFC 8058 one-click POST target in follower emails."""
+	from buzz.emails import verify_signed_query
 
-	GET only: frappe's signature check rejects any other method.
-	"""
-	if not verify_request() or not email:
+	if not verify_signed_query(allow_post=True) or not email:
 		return
 	services.email_unsubscribe(
 		team, email, action, {"email": email, "doctype": doctype, "name": name, "team": team}

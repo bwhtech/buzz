@@ -42,3 +42,18 @@ def send_communication(
 def update_support_email(event: str, support_email: str) -> None:
 	"""Set the reply-to address for the team the event belongs to. Owner/Admin only."""
 	services.update_support_email(event, support_email)
+
+
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
+def email_unsubscribe(
+	event: str,
+	email: str | None = None,
+	doctype: str | None = None,
+	name: str | None = None,
+) -> None:
+	"""Signed unsubscribe link and RFC 8058 one-click POST target for event communications."""
+	from buzz.emails import verify_signed_query
+
+	if not verify_signed_query(allow_post=True) or not email:
+		return
+	services.email_unsubscribe(event, email)

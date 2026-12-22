@@ -7,6 +7,7 @@ from pydantic import Field, model_validator
 from buzz.api.forms.manage import (
 	add_form_field,
 	form_detail,
+	form_state_target,
 	remove_form_field,
 	resolve_form_name,
 	set_form_state,
@@ -19,7 +20,7 @@ DATETIME_OR_EMPTY = r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})?$"
 STATE_FORM_TYPES = ("registration", "talk_proposal", "sponsorship", "feedback")
 FIELD_TARGETS = frozenset({"action", "form", "event", "form_type", "field"})
 FORM_ALLOWED = {
-	"set_state": frozenset({"action", "event", "form_type", "closed", "auto_close_at"}),
+	"set_state": frozenset({"action", "form", "event", "form_type", "closed", "auto_close_at"}),
 	"add_field": FIELD_TARGETS,
 	"update_field": FIELD_TARGETS,
 	"remove_field": FIELD_TARGETS,
@@ -93,10 +94,16 @@ class ManageFormArguments(ToolArguments):
 	@model_validator(mode="after")
 	def validate_action(self):
 		only(self, FORM_ALLOWED[self.action], self.action)
+		has_form = self.form is not None
+		has_event_type = self.event is not None and self.form_type is not None
+		require(
+			(has_form and self.event is None and self.form_type is None) or (has_event_type and not has_form),
+			"Pass either form, or both event and form_type",
+		)
 		if self.action == "set_state":
 			require(
-				self.event is not None and self.form_type in STATE_FORM_TYPES,
-				"set_state requires event and form_type in registration, talk_proposal, sponsorship, feedback",
+				has_form or self.form_type in STATE_FORM_TYPES,
+				"set_state takes form_type registration, talk_proposal, sponsorship or feedback",
 			)
 			require(
 				self.closed is not None or self.auto_close_at is not None,
@@ -108,12 +115,6 @@ class ManageFormArguments(ToolArguments):
 			)
 			return self
 
-		has_form = self.form is not None
-		has_event_type = self.event is not None and self.form_type is not None
-		require(
-			(has_form and self.event is None and self.form_type is None) or (has_event_type and not has_form),
-			"Pass either form, or both event and form_type",
-		)
 		if self.action == "add_field":
 			require(
 				self.field is not None and bool(self.field.label) and self.field.fieldtype is not None,
@@ -143,6 +144,8 @@ def manage_form(
 	field: dict | None,
 ) -> dict:
 	if action == "set_state":
+		if form:
+			event, form_type = form_state_target(form)
 		if closed is not None:
 			form_name = set_form_state(event, form_type, closed)["form"]
 		else:

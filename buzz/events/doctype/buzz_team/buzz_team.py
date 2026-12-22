@@ -112,6 +112,8 @@ class BuzzTeam(WebsiteGenerator):
 		from buzz.events.doctype.event_external_link.event_external_link import EventExternalLink
 
 		about: DF.TextEditor | None
+		accept_community_submissions: DF.Check
+		connected_site_url: DF.Data | None
 		is_featured: DF.Check
 		is_personal: DF.Check
 		is_published: DF.Check
@@ -174,6 +176,7 @@ class BuzzTeam(WebsiteGenerator):
 				"team": self.name,
 				"user": self.flags.owner_user or frappe.session.user,
 				"team_role": "Owner",
+				"enabled": 1,
 			}
 		).insert(ignore_permissions=True)
 		create_team_settings(self.name)

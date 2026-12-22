@@ -441,9 +441,9 @@ class EventBooking(Document):
 	def send_booking_confirmation_email(self):
 		event_doc = frappe.get_cached_doc("Buzz Event", str(self.event))
 		team_settings = get_event_team_settings(self.event)
-		subject = _("Your booking for {0} is confirmed ✅")
+		subject = _("Your booking for {0} is confirmed")
 		if self.is_free_approved_request:
-			subject = _("You're approved for {0}: your booking is confirmed ✅")
+			subject = _("You're approved for {0}: your booking is confirmed")
 		# Fallback to the team default if event-level not set
 		self.send_booking_email(
 			template=(
@@ -468,10 +468,17 @@ class EventBooking(Document):
 		)
 
 	def send_booking_email(
-		self, template: str | None, builtin: str, subject: str, always: bool = False, **extra_args
+		self,
+		template: str | None,
+		builtin: str,
+		subject: str,
+		always: bool = False,
+		recipient: str | None = None,
+		sender: str | None = None,
+		**extra_args,
 	) -> None:
 		"""`always` sends it even when the event mutes booking confirmations."""
-		recipient = self.get_booking_email_recipient(always)
+		recipient = recipient or self.get_booking_email_recipient(always)
 		if not recipient:
 			return
 
@@ -492,6 +499,8 @@ class EventBooking(Document):
 			raw_html=full_document,
 			add_css=not full_document,
 			args=args,
+			sender=sender,
+			auto_submitted="auto-generated",
 			reference_doctype=self.doctype,
 			reference_name=self.name,
 		)
@@ -759,6 +768,7 @@ class EventBooking(Document):
 		frappe.only_for("System Manager")
 
 		payment = self.get_received_payment()
+		self.lock_for_refund(payment.payment_request)
 		tickets = frappe.parse_json(tickets) if isinstance(tickets, str) else tickets
 		self.validate_refund(flt(amount), tickets)
 
@@ -783,6 +793,11 @@ class EventBooking(Document):
 		frappe.db.set_value("Event Booking Refund", refund.name, "refund_id", gateway_refund.refund_id)
 
 		return frappe.db.get_value("Event Booking Refund", refund.name, "status")
+
+	def lock_for_refund(self, payment_request: str) -> None:
+		"""The payment request, then the booking: the order bwh_payments' refund callbacks take them in."""
+		frappe.db.get_value("Gateway Payment Request", payment_request, "name", for_update=True)
+		frappe.db.get_value("Event Booking", self.name, "name", for_update=True)
 
 	def on_refund_update(self, gateway_refund) -> None:
 		"""bwh_payments reports a refund on this booking's payment, from Buzz or the gateway's dashboard."""
@@ -824,8 +839,15 @@ class EventBooking(Document):
 
 	def set_refund_status(self) -> None:
 		"""Recompute refunded amount and status from the refunds against this booking."""
-		refunds = frappe.get_all(
-			"Event Booking Refund", filters={"booking": self.name}, fields=["amount", "status"]
+		# Locking reads under the booking lock: a plain read keeps the snapshot from before another
+		# worker settled a refund, and would write back a smaller refunded amount.
+		frappe.db.get_value("Event Booking", self.name, "name", for_update=True)
+		refunds = frappe.db.get_values(
+			"Event Booking Refund",
+			{"booking": self.name},
+			["amount", "status"],
+			as_dict=True,
+			for_update=True,
 		)
 		self.refunded_amount = sum(flt(refund.amount) for refund in refunds if refund.status == "Processed")
 

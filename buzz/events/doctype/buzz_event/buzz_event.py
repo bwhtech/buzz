@@ -455,6 +455,7 @@ class BuzzEvent(Document):
 			message=_(
 				"The organizers changed the date, time or place of {0}. The updated details are shown above."
 			),
+			essential=True,
 			enqueue_after_commit=True,
 			now=frappe.in_test,
 		)

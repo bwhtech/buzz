@@ -32,6 +32,7 @@ website_route_rules = [
 	{"from_route": "/events/<event_route>/schedule", "to_route": "event/schedule"},
 	{"from_route": "/events/<event_route>", "to_route": "event"},
 	{"from_route": "/@<username>", "to_route": "user_profile"},
+	{"from_route": "/pay/<order_id>", "to_route": "pay"},
 	{"from_route": "/b", "to_route": "dashboard"},
 	{"from_route": "/b/<path:app_path>", "to_route": "dashboard"},
 ]
@@ -114,6 +115,9 @@ update_website_context = ["buzz.www.route_meta.apply_route_meta"]
 # ---------------
 
 scheduler_events = {
+	"all": [
+		"buzz.hosted_payments.webhook_ping.retry_due_pings",
+	],
 	"hourly": [
 		"buzz.ticketing.doctype.ticket_hold.ticket_hold.delete_expired_holds",
 		"buzz.playground.cleanup.delete_expired_sandboxes",
@@ -152,6 +156,7 @@ doc_events = {
 			"buzz.events.profile_og_image.enqueue_for_user",
 		],
 	},
+	"Gateway Payment Request": {"on_update": "buzz.hosted_payments.webhook_ping.sync_hosted_payment"},
 	"Currency": {
 		"on_update": "buzz.api.payments.currencies.clear_currency_cache",
 		"on_trash": "buzz.api.payments.currencies.clear_currency_cache",
@@ -251,6 +256,7 @@ for _event in ("on_update", "on_trash"):
 # Inbox-only rows, and news Buzz already emails itself such as mentions, send no Frappe email.
 notification_skip_email_types = ["Buzz Inbox", "Buzz Mention"]
 extend_doctype_class = {"Comment": ["buzz.comments.TeamComment"]}
+make_email_body_message = ["buzz.emails.prepare_email_headers"]
 
 fixtures = [
 	{"dt": "Role", "filters": {"name": ["in", ["Buzz User", "Event Manager", "Frontdesk Manager"]]}},
@@ -406,6 +412,8 @@ permission_query_conditions = {
 	"Event Template": "buzz.permissions.team_query_conditions",
 	"Event Venue": "buzz.permissions.team_query_conditions",
 	"Buzz Tag": "buzz.permissions.team_query_conditions",
+	"Hosted Payment": "buzz.permissions.team_query_conditions",
+	"Hosted Payout": "buzz.permissions.team_query_conditions",
 	"Buzz Team Settings": "buzz.permissions.team_query_conditions",
 	"Community Follower": "buzz.permissions.team_query_conditions",
 	"Community Communication": "buzz.permissions.team_query_conditions",
@@ -454,6 +462,8 @@ has_permission = {
 	"Event Template": "buzz.permissions.team_has_permission",
 	"Event Venue": "buzz.permissions.team_has_permission",
 	"Buzz Tag": "buzz.permissions.team_has_permission",
+	"Hosted Payment": "buzz.permissions.team_has_permission",
+	"Hosted Payout": "buzz.permissions.team_has_permission",
 	"Community Follower": "buzz.permissions.team_has_permission",
 	"Community Communication": "buzz.permissions.team_has_permission",
 	"Buzz Team Settings": "buzz.permissions.team_admin_has_permission",

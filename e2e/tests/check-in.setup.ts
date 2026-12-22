@@ -10,7 +10,7 @@ import {
 	NO_ROLE_PASSWORD,
 	NO_ROLE_STATE_PATH,
 } from "../data/check-in"
-import { createUserWithRoles, saveLoginState } from "../helpers/auth"
+import { saveLoginState } from "../helpers/auth"
 import {
 	callMethod,
 	createDoc,
@@ -20,6 +20,7 @@ import {
 	ensureTestTeam,
 	getList,
 	openRegistrations,
+	userId,
 } from "../helpers/frappe"
 
 interface NamedDoc {
@@ -118,12 +119,7 @@ setup("seed check-in event, ticket type and front-desk users", async ({ request,
 		is_published: 1,
 	})
 
-	const frontdeskId = await createUserWithRoles(request, {
-		email: FRONTDESK_EMAIL,
-		firstName: "Frontdesk",
-		password: FRONTDESK_PASSWORD,
-		roles: ["Buzz User", "Frontdesk Manager"],
-	})
+	const frontdeskId = (await userId(request, FRONTDESK_EMAIL))!
 
 	await ensureTeamMembership(request, team, frontdeskId, "Frontdesk")
 
@@ -131,13 +127,6 @@ setup("seed check-in event, ticket type and front-desk users", async ({ request,
 		email: FRONTDESK_EMAIL,
 		password: FRONTDESK_PASSWORD,
 		statePath: FRONTDESK_STATE_PATH,
-	})
-
-	await createUserWithRoles(request, {
-		email: NO_ROLE_EMAIL,
-		firstName: "No Frontdesk",
-		password: NO_ROLE_PASSWORD,
-		roles: ["Buzz User"],
 	})
 
 	await saveLoginState(baseURL!, {

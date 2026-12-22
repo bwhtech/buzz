@@ -261,6 +261,23 @@ export async function docExists(
 const TEST_TEAM_NAME = "E2E Team"
 
 /**
+ * Create a document unless it exists. Setups that run in parallel can create the same
+ * one, so a failed insert is fine as long as the document is there afterwards.
+ */
+export async function ensureDoc(
+	request: APIRequestContext,
+	doctype: string,
+	values: Record<string, unknown> & { name: string },
+): Promise<void> {
+	if (await docExists(request, doctype, values.name)) return
+	try {
+		await createDoc(request, doctype, values)
+	} catch (error) {
+		if (!(await docExists(request, doctype, values.name))) throw error
+	}
+}
+
+/**
  * Return the team every fixture stamps its documents with, creating it on first run.
  *
  * Team-direct doctypes (Buzz Event, Event Host, ...) make `team` mandatory and only fill

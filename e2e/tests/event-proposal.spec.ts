@@ -5,6 +5,17 @@ import { callMethod, deleteDoc, getList, updateDoc } from "../helpers/frappe"
 import { EventProposalPage } from "../pages"
 
 test.describe("Event proposals", () => {
+	// Other setups save Buzz Settings as well, so each test starts by turning proposals on
+	// rather than trusting a value written earlier.
+	test.beforeEach(async ({ baseURL }) => {
+		const admin = await newApiContext(baseURL!)
+		await updateDoc(admin, "Buzz Settings", "Buzz Settings", {
+			accept_event_proposals: 1,
+			allow_guest_event_proposals: 1,
+		})
+		await admin.dispose()
+	})
+
 	test("a signed-in host's proposal is stored for review", async ({ page, request }) => {
 		const title = `E2E Proposal ${Date.now()}`
 		const proposalPage = new EventProposalPage(page)

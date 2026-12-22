@@ -3,7 +3,7 @@ import { test as setup } from "@playwright/test"
 import {
 	createDoc,
 	deleteDoc,
-	docExists,
+	ensureDoc,
 	ensureEventHost,
 	ensureTestTeam,
 	getList,
@@ -63,14 +63,11 @@ setup("create test event for booking", async ({ request }) => {
 	}
 
 	// Create Event Category if it doesn't exist
-	if (!(await docExists(request, "Event Category", testCategoryName))) {
-		await createDoc(request, "Event Category", {
-			name: testCategoryName,
-			enabled: 1,
-			slug: "e2e-test-category",
-		})
-		console.log(`Created Event Category: ${testCategoryName}`)
-	}
+	await ensureDoc(request, "Event Category", {
+		name: testCategoryName,
+		enabled: 1,
+		slug: "e2e-test-category",
+	})
 
 	const team = await ensureTestTeam(request)
 

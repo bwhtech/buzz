@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   select:
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions:
       contents: read
@@ -32,7 +32,6 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 2
-          filter: blob:none
 
       - name: Select suites
         id: select

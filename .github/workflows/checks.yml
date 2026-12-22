@@ -37,6 +37,12 @@ jobs:
         working-directory: apps/buzz
         run: bash .github/scripts/select-suites.sh
 
+      # Warns, never fails: a spec that still looks for UI text this change removed.
+      - name: Check specs for removed UI text
+        if: github.event_name == 'pull_request' && steps.select.outputs.dashboard == 'true'
+        working-directory: apps/buzz
+        run: python3 .github/scripts/stale-spec-guard.py
+
       - name: Checkout @framework/ui
         if: steps.select.outputs.dashboard == 'true'
         uses: actions/checkout@v4

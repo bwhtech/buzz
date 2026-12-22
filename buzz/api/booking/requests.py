@@ -187,7 +187,8 @@ def managed_request(booking: str) -> RegistrationRequest:
 
 def own_request(booking: str, token: str | None) -> RegistrationRequest:
 	owner = frappe.db.get_value("Event Booking", booking, "user")
-	if not owner or (owner != frappe.session.user and not verify_booking_access_token(booking, token)):
+	is_owner = frappe.session.user != "Guest" and owner == frappe.session.user
+	if not owner or (not is_owner and not verify_booking_access_token(booking, token)):
 		frappe.throw(_("You are not allowed to view this booking."), frappe.PermissionError)
 	return RegistrationRequest(frappe.get_doc("Event Booking", booking))
 

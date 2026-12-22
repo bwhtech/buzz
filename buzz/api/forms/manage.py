@@ -127,6 +127,19 @@ def as_stored(value):
 	return int(value) if isinstance(value, bool) else value
 
 
+def form_state_target(form: str) -> tuple[str, str]:
+	"""The event and form type a form's state is set through; set_form_state checks permission."""
+	row = frappe.db.get_value("Buzz Form", form, ["event", "form_doctype"], as_dict=True)
+	if not row:
+		FormNotAvailable.throw()
+	state_type = next(
+		(name for name, doctype in FORM_DOCTYPE_BY_TYPE.items() if doctype == row.form_doctype), None
+	)
+	if not state_type:
+		frappe.throw(_("This form opens and closes with registration."))
+	return str(row.event), state_type
+
+
 def set_form_state(event: str, form_type: str, closed: bool) -> dict:
 	form_doctype = FORM_DOCTYPE_BY_TYPE[form_type]
 	if form_type == "registration":

@@ -22,6 +22,8 @@ class BuzzSettings(Document):
 	if TYPE_CHECKING:
 		from frappe.types import DF
 
+		from buzz.hosted_payments.doctype.hosted_payment_rate.hosted_payment_rate import HostedPaymentRate
+
 		accept_event_proposals: DF.Check
 		allow_add_ons_change_before_event_start_days: DF.Int
 		allow_guest_event_proposals: DF.Check
@@ -31,9 +33,12 @@ class BuzzSettings(Document):
 		app_logo: DF.AttachImage | None
 		app_logo_dark: DF.AttachImage | None
 		auto_send_pitch_deck: DF.Check
+		bulk_email_account: DF.Link | None
 		buzz_events_api_key: DF.Data | None
 		buzz_events_api_secret: DF.Password | None
 		buzz_events_url: DF.Data | None
+		create_personal_team_on_signup: DF.Check
+		default_booking_confirmation_email_template: DF.Link | None
 		default_payment_gateway: DF.Link | None
 		default_sponsor_deck_cc: DF.SmallText | None
 		default_sponsor_deck_email_template: DF.Link | None
@@ -41,6 +46,7 @@ class BuzzSettings(Document):
 		default_ticket_email_template: DF.Link | None
 		enable_communities: DF.Check
 		enable_onboarding: DF.Check
+		enable_personal_teams: DF.Check
 		enable_split_payments: DF.Check
 		event_page_theme: DF.Link | None
 		event_proposal_banner_title: DF.Data | None
@@ -49,6 +55,10 @@ class BuzzSettings(Document):
 		google_maps_embed_api_key: DF.Data | None
 		google_maps_enabled: DF.Check
 		google_places_api_key: DF.Password | None
+		hosted_payment_currencies: DF.Data | None
+		hosted_payment_fallback_rate: DF.Percent
+		hosted_payment_gateway: DF.Link | None
+		hosted_payment_rates: DF.Table[HostedPaymentRate]
 		list_on_buzz_events: DF.Check
 		login_banner: DF.MarkdownEditor | None
 		mcp_calls_per_day: DF.Int
@@ -66,6 +76,13 @@ class BuzzSettings(Document):
 		self.validate_app_logos()
 		self.validate_buzz_events_url()
 		self.validate_split_payments()
+		self.validate_bulk_email_account()
+
+	def validate_bulk_email_account(self):
+		if not self.bulk_email_account:
+			return
+		if not frappe.db.get_value("Email Account", self.bulk_email_account, "enable_outgoing"):
+			frappe.throw(_("Bulk Email Account must have Outgoing enabled."))
 
 	def on_update(self):
 		self.alert_split_settings_change()
