@@ -199,9 +199,7 @@ The following changes would require API contract changes and were intentionally 
 
 ---
 
-## 8. Reproducing Locally & CI Gate
-
-### Local commands
+## 8. Reproducing Locally
 
 ```bash
 BENCH="$HOME/pilot/benches/dev-buzz"
@@ -233,10 +231,3 @@ python3 perf/check_regression.py \
 # 7. Stop Gunicorn
 ./perf/run_server.sh stop
 ```
-
-### CI Gate (`.github/workflows/perf.yml`)
-
-Triggered on `pull_request` (paths `buzz/**`, `perf/**`, `.github/workflows/perf.yml`):
-- Spins up MariaDB 11.8 + Redis cache/queue services and reuses `./.github/actions/setup-bench`.
-- Installs pinned `k6` `v2.4.0` and seeds the deterministic dataset in `developer_mode: 0`.
-- On PRs: checks out the base SHA, starts production Gunicorn, records `contract_snapshot.json`, runs 2 baseline k6 runs (`base_1.json`, `base_2.json`), switches to the PR head SHA, clears cache & restarts Gunicorn, verifies contract lock both **idle** and **under concurrent `SKIP_DISCOVERY=1` load**, runs head k6 (`head.json`), and reports any contract mismatch, non-zero error rate, or p99 regression beyond the noise floor. The comparison is advisory and does not block the PR; a broken seed or baseline run still fails the job.
