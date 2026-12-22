@@ -26,6 +26,7 @@ PATTERNS = [
 
 
 def git(*args):
+	# nosemgrep: frappe-subprocess-exec -- runs git with a list of arguments, no shell
 	return subprocess.run(["git", *args], capture_output=True, text=True, check=True).stdout
 
 
@@ -57,6 +58,7 @@ def removed_strings(diff):
 
 def still_in_source(text, head):
 	"""True when the string survives elsewhere in the source, so the UI still shows it."""
+	# nosemgrep: frappe-subprocess-exec -- runs git with a list of arguments, no shell
 	found = subprocess.run(["git", "grep", "-qF", "--", text, head, "--", *SOURCES])
 	return found.returncode == 0
 
@@ -85,6 +87,7 @@ def default_range():
 	if os.environ.get("GITHUB_ACTIONS") == "true":
 		return ["HEAD^1", "HEAD"]
 	has_upstream = (
+		# nosemgrep: frappe-subprocess-exec -- runs git with a list of arguments, no shell
 		subprocess.run(["git", "rev-parse", "--verify", "-q", "@{upstream}"], capture_output=True).returncode
 		== 0
 	)
