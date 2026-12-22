@@ -6,9 +6,9 @@ from frappe.query_builder import Case, Criterion
 from frappe.query_builder.functions import Count, Date
 from frappe.utils import add_days, getdate, to_timedelta
 
+from buzz.api.booking.cache import GUEST_METADATA_KEY_PREFIX, EventBookingCache
 from buzz.api.booking.guests import email_otp_available, phone_otp_available
 from buzz.api.booking.services import OFFLINE_PAYMENT_METHOD, are_registrations_closed
-from buzz.api.events.cache import EventGuestMetadataCache
 from buzz.api.events.co_hosts import accepted_co_host_events, co_hosts_of, primary_host_of
 from buzz.api.events.exceptions import (
 	CannotCreateEvents,
@@ -55,7 +55,6 @@ from buzz.events.doctype.buzz_form.form_types import (
 	REGISTRATION_FORM_DOCTYPE,
 	event_form,
 )
-from buzz.events.doctype.event_check_in_zone.event_check_in_zone import enabled_zones
 from buzz.events.doctype.event_venue.details import venue_details
 from buzz.permissions import (
 	event_section_permissions,
@@ -408,18 +407,11 @@ def event_guests(
 		CannotManageEvent.throw()
 	event_id = str(doc.name)
 
-	meta = EventGuestMetadataCache.get_event_metadata(event_id, _load_guest_metadata)
+	meta = EventBookingCache.get_metadata(event_id, load_guest_metadata, GUEST_METADATA_KEY_PREFIX)
 	counts_by_type = registrations_by_type(event_id)
 	total = sum(counts_by_type.values())
 	ticket_types = [GuestTicketType(**row) for row in meta["ticket_types"]]
-	guest_tags = [
-		TagItem(**row)
-		for row in EventGuestMetadataCache.get_team_tags(
-			doc.team,
-			"Event Ticket",
-			lambda: [tag.model_dump() for tag in team_tags(doc.team, "Event Ticket")],
-		)
-	]
+	guest_tags = team_tags(doc.team, "Event Ticket")
 	filter_fields, answer_parents = guest_filter_fields(
 		event_id,
 		ticket_types=ticket_types,
@@ -433,8 +425,8 @@ def event_guests(
 	guest_zones = GuestZones(
 		event_id,
 		load_counts=total > 0,
-		zones=[frappe._dict(z) for z in meta["zones"]],
-		ticket_types={k: set(v) for k, v in meta["zone_ticket_types"].items()},
+		zones=meta["zones"],
+		ticket_types=meta["zone_ticket_types"],
 	)
 	active_zone = guest_zones.resolve_zone(zone)
 	if zone and (types := guest_zones.ticket_types.get(zone)):
@@ -512,25 +504,18 @@ def event_guests(
 	)
 
 
-def _load_guest_metadata(event_id: str) -> dict:
-	zones = enabled_zones(event_id)
-	zone_ticket_types: dict[str, list[str]] = {}
-	if zones:
-		link = frappe.qb.DocType("Event Check-in Zone Ticket Type")
-		rows = (
-			frappe.qb.from_(link)
-			.select(link.parent, link.ticket_type)
-			.where(link.parent.isin([zone.name for zone in zones]))
-		).run(as_dict=True)
-		for row in rows:
-			zone_ticket_types.setdefault(str(row.parent), []).append(str(row.ticket_type))
-	by_doctype = form_questions_by_doctype(event_id, (REGISTRATION_FORM_DOCTYPE, ATTENDEE_FORM_DOCTYPE))
+def load_guest_metadata(event_id: str) -> dict:
+	guest_zones = GuestZones(event_id, load_counts=False)
 	return {
 		"ticket_types": [row.model_dump() for row in ticket_types_of(event_id)],
-		"form_questions": {doctype: [dict(row) for row in rows] for doctype, rows in by_doctype.items()},
-		"zones": [dict(z) for z in zones],
-		"zone_ticket_types": zone_ticket_types,
+		"form_questions": guest_questions(event_id),
+		"zones": guest_zones.zones,
+		"zone_ticket_types": guest_zones.ticket_types,
 	}
+
+
+def guest_questions(event: str) -> dict[str, list]:
+	return form_questions_by_doctype(event, (REGISTRATION_FORM_DOCTYPE, ATTENDEE_FORM_DOCTYPE))
 
 
 def guest_filter_fields(
@@ -547,11 +532,7 @@ def guest_filter_fields(
 	"""
 	rows = ticket_types if ticket_types is not None else ticket_types_of(event)
 	ticket_type_options = [(row.name, row.title) for row in rows]
-	by_doctype = (
-		{doctype: [frappe._dict(row) for row in qrows] for doctype, qrows in questions_by_doctype.items()}
-		if questions_by_doctype is not None
-		else form_questions_by_doctype(event, (REGISTRATION_FORM_DOCTYPE, ATTENDEE_FORM_DOCTYPE))
-	)
+	by_doctype = questions_by_doctype or guest_questions(event)
 	questions = {row.fieldname: row for row in by_doctype[REGISTRATION_FORM_DOCTYPE]}
 	answer_parents = {fieldname: ("Event Booking", "booking") for fieldname in questions}
 	for row in by_doctype[ATTENDEE_FORM_DOCTYPE]:

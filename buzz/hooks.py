@@ -204,22 +204,13 @@ booking_metadata_doctypes = [
 	"Offline Payment Method",
 	"Buzz Custom Field",
 	"Buzz Form",
+	"Event Check-in Zone",
 ]
 for _doctype in booking_metadata_doctypes:
 	for _event in ("on_update", "on_trash", "after_rename"):
 		doc_events.setdefault(_doctype, {}).setdefault(_event, []).append(
 			"buzz.api.booking.cache.invalidate_for_event_child"
 		)
-
-for _doctype in ("Event Ticket Type", "Buzz Form", "Event Check-in Zone"):
-	for _event in ("on_update", "on_trash", "after_rename"):
-		doc_events.setdefault(_doctype, {}).setdefault(_event, []).append(
-			"buzz.api.events.cache.invalidate_for_event_guest_metadata"
-		)
-for _event in ("on_update", "on_trash", "after_rename"):
-	doc_events.setdefault("Buzz Tag", {}).setdefault(_event, []).append(
-		"buzz.api.events.cache.invalidate_for_buzz_tag"
-	)
 
 # Records a Buzz Tag can be applied to; deleting one also removes its tags.
 taggable_doctypes = [

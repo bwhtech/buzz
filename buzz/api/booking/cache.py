@@ -5,6 +5,7 @@ import frappe
 from buzz.events.doctype.buzz_form.form_types import APPLIED_TO_BY_FORM_DOCTYPE
 
 BOOKING_METADATA_KEY_PREFIX = "buzz:booking_metadata:v1:"
+GUEST_METADATA_KEY_PREFIX = "buzz:guest_metadata:v1:"
 BOOKING_METADATA_VERSION_PREFIX = "buzz:booking_metadata_ver:v2:"
 EVENT_ROUTE_KEY_PREFIX = "buzz:event_route:v1:"
 EVENT_ROUTE_VERSION_PREFIX = "buzz:event_route_ver:v2:"
@@ -20,9 +21,11 @@ class EventBookingCache:
 		return f"{BOOKING_METADATA_VERSION_PREFIX}{event_id}"
 
 	@classmethod
-	def metadata_key(cls, event_id: str | int, version: int | None = None) -> str:
+	def metadata_key(
+		cls, event_id: str | int, version: int | None = None, prefix: str = BOOKING_METADATA_KEY_PREFIX
+	) -> str:
 		ver = cls._read_version(cls.metadata_version_key(event_id)) if version is None else version
-		return f"{BOOKING_METADATA_KEY_PREFIX}{event_id}:v{ver}"
+		return f"{prefix}{event_id}:v{ver}"
 
 	@staticmethod
 	def route_version_key(route: str) -> str:
@@ -81,12 +84,17 @@ class EventBookingCache:
 			cls._bump_version(cls.route_version_key(route))
 
 	@classmethod
-	def get_metadata(cls, event_id: str | int, loader: Callable[[str], dict]) -> dict:
+	def get_metadata(
+		cls,
+		event_id: str | int,
+		loader: Callable[[str], dict],
+		prefix: str = BOOKING_METADATA_KEY_PREFIX,
+	) -> dict:
 		key_id = str(event_id)
 		if frappe.flags.in_patch or key_id in cls._dirty_events():
 			return loader(key_id)
 		version = cls._read_version(cls.metadata_version_key(key_id))
-		cache_key = cls.metadata_key(key_id, version)
+		cache_key = cls.metadata_key(key_id, version, prefix)
 		cached = frappe.cache.get_value(cache_key)
 		if cached is not None:
 			return cached
