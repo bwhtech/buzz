@@ -21,12 +21,14 @@ def get_payout_splits(event: str, amount: float, currency: str, gateway: str) ->
 	paid = payments.to_minor_units(amount, currency)
 	# Half up, in minor units: float rounding would drift by a paisa.
 	fee = (paid * round(settings.platform_fee_percent * 100) + 5000) // 10000
-	if paid <= fee:
+	share = payments.from_minor_units(paid - fee, currency)
+	# The gateway would refuse the whole checkout over a share this small.
+	if paid <= fee or not payments.supports_splits(gateway, currency, share):
 		return []
 	return [
 		{
 			"linked_account": account,
-			"amount": payments.from_minor_units(paid - fee, currency),
+			"amount": share,
 			"hold_days": settings.payout_hold_days,
 		}
 	]

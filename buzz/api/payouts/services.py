@@ -27,27 +27,33 @@ def parse_details(details: dict | str) -> dict:
 	frappe.throw(_("Payout details are not valid JSON."))
 
 
-def resolve_gateway() -> str:
-	"""The split gateway to onboard on: the default, else the first that can split.
-
-	Only PayU splits today. A gateway choice comes with a second split gateway."""
-	split_gateways = payments.get_split_gateways()
-	if not split_gateways:
-		GatewayNotSplitCapable.throw()
+def get_split_gateways() -> list[str]:
+	"""Where a team can onboard, the site's default gateway first. An account pays out only on its own
+	gateway, so a team needs one on each gateway its events take payments through."""
 	default = frappe.get_cached_value("Buzz Settings", "Buzz Settings", "default_payment_gateway")
-	return default if default in split_gateways else split_gateways[0]
+	return sorted(payments.get_split_gateways(), key=lambda gateway: (gateway != default, gateway))
+
+
+def resolve_gateway(gateway: str | None = None) -> str:
+	split_gateways = get_split_gateways()
+	if not split_gateways or (gateway and gateway not in split_gateways):
+		GatewayNotSplitCapable.throw()
+	return gateway or split_gateways[0]
 
 
 class PayoutService:
 	"""A team's payout account. Owner only: it decides where the team's money goes."""
 
-	def __init__(self, team: str):
+	def __init__(self, team: str, gateway: str | None = None):
 		if not split_payments_enabled():
 			SplitPaymentsDisabled.throw()
 		if team_role_of(frappe.session.user, team) != "Owner":
 			NotTeamOwner.throw()
 		self.team = team
-		self.gateway = resolve_gateway()
+		self.gateway = resolve_gateway(gateway)
+
+	def gateways(self) -> list[str]:
+		return get_split_gateways()
 
 	def account(self) -> PayoutAccount | None:
 		name = payments.get_linked_account(self.gateway, PAYEE_DOCTYPE, self.team)

@@ -4,7 +4,12 @@ import frappe
 from bwh_payments import api as payments
 from bwh_payments import testing as payment_testing
 
-from buzz.api.payouts import get_payout_account, refresh_payout_account, submit_payout_account
+from buzz.api.payouts import (
+	get_payout_account,
+	get_payout_gateways,
+	refresh_payout_account,
+	submit_payout_account,
+)
 from buzz.api.payouts.exceptions import (
 	GatewayNotSplitCapable,
 	NotTeamOwner,
@@ -46,6 +51,7 @@ class PayoutApiTestCase(SplitPaymentsTestCase):
 
 	def endpoints(self) -> dict:
 		return {
+			"gateways": lambda: get_payout_gateways(self.team),
 			"get": lambda: get_payout_account(self.team),
 			"submit": lambda: submit_payout_account(self.team, DETAILS),
 			"refresh": lambda: refresh_payout_account(self.team),
@@ -90,6 +96,28 @@ class TestGatewayResolution(PayoutApiTestCase):
 				self.set_split_settings(default_payment_gateway=default)
 
 				self.assertEqual(resolve_gateway(), expected)
+
+	def test_a_team_onboards_on_each_split_gateway_separately(self):
+		route_gateway = payment_testing.configure_route_test_gateway()
+		# The other Razorpay test gateway shares the settings, so it splits here too.
+		self.assertEqual(get_payout_gateways(self.team)[0], self.gateway)
+		self.assertIn(route_gateway, get_payout_gateways(self.team))
+
+		account = submit_payout_account(self.team, DETAILS, gateway=route_gateway)
+
+		self.assertEqual((account.gateway, account.status), (route_gateway, "Pending"))
+		self.assertEqual(get_payout_account(self.team, route_gateway).name, account.name)
+		self.assertEqual(refresh_payout_account(self.team, route_gateway).name, account.name)
+		self.assertIsNone(get_payout_account(self.team))
+
+	def test_a_gateway_that_cannot_split_is_refused(self):
+		for name, call in {
+			"get": lambda: get_payout_account(self.team, self.other_gateway),
+			"submit": lambda: submit_payout_account(self.team, DETAILS, self.other_gateway),
+			"refresh": lambda: refresh_payout_account(self.team, self.other_gateway),
+		}.items():
+			with self.subTest(name), self.assertRaises(GatewayNotSplitCapable):
+				call()
 
 	def test_no_split_gateway_is_refused(self):
 		with (
