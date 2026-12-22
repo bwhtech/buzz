@@ -32,6 +32,10 @@
   "app_icon",
   "payments_tab",
   "default_payment_gateway",
+  "split_payments_section",
+  "enable_split_payments",
+  "platform_fee_percent",
+  "payout_hold_days",
   "hosted_payments_section",
   "hosted_payment_gateway",
   "column_break_hosted_payments",
@@ -186,6 +190,36 @@
    "fieldtype": "Link",
    "label": "Default Payment Gateway",
    "options": "Payment Gateway Profile"
+  },
+  {
+   "fieldname": "split_payments_section",
+   "fieldtype": "Section Break",
+   "label": "Split Payments"
+  },
+  {
+   "default": "0",
+   "description": "Pay each organizer team its share of a ticket or sponsorship payment through the gateway. Needs a gateway that splits payments, and an organizer team with an Active payout account. Off: every payment goes to the platform in full.",
+   "fieldname": "enable_split_payments",
+   "fieldtype": "Check",
+   "label": "Enable Split Payments"
+  },
+  {
+   "depends_on": "eval:doc.enable_split_payments",
+   "description": "The platform keeps this share of every split payment. The rest goes to the organizer team.",
+   "fieldname": "platform_fee_percent",
+   "fieldtype": "Percent",
+   "label": "Platform Fee (%)",
+   "mandatory_depends_on": "eval:doc.enable_split_payments"
+  },
+  {
+   "default": "2",
+   "depends_on": "eval:doc.enable_split_payments",
+   "description": "Days after payment before the organizer's share is released. Refunds are possible until then.",
+   "fieldname": "payout_hold_days",
+   "fieldtype": "Int",
+   "label": "Payout Hold (Days)",
+   "mandatory_depends_on": "eval:doc.enable_split_payments",
+   "non_negative": 1
   },
   {
    "fieldname": "column_break_ehsr",
@@ -563,7 +597,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-21 12:00:00.000000",
+ "modified": "2026-12-22 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Settings",

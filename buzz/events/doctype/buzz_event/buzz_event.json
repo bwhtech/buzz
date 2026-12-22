@@ -73,6 +73,7 @@
   "payments_tab",
   "section_break_owtc",
   "payment_gateways",
+  "disable_split_payments",
   "tax_settings_section",
   "apply_tax",
   "tax_inclusive",
@@ -473,6 +474,15 @@
    "options": "Event Payment Gateway"
   },
   {
+   "default": "0",
+   "description": "Collect this event's payments in full instead of paying the organizer team its share. Only a System Manager can change this.",
+   "fieldname": "disable_split_payments",
+   "fieldtype": "Check",
+   "label": "Disable Split Payments",
+   "no_copy": 1,
+   "permlevel": 1
+  },
+  {
    "fieldname": "tax_settings_section",
    "fieldtype": "Section Break",
    "label": "Tax Settings"
@@ -704,7 +714,7 @@
    "link_fieldname": "event"
   }
  ],
- "modified": "2026-11-20 12:00:00.000000",
+ "modified": "2026-12-18 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Event",
