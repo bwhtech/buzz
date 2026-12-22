@@ -23,9 +23,11 @@ from buzz.api.schemas import jsonify_value
 from buzz.api.sponsorships.enquiries import event_enquiries
 from buzz.api.tickets.exceptions import TicketNotFound
 from buzz.api.transactions import get_transaction_summary
+from buzz.mcp.registry import lists_tool
 from buzz.mcp.schemas import Guest, GuestPage, ProposalPage, RequestRow
 from buzz.mcp.tools import Audience, FormType, PageArguments, only, read_only_tool, require
 from buzz.mcp.tools.events import event_overview
+from buzz.permissions import has_section_permission
 
 COMMON_VIEW_FIELDS = frozenset({"event", "view"})
 VIEW_ALLOWED = {
@@ -179,6 +181,8 @@ def get_event_view(
 		"filters": filters,
 		"subject": subject,
 		"message": message,
+		"can_send": lists_tool("send_announcement")
+		and has_section_permission(event, "communications", "write", frappe.session.user),
 	}
 
 
@@ -251,10 +255,9 @@ def find_team_venues(team: str, search: str | None) -> dict:
 GET_EVENT_VIEW = read_only_tool(
 	name="get_event_view",
 	description=(
-		"Inspect an event's overview, ticket tiers and add-ons, coupons, form questions, "
-		"schedule/programme (days, tracks, item types, sessions and accepted talks), sales summary, "
-		"registration trend, answer breakdown, sponsorship enquiries, or announcement recipient preview. "
-		"Each view renders an inline Buzz card."
+		"Inspect one view of an event: overview, ticket tiers and add-ons, coupons, form questions, "
+		"schedule with tracks and accepted talks, sales, registration trend, answer breakdown, "
+		"sponsorship enquiries, or an announcement's recipient count."
 	),
 	arguments=EventViewArguments,
 	handler=get_event_view,

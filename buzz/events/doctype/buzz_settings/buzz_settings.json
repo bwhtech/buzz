@@ -32,6 +32,13 @@
   "app_icon",
   "payments_tab",
   "default_payment_gateway",
+  "hosted_payments_section",
+  "hosted_payment_gateway",
+  "column_break_hosted_payments",
+  "hosted_payment_currencies",
+  "hosted_payment_fallback_rate",
+  "hosted_payment_rates_section",
+  "hosted_payment_rates",
   "proposals_tab",
   "event_proposals_section",
   "accept_event_proposals",
@@ -51,6 +58,8 @@
   "google_places_api_key",
   "google_maps_embed_api_key",
   "communications_tab",
+  "email_delivery_section",
+  "bulk_email_account",
   "ticketing_emails_section",
   "default_ticket_email_template",
   "default_booking_confirmation_email_template",
@@ -286,6 +295,18 @@
    "label": "Communications"
   },
   {
+   "fieldname": "email_delivery_section",
+   "fieldtype": "Section Break",
+   "label": "Email Delivery"
+  },
+  {
+   "description": "Dedicated outgoing Email Account for community announcements, digests, event communications, reminders, and guest invites. Falls back to the default outgoing account when unset.",
+   "fieldname": "bulk_email_account",
+   "fieldtype": "Link",
+   "label": "Bulk Email Account",
+   "options": "Email Account"
+  },
+  {
    "description": "Seeds new teams only. Existing teams read their own Buzz Team Settings.",
    "fieldname": "ticketing_emails_section",
    "fieldtype": "Section Break",
@@ -458,7 +479,6 @@
   },
   {
    "default": "https://buzz.events",
-   "depends_on": "list_on_buzz_events",
    "fieldname": "buzz_events_url",
    "fieldtype": "Data",
    "label": "buzz.events URL",
@@ -469,7 +489,6 @@
    "fieldtype": "Column Break"
   },
   {
-   "depends_on": "list_on_buzz_events",
    "description": "From the integration user buzz.events gave your team.",
    "fieldname": "buzz_events_api_key",
    "fieldtype": "Data",
@@ -477,7 +496,6 @@
    "mandatory_depends_on": "list_on_buzz_events"
   },
   {
-   "depends_on": "list_on_buzz_events",
    "fieldname": "buzz_events_api_secret",
    "fieldtype": "Password",
    "label": "API Secret",
@@ -498,13 +516,54 @@
    "fieldtype": "Attach Image",
    "label": "App Icon",
    "description": "A square mark shown when the dashboard sidebar is collapsed"
+  },
+  {
+   "fieldname": "hosted_payments_section",
+   "fieldtype": "Section Break",
+   "label": "Hosted Payments",
+   "description": "Payments this site takes for connected Pro sites."
+  },
+  {
+   "fieldname": "hosted_payment_gateway",
+   "fieldtype": "Link",
+   "label": "Hosted Payment Gateway",
+   "options": "Payment Gateway Profile"
+  },
+  {
+   "fieldname": "column_break_hosted_payments",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "hosted_payment_currencies",
+   "fieldtype": "Data",
+   "label": "Hosted Payment Currencies",
+   "default": "INR",
+   "description": "Comma separated ISO codes, such as INR, USD."
+  },
+  {
+   "description": "Commission for a payment method that has no rate in the table below.",
+   "fieldname": "hosted_payment_fallback_rate",
+   "fieldtype": "Percent",
+   "label": "Hosted Payment Fallback Rate"
+  },
+  {
+   "fieldname": "hosted_payment_rates_section",
+   "fieldtype": "Section Break",
+   "label": "Hosted Payment Rates",
+   "description": "Commission Buzz keeps on the gross of each hosted payment, by payment method."
+  },
+  {
+   "fieldname": "hosted_payment_rates",
+   "fieldtype": "Table",
+   "label": "Hosted Payment Rates",
+   "options": "Hosted Payment Rate"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-02 16:30:00.000000",
+ "modified": "2026-12-21 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Settings",

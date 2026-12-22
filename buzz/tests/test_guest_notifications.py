@@ -132,13 +132,17 @@ class TestTicketHoldersHearAboutTheirEvent(IntegrationTestCase):
 		event.start_date = event.end_date = add_days(today(), 12)
 		event.save()
 
-	def test_one_queued_email_reaches_every_guest_once(self):
+	def test_each_guest_gets_an_individual_queued_email_once(self):
 		event = self.event_with_guest(add_days(today(), 5), "first-guest@example.com")
+		EventTicketFactory.create("submitted", event=event.name, attendee_email="first-guest@example.com")
 		EventTicketFactory.create("submitted", event=event.name, attendee_email="second-guest@example.com")
 
 		email_ticket_holders(event.name, "News about {0}", "Something changed at {0}.")
 
 		filters = {"reference_doctype": "Buzz Event", "reference_name": str(event.name)}
-		(queued,) = frappe.get_all("Email Queue", filters=filters, pluck="name")
-		recipients = frappe.get_all("Email Queue Recipient", filters={"parent": queued}, pluck="recipient")
+		queued = frappe.get_all("Email Queue", filters=filters, pluck="name")
+		self.assertEqual(len(queued), 2)
+		recipients = frappe.get_all(
+			"Email Queue Recipient", filters={"parent": ["in", queued]}, pluck="recipient"
+		)
 		self.assertCountEqual(recipients, ["first-guest@example.com", "second-guest@example.com"])

@@ -87,7 +87,8 @@ def deliver_otp(channel: str, identifier: str, otp_code: str) -> None:
 					f"<p>{_('It expires in 10 minutes.')}</p>"
 				),
 				recipients=[identifier],
-				subject=_("Your Booking Verification Code"),
+				subject=_("Your booking verification code"),
+				auto_submitted="auto-generated",
 				now=True,
 			)
 		else:
