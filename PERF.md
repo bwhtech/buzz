@@ -90,15 +90,17 @@ Comparison of baseline average (`baseline_1.json` + `baseline_2.json`) vs clean 
 | `discovery_search` | 49.4 / 100.3 / 107.9 | 22.7 / 38.6 / 44.8 | **-58.5%** | 0.00% | **85 → 12** (`all,20`), **19 → 10** (`city`) |
 | `discovery_event` | 20.7 / 34.9 / 52.8 | 19.1 / 34.2 / 36.6 | **-30.7%** | 0.00% | 15 → 15 |
 | `my_events` | 15.4 / 23.9 / 30.3 | 15.5 / 23.4 / 28.4 | **-6.2%** | 0.00% | 5 → 5 |
-| `event_guests` | 28.0 / 36.8 / 44.1 | 23.1 / 31.3 / 43.5* | **-1.3%*** | 0.00% | **14 → 8** (`flagship`), **15 → 9** (`checked_in`) |
+| `event_guests` | 28.0 / 36.8 / 44.1 | 23.1 / 31.3 / 43.5* | **-1.3%*** | 0.00% | **14 → 9** (`flagship`), **15 → 10** (`checked_in`) |
 | `event_transactions` | 20.5 / 31.2 / 36.7 | 19.4 / 25.8 / 30.5 | **-16.8%** | 0.00% | 9 → 9 (`flagship`), 10 → 10 (`paid`) |
 | **COMBINED** | **17.7 / 34.6 / 56.6** | **17.2 / 28.0 / 36.5** | **-35.5%** | **0.00%** | — |
 
-\*In `iter_4.json` (the iteration immediately introducing `EventGuestMetadataCache`), `event_guests` p99 dropped from `44.1 → 37.5ms` (**-15.0%**) and hit `33.6ms` in `iter_5.json`, while p50 dropped consistently from `28.0 → 23.1–23.5ms` and standalone trace dropped `13.66 → 10.99ms` (`checked_in`: `16.50 → 13.68ms`).
+\*In `iter_4.json` (the iteration immediately introducing the guest metadata cache), `event_guests` p99 dropped from `44.1 → 37.5ms` (**-15.0%**) and hit `33.6ms` in `iter_5.json`, while p50 dropped consistently from `28.0 → 23.1–23.5ms` and standalone trace dropped `13.66 → 10.99ms` (`checked_in`: `16.50 → 13.68ms`).
 
 > **Why untouched endpoints also improved at p99**: cutting `discovery_search` from 85 queries / 68ms down to 12 queries / 18.7ms freed the shared 4-worker Gunicorn pool and MariaDB thread under concurrent traffic, lowering tail queueing across all 6 endpoints.
 
 `perf/check_regression.py` against `baseline_1.json` and `baseline_2.json` exited `0` (`PERFORMANCE REGRESSION CHECK PASSED`), with every endpoint strictly below baseline average p99 and max latency `53.8ms`.
+
+The timings here and in the trace below were measured with team tags also cached (8 and 9 queries on `event_guests`).
 
 ### Final Trace Breakdown (`perf/results/trace_final.json`)
 
@@ -120,16 +122,16 @@ Comparison of baseline average (`baseline_1.json` + `baseline_2.json`) vs clean 
 ## 4. Kept Optimizations
 
 ### Iteration 1 — Batch-load `discovery_search` page metadata (`PageBatch`)
-- **Files**: `buzz/api/discovery/services.py` (`EVENT_FIELDS`, `PageBatch`, `_compute_availability`)
+- **Files**: `buzz/api/discovery/services.py` (`PAGE_FIELDS`, `PageBatch`)
 - **Root cause**: `EventSearch.page` ran per-event N+1 queries for registration forms, ticket types, prices, sold counts, held quantities, topics, primary host names, and co-hosts (`85` SQL queries for `limit=20`). Also ran an unused waitlist query.
-- **Change**: expanded `EVENT_FIELDS`, added `PageBatch.load(rows)` to bulk-load all per-page metadata in ~7 batched queries, reused `_compute_availability` (preserving exact `price_label` semantics for closed events caught by contract lock: `price_label` is still emitted when available ticket types exist).
+- **Change**: added `PageBatch` to load all per-page metadata in batched queries, with ticket types, prices and forms from `EventBookingCache` (preserving exact `price_label` semantics for closed events caught by contract lock: `price_label` is still emitted when available ticket types exist).
 - **Predicted vs Actual**:
   - Predicted: `~40–50%` p99 cut on `discovery_search`, ~70 fewer SQL queries.
   - Actual (`iter_1.json`, `trace_iter1.json`): queries `85 → 12`, standalone `67.96 → 20.68ms` (-69.6%), k6 p50 `49.4 → 25.2ms`, k6 p99 `107.9 → 58.3ms` (**-46.0%**), `COMBINED` p99 `56.6 → 40.7ms` (-28.1%).
 - **Contract lock**: `201/201` exact matches idle and under load. (Caught and fixed a 33-case `price_label` mismatch for closed events on the first run.)
 
-### Iteration 2 — Covering index in `_load_sold_counts`
-- **Files**: `buzz/api/discovery/services.py` (`_load_sold_counts`)
+### Iteration 2 — Covering index in `sold_counts_by_event`
+- **Files**: `buzz/api/discovery/services.py` (`sold_counts_by_event`)
 - **Root cause**: passing a large `ticket_type IN (...)` list alongside `event IN (...)` caused MariaDB to skip the covering index prefix and do extra row lookups (`4.31ms` standalone `walk()` bench).
 - **Change**: removed the large `ticket_type IN (...)` filter and grouped by `(ticket.event, ticket.ticket_type)` so MariaDB uses covering index `event_docstatus_ticket_type_index` (`Using where; Using index`).
 - **Predicted vs Actual**:
@@ -137,10 +139,10 @@ Comparison of baseline average (`baseline_1.json` + `baseline_2.json`) vs clean 
   - Actual (`iter_2.json`, `trace_iter2.json`): standalone `20.68 → 17.96ms` (-13.2%), k6 p99 `58.3 → 51.7ms` (**-11.3%**), `COMBINED` p99 `40.7 → 39.5ms` (-30.2% vs baseline).
 - **Contract lock**: `201/201` exact matches.
 
-### Iteration 4 — Single permission check + write-invalidated `EventGuestMetadataCache`
-- **Files**: `buzz/api/events/cache.py`, `buzz/api/events/guest_zones.py`, `buzz/api/events/services.py`, `buzz/hooks.py`
+### Iteration 4 — Single permission check + guest metadata in `EventBookingCache`
+- **Files**: `buzz/api/booking/cache.py`, `buzz/api/events/guest_zones.py`, `buzz/api/events/services.py`, `buzz/hooks.py`
 - **Root cause**: `event_guests` ran a duplicate `Buzz Team Membership` permission check plus 5 repeated metadata queries on every request (ticket types, forms, check-in zones, zone ticket-type links, team tags).
-- **Change**: collapsed to a single `event_section_permissions` check, added optional preloaded `zones` / `ticket_types` params to `GuestZones.__init__`, and introduced transaction-safe version-bumped Redis cache `EventGuestMetadataCache` (invalidated via `doc_events` on `on_update`/`on_trash`/`after_rename` for `Event Ticket Type`, `Buzz Form`, `Event Check-in Zone`, and `Buzz Tag`).
+- **Change**: collapsed to a single `event_section_permissions` check, added optional preloaded `zones` / `ticket_types` params to `GuestZones.__init__`, and cached ticket types, form questions and check-in zones through the existing `EventBookingCache`, which now also invalidates on `Event Check-in Zone`. Team tags stay a live query: one indexed read is cheaper than two Redis round trips (see section 5).
 - **Predicted vs Actual**:
   - Predicted: `~15–20%` p99 cut on `event_guests`, 5–6 fewer SQL queries.
   - Actual (`iter_4.json`, `trace_iter4.json`): queries `14 → 8` (`checked_in`: `15 → 9`), standalone `13.66 → 9.86ms` (-27.8%; `checked_in`: `16.50 → 12.99ms`), k6 p50 `28.0 → 23.5ms`, k6 p99 `44.1 → 37.5ms` (**-15.0%**), `COMBINED` p99 `39.5 → 37.0ms` (-34.6% vs baseline).
@@ -154,7 +156,7 @@ Every reverted change either failed to clear the `>5% AND > noise floor` p99 bar
 
 | Iteration | Hypothesis | Standalone Trace | k6 p99 Result | Reason Reverted |
 |---|---|---|---|---|
-| **Iter 3** (`discovery_event`) | Reuse `EventBookingCache` + `_compute_availability` in `PublicEvent.registration` | `11.25 → 9.78ms` (`15 → 13q`) | `52.8 → 54.7ms` (`iter_3.json`), `69.7ms` (`iter_3_clean.json`) | Extra Redis round trips + pickle deserialization increased tail variance under concurrency vs fast indexed SQL (~0.4ms). |
+| **Iter 3** (`discovery_event`) | Reuse `EventBookingCache` + the batched availability in `PublicEvent.registration` | `11.25 → 9.78ms` (`15 → 13q`) | `52.8 → 54.7ms` (`iter_3.json`), `69.7ms` (`iter_3_clean.json`) | Extra Redis round trips + pickle deserialization increased tail variance under concurrency vs fast indexed SQL (~0.4ms). |
 | **Iter 5** (`event_transactions`) | Cache `ticket_types_of` & `coupon_options` + `frappe.qb.get_query` in `count_transactions` | `8.64 → 8.70ms` (`9 → 7q`) | `31.6 → 38.4ms` (vs baseline `36.7ms`, `iter_5.json`) | Redis overhead outweighed ~0.4ms cached/indexed lookups at this scale; reverted including `Buzz Coupon Code` hook and helper methods. |
 | **Iter 6** (`discovery_event`) | Resolve route via `EventBookingCache.get_event_id_by_route`, call `venue_details` directly (`get_cached_value`), lightweight `LIMIT 1` in `PublicSchedule.has_sessions` | `11.03 → 11.41ms` (`15 → 12q`) | `39.1 → 48.7ms` (vs `iter_4.json`); `COMBINED` `37.0 → 40.2ms` (`iter_6.json`) | Although p50 dropped (`22.4 → 19.1ms`), `has_sessions` traded a cached document lookup for a live SQL query and route cache added 2 Redis round trips, hurting p99. |
 | **Iter 7** (`my_events`) | Materialize `Buzz Team Membership` once, resolve `hosted_ids`/`co_hosted_ids`/`ticketed_ids` in Python, query `Buzz Event` by `PRIMARY IN`, compute `is_host`/`is_co_host`/`is_attendee` in Python | `6.64 → 6.33ms` (`5 → 7q`) | `iter_7.json`: `25.9ms`; warm rerun: **`36.9ms` (+21.9%, REGRESS vs limit `31.8ms`)** | Splitting the single subquery-backed lookup into separate Python-orchestrated queries raised query count from `5 → 7` and regressed warm tail latency beyond the noise floor (`0.8ms`). Reverted cleanly while keeping Iter 4. |
@@ -217,9 +219,9 @@ python3 perf/contract_lock.py --record --snapshot perf/contract_snapshot.json
 "$BENCH/env/bin/python" perf/trace_endpoints.py --site dev-buzz.localhost --bench "$BENCH" --output perf/results/trace.json
 
 # 5. Verify contract lock (idle) and run k6 load test
-redis-cli -p 13000 --scan --pattern '*rl:*' | xargs -r redis-cli -p 13000 DEL >/dev/null
+./perf/run_server.sh reset-limits
 python3 perf/contract_lock.py --verify --snapshot perf/contract_snapshot.json
-redis-cli -p 13000 --scan --pattern '*rl:*' | xargs -r redis-cli -p 13000 DEL >/dev/null
+./perf/run_server.sh reset-limits
 DURATION=45s RESULT_PATH=perf/results/final.json k6 run --quiet perf/loadtest.js
 
 # 6. Check regression gate against two baseline runs
@@ -234,7 +236,7 @@ python3 perf/check_regression.py \
 
 ### CI Gate (`.github/workflows/perf.yml`)
 
-Triggered on `pull_request` (paths `buzz/**`, `perf/**`, `.github/workflows/perf.yml`) and `workflow_dispatch`:
+Triggered on `pull_request` (paths `buzz/**`, `perf/**`, `.github/workflows/perf.yml`):
 - Spins up MariaDB 11.8 + Redis cache/queue services and reuses `./.github/actions/setup-bench`.
 - Installs pinned `k6` `v2.4.0` and seeds the deterministic dataset in `developer_mode: 0`.
-- On PRs: checks out the base SHA, starts production Gunicorn, records `contract_snapshot.json`, runs 2 baseline k6 runs (`base_1.json`, `base_2.json`), switches to the PR head SHA, clears cache & restarts Gunicorn, verifies contract lock both **idle** and **under concurrent `SKIP_DISCOVERY=1` load**, runs head k6 (`head.json`), and fails the PR if any contract mismatch, non-zero error rate, or p99 regression beyond the noise floor occurs.
+- On PRs: checks out the base SHA, starts production Gunicorn, records `contract_snapshot.json`, runs 2 baseline k6 runs (`base_1.json`, `base_2.json`), switches to the PR head SHA, clears cache & restarts Gunicorn, verifies contract lock both **idle** and **under concurrent `SKIP_DISCOVERY=1` load**, runs head k6 (`head.json`), and reports any contract mismatch, non-zero error rate, or p99 regression beyond the noise floor. The comparison is advisory and does not block the PR; a broken seed or baseline run still fails the job.
