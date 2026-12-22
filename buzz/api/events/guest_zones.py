@@ -69,11 +69,18 @@ def any_checkin_criterion(event: str, ticket_table, is_checked_in: bool) -> Crit
 class GuestZones:
 	"""The event's enabled check-in zones, and who has checked in at each."""
 
-	def __init__(self, event: str, load_counts: bool = True):
+	def __init__(
+		self,
+		event: str,
+		load_counts: bool = True,
+		*,
+		zones: list[frappe._dict] | None = None,
+		ticket_types: dict[str, set[str]] | None = None,
+	):
 		self.event = str(event)
-		self.zones = enabled_zones(self.event)
+		self.zones = zones if zones is not None else enabled_zones(self.event)
 		self.zones_by_name = {str(zone.name): zone for zone in self.zones}
-		self.ticket_types = self.zone_ticket_types()
+		self.ticket_types = ticket_types if ticket_types is not None else self.zone_ticket_types()
 		self.counts_by_zone, self._any_zone_count = (
 			zone_checkin_counts(self.event, self.zones) if load_counts and self.zones else ({}, 0)
 		)

@@ -204,6 +204,7 @@ booking_metadata_doctypes = [
 	"Offline Payment Method",
 	"Buzz Custom Field",
 	"Buzz Form",
+	"Event Check-in Zone",
 ]
 for _doctype in booking_metadata_doctypes:
 	for _event in ("on_update", "on_trash", "after_rename"):

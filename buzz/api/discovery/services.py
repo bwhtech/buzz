@@ -3,13 +3,18 @@ from dataclasses import dataclass
 from functools import cached_property
 
 import frappe
+from frappe.query_builder.functions import Count
 from frappe.utils import cint, get_url
 
+from buzz.api.booking.event_data import get_event_booking_metadata
 from buzz.api.events.co_hosts import co_host_rows, co_hosts_of, primary_host_of
 from buzz.api.events.services import registration_link
+from buzz.events.doctype.buzz_form.form_types import is_registration_closed
 from buzz.events.doctype.buzz_team.team_page import TeamPage, starts_at
 from buzz.events.doctype.event_venue.city_page import CityPage, city_routes
 from buzz.html_lines import plain_blocks
+from buzz.ticketing.doctype.event_ticket_type.event_ticket_type import remaining_for
+from buzz.ticketing.doctype.ticket_hold.ticket_hold import held_quantities
 from buzz.www.communities import TEAM_FIELDS, community_cards, public_team_filters
 from buzz.www.event.index import EventPage, not_found, web_url
 from buzz.www.event.meta import EventMeta, event_time_zone
@@ -30,6 +35,96 @@ EVENT_FIELDS = [
 	"venue.longitude as longitude",
 	*TIME_FIELDS,
 ]
+# Read for one page only: `about` is long and EventSearch.events reads every match.
+PAGE_FIELDS = [
+	"name",
+	"team",
+	"free_event",
+	"external_registration_page",
+	"registration_url",
+	"short_description",
+	"about",
+	"enable_waitlist",
+]
+
+
+class PageBatch:
+	"""What a page of event summaries needs, read once for the page instead of once per event."""
+
+	def __init__(self, rows: list):
+		event_ids = [str(row.name) for row in rows]
+		add_page_fields(rows)
+		self.booking = {event: get_event_booking_metadata(event) for event in event_ids}
+		self.sold = sold_counts_by_event(event_ids)
+		self.held = held_quantities(
+			[row.name for booking in self.booking.values() for row in booking["ticket_types"]]
+		)
+		self.topics = topics_by_event(event_ids)
+		self.co_hosts = co_host_rows(event_ids, public=True)
+		self.primary_hosts = {team: primary_host_of(team) for team in {row.team for row in rows}}
+
+	def registration(self, event) -> "SummaryRegistration":
+		booking = self.booking[str(event.name)]
+		visible = [row for row in booking["ticket_types"] if not row.is_hidden]
+		remaining = {str(row.name): remaining_for(row, self.sold, self.held) for row in visible}
+		available = [row for row in visible if remaining[str(row.name)] or has_waitlist(row, event)]
+		state = self.registration_state(event, booking["form_data"]["reg_form"], visible, available)
+		return SummaryRegistration(event, available, remaining, state)
+
+	def registration_state(self, event, form, visible: list, available: list) -> str:
+		"""The state RegistrationCard.state_card gives, from the page's data."""
+		if is_registration_closed(form, event):
+			return "closed"
+		if event.external_registration_page or available or not visible:
+			return "open"
+		return "reserved" if any(self.held.get(str(row.name)) for row in visible) else "sold-out"
+
+
+class SummaryRegistration(RegistrationCard):
+	"""A registration card whose tickets and state are already known."""
+
+	def __init__(self, event, ticket_types: list, remaining: dict[str, int], state: str):
+		super().__init__(event)
+		self._ticket_availability = (ticket_types, remaining, set())
+		self.state = state
+
+	def state_card(self) -> dict:
+		return {"state": self.state}
+
+
+def has_waitlist(ticket_type, event) -> bool:
+	return bool(ticket_type.max_tickets_available and (ticket_type.enable_waitlist or event.enable_waitlist))
+
+
+def add_page_fields(rows: list) -> None:
+	events = frappe.get_all(
+		"Buzz Event", filters={"name": ["in", [row.name for row in rows]]}, fields=PAGE_FIELDS
+	)
+	fields_by_event = {event.name: event for event in events}
+	for row in rows:
+		row.update(fields_by_event[row.name])
+
+
+def sold_counts_by_event(event_ids: list[str]) -> dict[str, int]:
+	"""Tickets sold per ticket type. Filtering by event alone keeps MariaDB on the
+	(event, docstatus, ticket_type) index; a long ticket type list moves it off."""
+	ticket = frappe.qb.DocType("Event Ticket")
+	rows = (
+		frappe.qb.from_(ticket)
+		.select(ticket.ticket_type, Count("*"))
+		.where(ticket.event.isin(event_ids) & (ticket.docstatus == 1))
+		.groupby(ticket.event, ticket.ticket_type)
+	).run()
+	return {str(ticket_type): count for ticket_type, count in rows}
+
+
+def topics_by_event(event_ids: list[str]) -> dict[str, list[str]]:
+	filters = {"parenttype": "Buzz Event", "parentfield": "topics", "parent": ["in", event_ids]}
+	links = frappe.get_all("Event Topic Link", filters=filters, fields=["parent", "topic"], order_by="idx")
+	by_event: dict[str, list[str]] = {}
+	for link in links:
+		by_event.setdefault(str(link.parent), []).append(link.topic)
+	return by_event
 
 
 @dataclass
@@ -87,9 +182,9 @@ class EventSearch:
 	def page(self, limit: int, offset: int) -> dict:
 		limit, offset = min(max(cint(limit), 1), MAX_LIMIT), max(cint(offset), 0)
 		rows = self.events[offset : offset + limit]
-		co_hosts = co_host_rows([str(row.name) for row in rows], public=True)
+		batch = PageBatch(rows) if rows else None
 		return {
-			"events": [PublicEvent(row, co_hosts=co_hosts.get(str(row.name), [])).summary() for row in rows],
+			"events": [PublicEvent(row, batch=batch).summary() for row in rows],
 			"total": len(self.events),
 			"limit": limit,
 			"offset": offset,
@@ -99,11 +194,12 @@ class EventSearch:
 class PublicEvent:
 	"""An event's public facts for machines: never its join link, attendees or private files."""
 
-	def __init__(self, row, page: EventPage | None = None, co_hosts: list | None = None):
+	def __init__(self, row, page: EventPage | None = None, batch: PageBatch | None = None):
+		"""`page` for one event in full, or `batch` for a summary in a list."""
 		self.row = row
-		self.doc = page.event if page else frappe.get_cached_doc("Buzz Event", str(row.name))
-		self._page = page
-		self._co_hosts = co_hosts
+		self.page = page
+		self.batch = batch
+		self.doc = page.event if page else row
 
 	@classmethod
 	def for_route(cls, route: str) -> "PublicEvent":
@@ -143,11 +239,12 @@ class PublicEvent:
 
 	@cached_property
 	def registration(self) -> RegistrationCard:
-		return RegistrationCard(self.doc)
+		return self.batch.registration(self.doc) if self.batch else RegistrationCard(self.doc)
 
-	@cached_property
-	def page(self) -> EventPage:
-		return self._page or EventPage(self.doc.route)
+	def topics(self) -> list[str]:
+		if self.batch:
+			return self.batch.topics.get(str(self.row.name), [])
+		return [topic.topic for topic in self.doc.topics]
 
 	def summary(self) -> dict:
 		row = self.row
@@ -171,7 +268,7 @@ class PublicEvent:
 			"latitude": row.latitude,
 			"longitude": row.longitude,
 			"hosts": self.host_names(),
-			"topics": [topic.topic for topic in self.doc.topics],
+			"topics": self.topics(),
 			"is_free": self.is_free(),
 			"price_label": self.registration.price_label() if self.registration.ticket_types else None,
 			"registration_state": self.registration.state_card()["state"],
@@ -196,8 +293,12 @@ class PublicEvent:
 		}
 
 	def host_names(self) -> list[str]:
-		co_hosts = self._co_hosts if self._co_hosts is not None else co_hosts_of(self.doc.name, public=True)
-		hosts = [primary_host_of(self.doc.team), *co_hosts]
+		if self.batch:
+			primary = self.batch.primary_hosts[self.doc.team]
+			co_hosts = self.batch.co_hosts.get(str(self.doc.name), [])
+		else:
+			primary, co_hosts = primary_host_of(self.doc.team), co_hosts_of(self.doc.name, public=True)
+		hosts = [primary, *co_hosts]
 		return [host.label for host in hosts if host and host.kind != "email"]
 
 	def is_free(self) -> bool:

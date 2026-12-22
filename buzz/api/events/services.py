@@ -6,6 +6,7 @@ from frappe.query_builder import Case, Criterion
 from frappe.query_builder.functions import Count, Date
 from frappe.utils import add_days, getdate, to_timedelta
 
+from buzz.api.booking.cache import GUEST_METADATA_KEY_PREFIX, EventBookingCache
 from buzz.api.booking.guests import email_otp_available, phone_otp_available
 from buzz.api.booking.services import OFFLINE_PAYMENT_METHOD, are_registrations_closed
 from buzz.api.events.co_hosts import accepted_co_host_events, co_hosts_of, primary_host_of
@@ -400,19 +401,33 @@ def event_guests(
 	# buzz.www.events imports the event page, which imports this module.
 	from buzz.www.events import has_ended, has_started
 
-	doc = ensure_event_team_access(event, "guests")
+	doc = get_event_doc(event)
+	perms = event_section_permissions(event, "guests", team=doc.team or "")
+	if not perms["can_read"]:
+		CannotManageEvent.throw()
 	event_id = str(doc.name)
 
+	meta = EventBookingCache.get_metadata(event_id, load_guest_metadata, GUEST_METADATA_KEY_PREFIX)
 	counts_by_type = registrations_by_type(event_id)
 	total = sum(counts_by_type.values())
-	ticket_types = ticket_types_of(event_id)
+	ticket_types = [GuestTicketType(**row) for row in meta["ticket_types"]]
 	guest_tags = team_tags(doc.team, "Event Ticket")
-	filter_fields, answer_parents = guest_filter_fields(event_id, ticket_types=ticket_types, tags=guest_tags)
+	filter_fields, answer_parents = guest_filter_fields(
+		event_id,
+		ticket_types=ticket_types,
+		tags=guest_tags,
+		questions_by_doctype=meta["form_questions"],
+	)
 	ticket_table = frappe.qb.DocType("Event Ticket")
 	standard_filters, extra_criteria = GuestConditions(
 		event_id, filter_fields, answer_parents
 	).split_qb_criteria(filters, ticket_table)
-	guest_zones = GuestZones(event_id, load_counts=total > 0)
+	guest_zones = GuestZones(
+		event_id,
+		load_counts=total > 0,
+		zones=meta["zones"],
+		ticket_types=meta["zone_ticket_types"],
+	)
 	active_zone = guest_zones.resolve_zone(zone)
 	if zone and (types := guest_zones.ticket_types.get(zone)):
 		standard_filters.append(["ticket_type", "in", list(types)])
@@ -485,12 +500,30 @@ def event_guests(
 		zones=guest_zones.options(counts_by_type),
 		team=doc.team,
 		tags=guest_tags,
-		can_tag=has_section_permission(event_id, "guests", "write", team=doc.team or ""),
+		can_tag=perms["can_write"],
 	)
 
 
+def load_guest_metadata(event_id: str) -> dict:
+	guest_zones = GuestZones(event_id, load_counts=False)
+	return {
+		"ticket_types": [row.model_dump() for row in ticket_types_of(event_id)],
+		"form_questions": guest_questions(event_id),
+		"zones": guest_zones.zones,
+		"zone_ticket_types": guest_zones.ticket_types,
+	}
+
+
+def guest_questions(event: str) -> dict[str, list]:
+	return form_questions_by_doctype(event, (REGISTRATION_FORM_DOCTYPE, ATTENDEE_FORM_DOCTYPE))
+
+
 def guest_filter_fields(
-	event: str, ticket_types: list[GuestTicketType] | None = None, tags: list[TagItem] | None = None
+	event: str,
+	ticket_types: list[GuestTicketType] | None = None,
+	tags: list[TagItem] | None = None,
+	*,
+	questions_by_doctype: dict[str, list] | None = None,
 ) -> tuple[list[FilterField], dict]:
 	"""Ticket type, check-in, the team's guest tags, then the event's ticket and booking questions.
 
@@ -499,7 +532,7 @@ def guest_filter_fields(
 	"""
 	rows = ticket_types if ticket_types is not None else ticket_types_of(event)
 	ticket_type_options = [(row.name, row.title) for row in rows]
-	by_doctype = form_questions_by_doctype(event, (REGISTRATION_FORM_DOCTYPE, ATTENDEE_FORM_DOCTYPE))
+	by_doctype = questions_by_doctype or guest_questions(event)
 	questions = {row.fieldname: row for row in by_doctype[REGISTRATION_FORM_DOCTYPE]}
 	answer_parents = {fieldname: ("Event Booking", "booking") for fieldname in questions}
 	for row in by_doctype[ATTENDEE_FORM_DOCTYPE]:
