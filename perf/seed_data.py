@@ -2,14 +2,13 @@
 """Seed a deterministic, realistic Buzz dataset for load testing and contract locking.
 
 Run via bench/pilot Python or `frappe --site <site> execute`:
-    BENCH=/home/antigravity/pilot/benches/dev-buzz
+    BENCH="$HOME/pilot/benches/dev-buzz"
     "$BENCH/env/bin/python" perf/seed_data.py --site dev-buzz.localhost --bench "$BENCH"
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import os
 import random
@@ -32,10 +31,6 @@ CITIES = [
 TOPICS = ["Tech", "Startups", "Open Source", "Education", "Design", "AI"]
 MEDIUMS = ["In Person", "Online"]
 SEARCH_TERMS = ["Summit", "Workshop", "Meetup", "Hack", "Conf", "Design", "AI", "Cloud", "Demo", "Forum"]
-
-
-def deterministic_token(seed: str) -> str:
-	return hashlib.sha256(seed.encode()).hexdigest()[:24]
 
 
 def ensure_user(email: str, first_name: str, last_name: str, roles: list[str]) -> tuple[str, str, str]:
@@ -65,24 +60,14 @@ def ensure_user(email: str, first_name: str, last_name: str, roles: list[str]) -
 			doc.append("roles", {"role": role})
 			changed = True
 	if not doc.api_key:
-		doc.api_key = deterministic_token(f"key:{email}")[:15]
+		doc.api_key = frappe.generate_hash(length=15)
 		changed = True
-	api_secret = deterministic_token(f"secret:{email}")
 	if not doc.get("api_secret"):
-		doc.api_secret = api_secret
+		doc.api_secret = frappe.generate_hash(length=24)
 		changed = True
 	if changed:
-		doc.flags.ignore_permissions = True
 		doc.save(ignore_permissions=True)
-	else:
-		api_secret = doc.get_password("api_secret")
-	return doc.name, doc.api_key, api_secret
-
-
-def load_or_write_manifest(manifest_path: Path) -> dict | None:
-	if manifest_path.exists():
-		return json.loads(manifest_path.read_text())
-	return None
+	return doc.name, doc.api_key, doc.get_password("api_secret")
 
 
 def main():
@@ -122,9 +107,6 @@ def main():
 
 		if not already_seeded:
 			seed_all(rng, org_user, viewer_user, attendees)
-		elif frappe.db.count("Event Booking", {"name": ["like", "PERF-BKG-%"]}) < 50:
-			print("Resuming booking/ticket seeding for existing perf events...")
-			seed_bookings_for_existing_events(rng, org_user, viewer_user, attendees)
 		else:
 			print("Dataset already present in DB; regenerating manifest only.")
 
@@ -528,65 +510,6 @@ def seed_all(
 				}
 			).insert(ignore_permissions=True)
 
-	# Standalone CLI seeder commits seeded records
-	frappe.db.commit()  # nosemgrep
-	seed_bookings(
-		rng,
-		org_user,
-		viewer_user,
-		attendees,
-		events,
-		ticket_types_by_event,
-		zones_by_event,
-		add_ons_by_event,
-		tags_by_team,
-	)
-
-
-def seed_bookings_for_existing_events(
-	rng: random.Random, org_user: str, viewer_user: str, attendees: list[tuple[str, str, str, str]]
-) -> None:
-	event_rows = frappe.get_all(
-		"Buzz Event",
-		filters={"route": ["like", "perf-event-%"]},
-		fields=["name", "route", "team", "free_event", "start_date"],
-		order_by="route asc",
-	)
-	events = [(idx, row) for idx, row in enumerate(event_rows, 1)]
-	ticket_types_by_event: dict[str, list[frappe._dict]] = {}
-	zones_by_event: dict[str, list[str]] = {}
-	add_ons_by_event: dict[str, list[str]] = {}
-	tags_by_team: dict[str, list[str]] = {}
-	for _, ev in events:
-		ev_id = str(ev.name)
-		tt_rows = frappe.get_all(
-			"Event Ticket Type", filters={"event": ev_id}, fields=["name", "title"], order_by="creation asc"
-		)
-		tt_list = []
-		for tt in tt_rows:
-			price = (
-				frappe.db.get_value(
-					"Buzz Price",
-					{"parenttype": "Event Ticket Type", "parent": str(tt.name), "currency": "INR"},
-					"price",
-				)
-				or 0
-			)
-			tt_list.append(frappe._dict(name=str(tt.name), title=tt.title, price=price, currency="INR"))
-		ticket_types_by_event[ev_id] = tt_list
-		zones_by_event[ev_id] = frappe.get_all(
-			"Event Check-in Zone",
-			filters={"event": ev_id},
-			pluck="name",
-			order_by="is_default desc, creation asc",
-		)
-		addons = frappe.get_all("Ticket Add-on", filters={"event": ev_id}, pluck="name")
-		if addons:
-			add_ons_by_event[ev_id] = addons
-		if ev.team not in tags_by_team:
-			tags_by_team[ev.team] = frappe.get_all(
-				"Buzz Tag", filters={"team": ev.team, "document_type": "Event Ticket"}, pluck="name"
-			)
 	seed_bookings(
 		rng,
 		org_user,
@@ -881,6 +804,8 @@ def seed_bookings(
 	if payment_seq > 0:
 		# Bulk db_insert uses explicit integer names; advance the sequence so subsequent inserts never collide.
 		next_payment_id = int(payment_seq) + 1
+		# ALTER commits implicitly, which Frappe refuses while writes are pending
+		frappe.db.commit()  # nosemgrep
 		# No Frappe API for sequence restart; value is strictly an int
 		frappe.db.sql(  # nosemgrep
 			f"ALTER SEQUENCE IF EXISTS `event_payment_id_seq` RESTART WITH {next_payment_id}"

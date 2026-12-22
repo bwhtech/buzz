@@ -6,6 +6,7 @@
 #   perf/run_server.sh stop
 #   perf/run_server.sh restart
 #   perf/run_server.sh status
+#   perf/run_server.sh reset-limits   Clear rate-limit counters between runs
 #
 # Environment overrides:
 #   BENCH_DIR   Path to bench (default: $HOME/pilot/benches/dev-buzz)
@@ -56,17 +57,17 @@ stop_server() {
 	rm -f "$PID_FILE"
 }
 
+reset_limits() {
+	redis-cli -p 13000 --scan --pattern '*rl:*' | xargs -r redis-cli -p 13000 DEL >/dev/null
+}
+
 start_server() {
 	if is_running; then
 		echo "Gunicorn already running (pid $(cat "$PID_FILE"))"
 		return 0
 	fi
 	ensure_redis
-	local host_port="$BIND"
-	# Flush only stale rate-limit counters before a fresh server start so sequential runs don't collide.
-	if redis-cli -p 13000 ping >/dev/null 2>&1; then
-		redis-cli -p 13000 --scan --pattern '*rl:*' | xargs -r redis-cli -p 13000 DEL >/dev/null 2>&1 || true
-	fi
+	reset_limits
 	(
 		cd "$BENCH_DIR/sites"
 		export FRAPPE_SITE="$SITE_NAME"
@@ -85,8 +86,8 @@ start_server() {
 			frappe.app:application
 	)
 	for _ in $(seq 1 60); do
-		if curl -sf -H "Host: $SITE_NAME" "http://$host_port/api/method/ping" >/dev/null 2>&1; then
-			echo "Gunicorn ready on http://$host_port (site=$SITE_NAME, workers=$WORKERS, threads=$THREADS, pid=$(cat "$PID_FILE"))"
+		if curl -sf -H "Host: $SITE_NAME" "http://$BIND/api/method/ping" >/dev/null 2>&1; then
+			echo "Gunicorn ready on http://$BIND (site=$SITE_NAME, workers=$WORKERS, threads=$THREADS, pid=$(cat "$PID_FILE"))"
 			return 0
 		fi
 		sleep 0.25
@@ -100,6 +101,7 @@ case "$ACTION" in
 	start) start_server ;;
 	stop) stop_server; echo "Gunicorn stopped" ;;
 	restart) stop_server; start_server ;;
+	reset-limits) reset_limits ;;
 	status)
 		if is_running; then
 			echo "Gunicorn running (pid $(cat "$PID_FILE"))"
@@ -109,7 +111,7 @@ case "$ACTION" in
 		fi
 		;;
 	*)
-		echo "Usage: $0 {start|stop|restart|status}" >&2
+		echo "Usage: $0 {start|stop|restart|status|reset-limits}" >&2
 		exit 2
 		;;
 esac

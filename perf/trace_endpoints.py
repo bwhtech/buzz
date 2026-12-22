@@ -2,7 +2,7 @@
 """Trace SQL queries, phase timings, and EXPLAIN plans for the 6 hot Buzz API endpoints.
 
 Run with bench Python:
-    BENCH=/home/antigravity/pilot/benches/dev-buzz
+    BENCH="$HOME/pilot/benches/dev-buzz"
     "$BENCH/env/bin/python" perf/trace_endpoints.py --site dev-buzz.localhost --bench "$BENCH"
 """
 
@@ -188,7 +188,7 @@ def main():
 			for dt, sql in r["slowest_queries"][:4]:
 				print(f"    {dt:>6.2f}ms  {sql}")
 			for ex in r["explains"]:
-				if any(p["type"] == "ALL" or int(p["rows"] or 0) > 100 for p in ex["plan"]):
+				if any(p["type"] == "ALL" or int(str(p["rows"] or 0).split()[0]) > 100 for p in ex["plan"]):
 					print(f"  EXPLAIN ({ex['ms']}ms): {ex['plan']}")
 
 		if output_path:
