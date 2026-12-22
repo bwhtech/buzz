@@ -88,7 +88,10 @@ class SplitPaymentsTestCase(IntegrationTestCase):
 		payment_testing.send_refund_webhook(refund.gateway_refund, status)
 
 	def create_active_account(self) -> str:
-		return payment_testing.create_test_linked_account("Buzz Team", self.team)
+		account = payment_testing.create_test_linked_account("Buzz Team", self.team)
+		# Frappe version-16 rolls back only after the whole class, and a team has one Active account.
+		self.addCleanup(frappe.db.delete, "Gateway Linked Account", {"name": account})
+		return account
 
 	def last_request(self, booking):
 		return frappe.get_last_doc("Gateway Payment Request", {"ref_docname": booking.name})
