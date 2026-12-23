@@ -8,7 +8,7 @@ from buzz.api.payouts.exceptions import (
 	NotTeamOwner,
 	SplitPaymentsDisabled,
 )
-from buzz.api.payouts.schemas import PayoutAccount
+from buzz.api.payouts.schemas import PayoutAccount, PayoutDetails, PayoutGateway
 from buzz.emails import notify_by_email
 from buzz.payouts import split_payments_enabled
 from buzz.permissions import team_role_of
@@ -52,13 +52,40 @@ class PayoutService:
 		self.team = team
 		self.gateway = resolve_gateway(gateway)
 
-	def gateways(self) -> list[str]:
-		return get_split_gateways()
+	def gateways(self) -> list[PayoutGateway]:
+		options = {option.name: option for option in payments.get_gateway_options()}
+		return [
+			PayoutGateway(
+				name=gateway,
+				terms_url=options[gateway].terms_url,
+				privacy_url=options[gateway].privacy_url,
+			)
+			for gateway in get_split_gateways()
+		]
 
 	def account(self) -> PayoutAccount | None:
-		name = payments.get_linked_account(self.gateway, PAYEE_DOCTYPE, self.team)
-		return name and self.respond(
-			frappe.db.get_value("Gateway Linked Account", name, ACCOUNT_FIELDS, as_dict=True)
+		name = payments.get_linked_account(self.gateway, PAYEE_DOCTYPE, self.team) or self.suspended_account()
+		if not name:
+			return None
+		account = frappe.db.get_value(
+			"Gateway Linked Account", name, (*ACCOUNT_FIELDS, "gateway_status"), as_dict=True
+		)
+		# The gateway refused the first submission, so nothing is in review.
+		if account.gateway_status == payments.ONBOARDING_INCOMPLETE:
+			account.status = "Incomplete"
+		return self.respond(account)
+
+	def suspended_account(self) -> str | None:
+		"""`get_linked_account` leaves these out, but the team should see why it is not paid."""
+		return frappe.db.get_value(
+			"Gateway Linked Account",
+			{
+				"gateway": self.gateway,
+				"ref_doctype": PAYEE_DOCTYPE,
+				"ref_docname": self.team,
+				"status": "Suspended",
+			},
+			order_by="creation desc",
 		)
 
 	def submit(self, details: dict | str) -> PayoutAccount:
@@ -74,6 +101,11 @@ class PayoutService:
 			raise
 		self.email_owners()
 		return self.respond(account)
+
+	def details(self) -> PayoutDetails | None:
+		name = payments.get_linked_account(self.gateway, PAYEE_DOCTYPE, self.team)
+		summary = payments.get_linked_account_summary(name) if name else None
+		return PayoutDetails(**summary.model_dump()) if summary else None
 
 	def refresh(self) -> PayoutAccount | None:
 		name = payments.get_linked_account(self.gateway, PAYEE_DOCTYPE, self.team)

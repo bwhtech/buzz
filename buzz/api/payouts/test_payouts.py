@@ -21,6 +21,8 @@ from buzz.tests.test_payouts import SplitPaymentsTestCase
 
 DETAILS = {
 	"business_type": "trust",
+	"business_category": "media_and_entertainment",
+	"business_subcategory": "ticketing",
 	"legal_name": "Asha Events Trust",
 	"contact_name": "Asha",
 	"email": "asha@example.com",
@@ -100,8 +102,8 @@ class TestGatewayResolution(PayoutApiTestCase):
 	def test_a_team_onboards_on_each_split_gateway_separately(self):
 		route_gateway = payment_testing.configure_route_test_gateway()
 		# The other Razorpay test gateway shares the settings, so it splits here too.
-		self.assertEqual(get_payout_gateways(self.team)[0], self.gateway)
-		self.assertIn(route_gateway, get_payout_gateways(self.team))
+		self.assertEqual(get_payout_gateways(self.team)[0].name, self.gateway)
+		self.assertIn(route_gateway, [gateway.name for gateway in get_payout_gateways(self.team)])
 
 		account = submit_payout_account(self.team, DETAILS, gateway=route_gateway)
 
