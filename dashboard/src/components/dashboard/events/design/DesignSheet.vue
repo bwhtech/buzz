@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { PALETTES } from "@public/js/backgrounds/palettes"
 import { useEventListener } from "@vueuse/core"
-import { Dropdown, Popover } from "frappe-ui"
-import { computed, h, ref } from "vue"
+import { Popover } from "frappe-ui"
+import { computed, ref } from "vue"
 
 import DesignAccents from "./DesignAccents.vue"
 import {
@@ -12,6 +12,7 @@ import {
 	fontPatch,
 	lookPatch,
 	pairingTitleFace,
+	pairingTitleFont,
 	thumbColours,
 } from "./looks"
 import StyleThumb from "./StyleThumb.vue"
@@ -36,9 +37,7 @@ const colour = computed(() => ({
 		: (PALETTES.find((palette) => palette.id === draft.value.palette)?.name ?? ""),
 	swatch: props.studio.colours!.accent[draft.value.color_scheme],
 }))
-const fontName = computed(
-	() => PAIRING_OPTIONS.find((item) => item.value === pairing.value)?.label ?? __("Custom"),
-)
+const fontName = computed(() => (pairing.value ? pairingTitleFont(pairing.value) : __("Custom")))
 
 /** Clicks in the preview frame never reach this document, so a menu closes when focus enters it. */
 const openMenu = ref<"colour" | "font" | null>(null)
@@ -48,24 +47,6 @@ const bindOpen = (menu: NonNullable<typeof openMenu.value>) => ({
 })
 useEventListener(window, "blur", () => (openMenu.value = null))
 
-const fontOptions = computed(() =>
-	PAIRING_OPTIONS.map((item) => ({
-		label: item.label,
-		selected: item.value === pairing.value,
-		slots: {
-			prefix: () =>
-				h(
-					"span",
-					{
-						class: "w-5 text-lg leading-none",
-						style: { fontFamily: pairingTitleFace(item.value) },
-					},
-					"Ag",
-				),
-		},
-		onClick: () => props.studio.update(fontPatch(item.value)),
-	})),
-)
 const CHIP =
 	"design-press flex h-8 items-center gap-2 rounded-full bg-[rgb(var(--glass-ink)/0.08)] pl-2 pr-3 text-sm transition-colors duration-150 hover:bg-[rgb(var(--glass-ink)/0.12)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[rgb(var(--glass-ink)/0.6)]"
 const CHEVRON = "lucide-chevron-down -mr-1 size-3.5 shrink-0 text-[rgb(var(--glass-ink)/0.5)]"
@@ -135,24 +116,44 @@ const CHEVRON = "lucide-chevron-down -mr-1 size-3.5 shrink-0 text-[rgb(var(--gla
 				<div class="p-3"><DesignAccents :studio="studio" /></div>
 			</Popover>
 
-			<Dropdown
-				:options="fontOptions"
-				side="top"
-				align="center"
-				:offset="8"
-				v-bind="bindOpen('font')"
-			>
-				<button type="button" :class="CHIP" :aria-label="__('Font')">
-					<span
-						class="text-base leading-none"
-						:style="{ fontFamily: pairingTitleFace(pairing ?? 'classic') }"
+			<Popover side="top" align="center" :offset="8" v-bind="bindOpen('font')">
+				<template #trigger>
+					<button type="button" :class="CHIP" :aria-label="__('Font')">
+						<span
+							class="text-base leading-none"
+							:style="{ fontFamily: pairingTitleFace(pairing ?? 'classic') }"
+						>
+							Ag
+						</span>
+						<span>{{ fontName }}</span>
+						<span :class="CHEVRON" />
+					</button>
+				</template>
+				<div class="grid grid-cols-3 gap-1.5 p-2" role="radiogroup" :aria-label="__('Font')">
+					<button
+						v-for="item in PAIRING_OPTIONS"
+						:key="item.value"
+						type="button"
+						role="radio"
+						:aria-checked="item.value === pairing"
+						class="flex w-28 flex-col items-center gap-1.5 rounded-8 px-2 py-3 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-3"
+						:class="
+							item.value === pairing
+								? 'bg-surface-gray-3 text-ink-gray-9'
+								: 'text-ink-gray-7 hover:bg-surface-gray-2'
+						"
+						@click="studio.update(fontPatch(item.value))"
 					>
-						Ag
-					</span>
-					<span>{{ fontName }}</span>
-					<span :class="CHEVRON" />
-				</button>
-			</Dropdown>
+						<span
+							class="text-2xl leading-none"
+							:style="{ fontFamily: pairingTitleFace(item.value) }"
+						>
+							Ag
+						</span>
+						<span class="truncate text-p-xs">{{ pairingTitleFont(item.value) }}</span>
+					</button>
+				</div>
+			</Popover>
 
 			<button
 				type="button"

@@ -57,6 +57,7 @@ export function paletteSeeds(palette: string | null | undefined): [string, strin
 export const FONT_STACKS: Record<string, string> = {
 	Inter: "Inter, Inter Fallback, system-ui, sans-serif",
 	Newsreader: "Newsreader, Georgia, serif",
+	Lora: "Lora, Georgia, serif",
 	"League Gothic": "League Gothic, Impact, sans-serif",
 	"Bebas Neue": "Bebas Neue, League Gothic, Impact, sans-serif",
 	"Press Start 2P": String.raw`Press Start \32 P, ui-monospace, monospace`,
@@ -66,6 +67,7 @@ export const FONT_STACKS: Record<string, string> = {
 export const GOOGLE_FONT_FAMILIES: Record<string, string> = {
 	Inter: "ital,wght@0,300..800;1,300..800",
 	Newsreader: "ital,wght@0,300..800;1,300..800",
+	Lora: "ital,wght@0,400..700;1,400..700",
 	"Bebas Neue": "wght@400",
 	"Press Start 2P": "wght@400",
 }
@@ -154,6 +156,20 @@ export const PAIRINGS: Record<string, { name: string; rows: TypographyRow[] }> =
 			row("Display", "Newsreader", { font_weight: "400", font_size: "24px" }),
 			row("Body", "Inter", { line_height: "1.65" }),
 			row("Highlight", "Inter", { ...CAPS, font_weight: "500", font_size: "11px", letter_spacing: "0.1em" }),
+		],
+	},
+	bookish: {
+		name: "Bookish",
+		rows: [
+			row("Title", "Lora", {
+				font_weight: "600",
+				font_size: "48px",
+				letter_spacing: "-0.01em",
+				line_height: "1.1",
+			}),
+			row("Display", "Lora", { font_weight: "500", font_size: "22px" }),
+			row("Body", "Inter", { line_height: "1.65" }),
+			row("Highlight", "Inter", { ...CAPS, font_weight: "500", font_size: "11px" }),
 		],
 	},
 	modern: {

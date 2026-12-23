@@ -31,7 +31,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Font Family",
-   "options": "Inter\nNewsreader\nLeague Gothic\nBebas Neue\nPress Start 2P"
+   "options": "Inter\nNewsreader\nLora\nLeague Gothic\nBebas Neue\nPress Start 2P"
   },
   {
    "columns": 1,

@@ -75,9 +75,12 @@ export const PAIRING_OPTIONS = Object.entries(PAIRINGS).map(([value, { name }]) 
 	value,
 }))
 
+/** Name of a pairing's title face, such as "League Gothic". */
+export const pairingTitleFont = (id: string) =>
+	PAIRINGS[id].rows.find((row) => row.role === "Title")!.font_family
+
 /** CSS font stack of a pairing's title face. */
-export const pairingTitleFace = (id: string) =>
-	FONT_STACKS[PAIRINGS[id].rows.find((row) => row.role === "Title")!.font_family]
+export const pairingTitleFace = (id: string) => FONT_STACKS[pairingTitleFont(id)]
 
 /** Loads every pairing's faces once, so font samples draw in their own type. */
 export function loadPairingFaces() {

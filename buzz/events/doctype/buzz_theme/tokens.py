@@ -28,6 +28,7 @@ REQUIRED_TOKENS = {
 FONT_STACKS = {
 	"Inter": "Inter, Inter Fallback, system-ui, sans-serif",
 	"Newsreader": "Newsreader, Georgia, serif",
+	"Lora": "Lora, Georgia, serif",
 	"League Gothic": "League Gothic, Impact, sans-serif",
 	"Bebas Neue": "Bebas Neue, League Gothic, Impact, sans-serif",
 	"Press Start 2P": r"Press Start \32 P, ui-monospace, monospace",
@@ -37,6 +38,7 @@ FONT_STACKS = {
 GOOGLE_FONT_FAMILIES = {
 	"Inter": "ital,wght@0,300..800;1,300..800",
 	"Newsreader": "ital,wght@0,300..800;1,300..800",
+	"Lora": "ital,wght@0,400..700;1,400..700",
 	"Bebas Neue": "wght@400",
 	"Press Start 2P": "wght@400",
 }
