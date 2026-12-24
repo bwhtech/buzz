@@ -31,8 +31,3 @@ class PayoutDetails(APIResponse):
 class BankBranch(APIResponse):
 	bank: str
 	branch: str
-
-
-class PinCodeArea(APIResponse):
-	city: str
-	state: str

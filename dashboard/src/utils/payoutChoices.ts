@@ -82,13 +82,49 @@ export const payoutBusinessTypes = (): PayoutChoice[] => [
 ]
 
 /** Values are `category/subcategory` pairs from Razorpay's own list. */
-export const payoutCategories = () => [
-	{ value: "media_and_entertainment/ticketing", label: __("Ticketed events") },
-	{ value: "services/event_planning", label: __("Events for clients") },
-	{ value: "social/associations_and_membership", label: __("Community or club") },
-	{ value: "social/professional_network", label: __("Professional network") },
-	{ value: "education/college", label: __("College") },
-	{ value: "not_for_profit/charity", label: __("Charity") },
+export const payoutCategories = (): PayoutChoice[] => [
+	{
+		value: "media_and_entertainment/ticketing",
+		label: __("Ticketed events"),
+		description: __("Concerts, shows and festivals"),
+		icon: "lucide-ticket",
+		hue: "violet",
+	},
+	{
+		value: "services/event_planning",
+		label: __("Events for clients"),
+		description: __("You plan events for others"),
+		icon: "lucide-clipboard-list",
+		hue: "orange",
+	},
+	{
+		value: "social/associations_and_membership",
+		label: __("Community or club"),
+		description: __("Meetups and member events"),
+		icon: "lucide-users-round",
+		hue: "teal",
+	},
+	{
+		value: "social/professional_network",
+		label: __("Professional network"),
+		description: __("Conferences and networking"),
+		icon: "lucide-briefcase",
+		hue: "blue",
+	},
+	{
+		value: "education/college",
+		label: __("College"),
+		description: __("Campus fests and workshops"),
+		icon: "lucide-graduation-cap",
+		hue: "amber",
+	},
+	{
+		value: "not_for_profit/charity",
+		label: __("Charity"),
+		description: __("Fundraisers and causes"),
+		icon: "lucide-heart-handshake",
+		hue: "pink",
+	},
 ]
 
 export const indianStates = [
@@ -129,11 +165,3 @@ export const indianStates = [
 	"Uttarakhand",
 	"West Bengal",
 ]
-
-const plainName = (text: string) =>
-	text.trim().toLowerCase().replaceAll("&", "and").replace(/\s+/g, " ")
-
-/** Our spelling of a state another service named, or nothing when it isn't on the list. */
-export function matchIndianState(name: string): string {
-	return indianStates.find((state) => plainName(state) === plainName(name)) ?? ""
-}

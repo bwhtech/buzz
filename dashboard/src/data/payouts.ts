@@ -5,7 +5,6 @@ import type {
 	PayoutAccount,
 	PayoutDetails,
 	PayoutGateway,
-	PinCodeArea,
 	SavedPayoutDetails,
 } from "@/types"
 
@@ -43,13 +42,6 @@ export function useRefreshPayoutAccount() {
 export function useBankBranch() {
 	return useCall<BankBranch | null, { ifsc: string }>({
 		url: "/api/v2/method/buzz.api.payouts.get_bank_branch",
-		immediate: false,
-	})
-}
-
-export function usePinCodeArea() {
-	return useCall<PinCodeArea | null, { pin_code: string }>({
-		url: "/api/v2/method/buzz.api.payouts.get_pin_code_area",
 		immediate: false,
 	})
 }

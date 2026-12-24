@@ -77,18 +77,20 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 				<PayoutOwnerNotice v-else />
 			</template>
 
-			<PaymentProviders :providers="page.data.payment_providers" />
+			<template v-else>
+				<PaymentProviders :providers="page.data.payment_providers" />
 
-			<TaxSettings
-				:event="eventId"
-				:form="taxForm"
-				:can-write="page.data.can_write"
-				:team-legal-name="page.data.team_legal_name"
-				:team-tax-id="page.data.team_tax_id"
-				:has-team-tax-details="page.data.has_team_tax_details"
-				:can-edit-team="page.data.can_edit_team"
-				@tax-details-added="page.reload()"
-			/>
+				<TaxSettings
+					:event="eventId"
+					:form="taxForm"
+					:can-write="page.data.can_write"
+					:team-legal-name="page.data.team_legal_name"
+					:team-tax-id="page.data.team_tax_id"
+					:has-team-tax-details="page.data.has_team_tax_details"
+					:can-edit-team="page.data.can_edit_team"
+					@tax-details-added="page.reload()"
+				/>
+			</template>
 		</div>
 	</PageWithSidebar>
 </template>

@@ -20,10 +20,9 @@ onMounted(() => requestAnimationFrame(() => emit("ready")))
 			<PayoutReview />
 			<PayoutConsent />
 		</template>
-		<!-- City and state join once the PIN code is in. The rest are there from the start. -->
-		<TransitionGroup v-else tag="div" name="field" class="grid gap-x-3 gap-y-4 sm:grid-cols-2">
+		<div v-else class="grid gap-x-3 gap-y-4 sm:grid-cols-2">
 			<PayoutFieldRow v-for="key in flow.asked(step)" :key="key" :field="key" />
-		</TransitionGroup>
+		</div>
 		<p v-if="step.id === 'bank'" class="flex items-start gap-2 text-p-sm text-ink-gray-5">
 			<span class="lucide-lock mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
 			{{
@@ -34,20 +33,3 @@ onMounted(() => requestAnimationFrame(() => emit("ready")))
 		</p>
 	</div>
 </template>
-
-<style scoped>
-.field-enter-active {
-	transition:
-		opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-.field-enter-from {
-	opacity: 0;
-	transform: translateY(4px);
-}
-@media (prefers-reduced-motion: reduce) {
-	.field-enter-from {
-		transform: none;
-	}
-}
-</style>

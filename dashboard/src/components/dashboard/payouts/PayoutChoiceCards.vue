@@ -2,11 +2,21 @@
 import { ErrorMessage } from "frappe-ui"
 import { RadioGroupItem, RadioGroupRoot } from "reka-ui"
 
-import { payoutBusinessTypes } from "@/utils/payoutChoices"
+import type { PayoutChoice } from "@/utils/payoutChoices"
 
-defineProps<{ label: string; error?: string }>()
+defineProps<{ label: string; choices: PayoutChoice[]; error?: string }>()
+const emit = defineEmits<{ pick: [] }>()
 const model = defineModel<string>({ required: true })
-const choices = payoutBusinessTypes()
+
+// Arrow keys select by clicking too, but with a count of 0, so only a pointer moves on.
+// The second click of a double click can land on the next step's cards, so it is ignored.
+function pick(event: CustomEvent<{ originalEvent: MouseEvent }>, value: string) {
+	const clicks = event.detail.originalEvent.detail
+	if (clicks > 1) event.preventDefault()
+	if (clicks !== 1) return
+	model.value = value
+	emit("pick")
+}
 </script>
 
 <template>
@@ -22,6 +32,7 @@ const choices = payoutBusinessTypes()
 				v-for="choice in choices"
 				:key="choice.value"
 				:value="choice.value"
+				@select="pick($event, choice.value)"
 				class="card flex w-full items-center gap-3 rounded-5 border border-outline-gray-2 p-2.5 text-left focus-visible:outline-none focus-visible:focus-ring"
 				:style="{
 					'--tile': `var(--surface-${choice.hue}-2)`,

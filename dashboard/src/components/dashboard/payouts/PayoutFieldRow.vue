@@ -2,10 +2,10 @@
 import { FormControl } from "frappe-ui"
 import { computed, useId } from "vue"
 
-import PayoutTypeCards from "@/components/dashboard/payouts/PayoutTypeCards.vue"
+import PayoutChoiceCards from "@/components/dashboard/payouts/PayoutChoiceCards.vue"
 import PhoneInput from "@/components/PhoneInput.vue"
 import { useInjectedPayoutOnboarding } from "@/composables/usePayoutOnboarding"
-import { indianStates, payoutCategories } from "@/utils/payoutChoices"
+import { indianStates, payoutBusinessTypes, payoutCategories } from "@/utils/payoutChoices"
 import { cleanPayoutText, type PayoutFieldKey, payoutFields } from "@/utils/payoutForm"
 
 const props = defineProps<{ field: PayoutFieldKey }>()
@@ -16,9 +16,9 @@ const definition = computed(() => payoutFields[props.field])
 const label = computed(() => definition.value.label(flow.state.form))
 const placeholder = computed(() => definition.value.placeholder?.())
 const error = computed(() => flow.visibleError(props.field))
-const options = computed(() => {
-	if (props.field === "category") return payoutCategories()
-	return props.field === "state" ? indianStates : undefined
+const cards = computed(() => {
+	if (props.field === "type") return payoutBusinessTypes()
+	return props.field === "category" ? payoutCategories() : undefined
 })
 const branch = computed(() => (props.field === "ifsc" && !error.value ? flow.state.branch : null))
 const help = computed(() => (branch.value ? "" : definition.value.help?.(flow.state.form)))
@@ -57,19 +57,26 @@ function markLeft() {
 		@focusout="markLeft"
 		@input.capture="filterTyping"
 	>
-		<!-- The phone input labels itself: it has no id to point a label at. -->
-		<div v-if="field !== 'phone'" class="flex items-center gap-1.5">
+		<!-- The phone input labels itself, and the step title already names the cards. -->
+		<div v-if="field !== 'phone' && !cards" class="flex items-center gap-1.5">
 			<label :for="id" class="text-sm text-ink-gray-6">{{ label }}</label>
 			<span v-if="definition.optional" class="text-sm text-ink-gray-4">{{ __("Optional") }}</span>
 		</div>
 
-		<PayoutTypeCards v-if="field === 'type'" v-model="model" :label="label" :error="error" />
+		<PayoutChoiceCards
+			v-if="cards"
+			v-model="model"
+			:choices="cards"
+			:label="label"
+			:error="error"
+			@pick="flow.next"
+		/>
 		<FormControl
-			v-else-if="options"
+			v-else-if="field === 'state'"
 			:id="id"
 			type="combobox"
 			size="md"
-			:options="options"
+			:options="indianStates"
 			:model-value="model || null"
 			:placeholder="placeholder"
 			:error="error || undefined"
@@ -98,13 +105,6 @@ function markLeft() {
 		<p v-if="branch" class="flex items-center gap-1.5 text-sm text-ink-gray-6" role="status">
 			<span class="lucide-circle-check size-3.5 shrink-0 text-ink-green-6" aria-hidden="true" />
 			<span class="truncate">{{ [branch.bank, branch.branch].filter(Boolean).join(", ") }}</span>
-		</p>
-		<p
-			v-else-if="field === 'postal_code' && flow.findingArea"
-			class="text-sm text-ink-gray-5"
-			role="status"
-		>
-			{{ __("Finding your city…") }}
 		</p>
 	</div>
 </template>

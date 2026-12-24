@@ -1,15 +1,13 @@
 import { computed, inject, type InjectionKey, reactive } from "vue"
 
-import { useBankBranch, usePinCodeArea, useSubmitPayoutAccount } from "@/data/payouts"
+import { useBankBranch, useSubmitPayoutAccount } from "@/data/payouts"
 import { session } from "@/data/session"
 import type { BankBranch, PayoutAccount, PayoutGateway } from "@/types"
-import { matchIndianState } from "@/utils/payoutChoices"
 import {
 	cleanPayoutText,
 	emptyPayoutForm,
 	isIfsc,
 	isPayoutFieldAsked,
-	isPinCode,
 	payoutDetails,
 	type PayoutFieldKey,
 	payoutFieldError,
@@ -33,7 +31,15 @@ const payoutSteps = (): PayoutStep[] => [
 		icon: "lucide-briefcase",
 		title: __("Tell us about you"),
 		description: __("Pick what matches your PAN."),
-		fields: ["type", "category"],
+		fields: ["type"],
+	},
+	{
+		id: "activity",
+		label: __("What you run"),
+		icon: "lucide-calendar-days",
+		title: __("What do you run?"),
+		description: __("Pick the closest match."),
+		fields: ["category"],
 	},
 	{
 		id: "legal",
@@ -48,7 +54,7 @@ const payoutSteps = (): PayoutStep[] => [
 		label: __("Address"),
 		icon: "lucide-map-pin",
 		title: __("Your registered address"),
-		description: __("Enter your PIN code and we’ll find your city and state."),
+		description: __("Enter the address on your official documents."),
 		fields: ["line1", "line2", "postal_code", "city", "state"],
 	},
 	{
@@ -109,7 +115,6 @@ export function usePayoutOnboarding(
 
 	const submission = useSubmitPayoutAccount()
 	const branchLookup = useBankBranch()
-	const areaLookup = usePinCodeArea()
 
 	const step = computed(() => steps[state.index])
 	const isLast = computed(() => state.index === steps.length - 1)
@@ -166,18 +171,7 @@ export function usePayoutOnboarding(
 		const value = cleanPayoutText(key, raw)
 		if (value === state.form[key]) return
 		state.form[key] = value
-		if (key === "postal_code") fillArea(value)
 		if (key === "ifsc") findBranch(value)
-	}
-
-	async function fillArea(pinCode: string) {
-		if (!isPinCode(pinCode)) return
-		Object.assign(state.form, { city: "", state: "" })
-		const area = await areaLookup.submit({ pin_code: pinCode }).catch(() => null)
-		// The PIN code may have changed, or the answers been typed, while this was in flight.
-		if (!area || state.form.postal_code !== pinCode) return
-		state.form.city ||= area.city
-		state.form.state ||= matchIndianState(area.state)
 	}
 
 	async function findBranch(ifsc: string) {
@@ -241,7 +235,6 @@ export function usePayoutOnboarding(
 		isDone,
 		isDirty,
 		sending,
-		findingArea: computed(() => areaLookup.loading),
 		asked,
 		isFinished,
 		visibleError,

@@ -7,7 +7,6 @@ from buzz.api.payouts.schemas import (
 	PayoutAccount,
 	PayoutDetails,
 	PayoutGateway,
-	PinCodeArea,
 )
 from buzz.api.payouts.services import PayoutService
 
@@ -45,9 +44,3 @@ def get_payout_details(team: str, gateway: str | None = None) -> PayoutDetails |
 @rate_limit(limit=60, seconds=60)
 def get_bank_branch(ifsc: str) -> BankBranch | None:
 	return lookups.find_bank_branch(ifsc)
-
-
-@frappe.whitelist(methods=["GET"])
-@rate_limit(limit=60, seconds=60)
-def get_pin_code_area(pin_code: str) -> PinCodeArea | None:
-	return lookups.find_pin_code_area(pin_code)

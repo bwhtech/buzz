@@ -1077,11 +1077,6 @@ export interface BankBranch {
 	branch: string
 }
 
-export interface PinCodeArea {
-	city: string
-	state: string
-}
-
 export interface EventTicketTypes {
 	title: string
 	can_write: boolean

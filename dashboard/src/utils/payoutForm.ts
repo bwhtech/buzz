@@ -48,7 +48,6 @@ const PATTERNS = {
 	indianMobile: /^[6-9]\d{9}$/,
 	phone: /^\d{6,12}$/,
 }
-export const isPinCode = (value: string) => PATTERNS.pinCode.test(value)
 export const isIfsc = (value: string) => PATTERNS.ifsc.test(value)
 
 const isPerson = (form: PayoutForm) => ["individual", "proprietorship"].includes(form.type)
@@ -85,7 +84,7 @@ function checkPhone(value: string) {
 
 export const payoutFields: Record<PayoutFieldKey, PayoutField> = {
 	type: { label: () => __("Organizer type") },
-	category: { label: () => __("What you run"), placeholder: () => __("Search") },
+	category: { label: () => __("What you run") },
 	legal_name: {
 		label: (form) => (isPerson(form) ? __("Your full name") : __("Registered business name")),
 		help: (form) =>
@@ -125,7 +124,7 @@ export const payoutFields: Record<PayoutFieldKey, PayoutField> = {
 		placeholder: () => "560038",
 		accepts: "digits",
 		maxLength: 6,
-		check: (value) => (isPinCode(value) ? "" : __("Enter a 6-digit PIN code.")),
+		check: (value) => (PATTERNS.pinCode.test(value) ? "" : __("Enter a 6-digit PIN code.")),
 	},
 	city: { label: () => __("City"), half: true },
 	state: { label: () => __("State"), placeholder: () => __("Search states"), half: true },
@@ -165,8 +164,6 @@ export function cleanPayoutText(key: PayoutFieldKey, raw: string): string {
 export function isPayoutFieldAsked(key: PayoutFieldKey, form: PayoutForm): boolean {
 	// An individual is their own contact, and has no business to register for GST.
 	if (key === "contact_name" || key === "gstin") return form.type !== "individual"
-	// The PIN code fills these in, so they wait for it.
-	if (key === "city" || key === "state") return isPinCode(form.postal_code) || Boolean(form.city)
 	return true
 }
 
