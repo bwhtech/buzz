@@ -19,7 +19,7 @@ def clear_social_login_cache(*args, **kwargs) -> None:
 	_cached_social_login_keys.clear_cache()
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)  # nosemgrep: guest-whitelisted-method
 def get_login_context(redirect_to: str | None = None) -> LoginContextResponse:
 	raw_banner = frappe.get_cached_value("Buzz Settings", "Buzz Settings", "login_banner")
 

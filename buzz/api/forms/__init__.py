@@ -13,12 +13,12 @@ from buzz.api.forms.services import (
 )
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)  # nosemgrep: guest-whitelisted-method
 def get_dial_codes() -> list:
 	return get_dial_code_list()
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)  # nosemgrep: guest-whitelisted-method
 def get_custom_form_data(event_route: str, form_route: str) -> CustomFormResponse:
 	return form_service(event_route, form_route).form_data()
 
@@ -53,7 +53,7 @@ def form_service(event_route: str, form_route: str):
 	return service
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)  # nosemgrep: guest-whitelisted-method
 def get_event_proposal_form_data() -> EventProposalFormResponse:
 	return get_event_proposal_form()
 

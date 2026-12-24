@@ -44,7 +44,10 @@ def update_support_email(event: str, support_email: str) -> None:
 	services.update_support_email(event, support_email)
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
+# No rate limit: mail providers send every reader's one-click POST from a few shared IPs, and the
+# signature is checked first.
+# nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)
 def email_unsubscribe(
 	event: str,
 	email: str | None = None,

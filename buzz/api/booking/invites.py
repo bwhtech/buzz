@@ -281,7 +281,7 @@ def send_invites(event: str, invites: list[dict], message: str | None = None) ->
 
 
 # nosemgrep: guest-whitelisted-method
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET"])
 @rate_limit(limit=30, seconds=600)
 def get_invite(booking: str, token: str) -> InviteDetails:
 	return invite_details(invite_of(booking, token))
