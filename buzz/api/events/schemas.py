@@ -347,6 +347,8 @@ class EventPayouts(APIResponse):
 	gateway: str
 	# Only an Owner decides where the team's money goes.
 	can_manage: bool
+	# Unset until the team submits its details. The bank account itself is for Owners: `get_payout_account`.
+	status: str | None
 
 
 class EventTicketTypes(APIResponse):

@@ -26,9 +26,10 @@ onMounted(() => requestAnimationFrame(() => emit("ready")))
 		<p v-if="step.id === 'bank'" class="flex items-start gap-2 text-p-sm text-ink-gray-5">
 			<span class="lucide-lock mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
 			{{
-				__("We send your PAN and bank details to {0}. We don’t store them.", [
-					flow.gateway?.name ?? "",
-				])
+				__(
+					"We send your PAN and bank details to {0}. We only store your bank’s name and the last four digits.",
+					[flow.gateway?.name ?? ""],
+				)
 			}}
 		</p>
 	</div>

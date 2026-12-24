@@ -50,6 +50,8 @@ class PayoutApiTestCase(SplitPaymentsTestCase):
 		)
 		self.team = BuzzTeamFactory.create_owned_by(self.owner).name
 		self.enterContext(self.set_user(self.owner))
+		# Submitting looks up the bank's name in a public directory.
+		self.enterContext(patch("buzz.api.payouts.lookups.fetch", return_value=None))
 
 	def endpoints(self) -> dict:
 		return {

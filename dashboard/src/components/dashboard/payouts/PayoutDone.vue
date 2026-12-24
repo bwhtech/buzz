@@ -11,22 +11,32 @@ const props = defineProps<{ account: PayoutAccount }>()
 const flow = useInjectedPayoutOnboarding()
 const root = useTemplateRef("root")
 
-const fix = computed(() => payoutFixes(props.account)[0])
+const fixes = computed(() => payoutFixes(props.account))
+const fix = computed(() => fixes.value[0])
 const copy = computed(() => {
 	if (fix.value) return fix.value
 	if (props.account.status === "Active")
 		return {
 			title: __("You’re ready to get paid"),
-			detail: __("Your ticket sales will go to your bank account."),
+			detail: __("Sell tickets. {0} sends the money to your bank account.", [
+				props.account.gateway,
+			]),
+		}
+	if (props.account.status === "Approved")
+		return {
+			title: __("Your account is approved"),
+			detail: __("Payouts start soon. Come back to this page for updates."),
 		}
 	if (props.account.status === "Suspended")
 		return {
-			title: __("Your account wasn’t approved"),
-			detail: __("{0} won’t pay out to it. Contact support.", [props.account.gateway]),
+			title: __("{0} rejected your account", [props.account.gateway]),
+			detail: __("Contact support to fix it."),
 		}
 	return {
-		title: __("Your details are in"),
-		detail: __("{0} is checking them. Follow the status on this page.", [props.account.gateway]),
+		title: __("You sent your details"),
+		detail: __("{0} is checking them. Come back to this page for updates.", [
+			props.account.gateway,
+		]),
 	}
 })
 
@@ -59,7 +69,8 @@ onBeforeUnmount(() => clearTimeout(burst))
 			<PayoutRoute
 				:status="account.status"
 				:gateway="account.gateway"
-				:bank="flow.state.branch?.bank ?? __('Your bank')"
+				:fixes="fixes"
+				:bank="account.bank_name ?? flow.state.branch?.bank"
 				:last-four="flow.state.form.account.slice(-4)"
 			/>
 		</div>

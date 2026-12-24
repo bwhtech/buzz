@@ -6,7 +6,7 @@ import { useRoute } from "vue-router"
 
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
-import PayoutOwnerNotice from "@/components/dashboard/payouts/PayoutOwnerNotice.vue"
+import PayoutMemberSection from "@/components/dashboard/payouts/PayoutMemberSection.vue"
 import PayoutSection from "@/components/dashboard/payouts/PayoutSection.vue"
 import PaymentProviders from "@/components/dashboard/ticket-types/PaymentProviders.vue"
 import TaxSettings from "@/components/dashboard/ticket-types/TaxSettings.vue"
@@ -74,7 +74,11 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 					:team="page.data.payouts.team"
 					:gateway="page.data.payouts.gateway"
 				/>
-				<PayoutOwnerNotice v-else />
+				<PayoutMemberSection
+					v-else
+					:gateway="page.data.payouts.gateway"
+					:status="page.data.payouts.status"
+				/>
 			</template>
 
 			<template v-else>

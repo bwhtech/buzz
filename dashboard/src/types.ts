@@ -1013,6 +1013,8 @@ export interface EventPayouts {
 	gateway: string
 	// Owners only.
 	can_manage: boolean
+	// Null until the team submits its details.
+	status: PayoutStatus | null
 }
 
 export interface PayoutGateway {
@@ -1022,7 +1024,14 @@ export interface PayoutGateway {
 }
 
 // Incomplete: the first submission was refused, so the form is still to be sent.
-export type PayoutStatus = "Incomplete" | "Pending" | "Active" | "Needs Clarification" | "Suspended"
+// Approved: the gateway said yes but cannot pay the account yet.
+export type PayoutStatus =
+	| "Incomplete"
+	| "Pending"
+	| "Approved"
+	| "Active"
+	| "Needs Clarification"
+	| "Suspended"
 
 export interface PayoutRequirement {
 	field_reference?: string
@@ -1033,10 +1042,12 @@ export interface PayoutAccount {
 	name: string
 	gateway: string
 	status: PayoutStatus
+	bank_name: string | null
+	bank_account_last4: string | null
 	requirements: PayoutRequirement[]
 }
 
-// Mirrors LinkedAccountDetails in bwh_payments. Sent to the gateway and never stored.
+// Mirrors LinkedAccountDetails in bwh_payments. Only the last four digits of the bank account are stored.
 export interface PayoutDetails {
 	business_type: string
 	business_category: string

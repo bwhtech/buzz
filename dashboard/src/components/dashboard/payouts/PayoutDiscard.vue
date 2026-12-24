@@ -40,7 +40,7 @@ watch(
 					{{ __("Discard your details?") }}
 				</h4>
 				<p id="payout-discard-detail" class="mt-1.5 text-p-base text-ink-gray-6">
-					{{ __("We don’t save them, so you’ll have to enter them again.") }}
+					{{ __("You’ll have to enter them again.") }}
 				</p>
 				<div class="mt-5 grid grid-cols-2 gap-2">
 					<Button type="button" theme="red" :label="__('Discard')" @click="emit('discard')" />

@@ -11,7 +11,10 @@ class PayoutGateway(APIResponse):
 class PayoutAccount(APIResponse):
 	name: str
 	gateway: str
+	# Incomplete and Approved are Buzz's own: see `buzz.payouts.payout_status`.
 	status: str
+	bank_name: str | None
+	bank_account_last4: str | None
 	# What the gateway still needs from the team, as it words them.
 	requirements: list[dict]
 

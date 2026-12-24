@@ -30,42 +30,42 @@ function fixFor(step: FixTarget): PayoutFix {
 			return {
 				step: "business",
 				title: __("Check your details"),
-				detail: __("Your details weren’t accepted. Check them and send them again."),
+				detail: __("Correct any mistakes and send them again."),
 			}
 		case "business":
 			return {
 				step,
 				title: __("Check your organizer type"),
-				detail: __("Your organizer type wasn’t accepted."),
+				detail: __("Pick the type that matches your PAN."),
 			}
 		case "activity":
 			return {
 				step,
-				title: __("Check what you run"),
-				detail: __("Your choice wasn’t accepted. Pick another."),
+				title: __("Pick what you run again"),
+				detail: __("Choose the closest match."),
 			}
 		case "bank":
 			return {
 				step,
-				title: __("Check your bank account"),
-				detail: __("The account number, IFSC or name on the account wasn’t accepted."),
+				title: __("Fix your bank account"),
+				detail: __("Correct the account number, IFSC or name on the account."),
 			}
 		case "address":
 			return {
 				step,
-				title: __("Check your address"),
-				detail: __("Your registered address wasn’t accepted."),
+				title: __("Fix your address"),
+				detail: __("Enter your registered address again."),
 			}
 		case "legal":
 			return {
 				step,
-				title: __("Check your legal details"),
-				detail: __("Your name, PAN or contact details weren’t accepted."),
+				title: __("Fix your legal details"),
+				detail: __("Correct your name, PAN or contact details."),
 			}
 		default:
 			return {
-				title: __("More information needed"),
-				detail: __("This form doesn’t collect what was asked for. Contact support."),
+				title: __("Send more information"),
+				detail: __("Contact support to send it. This form can’t."),
 			}
 	}
 }

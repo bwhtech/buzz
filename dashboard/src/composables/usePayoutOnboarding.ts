@@ -45,24 +45,24 @@ const payoutSteps = (): PayoutStep[] => [
 		id: "legal",
 		label: __("Legal details"),
 		icon: "lucide-id-card",
-		title: __("Your legal details"),
-		description: __("Enter them as on your PAN card."),
+		title: __("Enter your legal details"),
+		description: __("Copy them from your PAN card."),
 		fields: ["legal_name", "pan", "gstin", "contact_name", "email", "phone"],
 	},
 	{
 		id: "address",
 		label: __("Address"),
 		icon: "lucide-map-pin",
-		title: __("Your registered address"),
-		description: __("Enter the address on your official documents."),
+		title: __("Add your registered address"),
+		description: __("Copy it from your official documents."),
 		fields: ["line1", "line2", "postal_code", "city", "state"],
 	},
 	{
 		id: "bank",
 		label: __("Bank account"),
 		icon: "lucide-landmark",
-		title: __("Your bank account"),
-		description: __("Your ticket sales are paid into this account."),
+		title: __("Add your bank account"),
+		description: __("Get your ticket sales in this account."),
 		fields: ["account", "confirm_account", "ifsc", "holder"],
 	},
 	{
@@ -70,7 +70,7 @@ const payoutSteps = (): PayoutStep[] => [
 		label: __("Review"),
 		icon: "lucide-list-checks",
 		title: __("Check your details"),
-		description: __("Make sure they match your PAN and bank account."),
+		description: __("Match them with your PAN and bank account."),
 		fields: [],
 	},
 ]
@@ -207,7 +207,7 @@ export function usePayoutOnboarding(
 			.catch(() => null)
 		if (submission.error || !account) {
 			state.error =
-				serverErrorMessage(submission.error) || __("Could not send your details. Try again.")
+				serverErrorMessage(submission.error) || __("Couldn’t send your details. Try again.")
 			return
 		}
 		state.direction = 1

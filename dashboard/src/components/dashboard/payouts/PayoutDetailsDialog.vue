@@ -19,7 +19,11 @@ function change() {
 		<PayoutDetailsList :team="team" :gateway="gateway" />
 		<p class="mt-5 flex items-start gap-2 text-p-sm text-ink-gray-5">
 			<span class="lucide-lock mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
-			{{ __("{0} keeps these details. We don’t store them.", [gateway]) }}
+			{{
+				__("{0} keeps these details. We only store your bank’s name and the last four digits.", [
+					gateway,
+				])
+			}}
 		</p>
 		<div class="mt-5 flex justify-end gap-2">
 			<Button :label="__('Change Details')" @click="change" />

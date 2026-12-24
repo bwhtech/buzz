@@ -3,6 +3,7 @@ from bwh_payments import api as payments
 from frappe import _
 from frappe.utils import escape_html
 
+from buzz.api.payouts import lookups
 from buzz.api.payouts.exceptions import (
 	GatewayNotSplitCapable,
 	NotTeamOwner,
@@ -10,18 +11,18 @@ from buzz.api.payouts.exceptions import (
 )
 from buzz.api.payouts.schemas import PayoutAccount, PayoutDetails, PayoutGateway
 from buzz.emails import notify_by_email
-from buzz.payouts import split_payments_enabled
+from buzz.payouts import get_team_payout_account, payout_status, split_payments_enabled
 from buzz.permissions import team_role_of
 from buzz.users import email_of
 
 PAYEE_DOCTYPE = "Buzz Team"
-ACCOUNT_FIELDS = ("name", "gateway", "status", "requirements")
 
 
 def parse_details(details: dict | str) -> dict:
 	"""Parse without letting a bad string reach a traceback: it may hold PAN or bank details."""
 	try:
-		return frappe.parse_json(details)
+		if isinstance(parsed := frappe.parse_json(details), dict):
+			return parsed
 	except ValueError:
 		pass
 	frappe.throw(_("Payout details are not valid JSON."))
@@ -64,33 +65,13 @@ class PayoutService:
 		]
 
 	def account(self) -> PayoutAccount | None:
-		name = payments.get_linked_account(self.gateway, PAYEE_DOCTYPE, self.team) or self.suspended_account()
-		if not name:
-			return None
-		account = frappe.db.get_value(
-			"Gateway Linked Account", name, (*ACCOUNT_FIELDS, "gateway_status"), as_dict=True
-		)
-		# The gateway refused the first submission, so nothing is in review.
-		if account.gateway_status == payments.ONBOARDING_INCOMPLETE:
-			account.status = "Incomplete"
-		return self.respond(account)
-
-	def suspended_account(self) -> str | None:
-		"""`get_linked_account` leaves these out, but the team should see why it is not paid."""
-		return frappe.db.get_value(
-			"Gateway Linked Account",
-			{
-				"gateway": self.gateway,
-				"ref_doctype": PAYEE_DOCTYPE,
-				"ref_docname": self.team,
-				"status": "Suspended",
-			},
-			order_by="creation desc",
-		)
+		account = get_team_payout_account(self.team, self.gateway)
+		return account and self.respond(account)
 
 	def submit(self, details: dict | str) -> PayoutAccount:
-		"""`details` go to the gateway and nowhere else, so nothing here logs or keeps them."""
+		"""`details` go to `bwh_payments` and nowhere else, so nothing here logs or keeps them."""
 		details = parse_details(details)
+		details["bank_name"] = self.bank_name(details)
 		try:
 			account = payments.submit_linked_account(self.gateway, PAYEE_DOCTYPE, self.team, details)
 		except Exception:
@@ -112,10 +93,18 @@ class PayoutService:
 		return name and self.respond(payments.sync_linked_account(name))
 
 	def respond(self, account) -> PayoutAccount:
-		fields = {field: account.get(field) for field in ACCOUNT_FIELDS}
 		return PayoutAccount(
-			**{**fields, "requirements": frappe.parse_json(account.get("requirements") or "[]")}
+			name=account.name,
+			gateway=account.gateway,
+			status=payout_status(account),
+			bank_name=account.bank_name,
+			bank_account_last4=account.bank_account_last4,
+			requirements=frappe.parse_json(account.requirements or "[]"),
 		)
+
+	def bank_name(self, details: dict) -> str | None:
+		branch = lookups.find_bank_branch(str(details.get("ifsc_code") or ""))
+		return branch and branch.bank
 
 	def email_owners(self) -> None:
 		owners = frappe.get_all(

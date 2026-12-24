@@ -20,7 +20,7 @@ from buzz.api.events.services import get_event_doc, manageable_event, registrati
 from buzz.api.events.taxes import team_tax_details
 from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE, is_registration_closed
 from buzz.payments import get_payment_gateways_for_event
-from buzz.payouts import split_payments_enabled
+from buzz.payouts import get_team_payout_account, split_payments_enabled
 from buzz.permissions import can_view_transactions, event_section_permissions, team_role_of
 from buzz.ticketing.doctype.event_ticket_category.event_ticket_category import get_ordered_categories
 from buzz.ticketing.doctype.event_ticket_type.event_ticket_type import tickets_sold_by_currency
@@ -154,10 +154,12 @@ def event_payouts(event_doc) -> EventPayouts | None:
 	gateway = next((gateway for gateway in gateways if gateway in split_gateways), None)
 	if not gateway:
 		return None
+	account = get_team_payout_account(event_doc.team, gateway)
 	return EventPayouts(
 		team=event_doc.team,
 		gateway=gateway,
 		can_manage=team_role_of(frappe.session.user, event_doc.team) == "Owner",
+		status=account and account.status,
 	)
 
 

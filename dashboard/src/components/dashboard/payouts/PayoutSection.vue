@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { Button, ErrorMessage, Skeleton, toast } from "frappe-ui"
+import { Alert, Skeleton, toast } from "frappe-ui"
 import { computed, ref, watch } from "vue"
 
-import EmptyState from "@/components/common/EmptyState.vue"
 import SectionHeader from "@/components/common/SectionHeader.vue"
 import PayoutDetailsDialog from "@/components/dashboard/payouts/PayoutDetailsDialog.vue"
 import PayoutDialog from "@/components/dashboard/payouts/PayoutDialog.vue"
+import PayoutSetupCard from "@/components/dashboard/payouts/PayoutSetupCard.vue"
 import PayoutStatusCard from "@/components/dashboard/payouts/PayoutStatusCard.vue"
 import { usePayoutOnboarding } from "@/composables/usePayoutOnboarding"
 import { usePayoutAccount, usePayoutGateways, useRefreshPayoutAccount } from "@/data/payouts"
@@ -25,6 +25,10 @@ watch(
 )
 const error = computed(() => saved.error ?? gateways.error)
 const loading = computed(() => (saved.loading && !saved.data) || !gateways.data)
+function reload() {
+	saved.reload()
+	gateways.reload()
+}
 
 const flow = usePayoutOnboarding(
 	props.team,
@@ -33,7 +37,6 @@ const flow = usePayoutOnboarding(
 	(submitted) => (account.value = submitted),
 )
 
-const incomplete = computed(() => account.value?.status === "Incomplete")
 const reviewing = ref(false)
 
 const refresh = useRefreshPayoutAccount()
@@ -52,33 +55,35 @@ async function check() {
 	<section class="space-y-3">
 		<SectionHeader :title="__('Payouts')" />
 
-		<ErrorMessage v-if="error" :message="serverErrorMessage(error)" />
-		<Skeleton v-else-if="loading" class="h-32 w-full rounded-5" />
+		<Alert
+			v-if="error"
+			theme="red"
+			:title="__('Couldn’t load your payouts')"
+			:description="serverErrorMessage(error) || __('Check your connection and try again.')"
+			:primary-action="{ label: __('Try Again'), onClick: reload }"
+		/>
+		<div
+			v-else-if="loading"
+			class="flex items-center gap-3 rounded-5 border border-outline-gray-2 p-4"
+			aria-busy="true"
+		>
+			<span class="sr-only">{{ __("Loading payouts…") }}</span>
+			<Skeleton class="size-10 shrink-0 rounded-4" />
+			<div class="flex-1 space-y-2">
+				<Skeleton class="h-4 w-48 max-w-full rounded-3" />
+				<Skeleton class="h-3.5 w-72 max-w-full rounded-3" />
+			</div>
+			<Skeleton class="h-7 w-28 shrink-0 rounded-4" />
+		</div>
 		<PayoutStatusCard
-			v-else-if="account && !incomplete"
+			v-else-if="account"
 			:account="account"
 			:checking="refresh.loading"
 			@fix="(step) => flow.open(step, account)"
 			@review="reviewing = true"
 			@check="check"
 		/>
-		<EmptyState
-			v-else
-			class="rounded-5 border border-dashed border-outline-gray-2 px-4"
-			icon="lucide-landmark"
-			:title="incomplete ? __('Finish setting up payouts') : __('Get paid for your events')"
-			:description="
-				incomplete
-					? __('Your details weren’t accepted. Send them again to get paid.')
-					: __('Add your bank account to receive your ticket sales.')
-			"
-		>
-			<Button
-				variant="solid"
-				:label="__('Add Bank Account')"
-				@click="flow.open(undefined, account)"
-			/>
-		</EmptyState>
+		<PayoutSetupCard v-else @setup="flow.open()" />
 
 		<PayoutDetailsDialog
 			v-model="reviewing"

@@ -18,11 +18,9 @@ const description = computed(() => {
 	if (!again || index > 0) return props.flow.step.description
 	if (refused)
 		return __(
-			"Your last try wasn’t accepted. Enter your details again, as we don’t store them. The organizer type and email you sent first may not change.",
+			"Your last try failed. Enter all your details again. Keep the same organizer type and email, as changes to them may not save.",
 		)
-	return __(
-		"Enter all your details again, as we don’t store them. Your organizer type and email must stay the same.",
-	)
+	return __("Enter all your details again. Keep the same organizer type and email.")
 })
 
 const fix = computed(() => props.flow.state.fixes.find((item) => item.step === props.flow.step.id))
