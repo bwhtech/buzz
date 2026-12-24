@@ -1,0 +1,225 @@
+/* A row of cities over water. The script draws the picture and moves the links of the drawn cities
+   over it; without the script this stays a plain list of links. */
+.buzz-skyline {
+	--skyline-ink: var(--ink-title, #171717);
+	--skyline-ground: var(--page-bg, #ffffff);
+	/* Under the picture, on screens that cannot hover and so always show the names */
+	--skyline-label-room: 62px;
+
+	position: relative;
+	width: 100%;
+	/* Not "hidden": the browser would scroll that to a focused link and take the picture along */
+	overflow: clip;
+	/* Mixed in srgb, so the script always reads plain red, green and blue, whatever a theme is written in */
+	background-color: color-mix(in srgb, var(--skyline-ground), var(--skyline-ground));
+	color: color-mix(in srgb, var(--skyline-ink), var(--skyline-ink));
+}
+
+.buzz-skyline:not(:has(a[data-drawn])) {
+	--skyline-label-room: 0px;
+}
+
+.buzz-skyline canvas {
+	display: block;
+	height: var(--skyline-height, 200px);
+	margin-bottom: var(--skyline-label-room);
+	image-rendering: pixelated;
+}
+
+@media (scripting: none) {
+	.buzz-skyline canvas {
+		display: none;
+	}
+}
+
+.buzz-skyline ul {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 6px 18px;
+	max-width: 820px;
+	margin: 0 auto;
+	padding: 0 16px;
+	list-style: none;
+}
+
+.buzz-skyline ul:has(a:not([data-drawn])) {
+	margin-block: 6px 28px;
+}
+
+/* Out of the way, so a link that moved over the picture leaves no gap in the list */
+.buzz-skyline li {
+	display: contents;
+}
+
+.buzz-skyline a {
+	max-width: 100%;
+	color: inherit;
+	text-decoration: none;
+}
+
+/* Wins over the display each kind of link sets for itself */
+.buzz-skyline [hidden] {
+	display: none !important;
+}
+
+.buzz-skyline-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.buzz-skyline-caption {
+	flex-shrink: 0;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* A city in the list: its name and a small number, with the full caption left to screen readers */
+.buzz-skyline a:not([data-drawn]) {
+	display: flex;
+	align-items: baseline;
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.buzz-skyline a:not([data-drawn]) .buzz-skyline-name {
+	opacity: 0.72;
+	transition: opacity 150ms ease;
+}
+
+.buzz-skyline a:not([data-drawn]) .buzz-skyline-caption {
+	position: relative;
+	margin-inline-start: 3px;
+	font-size: 10px;
+	opacity: 0.6;
+	transform: translateY(-5px);
+}
+
+.buzz-skyline a:not([data-drawn]) .buzz-skyline-caption::before {
+	content: attr(data-count) / "";
+}
+
+.buzz-skyline a:not([data-drawn]) .buzz-skyline-caption span {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
+/* A drawn city: its link covers the drawing, with the label at the bottom */
+.buzz-skyline a[data-drawn] {
+	position: absolute;
+	top: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	height: calc(var(--skyline-height, 200px) + var(--skyline-label-room));
+	padding-bottom: 14px;
+	font-size: 13px;
+	line-height: 18px;
+	-webkit-user-drag: none;
+	user-select: none;
+}
+
+.buzz-skyline a[data-drawn] .buzz-skyline-name {
+	max-width: 100%;
+	font-weight: 500;
+}
+
+.buzz-skyline a[data-drawn] .buzz-skyline-caption {
+	font-size: 12px;
+}
+
+.buzz-skyline button {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.5;
+	cursor: pointer;
+}
+
+.buzz-skyline :is(a, button):focus-visible {
+	border-radius: 4px;
+	outline: 2px solid currentColor;
+	outline-offset: 3px;
+}
+
+.buzz-skyline a[data-drawn]:focus-visible {
+	outline-offset: -3px;
+}
+
+@media (hover: hover) {
+	.buzz-skyline {
+		--skyline-label-room: 0px;
+	}
+
+	.buzz-skyline a:not([data-drawn]):hover .buzz-skyline-name {
+		opacity: 1;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 5px;
+	}
+
+	/* The label is one chip over the water, shown for the city the pointer or the keyboard is on */
+	.buzz-skyline a[data-drawn] {
+		flex-direction: row;
+		align-items: flex-end;
+		justify-content: center;
+	}
+
+	.buzz-skyline a[data-drawn] > span {
+		padding: 4px 10px;
+		background: var(--skyline-ink);
+		color: var(--skyline-ground);
+		line-height: 18px;
+		/* The chip can be wider than its city, and must not take the pointer from the next one */
+		pointer-events: none;
+		opacity: 0;
+		transform: translateY(4px);
+		transition:
+			opacity 140ms ease,
+			transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+	}
+
+	.buzz-skyline a[data-drawn] > .buzz-skyline-name {
+		flex-shrink: 0;
+		max-width: 200px;
+		padding-inline-end: 6px;
+		border-start-start-radius: 8px;
+		border-end-start-radius: 8px;
+	}
+
+	.buzz-skyline a[data-drawn] > .buzz-skyline-caption {
+		padding-inline-start: 0;
+		border-start-end-radius: 8px;
+		border-end-end-radius: 8px;
+	}
+
+	.buzz-skyline a[data-drawn]:is(:hover, :focus-visible) > span {
+		opacity: 1;
+		transform: none;
+	}
+}
+
+@media (pointer: coarse) {
+	.buzz-skyline a:not([data-drawn]),
+	.buzz-skyline button {
+		min-height: 36px;
+		align-items: center;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.buzz-skyline a[data-drawn] > span {
+		transform: none;
+		transition-property: opacity;
+	}
+}
