@@ -5,6 +5,7 @@ from frappe.utils import escape_html
 
 from buzz.api.payouts import lookups
 from buzz.api.payouts.exceptions import (
+	ConsentMissing,
 	GatewayNotSplitCapable,
 	NotTeamOwner,
 	SplitPaymentsDisabled,
@@ -55,11 +56,13 @@ class PayoutService:
 
 	def gateways(self) -> list[PayoutGateway]:
 		options = {option.name: option for option in payments.get_gateway_options()}
+		site_privacy_url = frappe.get_cached_value("Buzz Settings", "Buzz Settings", "privacy_policy_url")
 		return [
 			PayoutGateway(
 				name=gateway,
 				terms_url=options[gateway].terms_url,
 				privacy_url=options[gateway].privacy_url,
+				site_privacy_url=site_privacy_url or None,
 			)
 			for gateway in get_split_gateways()
 		]
@@ -71,6 +74,10 @@ class PayoutService:
 	def submit(self, details: dict | str) -> PayoutAccount:
 		"""`details` go to `bwh_payments` and nowhere else, so nothing here logs or keeps them."""
 		details = parse_details(details)
+		# Buzz's own question, so the gateway app never sees it. The account's `owner` and `creation` say who
+		# first agreed, and when.
+		if details.pop("sharing_accepted", None) is not True:
+			ConsentMissing.throw()
 		details["bank_name"] = self.bank_name(details)
 		try:
 			account = payments.submit_linked_account(self.gateway, PAYEE_DOCTYPE, self.team, details)

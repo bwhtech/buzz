@@ -175,7 +175,7 @@ export function payoutFieldError(key: PayoutFieldKey, form: PayoutForm): string 
 	return key === "type" || key === "category" ? __("Pick one.") : __("Fill this in.")
 }
 
-/** Built only once the terms are accepted. */
+/** Built only once both consents are given. */
 export function payoutDetails(form: PayoutForm): PayoutDetails {
 	const text = Object.fromEntries(
 		Object.entries(form).map(([key, value]) => [key, value.trim()]),
@@ -205,5 +205,6 @@ export function payoutDetails(form: PayoutForm): PayoutDetails {
 		ifsc_code: text.ifsc,
 		beneficiary_name: text.holder,
 		terms_accepted: true,
+		sharing_accepted: true,
 	}
 }

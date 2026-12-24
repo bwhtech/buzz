@@ -15,6 +15,7 @@ from buzz.api.payouts import (
 	submit_payout_account,
 )
 from buzz.api.payouts.exceptions import (
+	ConsentMissing,
 	GatewayNotSplitCapable,
 	NotTeamOwner,
 	SplitPaymentsDisabled,
@@ -45,6 +46,7 @@ DETAILS = {
 	"ifsc_code": "HDFC0000001",
 	"beneficiary_name": "Asha Events Trust",
 	"terms_accepted": True,
+	"sharing_accepted": True,
 }
 SECRETS = ("ABCTE1234F", "123456789012", "HDFC0000001", "1 MG Road")
 
@@ -221,6 +223,25 @@ class TestPayoutAccount(PayoutApiTestCase):
 		self.assertIsNone(payments.get_linked_account(self.gateway, "Buzz Team", self.team))
 		for secret in SECRETS:
 			self.assertNotIn(secret, str(error.exception))
+
+	def test_details_are_not_sent_without_consent(self):
+		for answer in ({}, {"sharing_accepted": False}, {"sharing_accepted": "true"}):
+			details = {key: value for key, value in DETAILS.items() if key != "sharing_accepted"}
+			with self.subTest(answer), self.assertRaises(ConsentMissing):
+				submit_payout_account(self.team, {**details, **answer})
+
+		self.assertIsNone(payments.get_linked_account(self.gateway, "Buzz Team", self.team))
+		self.assertEqual(payment_testing.StubPayUClient.created_children, [])
+
+	def test_the_account_records_who_agreed(self):
+		name = submit_payout_account(self.team, DETAILS).name
+
+		self.assertEqual(frappe.db.get_value("Gateway Linked Account", name, "owner"), self.owner)
+
+	def test_the_form_links_the_sites_own_privacy_policy(self):
+		self.set_split_settings(privacy_policy_url="https://example.com/privacy")
+
+		self.assertEqual(get_payout_gateways(self.team)[0].site_privacy_url, "https://example.com/privacy")
 
 	def test_details_that_are_not_an_object_are_refused(self):
 		with self.assertRaisesRegex(frappe.ValidationError, "not valid JSON"):

@@ -1021,6 +1021,8 @@ export interface PayoutGateway {
 	name: string
 	terms_url: string | null
 	privacy_url: string | null
+	// This site's own policy.
+	site_privacy_url: string | null
 }
 
 // Incomplete: the first submission was refused, so the form is still to be sent.
@@ -1070,6 +1072,7 @@ export interface PayoutDetails {
 	ifsc_code: string
 	beneficiary_name: string
 	terms_accepted: true
+	sharing_accepted: true
 }
 
 // What the gateway holds. Null where it returns nothing.

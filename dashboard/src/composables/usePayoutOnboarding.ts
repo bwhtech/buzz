@@ -88,6 +88,7 @@ const blankState = () => ({
 	direction: 1,
 	form: blankForm(),
 	termsAccepted: false,
+	sharingAccepted: false,
 	left: {} as Partial<Record<PayoutFieldKey, boolean>>,
 	tried: {} as Partial<Record<PayoutStepId, boolean>>,
 	branch: null as BankBranch | null,
@@ -152,6 +153,7 @@ export function usePayoutOnboarding(
 		state.fixes = payoutFixes(state.result)
 		state.result = null
 		state.termsAccepted = false
+		state.sharingAccepted = false
 		goTo(
 			Math.max(
 				0,
@@ -197,8 +199,8 @@ export function usePayoutOnboarding(
 			state.tried[steps[broken].id] = true
 			return goTo(broken)
 		}
-		if (!state.termsAccepted) {
-			state.error = __("Accept the terms to continue.")
+		if (!state.termsAccepted || !state.sharingAccepted) {
+			state.error = __("Tick both boxes to continue.")
 			return
 		}
 		state.error = ""

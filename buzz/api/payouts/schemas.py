@@ -6,6 +6,8 @@ class PayoutGateway(APIResponse):
 	# What the team accepts when it submits its details.
 	terms_url: str | None
 	privacy_url: str | None
+	# This site's own policy, for the consent to pass the details on.
+	site_privacy_url: str | None
 
 
 class PayoutAccount(APIResponse):
