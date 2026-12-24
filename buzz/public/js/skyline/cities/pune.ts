@@ -1,6 +1,6 @@
 import type { CityArt, Drawing } from "../drawing"
 
-export default {
+const city: CityArt = {
 	// Shaniwar Wada
 	city: "Pune",
 	aliases: ["Poona"],
@@ -39,7 +39,9 @@ export default {
 			(x, y, dx, row) => Math.abs(row - 2.5) < 3 - Math.max(dx, 0) * 0.5 && d.dot(x, y),
 		)
 	},
-} satisfies CityArt
+}
+
+export default city
 
 function battlements(d: Drawing, middle: number, y: number, width: number, isRound = false) {
 	d.each(middle, y, width, 4, (x, py, dx, row) => {

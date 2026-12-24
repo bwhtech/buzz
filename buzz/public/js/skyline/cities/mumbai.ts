@@ -1,6 +1,6 @@
 import type { CityArt, Drawing } from "../drawing"
 
-export default {
+const city: CityArt = {
 	// Gateway of India
 	city: "Mumbai",
 	aliases: ["Bombay"],
@@ -31,7 +31,9 @@ export default {
 			d.post(x, 59, 2)
 		})
 	},
-} satisfies CityArt
+}
+
+export default city
 
 function turret(d: Drawing, x: number, y: number, width: number, height: number) {
 	d.drum(x, y, width - 2, height)

@@ -1,6 +1,6 @@
 import type { CityArt, Drawing } from "../drawing"
 
-export default {
+const city: CityArt = {
 	// India Gate
 	city: "New Delhi",
 	aliases: ["Delhi"],
@@ -29,7 +29,9 @@ export default {
 		d.ledge(0, 86, 43, 3)
 		d.dome(0, 89, 25, 7)
 	},
-} satisfies CityArt
+}
+
+export default city
 
 const INDIA = [
 	"###.#..#.##..###..#.",

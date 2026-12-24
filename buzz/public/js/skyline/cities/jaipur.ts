@@ -3,7 +3,7 @@ import type { CityArt, Drawing } from "../drawing"
 const BAY = 13
 const STOREY = 17
 
-export default {
+const city: CityArt = {
 	// Hawa Mahal
 	city: "Jaipur",
 	width: 125,
@@ -22,7 +22,9 @@ export default {
 		])
 			storey(d, bays, 21 + floor * STOREY, floor)
 	},
-} satisfies CityArt
+}
+
+export default city
 
 function storey(d: Drawing, bays: number, y: number, floor: number) {
 	const width = bays * BAY + 2

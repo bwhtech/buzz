@@ -1,6 +1,6 @@
 import type { CityArt, Drawing } from "../drawing"
 
-export default {
+const city: CityArt = {
 	// Vidhana Soudha
 	city: "Bengaluru",
 	aliases: ["Bangalore"],
@@ -46,7 +46,9 @@ export default {
 		d.drum(0, 76, 5, 3)
 		d.post(0, 79, 6)
 	},
-} satisfies CityArt
+}
+
+export default city
 
 function pavilion(d: Drawing, x: number, y: number, width: number) {
 	d.wall(x, y, width, 4)

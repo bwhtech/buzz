@@ -3,7 +3,7 @@ import type { CityArt, Drawing } from "../drawing"
 const TIERS = [55, 49, 43, 39, 35, 31, 29]
 const TIER = 9
 
-export default {
+const city: CityArt = {
 	// Kapaleeshwarar Temple
 	city: "Chennai",
 	aliases: ["Madras"],
@@ -23,7 +23,9 @@ export default {
 		d.hollow(0, top + 3, 5, 5, "round")
 		d.row(7, 4, (x) => d.post(x, top + 2 + Math.round(11 * Math.sqrt(1 - (x / 15.5) ** 2)), 5))
 	},
-} satisfies CityArt
+}
+
+export default city
 
 /** A storey of niches with a figure in each, and a door in the middle. */
 function tier(d: Drawing, width: number, y: number) {

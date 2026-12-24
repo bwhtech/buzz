@@ -1,6 +1,6 @@
 import type { CityArt, Drawing } from "../drawing"
 
-export default {
+const city: CityArt = {
 	// Charminar
 	city: "Hyderabad",
 	width: 79,
@@ -20,7 +20,9 @@ export default {
 		d.row(14, 4, (x) => d.dot(x, 68))
 		d.pair(31, (x) => minaret(d, x, 2, 11, 80))
 	},
-} satisfies CityArt
+}
+
+export default city
 
 function minaret(d: Drawing, x: number, y: number, width: number, height: number) {
 	d.drum(x, y, width - 2, height)

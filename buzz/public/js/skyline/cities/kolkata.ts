@@ -10,7 +10,7 @@ function chord(x: number) {
 	return DECK + 20 + 33 * (out / TOWER) ** 1.35
 }
 
-export default {
+const city: CityArt = {
 	// Howrah Bridge
 	city: "Kolkata",
 	aliases: ["Calcutta"],
@@ -38,7 +38,9 @@ export default {
 		})
 		d.pair(106, (x) => d.wall(x, 0, 7, DECK))
 	},
-} satisfies CityArt
+}
+
+export default city
 
 /** One bay: a post, and two diagonals that meet halfway up the post nearer the tower. */
 function brace(d: Drawing, from: number, to: number) {

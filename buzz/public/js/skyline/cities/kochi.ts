@@ -3,7 +3,7 @@ import type { CityArt, Drawing } from "../drawing"
 const PEAK = { x: 38, y: 82 }
 const NET = { y: 60, reach: 35, sag: 15 }
 
-export default {
+const city: CityArt = {
 	// Chinese fishing nets
 	city: "Kochi",
 	aliases: ["Cochin"],
@@ -33,7 +33,9 @@ export default {
 		}
 		net(d)
 	},
-} satisfies CityArt
+}
+
+export default city
 
 /** Four bowed poles spread from the peak and hold the net by its corners. */
 function net(d: Drawing) {
