@@ -3,7 +3,11 @@ from unittest.mock import patch
 import frappe
 from bwh_payments import api as payments
 from bwh_payments import testing as payment_testing
+from frappe.utils.error import log_error_snapshot
+from werkzeug.test import EnvironBuilder
+from werkzeug.wrappers import Request
 
+from buzz.api.events import get_event_ticket_types
 from buzz.api.payouts import (
 	get_payout_account,
 	get_payout_gateways,
@@ -15,8 +19,16 @@ from buzz.api.payouts.exceptions import (
 	NotTeamOwner,
 	SplitPaymentsDisabled,
 )
+from buzz.api.payouts.privacy import keep_details_out_of_logs
+from buzz.api.payouts.schemas import BankBranch
 from buzz.api.payouts.services import resolve_gateway
-from buzz.tests.factories import BuzzTeamFactory, BuzzTeamMembershipFactory, UserFactory
+from buzz.payouts import get_team_payout_account
+from buzz.tests.factories import (
+	BuzzEventFactory,
+	BuzzTeamFactory,
+	BuzzTeamMembershipFactory,
+	UserFactory,
+)
 from buzz.tests.test_payouts import SplitPaymentsTestCase
 
 DETAILS = {
@@ -209,3 +221,107 @@ class TestPayoutAccount(PayoutApiTestCase):
 		self.assertIsNone(payments.get_linked_account(self.gateway, "Buzz Team", self.team))
 		for secret in SECRETS:
 			self.assertNotIn(secret, str(error.exception))
+
+	def test_details_that_are_not_an_object_are_refused(self):
+		with self.assertRaisesRegex(frappe.ValidationError, "not valid JSON"):
+			submit_payout_account(self.team, '["ABCTE1234F"]')
+
+	def test_submit_keeps_only_the_bank_name_and_the_last_four_digits(self):
+		with patch(
+			"buzz.api.payouts.lookups.find_bank_branch",
+			return_value=BankBranch(bank="HDFC Bank", branch="Pune"),
+		):
+			# A name from the browser is not trusted.
+			submitted = submit_payout_account(self.team, {**DETAILS, "bank_name": "Another Bank"})
+		account = get_payout_account(self.team)
+
+		self.assertEqual((account.bank_name, account.bank_account_last4), ("HDFC Bank", "9012"))
+		self.assertEqual(submitted, account)
+		stored = frappe.as_json(frappe.get_doc("Gateway Linked Account", account.name))
+		for secret in SECRETS:
+			self.assertNotIn(secret, stored)
+
+	def test_an_approved_account_that_cannot_be_paid_yet_is_not_in_review(self):
+		name = submit_payout_account(self.team, DETAILS).name
+		for gateway_status, expected in (
+			(payments.COOLING_PERIOD, "Approved"),
+			(payments.ONBOARDING_INCOMPLETE, "Incomplete"),
+			("under_review", "Pending"),
+		):
+			with self.subTest(gateway_status):
+				frappe.db.set_value("Gateway Linked Account", name, "gateway_status", gateway_status)
+
+				self.assertEqual(get_payout_account(self.team).status, expected)
+				self.assertEqual(get_team_payout_account(self.team, self.gateway).status, expected)
+
+
+class TestPayoutPrivacy(PayoutApiTestCase):
+	def test_the_rest_of_the_team_sees_the_status_and_no_account(self):
+		with self.set_user("Administrator"):
+			manager = UserFactory.create_once("payout-manager@example.com").name
+			BuzzTeamMembershipFactory.create(team=self.team, user=manager, team_role="Manager")
+			event = BuzzEventFactory.create(
+				team=self.team, payment_gateways=[{"payment_gateway": self.gateway}]
+			).name
+			account = payment_testing.create_test_linked_account("Buzz Team", self.team, self.gateway)
+			frappe.db.set_value(
+				"Gateway Linked Account", account, {"bank_name": "HDFC Bank", "bank_account_last4": "9012"}
+			)
+
+		with self.set_user(manager):
+			payload = get_event_ticket_types(str(event))
+
+		self.assertEqual(
+			payload.payouts.model_dump(),
+			{"team": self.team, "gateway": self.gateway, "can_manage": False, "status": "Active"},
+		)
+
+	def test_a_failed_submit_logs_no_details(self):
+		"""An unexpected error, handled as Frappe's request handler does, in developer mode where it logs most."""
+		frappe.local.form_dict = frappe._dict(team=self.team, details=DETAILS)
+		self.addCleanup(setattr, frappe.local, "form_dict", frappe._dict())
+		logged = []
+
+		with (
+			patch.dict(frappe.local.conf, developer_mode=1),
+			patch("bwh_payments.api.submit_linked_account", side_effect=RuntimeError(" ".join(SECRETS))),
+			patch("frappe.model.document.Document.deferred_insert", autospec=True, side_effect=logged.append),
+			self.assertLogs(frappe.logger(with_more_info=True), "ERROR") as file_log,
+		):
+			try:
+				submit_payout_account(**frappe.form_dict)
+			except RuntimeError as error:
+				log_error_snapshot(error)
+			# What any other line of this request's log carries.
+			frappe.logger(with_more_info=True).error(f"Form: {frappe.form_dict}")
+
+		self.assertEqual([log.doctype for log in logged], ["Error Log"])
+		self.assertIn("RuntimeError", logged[0].method)
+		for secret in SECRETS:
+			self.assertNotIn(secret, frappe.as_json(logged[0]))
+			self.assertNotIn(secret, str(file_log.output))
+
+	def test_the_request_body_drops_the_details(self):
+		"""Sentry reads the body again for any error logged while the request runs."""
+		request = Request(
+			EnvironBuilder(method="POST", json={"team": self.team, "details": DETAILS}).get_environ()
+		)
+		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+		frappe.local.request = request
+
+		received = keep_details_out_of_logs(lambda details: details)(DETAILS)
+
+		self.assertEqual(received, DETAILS)
+		self.assertEqual(request.json, {"team": self.team})
+
+	def test_a_refusal_is_not_logged(self):
+		payment_testing.StubPayUClient.fail_next_onboarding_call("bank")
+
+		with (
+			patch("frappe.model.document.Document.deferred_insert") as deferred_insert,
+			self.assertRaises(frappe.ValidationError) as refused,
+		):
+			submit_payout_account(self.team, DETAILS)
+
+		deferred_insert.assert_not_called()
+		self.assertTrue(refused.exception.skip_error_log)

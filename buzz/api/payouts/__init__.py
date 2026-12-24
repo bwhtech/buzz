@@ -2,6 +2,7 @@ import frappe
 from frappe.rate_limiter import rate_limit
 
 from buzz.api.payouts import lookups
+from buzz.api.payouts.privacy import keep_details_out_of_logs
 from buzz.api.payouts.schemas import (
 	BankBranch,
 	PayoutAccount,
@@ -23,6 +24,7 @@ def get_payout_account(team: str, gateway: str | None = None) -> PayoutAccount |
 
 
 @frappe.whitelist(methods=["POST"])
+@keep_details_out_of_logs
 @rate_limit(limit=10, seconds=3600)
 def submit_payout_account(team: str, details: dict | str, gateway: str | None = None) -> PayoutAccount:
 	return PayoutService(team, gateway).submit(details)
