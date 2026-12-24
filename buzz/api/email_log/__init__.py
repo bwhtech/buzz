@@ -25,7 +25,7 @@ def get_person_emails(doctype: str, name: str) -> list[EmailLogItem]:
 	return services.person_emails(doctype, name)
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)  # nosemgrep: guest-whitelisted-method
 def track_open() -> None:
 	"""The invisible image in an email. Always answers with the image, whatever the link says."""
 	services.track_open()
