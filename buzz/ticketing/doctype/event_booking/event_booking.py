@@ -208,6 +208,8 @@ class EventBooking(Document):
 				attendee.add_on_total = sum(row.price for row in rows)
 				attendee.number_of_add_ons = len(rows)
 				self.net_amount += attendee.add_on_total
+		# Float sums drift (10.10 three times is 30.299999999999997), so round to the currency.
+		self.net_amount = flt(self.net_amount, self.precision("net_amount"))
 		self.total_amount = self.net_amount
 
 	def _attendee_add_on_rows(self) -> dict[str, list[frappe._dict]]:
@@ -239,15 +241,17 @@ class EventBooking(Document):
 		self.tax_percentage = event.tax_percentage or 0
 
 		if self.tax_percentage > 0:
+			# Rounded to the currency, or the total charged would hold fractions of a cent.
+			precision = self.precision("tax_amount")
 			if event.tax_inclusive:
 				# Tax is included in the price — back-calculate the tax component
-				self.tax_amount = round(
-					self.total_amount * self.tax_percentage / (100 + self.tax_percentage), 2
+				self.tax_amount = flt(
+					self.total_amount * self.tax_percentage / (100 + self.tax_percentage), precision
 				)
 			else:
 				# Tax is added on top of the price
-				self.tax_amount = self.total_amount * (self.tax_percentage / 100)
-				self.total_amount += self.tax_amount
+				self.tax_amount = flt(self.total_amount * self.tax_percentage / 100, precision)
+				self.total_amount = flt(self.total_amount + self.tax_amount, self.precision("total_amount"))
 
 	def ticket_quantities(self) -> Counter:
 		return Counter(str(attendee.ticket_type) for attendee in self.attendees)
@@ -704,7 +708,8 @@ class EventBooking(Document):
 
 		return {
 			"committed": committed,
-			"remaining": flt(self.total_amount) - committed,
+			# Rounded, or float error leaves a cent short of the last ticket's share.
+			"remaining": flt(flt(self.total_amount) - committed, self.precision("total_amount")),
 			"tickets": self.get_refundable_tickets(),
 		}
 
@@ -720,11 +725,7 @@ class EventBooking(Document):
 		    amount: the ticket's share of what the buyer was charged
 		"""
 		claimed = get_committed_tickets(self.name)
-		attendee_totals = [flt(attendee.amount) + flt(attendee.add_on_total) for attendee in self.attendees]
-		booked = sum(attendee_totals)
-
-		# Attendee amounts are pre-tax and pre-discount, so scale them to what was charged.
-		charged_share = (flt(self.total_amount) / booked) if booked else 0
+		attendee_shares = self.charged_shares()
 
 		booked_tickets = frappe.get_all(
 			"Event Ticket",
@@ -741,7 +742,7 @@ class EventBooking(Document):
 			)
 
 		refundable = []
-		for attendee, attendee_total in zip(self.attendees, attendee_totals, strict=True):
+		for attendee, share in zip(self.attendees, attendee_shares, strict=True):
 			matches = tickets_by_attendee.get((attendee.email, cstr(attendee.ticket_type)))
 			if not matches:
 				continue
@@ -756,11 +757,32 @@ class EventBooking(Document):
 					"attendee": attendee.full_name
 					or " ".join(part for part in (attendee.first_name, attendee.last_name) if part),
 					"ticket_type": attendee.ticket_type,
-					"amount": flt(attendee_total * charged_share, self.precision("total_amount")),
+					"amount": share,
 				}
 			)
 
 		return refundable
+
+	def charged_shares(self) -> list[float]:
+		"""Each attendee's share of the charged total, in attendee order.
+
+		Attendee amounts are pre-tax and pre-discount, so they are scaled to what was charged.
+		Each share is the rounded running total less the one before it, so the shares add up
+		to the charged total exactly and refunding every ticket can't ask for more than it.
+		"""
+		precision = self.precision("total_amount")
+		attendee_totals = [flt(attendee.amount) + flt(attendee.add_on_total) for attendee in self.attendees]
+		booked = sum(attendee_totals)
+		if not booked:
+			return [0.0] * len(attendee_totals)
+
+		shares, running_total, charged_so_far = [], 0.0, 0.0
+		for attendee_total in attendee_totals:
+			running_total += attendee_total
+			charged_through = flt(flt(self.total_amount) * running_total / booked, precision)
+			shares.append(flt(charged_through - charged_so_far, precision))
+			charged_so_far = charged_through
+		return shares
 
 	@frappe.whitelist(methods=["POST"])
 	def refund(self, amount: float, tickets: list[str] | None = None) -> str:
@@ -919,7 +941,7 @@ class EventBooking(Document):
 		self.coupon_code = coupon.name if coupon else None
 		if coupon:
 			self.discount_amount = coupon.discount_for(self)
-			self.total_amount = self.net_amount - self.discount_amount
+			self.total_amount = flt(self.net_amount - self.discount_amount, self.precision("total_amount"))
 
 	def get_coupon(self) -> BuzzCouponCode | None:
 		if self.flags.payment_received:
