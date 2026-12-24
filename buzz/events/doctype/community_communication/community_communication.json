@@ -15,6 +15,7 @@
   "scheduled_at",
   "sent_at",
   "recipient_count",
+  "email_stats",
   "dedupe_key",
   "message_section",
   "subject",
@@ -91,6 +92,15 @@
    "read_only": 1
   },
   {
+   "description": "Totals of the email logs already deleted.",
+   "fieldname": "email_stats",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Email Stats",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "dedupe_key",
    "fieldtype": "Data",
    "label": "Dedupe Key",
@@ -120,7 +130,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-05 12:00:00",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Community Communication",
