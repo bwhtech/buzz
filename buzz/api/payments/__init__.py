@@ -12,19 +12,19 @@ def get_event_payment_gateways(event: str) -> list[str]:
 
 
 # nosemgrep: guest-whitelisted-method
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 def get_enabled_currencies() -> list[CurrencyItem]:
 	return [CurrencyItem(**currency) for currency in enabled_currencies()]
 
 
 # nosemgrep: guest-whitelisted-method
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 def get_payment_gateways_needing_phone() -> list[str]:
 	return get_gateways_needing_phone()
 
 
 # nosemgrep: guest-whitelisted-method
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 def get_payment_gateway_logos() -> list[PaymentGatewayLogo]:
 	return [
 		PaymentGatewayLogo(name=option.name, logo=option.logo, logo_dark=option.logo_dark)
