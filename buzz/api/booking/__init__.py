@@ -30,7 +30,7 @@ def send_guest_booking_otp(event: int, identifier: str) -> dict | None:
 	return guests.send_booking_otp(event, identifier)
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)  # nosemgrep: guest-whitelisted-method
 def get_event_booking_data(
 	event_route: str, hold_token: str | None = None, access_code: str | None = None
 ) -> EventBookingDataResponse:
@@ -74,26 +74,32 @@ def hold_tickets(
 
 # nosemgrep: guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["POST"])
+@rate_limit(limit=hold_tickets_rate_limit, seconds=600)
 def release_hold(hold_token: str) -> None:
 	ticket_hold.release_hold(hold_token)
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+# These four count per IP and booking, so guests who share a venue's IP do not use up each other's quota.
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method
+@rate_limit(key="booking_id", limit=30, seconds=60)
 def get_booking_confirmation(booking_id: str, token: str | None = None) -> BookingConfirmationResponse:
 	return details.build_booking_confirmation(booking_id, token)
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method
+@rate_limit(key="booking_id", limit=30, seconds=60)
 def get_calendar_invite(booking_id: str, token: str | None = None) -> None:
 	downloads.calendar_invite(booking_id, token)
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method
+@rate_limit(key="booking_id", limit=30, seconds=60)
 def download_tickets(booking_id: str, token: str | None = None) -> None:
 	downloads.tickets_pdf(booking_id, token)
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: guest-whitelisted-method
+@rate_limit(key="booking_id", limit=30, seconds=60)
 def download_invoice(booking_id: str, token: str | None = None) -> None:
 	downloads.invoice_pdf(booking_id, token)
 

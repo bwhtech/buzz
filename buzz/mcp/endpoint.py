@@ -33,7 +33,7 @@ def handle() -> Response:
 
 # MCP clients read this before signing in, to find where to authorize.
 # nosemgrep: guest-whitelisted-method
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 def resource_metadata() -> Response:
 	"""Frappe's protected resource metadata, with `resource` set to this endpoint as clients require."""
 	if not frappe.get_system_settings("enable_mcp") or not is_oauth_metadata_enabled("resource"):
