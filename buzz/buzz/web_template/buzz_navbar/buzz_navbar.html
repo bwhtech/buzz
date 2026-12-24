@@ -162,11 +162,13 @@
 		// the event layout's <head> script reads to apply the mode before first paint.
 		const modeToggle = navbar.querySelector("[data-mode-toggle]")
 		const modeButtons = navbar.querySelectorAll("[data-set-mode]")
-		const setMode = (mode) => {
-			document.documentElement.dataset.mode = mode
+		const showMode = () => {
+			const { mode } = document.documentElement.dataset
 			modeToggle?.setAttribute("aria-pressed", String(mode === "dark"))
 			modeButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.setMode === mode)))
 		}
+
+		const setMode = (mode) => (document.documentElement.dataset.mode = mode)
 
 		const changeMode = (mode) => {
 			// A crossfade hides the whole palette swapping in one frame; skipped for reduced motion.
@@ -182,6 +184,11 @@
 
 		modeToggle?.addEventListener("click", () => changeMode(document.documentElement.dataset.mode === "dark" ? "light" : "dark"))
 		modeButtons.forEach((button) => button.addEventListener("click", () => changeMode(button.dataset.setMode)))
-		if (modeToggle) setMode(document.documentElement.dataset.mode || "dark")
+		if (modeToggle) {
+			setMode(document.documentElement.dataset.mode || "dark")
+			showMode()
+			// The footer has a theme switch too
+			new MutationObserver(showMode).observe(document.documentElement, { attributeFilter: ["data-mode"] })
+		}
 	}
 </script>
