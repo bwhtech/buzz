@@ -6,6 +6,7 @@ import frappe
 from frappe import _
 from frappe.query_builder.functions import Count
 from frappe.utils import add_days, format_date, get_url, getdate, today
+from frappe.utils.caching import redis_cache
 
 from buzz.events.default_og_image import static_og_image
 from buzz.events.doctype.buzz_team.team_page import EVENT_FIELDS, EventTimeline, external_event
@@ -85,6 +86,18 @@ def community_events(limit: int) -> list:
 		limit=limit,
 	)
 	return exclude_ended_events([external_event(request) for request in requests])
+
+
+# Per user, since a playground lists only the viewer's own events
+@redis_cache(ttl=600, user=True)
+def footer_cities() -> list[dict]:
+	"""Cities for the Buzz Footer's skyline. Every website page renders it, so an error here must
+	not take the page down."""
+	try:
+		return DiscoverPage().cities()
+	except Exception:
+		frappe.log_error("Could not list cities for the footer")
+		return []
 
 
 class DiscoverPage(EventTimeline):
