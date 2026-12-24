@@ -1,4 +1,5 @@
 import frappe
+from bwh_payments import api as payments
 from frappe.query_builder.functions import Count, Sum
 from frappe.utils import flt
 
@@ -8,6 +9,7 @@ from buzz.api.events.exceptions import CannotManageEvent
 from buzz.api.events.schemas import (
 	AddOnItem,
 	CurrencyRevenue,
+	EventPayouts,
 	EventTicketTypes,
 	PaymentProviderItem,
 	TicketCategoryItem,
@@ -18,7 +20,8 @@ from buzz.api.events.services import get_event_doc, manageable_event, registrati
 from buzz.api.events.taxes import team_tax_details
 from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE, is_registration_closed
 from buzz.payments import get_payment_gateways_for_event
-from buzz.permissions import can_view_transactions, event_section_permissions
+from buzz.payouts import get_team_payout_account, split_payments_enabled
+from buzz.permissions import can_view_transactions, event_section_permissions, team_role_of
 from buzz.ticketing.doctype.event_ticket_category.event_ticket_category import get_ordered_categories
 from buzz.ticketing.doctype.event_ticket_type.event_ticket_type import tickets_sold_by_currency
 from buzz.ticketing.doctype.ticket_add_on.ticket_add_on import add_on_options
@@ -62,6 +65,7 @@ def event_ticket_types(event: str) -> EventTicketTypes:
 		ticket_types=[ticket_type_item(row, sold, sold_by_currency) for row in rows],
 		add_ons=add_on_items(event_id),
 		payment_providers=payment_providers(event_id, event_doc=doc),
+		payouts=event_payouts(doc) if perms["has_team_read"] else None,
 		revenue=revenue_by_currency(event_id) if shows_revenue(event_id, doc.team, perms) else [],
 	)
 
@@ -140,6 +144,23 @@ def payment_providers(event: str, event_doc=None) -> list[PaymentProviderItem]:
 		return []
 	default = frappe.get_cached_value("Buzz Settings", "Buzz Settings", "default_payment_gateway")
 	return [PaymentProviderItem(name=gateway, is_default=gateway == default) for gateway in gateways]
+
+
+def event_payouts(event_doc) -> EventPayouts | None:
+	if not split_payments_enabled() or event_doc.disable_split_payments or not event_doc.team:
+		return None
+	split_gateways = payments.get_split_gateways()
+	gateways = get_payment_gateways_for_event(str(event_doc.name), event_doc=event_doc)
+	gateway = next((gateway for gateway in gateways if gateway in split_gateways), None)
+	if not gateway:
+		return None
+	account = get_team_payout_account(event_doc.team, gateway)
+	return EventPayouts(
+		team=event_doc.team,
+		gateway=gateway,
+		can_manage=team_role_of(frappe.session.user, event_doc.team) == "Owner",
+		status=account and account.status,
+	)
 
 
 def ticket_type_item(row, sold: dict, sold_by_currency: dict) -> TicketTypeItem:

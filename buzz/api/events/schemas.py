@@ -341,6 +341,16 @@ class AddOnItem(APIResponse):
 	ticket_types: list[str]
 
 
+class EventPayouts(APIResponse):
+	team: str
+	# The gateway this event splits payments through. A team has one account on each.
+	gateway: str
+	# Only an Owner decides where the team's money goes.
+	can_manage: bool
+	# Unset until the team submits its details. The bank account itself is for Owners: `get_payout_account`.
+	status: str | None
+
+
 class EventTicketTypes(APIResponse):
 	title: str
 	can_write: bool
@@ -364,6 +374,8 @@ class EventTicketTypes(APIResponse):
 	ticket_types: list[TicketTypeItem]
 	add_ons: list[AddOnItem]
 	payment_providers: list[PaymentProviderItem]
+	# Unset while this event's payments are not split with its team.
+	payouts: EventPayouts | None
 	revenue: list[CurrencyRevenue]
 
 

@@ -1007,6 +1007,87 @@ export interface TicketTypeItem {
 	prices: TicketTypePrice[]
 }
 
+export interface EventPayouts {
+	team: string
+	// The one this event splits payments through.
+	gateway: string
+	// Owners only.
+	can_manage: boolean
+	// Null until the team submits its details.
+	status: PayoutStatus | null
+}
+
+export interface PayoutGateway {
+	name: string
+	terms_url: string | null
+	privacy_url: string | null
+}
+
+// Incomplete: the first submission was refused, so the form is still to be sent.
+// Approved: the gateway said yes but cannot pay the account yet.
+export type PayoutStatus =
+	| "Incomplete"
+	| "Pending"
+	| "Approved"
+	| "Active"
+	| "Needs Clarification"
+	| "Suspended"
+
+export interface PayoutRequirement {
+	field_reference?: string
+	reason_code?: string
+}
+
+export interface PayoutAccount {
+	name: string
+	gateway: string
+	status: PayoutStatus
+	bank_name: string | null
+	bank_account_last4: string | null
+	requirements: PayoutRequirement[]
+}
+
+// Mirrors LinkedAccountDetails in bwh_payments. Only the last four digits of the bank account are stored.
+export interface PayoutDetails {
+	business_type: string
+	business_category: string
+	business_subcategory: string
+	legal_name: string
+	contact_name: string
+	email: string
+	phone: string
+	pan: string
+	gstin: string | null
+	address: {
+		line1: string
+		line2: string | null
+		city: string
+		state: string
+		postal_code: string
+		country: string
+	}
+	bank_account_number: string
+	ifsc_code: string
+	beneficiary_name: string
+	terms_accepted: true
+}
+
+// What the gateway holds. Null where it returns nothing.
+export interface SavedPayoutDetails {
+	legal_name: string | null
+	contact_name: string | null
+	email: string | null
+	phone: string | null
+	beneficiary_name: string | null
+	ifsc_code: string | null
+	bank_account_last4: string | null
+}
+
+export interface BankBranch {
+	bank: string
+	branch: string
+}
+
 export interface EventTicketTypes {
 	title: string
 	can_write: boolean
@@ -1028,6 +1109,8 @@ export interface EventTicketTypes {
 	categories: TicketCategoryItem[]
 	ticket_types: TicketTypeItem[]
 	payment_providers: PaymentProviderItem[]
+	// Null while this event's payments are not split with its team.
+	payouts: EventPayouts | null
 	revenue: CurrencyRevenue[]
 	add_ons: AddOnItem[]
 }

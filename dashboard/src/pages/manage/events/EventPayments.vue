@@ -6,6 +6,8 @@ import { useRoute } from "vue-router"
 
 import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert.vue"
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
+import PayoutMemberSection from "@/components/dashboard/payouts/PayoutMemberSection.vue"
+import PayoutSection from "@/components/dashboard/payouts/PayoutSection.vue"
 import PaymentProviders from "@/components/dashboard/ticket-types/PaymentProviders.vue"
 import TaxSettings from "@/components/dashboard/ticket-types/TaxSettings.vue"
 import { useTaxSettingsForm } from "@/composables/useTaxSettingsForm"
@@ -66,18 +68,33 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		<ErrorMessage v-else-if="page.error" :message="message(page.error)" />
 
 		<div v-else-if="page.data" class="space-y-8">
-			<PaymentProviders :providers="page.data.payment_providers" />
+			<template v-if="page.data.payouts">
+				<PayoutSection
+					v-if="page.data.payouts.can_manage"
+					:team="page.data.payouts.team"
+					:gateway="page.data.payouts.gateway"
+				/>
+				<PayoutMemberSection
+					v-else
+					:gateway="page.data.payouts.gateway"
+					:status="page.data.payouts.status"
+				/>
+			</template>
 
-			<TaxSettings
-				:event="eventId"
-				:form="taxForm"
-				:can-write="page.data.can_write"
-				:team-legal-name="page.data.team_legal_name"
-				:team-tax-id="page.data.team_tax_id"
-				:has-team-tax-details="page.data.has_team_tax_details"
-				:can-edit-team="page.data.can_edit_team"
-				@tax-details-added="page.reload()"
-			/>
+			<template v-else>
+				<PaymentProviders :providers="page.data.payment_providers" />
+
+				<TaxSettings
+					:event="eventId"
+					:form="taxForm"
+					:can-write="page.data.can_write"
+					:team-legal-name="page.data.team_legal_name"
+					:team-tax-id="page.data.team_tax_id"
+					:has-team-tax-details="page.data.has_team_tax_details"
+					:can-edit-team="page.data.can_edit_team"
+					@tax-details-added="page.reload()"
+				/>
+			</template>
 		</div>
 	</PageWithSidebar>
 </template>
