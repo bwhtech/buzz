@@ -134,6 +134,7 @@ def email_ticket_holders(
 			auto_submitted="auto-generated",
 			unsubscribe_method=None if essential else EVENT_UNSUBSCRIBE_METHOD,
 			unsubscribe_params=None if essential else {"event": str(doc.name)},
+			log_event=str(doc.name) if essential else None,
 		)
 	except Exception:
 		frappe.log_error(title=f"Could not email: {title}")
