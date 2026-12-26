@@ -1,5 +1,6 @@
 import { test as setup } from "@playwright/test"
 
+import { AGENT_OWNER_EMAIL, AGENT_OWNER_PASSWORD } from "../data/agents"
 import {
 	FRONTDESK_EMAIL,
 	FRONTDESK_PASSWORD,
@@ -48,6 +49,12 @@ const USERS: SeedUser[] = [
 		email: SETTINGS_EMAIL,
 		firstName: SETTINGS_FIRST_NAME,
 		password: SETTINGS_PASSWORD,
+		roles: BUZZ_USER,
+	},
+	{
+		email: AGENT_OWNER_EMAIL,
+		firstName: "Agent Owner",
+		password: AGENT_OWNER_PASSWORD,
 		roles: BUZZ_USER,
 	},
 	...Object.values(ONBOARDING_USERS).map((user): SeedUser => ({
