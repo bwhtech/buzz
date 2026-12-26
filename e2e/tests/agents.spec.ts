@@ -60,12 +60,55 @@ test.describe("Connect your agent", () => {
 
 		await page.reload()
 		await page.getByRole("button", { name: "Agents", exact: true }).click()
-		await dialog(page).getByRole("button", { name: `Disconnect ${AGENT}` }).click()
+		await dialog(page)
+			.getByRole("button", { name: `Disconnect ${AGENT}` })
+			.click()
 		await dialog(page).getByRole("button", { name: "Disconnect", exact: true }).click()
 		await expect(dialog(page).getByRole("listitem")).toHaveCount(0)
 
 		expect((await agent.listTools(url)).status).toBe(401)
 		await page.reload()
+		await expect(connectButton(page)).toBeVisible()
+	})
+
+	test("keeps an agent off the list when an answer from before the disconnect lands late", async ({
+		page,
+		context,
+	}) => {
+		const consent = await context.newPage()
+		await agent.signIn(consent)
+		await consent.close()
+		await page.goto("/b/manage/events")
+		const agentsButton = page.getByRole("button", { name: "Agents", exact: true })
+		await expect(agentsButton).toBeVisible()
+
+		// Opening the dialog asks again. That answer is read now, and handed over after the disconnect.
+		const lateAnswer = Promise.withResolvers<void>()
+		const answerRead = Promise.withResolvers<void>()
+		await page.route("**/buzz.api.agents.get_agent_access", async (route) => {
+			const response = await route.fetch()
+			answerRead.resolve()
+			await lateAnswer.promise
+			await route.fulfill({ response })
+		})
+		await agentsButton.click()
+		await answerRead.promise
+
+		await dialog(page).getByRole("button", { name: "Connect another" }).click()
+		await expect(dialog(page).getByRole("button", { name: "Another agent" })).toBeVisible()
+		await dialog(page).getByRole("button", { name: "Back" }).click()
+		await dialog(page)
+			.getByRole("button", { name: `Disconnect ${AGENT}` })
+			.click()
+		await dialog(page).getByRole("button", { name: "Disconnect", exact: true }).click()
+		await expect(dialog(page).getByRole("button", { name: "Another agent" })).toBeVisible()
+
+		const landed = page.waitForResponse("**/buzz.api.agents.get_agent_access")
+		lateAnswer.resolve()
+		await (await landed).finished()
+		// The picker offers Back only while an agent is connected.
+		await expect(dialog(page).getByRole("button", { name: "Back" })).toBeHidden()
+		await page.keyboard.press("Escape")
 		await expect(connectButton(page)).toBeVisible()
 	})
 

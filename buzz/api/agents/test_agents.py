@@ -123,7 +123,8 @@ class TestAgentSignIn(McpTestCase):
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- the test client reads it
 		self.assertEqual(self.agents(), [])
 		self.assertEqual(self.mcp_status(renewed), 401)
-		self.assertEqual(self.renew(client, renewed).status_code, 400)
+		# Frappe 16 refuses with 403, later versions with 400.
+		self.assertIn(self.renew(client, renewed).status_code, (400, 403))
 
 	def agents(self) -> list[tuple[str, int]]:
 		frappe.db.rollback()  # A new snapshot, to read what the test client committed.

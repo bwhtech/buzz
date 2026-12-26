@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { SidebarItem, sidebarCollapsedKey } from "frappe-ui"
-import { computed, defineAsyncComponent, inject, ref } from "vue"
+import { computed, defineAsyncComponent, ref } from "vue"
 
 import { agentAccess, refreshAgentAccess } from "@/data/agents"
 
@@ -13,11 +12,6 @@ const AgentsDialog = defineAsyncComponent(() => import("./AgentsDialog.vue"))
 
 const SUGGESTED: AgentLogoId[] = ["claude", "openai", "cursor"]
 const MAX_LOGOS = 3
-
-const isCollapsed = inject(
-	sidebarCollapsedKey,
-	computed(() => false),
-)
 
 const open = ref(false)
 const mounted = ref(false)
@@ -40,9 +34,7 @@ refreshAgentAccess()
 
 <template>
 	<template v-if="agentAccess?.enabled">
-		<SidebarItem v-if="isCollapsed" :label="label" icon="lucide-plug" :on-click="openDialog" />
 		<button
-			v-else
 			class="agents-button flex h-[34px] w-full items-center gap-2 rounded-5 bg-surface-elevation-1 px-2.5 text-left text-sm font-medium text-ink-gray-8 shadow-sm ring-1 ring-outline-gray-1 focus-visible:outline-none focus-visible:focus-ring"
 			@click="openDialog"
 		>

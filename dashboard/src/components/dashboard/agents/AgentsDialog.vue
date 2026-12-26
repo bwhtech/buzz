@@ -36,6 +36,11 @@ const title = computed(() => {
 	return __("Connect your agent")
 })
 
+const previousView = computed<View | null>(() => {
+	if (view.value === "steps") return "pick"
+	return view.value === "pick" && agents.value.length ? "list" : null
+})
+
 watch(
 	open,
 	(isOpen) => {
@@ -90,12 +95,12 @@ watch(waiting, (isWaiting) => (isWaiting ? poll.resume() : poll.pause()))
 		<template #title>
 			<div class="flex min-h-7 items-center gap-1">
 				<Button
-					v-if="view === 'steps'"
+					v-if="previousView"
 					class="-ml-2"
 					variant="ghost"
 					icon="lucide-chevron-left"
 					:label="__('Back')"
-					@click="view = 'pick'"
+					@click="view = previousView"
 				/>
 				<!-- The connected view shows this under the logos. -->
 				<h3

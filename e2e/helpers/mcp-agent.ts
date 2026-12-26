@@ -34,7 +34,7 @@ export class McpAgent {
 		})
 		const response = await http.post(`${OAUTH}.register_client`, {
 			// Frappe allows five registrations an address every ten minutes. The dev server ignores
-			// this header, so there a third run within that time is refused.
+			// this header, so there a second run within that time is refused.
 			headers: { "X-Forwarded-For": `10.${randomInt(256)}.${randomInt(256)}.${randomInt(256)}` },
 			data: {
 				client_name: name,

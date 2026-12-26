@@ -88,9 +88,6 @@ export function logoForName(name: string): AgentLogoId {
 	return LOGO_BY_NAME.find(([pattern]) => pattern.test(name))?.[1] ?? "mcp"
 }
 
-export const agentServerUrl = (url: string, readOnly: boolean) =>
-	readOnly ? `${url}?read_only=true` : url
-
 export const connectPrompt = (url: string) =>
 	__(
 		'Connect yourself to my Buzz account so you can help run my events. Add a remote MCP server named "buzz" over HTTP at {0} and sign in with OAuth in my browser. Then list my upcoming events to check that it works.',

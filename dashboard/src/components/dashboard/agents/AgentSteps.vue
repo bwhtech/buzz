@@ -2,7 +2,7 @@
 import { Button, TabButtons } from "frappe-ui"
 import { computed, ref } from "vue"
 
-import { agentServerUrl, connectPrompt, guideSteps, type AgentOption } from "./agentGuides"
+import { connectPrompt, guideSteps, type AgentOption } from "./agentGuides"
 import CopyBlock from "./CopyBlock.vue"
 
 const props = defineProps<{ agent: AgentOption; serverUrl: string }>()
@@ -19,7 +19,9 @@ const methodOptions = [
 	{ value: "prompt", label: __("Paste a prompt") },
 ]
 
-const url = computed(() => agentServerUrl(props.serverUrl, access.value === "view"))
+const url = computed(() =>
+	access.value === "view" ? `${props.serverUrl}?read_only=true` : props.serverUrl,
+)
 const steps = computed(() => guideSteps(props.agent.id, url.value))
 const showPrompt = computed(() => props.agent.takesPrompt && method.value === "prompt")
 

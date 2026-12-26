@@ -1,21 +1,11 @@
 <script setup lang="ts">
 import { Button } from "frappe-ui"
-import { ref } from "vue"
 
 import { useCopyToClipboard } from "@/composables/useCopyToClipboard"
 
-const props = defineProps<{ text: string; prose?: boolean }>()
-
-const COPIED_FOR = 1500
+defineProps<{ text: string; prose?: boolean }>()
 
 const copyToClipboard = useCopyToClipboard()
-const copied = ref(false)
-
-async function copy() {
-	if (!(await copyToClipboard(props.text))) return
-	copied.value = true
-	setTimeout(() => (copied.value = false), COPIED_FOR)
-}
 </script>
 
 <template>
@@ -31,11 +21,6 @@ async function copy() {
 			class="min-w-0 flex-1 whitespace-pre-wrap py-1.5 font-mono text-xs leading-normal text-ink-gray-8 [overflow-wrap:anywhere]"
 			>{{ text }}</code
 		>
-		<Button
-			variant="ghost"
-			:icon="copied ? 'lucide-check' : 'lucide-copy'"
-			:label="__('Copy')"
-			@click="copy"
-		/>
+		<Button variant="ghost" icon="lucide-copy" :label="__('Copy')" @click="copyToClipboard(text)" />
 	</div>
 </template>
