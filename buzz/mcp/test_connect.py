@@ -29,6 +29,8 @@ BUZZ_SCREEN = 'class="connect-page"'
 class TestConnectScreen(McpTestCase):
 	def setUp(self):
 		super().setUp()
+		# CI never runs bench build, so there is no assets.json for bundled_asset to read
+		self.enterContext(patch("frappe.utils.get_assets_json", return_value={}))
 		self.cookie = f"sid={self.sign_in(self.website_user('mcp-connect@example.com'))}"
 
 	def sign_in(self, user: str) -> str:
