@@ -29,8 +29,7 @@ BUZZ_SCREEN = 'class="connect-page"'
 class TestConnectScreen(McpTestCase):
 	def setUp(self):
 		super().setUp()
-		self.user = self.website_user("mcp-connect@example.com")
-		self.cookie = f"sid={self.sign_in(self.user)}"
+		self.cookie = f"sid={self.sign_in(self.website_user('mcp-connect@example.com'))}"
 
 	def sign_in(self, user: str) -> str:
 		self.addCleanup(frappe.set_user, frappe.session.user)

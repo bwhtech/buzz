@@ -11,8 +11,6 @@ from buzz.mcp.known_apps import describe_app
 from buzz.mcp.token_scope import is_mcp_client
 from buzz.permissions import HUMAN_MEMBER_FILTERS, is_unrestricted
 
-CONNECT_ROUTE = "connect-app"
-
 
 # Replaces Frappe's method of the same name, which guests must reach to be sent to the login page.
 # nosemgrep: guest-whitelisted-method
@@ -29,7 +27,7 @@ def authorize(**kwargs):
 		return result
 	client = frappe.get_cached_doc("OAuth Client", credentials["client_id"])
 	if is_mcp_client(client):
-		frappe.local.response["route"] = CONNECT_ROUTE
+		frappe.local.response["route"] = "connect-app"
 		frappe.local.response["context"] = connect_context(client, credentials, kwargs)
 		# Another site must not frame the page and trick someone into pressing Allow.
 		frappe.local.response_headers["X-Frame-Options"] = "DENY"
@@ -99,35 +97,36 @@ def access_summary(tools: tuple) -> list[dict]:
 		(
 			"see",
 			_("See:"),
-			{
-				"get_my_buzz": [_("your events"), _("bookings")],
-				"list_event_records": [_("guests")],
-				"get_event_view": [_("event reports")],
-			},
+			[
+				("get_my_buzz", _("your events")),
+				("get_my_buzz", _("bookings")),
+				("list_event_records", _("guests")),
+				("get_event_view", _("event reports")),
+			],
 		),
 		(
 			"change",
 			_("Change:"),
-			{
-				"manage_event": [_("events")],
-				"manage_ticketing": [_("tickets")],
-				"update_schedule": [_("schedules")],
-				"manage_form": [_("forms")],
-			},
+			[
+				("manage_event", _("events")),
+				("manage_ticketing", _("tickets")),
+				("update_schedule", _("schedules")),
+				("manage_form", _("forms")),
+			],
 		),
 		(
 			"contact",
 			_("Reach people:"),
-			{
-				"send_announcement": [_("email guests")],
-				"review_submissions": [_("approve or decline requests")],
-			},
+			[
+				("send_announcement", _("email guests")),
+				("review_submissions", _("approve or decline requests")),
+			],
 		),
 	]
 	names = {tool.name for tool in tools}
 	lines = []
 	for key, title, phrases in groups:
-		if reached := [phrase for name in phrases if name in names for phrase in phrases[name]]:
+		if reached := [phrase for tool, phrase in phrases if tool in names]:
 			lines.append({"key": key, "title": title, "text": comma_and(reached, add_quotes=False)})
 	return lines
 
