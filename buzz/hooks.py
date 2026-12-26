@@ -524,6 +524,8 @@ override_whitelisted_methods = {
 	f"frappe.desk.doctype.tag.tag.{_method}": f"buzz.api.tags.desk.{_method}"
 	for _method in ("add_tag", "add_tags", "remove_tag", "get_tags")
 }
+# AI apps connecting over MCP see Buzz's screen instead of Frappe's.
+override_whitelisted_methods["frappe.integrations.oauth2.authorize"] = "buzz.mcp.connect.authorize"
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,

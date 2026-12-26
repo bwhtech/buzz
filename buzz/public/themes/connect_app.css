@@ -1,0 +1,221 @@
+/* The screen an AI app opens when it asks to connect over MCP. */
+
+.connect-page {
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+	display: grid;
+	flex: 1;
+	place-items: center;
+	padding: 48px 16px;
+	color: var(--ink-muted);
+	font-size: 14px;
+	line-height: 1.5;
+	letter-spacing: 0;
+}
+
+.connect {
+	width: 100%;
+	max-width: 384px;
+}
+
+.connect :is(h1, p) {
+	overflow-wrap: anywhere;
+}
+
+.connect strong {
+	color: var(--ink);
+	font-weight: 500;
+}
+
+/* The app's logo joined to ours */
+
+.connect-pair {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.connect-tile {
+	display: grid;
+	flex-shrink: 0;
+	place-items: center;
+	width: 48px;
+	height: 48px;
+	overflow: hidden;
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	background: var(--surface);
+	color: var(--ink);
+	font-size: 18px;
+	font-weight: 600;
+}
+
+/* Full-colour logos are drawn for a white background. */
+.connect-tile:has(.connect-logo) {
+	background: #fff;
+}
+
+.connect-logo,
+.connect-logo-mask {
+	display: block;
+	width: 26px;
+	height: 26px;
+}
+
+.connect-logo-mask {
+	background: var(--ink);
+	mask: var(--logo) center / contain no-repeat;
+}
+
+.connect-brand-icon {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.connect-brand-logo {
+	max-width: 36px;
+	max-height: 28px;
+	object-fit: contain;
+}
+
+.connect-brand-mark {
+	height: 20px;
+	aspect-ratio: 313 / 244;
+	background: var(--ink);
+	mask: url("/assets/buzz/images/buzz-logo-no-bg.svg") center / contain no-repeat;
+}
+
+.connect-line {
+	width: 40px;
+	height: 1px;
+	background: repeating-linear-gradient(90deg, var(--ink-muted) 0 3px, transparent 3px 7px);
+}
+
+.connect-header {
+	margin: 24px 0;
+	text-align: center;
+}
+
+.connect-header h1 {
+	margin-bottom: 4px;
+	color: var(--ink-title);
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 1.3;
+	text-wrap: balance;
+}
+
+/* What the app gets */
+
+.connect-card {
+	border: 1px solid var(--border);
+	border-radius: 10px;
+}
+
+.connect-row {
+	display: grid;
+	grid-template-columns: 16px 1fr;
+	gap: 12px;
+	padding: 12px 16px;
+	color: var(--ink-body);
+}
+
+.connect-row .icon {
+	margin-top: 3px;
+	color: var(--ink-muted);
+}
+
+.connect-card details {
+	border-top: 1px solid var(--border);
+}
+
+.connect-card summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 44px;
+	padding: 0 16px;
+	border-radius: 0 0 10px 10px;
+	cursor: pointer;
+	list-style: none;
+	transition: color 150ms ease;
+}
+
+.connect-card summary::-webkit-details-marker {
+	display: none;
+}
+
+.connect-card summary:hover {
+	color: var(--ink);
+}
+
+.connect-card summary .icon {
+	transition: transform 180ms var(--ease-out);
+}
+
+.connect-card details[open] summary .icon {
+	transform: rotate(90deg);
+}
+
+.connect-card ul {
+	padding: 0 16px 14px;
+	color: var(--ink-body);
+}
+
+.connect-card li {
+	padding: 4px 0;
+}
+
+.connect-actions {
+	display: flex;
+	gap: 8px;
+	margin: 16px 0;
+}
+
+.connect-actions .es-button {
+	flex: 1;
+	min-width: 0;
+	font-family: inherit;
+	transition:
+		background-color 120ms,
+		transform 160ms var(--ease-out);
+}
+
+.connect-actions .es-button:active {
+	transform: scale(0.97);
+}
+
+.connect-legal {
+	display: flex;
+	justify-content: center;
+	gap: 16px;
+	font-size: 12px;
+}
+
+.connect-legal a {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.connect :is(summary, .connect-legal a):focus-visible {
+	outline: var(--focus-outline-default);
+	outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+	.connect-page {
+		place-items: start center;
+		padding-top: 32px;
+	}
+
+	.connect-actions .es-button {
+		height: 44px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.connect * {
+		transition: none !important;
+	}
+}

@@ -1,0 +1,76 @@
+{% extends "buzz/templates/event_page/layout.html" %}
+
+{% block title %}{% autoescape true %}{{ _("Connect {0} to {1}").format(client.name, brand.name) }}{% endautoescape %}{% endblock %}
+
+{% block meta_block %}
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="/assets/buzz/themes/connect_app.css?v={{ build_version }}">
+{% endblock %}
+
+{% block banner %}{% endblock %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+{# No islands or PostHog here; connect_app.py turns off the site's own scripts. #}
+{% block script %}{% endblock %}
+
+{% block content %}{% autoescape true %}
+	{% macro icon(path) %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ path }}"/></svg>{% endmacro %}
+	{% set icons = {
+		"see": "M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",
+		"change": "M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5zM15 5l4 4",
+		"contact": "M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2m18 3-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7",
+		"shield": "M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z",
+		"chevron": "m9 18 6-6-6-6"
+	} %}
+
+	<main class="connect-page">
+		<div class="connect">
+			<div class="connect-pair" aria-hidden="true">
+				<span class="connect-tile">
+					{% if client.logo and client.single_color %}<span class="connect-logo-mask" style="--logo: url('{{ client.logo }}')"></span>
+					{% elif client.logo %}<img class="connect-logo" src="{{ client.logo }}" alt="">
+					{% else %}{{ client.name[:1] | upper }}{% endif %}
+				</span>
+				<span class="connect-line"></span>
+				<span class="connect-tile">
+					{% if brand.icon %}<img class="connect-brand-icon" src="{{ brand.icon }}" alt="">
+					{% elif brand.is_default %}<span class="connect-brand-mark"></span>
+					{% else %}
+					<img class="connect-brand-logo" src="{{ brand.logo }}" alt=""{% if brand.logo_dark %} data-logo-mode="light"{% endif %}>
+					{% if brand.logo_dark %}<img class="connect-brand-logo" src="{{ brand.logo_dark }}" alt="" data-logo-mode="dark">{% endif %}
+					{% endif %}
+				</span>
+			</div>
+
+			<header class="connect-header">
+				<h1>{{ _("Connect {0} to {1}").format(client.name, brand.name) }}</h1>
+				{% if client.site %}<p>{{ client.site }}</p>{% endif %}
+				<p>{{ _("as {0}").format(account_email) }}</p>
+			</header>
+
+			<div class="connect-card">
+				{% for line in access %}
+				<div class="connect-row">{{ icon(icons[line.key]) }}<p><strong>{{ line.title }}</strong> {{ line.text }}</p></div>
+				{% endfor %}
+				<div class="connect-row">{{ icon(icons.shield) }}<p><strong>{{ _("Never more than you can.") }}</strong>{% if role_note %} {{ role_note }}{% endif %}</p></div>
+				<details>
+					<summary>{{ _("1 tool") if tools | length == 1 else _("{0} tools").format(tools | length) }}{{ icon(icons.chevron) }}</summary>
+					<ul>{% for tool in tools %}<li>{{ tool }}</li>{% endfor %}</ul>
+				</details>
+			</div>
+
+			<form class="connect-actions" method="POST" action="{{ allow_url }}">
+				<input type="hidden" name="csrf_token" value="{{ oauth_csrf_token }}">
+				<a class="es-button" data-variant="subtle" data-size="lg" href="{{ cancel_url }}">{{ _("Cancel") }}</a>
+				<button type="submit" class="es-button" data-variant="solid" data-size="lg">{{ _("Allow access") }}</button>
+			</form>
+
+			{% if client.policy_uri or client.tos_uri %}
+			<p class="connect-legal">
+				{% if client.policy_uri %}<a href="{{ client.policy_uri }}" target="_blank" rel="noopener noreferrer">{{ _("Privacy policy") }}</a>{% endif %}
+				{% if client.tos_uri %}<a href="{{ client.tos_uri }}" target="_blank" rel="noopener noreferrer">{{ _("Terms") }}</a>{% endif %}
+			</p>
+			{% endif %}
+		</div>
+	</main>
+{% endautoescape %}{% endblock %}
