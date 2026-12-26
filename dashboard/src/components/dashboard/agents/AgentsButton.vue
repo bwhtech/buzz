@@ -3,9 +3,8 @@ import { computed, defineAsyncComponent, ref } from "vue"
 
 import { agentAccess, refreshAgentAccess } from "@/data/agents"
 
-import { logoForName } from "./agentGuides"
 import AgentLogo from "./AgentLogo.vue"
-import type { AgentLogoId } from "./agentLogos"
+import { logoForName, type AgentLogoId } from "./agentLogos"
 
 // Loaded on first open: most visits never open it.
 const AgentsDialog = defineAsyncComponent(() => import("./AgentsDialog.vue"))

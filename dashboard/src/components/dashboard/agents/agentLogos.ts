@@ -16,3 +16,18 @@ export const AGENT_LOGOS = {
 } as const
 
 export type AgentLogoId = keyof typeof AGENT_LOGOS
+
+// Most specific first: "Claude Code (buzz)" is not "Claude".
+const LOGO_BY_NAME: [RegExp, AgentLogoId][] = [
+	[/^claude code\b/i, "claudecode"],
+	[/^claude\b/i, "claude"],
+	[/^(chatgpt|openai|codex)\b/i, "openai"],
+	[/^cursor\b/i, "cursor"],
+	[/^(visual studio code|vs ?code)\b/i, "vscode"],
+	[/^gemini\b/i, "gemini"],
+]
+
+/** The mark for the name an app registered under, or the plain MCP one when it is not known. */
+export function logoForName(name: string): AgentLogoId {
+	return LOGO_BY_NAME.find(([pattern]) => pattern.test(name))?.[1] ?? "mcp"
+}

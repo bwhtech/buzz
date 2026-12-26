@@ -73,21 +73,6 @@ export const agentOptions = (): AgentOption[] => [
 	},
 ]
 
-// Most specific first: "Claude Code (buzz)" is not "Claude".
-const LOGO_BY_NAME: [RegExp, AgentLogoId][] = [
-	[/^claude code\b/i, "claudecode"],
-	[/^claude\b/i, "claude"],
-	[/^(chatgpt|openai|codex)\b/i, "openai"],
-	[/^cursor\b/i, "cursor"],
-	[/^(visual studio code|vs ?code)\b/i, "vscode"],
-	[/^gemini\b/i, "gemini"],
-]
-
-/** The mark for the name an app registered under, or the plain MCP one when it is not known. */
-export function logoForName(name: string): AgentLogoId {
-	return LOGO_BY_NAME.find(([pattern]) => pattern.test(name))?.[1] ?? "mcp"
-}
-
 export const connectPrompt = (url: string) =>
 	__(
 		'Connect yourself to my Buzz account so you can help run my events. Add a remote MCP server named "buzz" over HTTP at {0} and sign in with OAuth in my browser. Then list my upcoming events to check that it works.',
@@ -100,7 +85,10 @@ export const samplePrompts = () => [
 	__("Draft an announcement for my guests"),
 ]
 
-/** Steps to add the server at `url`. Commands quote it, as shells expand the "?" of a view-only URL. */
+/**
+ * Steps to add the server at `url`. Commands quote it, as shells expand the "?" of a view-only URL.
+ * They add it for the user, as by default Claude Code and Gemini CLI add it to one folder only.
+ */
 export function guideSteps(id: AgentId, url: string): GuideStep[] {
 	const allow = __("Then allow access on the Buzz page that opens.")
 
@@ -133,7 +121,7 @@ export function guideSteps(id: AgentId, url: string): GuideStep[] {
 			return [
 				{
 					title: __("Run this in your terminal"),
-					code: `claude mcp add --transport http buzz "${url}"`,
+					code: `claude mcp add --transport http --scope user buzz "${url}"`,
 				},
 				{
 					...signIn(__("Start Claude Code, run this command and pick buzz.") + " " + allow),
@@ -170,7 +158,7 @@ export function guideSteps(id: AgentId, url: string): GuideStep[] {
 			return [
 				{
 					title: __("Run this in your terminal"),
-					code: `gemini mcp add --transport http buzz "${url}"`,
+					code: `gemini mcp add --transport http --scope user buzz "${url}"`,
 				},
 				{
 					...signIn(__("Start Gemini CLI and run this command.") + " " + allow),

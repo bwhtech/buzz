@@ -105,6 +105,7 @@ class TestAgentSignIn(McpTestCase):
 
 	def setUp(self):
 		super().setUp()
+		self.set_single_settings("OAuth Settings", enable_dynamic_client_registration=1)
 		self.user = self.fresh_user()
 
 	def test_an_agent_shows_up_when_it_signs_in_and_is_shut_out_when_disconnected(self):
@@ -125,6 +126,19 @@ class TestAgentSignIn(McpTestCase):
 		self.assertEqual(self.mcp_status(renewed), 401)
 		# Frappe 16 refuses with 403, later versions with 400.
 		self.assertIn(self.renew(client, renewed).status_code, (400, 403))
+
+	def test_disconnect_cancels_an_approval_the_agent_has_not_used_yet(self):
+		self.sign_in(self.register("Claude"))
+		second_install, cursor = self.register("Claude"), self.register("Cursor")
+		code, cursor_code = self.approve(second_install), self.approve(cursor)
+
+		with self.set_user(self.user):
+			disconnect_agent("Claude")
+
+		# Frappe 16 refuses with 403, later versions with 400.
+		self.assertIn(self.trade(second_install, code).status_code, (400, 403))
+		self.assertEqual(self.trade(cursor, cursor_code).status_code, 200)
+		self.assertEqual(self.agents(), [("Cursor", 1)])
 
 	def agents(self) -> list[tuple[str, int]]:
 		frappe.db.rollback()  # A new snapshot, to read what the test client committed.
@@ -156,6 +170,12 @@ class TestAgentSignIn(McpTestCase):
 		frappe.db.commit()  # nosemgrep: frappe-manual-commit -- removes what the HTTP sign-in committed
 
 	def sign_in(self, client: str) -> dict:
+		tokens = self.trade(client, self.approve(client))
+		self.assertEqual(tokens.status_code, 200, tokens.text)
+		return tokens.json
+
+	def approve(self, client: str) -> str:
+		"""The code Buzz hands the agent once its user allows access."""
 		query = {
 			"client_id": client,
 			"redirect_uri": REDIRECT_URI,
@@ -165,16 +185,16 @@ class TestAgentSignIn(McpTestCase):
 			"code_challenge_method": "S256",
 		}
 		approval = self.browser_post(f"/api/method/frappe.integrations.oauth2.approve?{urlencode(query)}")
-		code = parse_qs(urlparse(approval.headers["Location"]).query)["code"][0]
-		tokens = self.token_request(
+		return parse_qs(urlparse(approval.headers["Location"]).query)["code"][0]
+
+	def trade(self, client: str, code: str):
+		return self.token_request(
 			client,
 			grant_type="authorization_code",
 			code=code,
 			redirect_uri=REDIRECT_URI,
 			code_verifier=VERIFIER,
 		)
-		self.assertEqual(tokens.status_code, 200, tokens.text)
-		return tokens.json
 
 	def renew(self, client: str, tokens: dict):
 		return self.token_request(client, grant_type="refresh_token", refresh_token=tokens["refresh_token"])

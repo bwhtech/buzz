@@ -33,7 +33,12 @@ const openApp = (href: string) => window.location.assign(href)
 <template>
 	<div class="flex flex-col gap-5">
 		<div class="flex flex-wrap items-center justify-between gap-2">
-			<TabButtons v-if="agent.takesPrompt" v-model="method" :options="methodOptions" />
+			<TabButtons
+				v-if="agent.takesPrompt"
+				v-model="method"
+				:options="methodOptions"
+				:aria-label="__('Setup method')"
+			/>
 			<TabButtons v-model="access" :options="accessOptions" :aria-label="__('Access')" />
 		</div>
 

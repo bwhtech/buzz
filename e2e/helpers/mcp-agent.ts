@@ -14,7 +14,7 @@ export class McpAgent {
 	private constructor(
 		private readonly http: APIRequestContext,
 		private readonly baseURL: string,
-		private readonly clientId: string,
+		readonly clientId: string,
 		private readonly callback: Server,
 		private readonly redirectUri: string,
 	) {}

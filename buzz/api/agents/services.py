@@ -8,6 +8,7 @@ from buzz.mcp.token_scope import is_mcp_client
 
 SERVER_PATH = "/api/v2/method/buzz.mcp.endpoint.handle"
 TOKEN = "OAuth Bearer Token"
+APPROVAL = "OAuth Authorization Code"
 
 
 class AgentConnections:
@@ -29,7 +30,7 @@ class AgentConnections:
 		)
 
 	def agents(self) -> list[ConnectedAgent]:
-		installs = Counter(self.client_names().values())
+		installs = Counter(self.client_names(TOKEN, self.active).values())
 		return [
 			ConnectedAgent(name=name, installs=count)
 			for name, count in sorted(installs.items(), key=lambda item: item[0].casefold())
@@ -37,15 +38,25 @@ class AgentConnections:
 
 	def disconnect(self, name: str) -> None:
 		"""Revokes every sign-in under the name, which stops renewal as well as access."""
-		clients = [client for client, app_name in self.client_names().items() if app_name == name]
-		if clients:
-			frappe.db.set_value(TOKEN, {**self.active, "client": ("in", clients)}, "status", "Revoked")
+		# The agent can still trade an approval it has not used yet for a new token.
+		self.revoke(name, APPROVAL, {"user": self.user, "validity": "Valid"}, {"validity": "Invalid"})
+		self.revoke(name, TOKEN, self.active, {"status": "Revoked"})
 
-	def client_names(self) -> dict[str, str]:
-		signed_in = frappe.get_all(TOKEN, filters=self.active, pluck="client", distinct=True)
-		if not signed_in:
+	def revoke(self, name: str, doctype: str, filters: dict, values: dict) -> None:
+		names = self.client_names(doctype, filters)
+		clients = [client for client, app_name in names.items() if app_name == name]
+		if clients:
+			frappe.db.set_value(doctype, {**filters, "client": ("in", clients)}, values)
+
+	def client_names(self, doctype: str, filters: dict) -> dict[str, str]:
+		"""The app name of each MCP client that has a matching sign-in or approval."""
+		client_ids = frappe.get_all(doctype, filters=filters, pluck="client", distinct=True)
+		if not client_ids:
 			return {}
-		clients = frappe.get_all("OAuth Client", filters={"name": ("in", signed_in)}, fields=["*"])
+		fields = ["name", "app_name", "owner"]
+		if frappe.get_meta("OAuth Client").has_field("is_dynamic_client"):  # Not in Frappe 16.
+			fields.append("is_dynamic_client")
+		clients = frappe.get_all("OAuth Client", filters={"name": ("in", client_ids)}, fields=fields)
 		return {client.name: client.app_name for client in clients if is_mcp_client(client)}
 
 	@property

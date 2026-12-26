@@ -3,8 +3,9 @@ import { Button } from "frappe-ui"
 
 import BuzzLogo from "@/components/common/BuzzLogo.vue"
 
-import { logoForName, samplePrompts } from "./agentGuides"
+import { samplePrompts } from "./agentGuides"
 import AgentLogo from "./AgentLogo.vue"
+import { logoForName } from "./agentLogos"
 import CopyBlock from "./CopyBlock.vue"
 
 defineProps<{ name: string }>()

@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test"
+import { type APIRequestContext, expect, type Page, test } from "@playwright/test"
 
 import { AGENT_OWNER_EMAIL } from "../data/agents"
 import { newApiContext } from "../helpers/auth"
@@ -6,6 +6,7 @@ import { deleteDoc, getList, userId } from "../helpers/frappe"
 import { McpAgent } from "../helpers/mcp-agent"
 
 const AGENT = "E2E Agent"
+const AGENT_ACCESS = "**/buzz.api.agents.get_agent_access"
 
 const dialog = (page: Page) => page.getByRole("dialog")
 const connectButton = (page: Page) => page.getByRole("button", { name: "Connect your agent" })
@@ -26,29 +27,50 @@ async function openSteps(page: Page) {
 	await dialog(page).getByRole("button", { name: "Another agent" }).click()
 }
 
+async function deleteAll(
+	admin: APIRequestContext,
+	doctype: string,
+	filters: Record<string, [string, unknown]>,
+) {
+	const docs = await getList<{ name: string }>(admin, doctype, { filters, limit: 100 })
+	for (const { name } of docs) await deleteDoc(admin, doctype, name)
+}
+
 test.describe("Connect your agent", () => {
 	let agent: McpAgent
+
+	// Registered once: Frappe allows five registrations an address every ten minutes.
+	test.beforeAll(async ({ baseURL }) => {
+		agent = await McpAgent.register(baseURL!, AGENT)
+	})
 
 	// Each test starts signed out of every agent, whatever an earlier run left behind.
 	test.beforeEach(async ({ baseURL }) => {
 		const admin = await newApiContext(baseURL!)
 		const user = await userId(admin, AGENT_OWNER_EMAIL)
-		const signIns = await getList<{ name: string }>(admin, "OAuth Bearer Token", {
-			filters: { user: ["=", user!] },
-			limit: 100,
-		})
-		for (const { name } of signIns) await deleteDoc(admin, "OAuth Bearer Token", name)
+		await deleteAll(admin, "OAuth Bearer Token", { user: ["=", user!] })
 		await admin.dispose()
-		agent = await McpAgent.register(baseURL!, AGENT)
 	})
 
-	test.afterEach(() => agent.dispose())
+	test.afterAll(async ({ baseURL }) => {
+		if (!agent) return
+		const admin = await newApiContext(baseURL!)
+		const client = { client: ["=", agent.clientId] as [string, unknown] }
+		await deleteAll(admin, "OAuth Bearer Token", client)
+		await deleteAll(admin, "OAuth Authorization Code", client)
+		await deleteDoc(admin, "OAuth Client", agent.clientId)
+		await admin.dispose()
+		await agent.dispose()
+	})
 
 	test("lists an agent once it signs in, and shuts it out when disconnected", async ({
 		page,
 		context,
 	}) => {
 		await openSteps(page)
+		await expect(
+			page.getByRole("dialog", { name: "Connect another agent", exact: true }),
+		).toBeVisible()
 		const url = await serverUrl(page)
 
 		const consent = await context.newPage()
@@ -85,7 +107,7 @@ test.describe("Connect your agent", () => {
 		// Opening the dialog asks again. That answer is read now, and handed over after the disconnect.
 		const lateAnswer = Promise.withResolvers<void>()
 		const answerRead = Promise.withResolvers<void>()
-		await page.route("**/buzz.api.agents.get_agent_access", async (route) => {
+		await page.route(AGENT_ACCESS, async (route) => {
 			const response = await route.fetch()
 			answerRead.resolve()
 			await lateAnswer.promise
@@ -103,7 +125,7 @@ test.describe("Connect your agent", () => {
 		await dialog(page).getByRole("button", { name: "Disconnect", exact: true }).click()
 		await expect(dialog(page).getByRole("button", { name: "Another agent" })).toBeVisible()
 
-		const landed = page.waitForResponse("**/buzz.api.agents.get_agent_access")
+		const landed = page.waitForResponse(AGENT_ACCESS)
 		lateAnswer.resolve()
 		await (await landed).finished()
 		// The picker offers Back only while an agent is connected.
@@ -126,5 +148,31 @@ test.describe("Connect your agent", () => {
 		expect(editing.tools).toContain("manage_event")
 		expect(viewing.tools).toContain("get_event_view")
 		expect(viewing.tools).not.toContain("manage_event")
+	})
+
+	test("notices a sign-in when the check before it failed", async ({ page, context }) => {
+		await page.goto("/b/manage/events")
+		const opened = page.waitForResponse(AGENT_ACCESS)
+		await connectButton(page).click()
+		await (await opened).finished()
+
+		await page.route(AGENT_ACCESS, (route) => route.abort(), { times: 1 })
+		const failed = page.waitForEvent("requestfailed", (request) =>
+			request.url().includes("get_agent_access"),
+		)
+		// Held until the agent is in, so no check can land between the failed one and the sign-in.
+		const signedIn = Promise.withResolvers<void>()
+		await dialog(page).getByRole("button", { name: "Another agent" }).click()
+		await failed
+		await page.route(AGENT_ACCESS, async (route) => {
+			await signedIn.promise
+			await route.continue()
+		})
+		const consent = await context.newPage()
+		await agent.signIn(consent)
+		await consent.close()
+		signedIn.resolve()
+
+		await expect(dialog(page).getByRole("status")).toContainText(AGENT)
 	})
 })

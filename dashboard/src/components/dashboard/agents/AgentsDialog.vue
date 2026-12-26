@@ -41,12 +41,14 @@ const previousView = computed<View | null>(() => {
 	return view.value === "pick" && agents.value.length ? "list" : null
 })
 
+// The answer asked for on opening, as the page may have loaded long before.
+let refreshed: Promise<boolean>
 watch(
 	open,
 	(isOpen) => {
 		if (!isOpen) return
 		view.value = agents.value.length ? "list" : "pick"
-		refreshAgentAccess()
+		refreshed = refreshAgentAccess()
 	},
 	{ immediate: true },
 )
@@ -58,26 +60,24 @@ watch(agents, (list) => {
 
 function showSteps(id: AgentId) {
 	agentId.value = id
-	installsBefore = null
+	installsBefore = refreshed.then(countInstalls)
 	view.value = "steps"
 }
 
 // A sign-in finishes in another tab or app, so the steps ask the server whether one has landed.
 // Installs are compared, not names: a second Claude is listed under the same name as the first.
 // Signing in again to an install that is already connected changes neither, so the steps stay.
-let installsBefore: Map<string, number> | null = null
+// They are counted before the first check, which may already find the sign-in.
+let installsBefore: Promise<Map<string, number>>
+const countInstalls = () => new Map(agents.value.map(({ name, installs }) => [name, installs]))
 
 const visibility = useDocumentVisibility()
 const waiting = computed(
 	() => open.value && view.value === "steps" && visibility.value === "visible",
 )
 async function checkForSignIn() {
-	const refreshed = await refreshAgentAccess()
-	if (!refreshed || view.value !== "steps") return
-	// The first answer is the baseline: the page may have loaded long before the steps opened.
-	const before = (installsBefore ??= new Map(
-		agents.value.map(({ name, installs }) => [name, installs]),
-	))
+	const before = await installsBefore
+	if (!(await refreshAgentAccess()) || !waiting.value) return
 	const arrived = agents.value.find(({ name, installs }) => installs > (before.get(name) ?? 0))
 	if (!arrived) return
 	connectedName.value = arrived.name
@@ -93,24 +93,23 @@ watch(waiting, (isWaiting) => (isWaiting ? poll.resume() : poll.pause()))
 <template>
 	<Dialog v-model:open="open" size="xl">
 		<template #title>
-			<div class="flex min-h-7 items-center gap-1">
-				<Button
-					v-if="previousView"
-					class="-ml-2"
-					variant="ghost"
-					icon="lucide-chevron-left"
-					:label="__('Back')"
-					@click="view = previousView"
-				/>
-				<!-- The connected view shows this under the logos. -->
-				<h3
-					class="text-2xl-semibold leading-6 text-ink-gray-8"
-					:class="{ 'sr-only': view === 'connected' }"
-				>
-					{{ title }}
-				</h3>
-			</div>
+			<!-- The connected view shows this under the logos. -->
+			<h3
+				class="text-2xl-semibold leading-6 text-ink-gray-8"
+				:class="{ 'sr-only': view === 'connected' }"
+			>
+				{{ title }}
+			</h3>
 		</template>
+		<!-- Not in the title, which names the dialog. -->
+		<Button
+			v-if="previousView"
+			class="-ml-2 -mt-3 mb-3"
+			variant="ghost"
+			icon-left="lucide-chevron-left"
+			:label="__('Back')"
+			@click="view = previousView"
+		/>
 		<Transition name="view" mode="out-in">
 			<AgentList v-if="view === 'list'" :agents="agents" @another="view = 'pick'" />
 			<AgentPicker v-else-if="view === 'pick'" @pick="showSteps" />

@@ -4,8 +4,8 @@ import { nextTick, ref, useTemplateRef } from "vue"
 
 import { disconnectAgent, type ConnectedAgent } from "@/data/agents"
 
-import { logoForName } from "./agentGuides"
 import AgentLogo from "./AgentLogo.vue"
+import { logoForName } from "./agentLogos"
 
 defineProps<{ agents: ConnectedAgent[] }>()
 defineEmits<{ another: [] }>()
@@ -14,34 +14,35 @@ const confirming = ref<string | null>(null)
 const disconnecting = ref(false)
 
 // Asking and keeping swap the row's buttons, so focus moves to the one that takes their place:
-// Keep, or Disconnect again.
-const rows = useTemplateRef<HTMLElement[]>("rows")
+// Keep, or Disconnect again. Once an agent is gone, it moves to the row that takes its place.
+const list = useTemplateRef("list")
 async function confirm(name: string | null, index: number) {
 	confirming.value = name
 	await nextTick()
-	rows.value?.[index]?.querySelector("button")?.focus()
+	const row = list.value?.children[index] ?? list.value?.lastElementChild
+	row?.querySelector("button")?.focus()
 }
 
-async function disconnect(name: string) {
+async function disconnect(name: string, index: number) {
 	disconnecting.value = true
 	try {
 		await disconnectAgent(name)
-		confirming.value = null
 	} catch (error) {
 		toast.error((error as Error).message)
+		return
 	} finally {
 		disconnecting.value = false
 	}
+	await confirm(null, index)
 }
 </script>
 
 <template>
 	<div class="flex flex-col gap-4">
-		<ul class="divide-y divide-outline-gray-1" :aria-label="__('Connected agents')">
+		<ul ref="list" class="divide-y divide-outline-gray-1" :aria-label="__('Connected agents')">
 			<li
 				v-for="(agent, index) in agents"
 				:key="agent.name"
-				ref="rows"
 				class="flex min-h-14 items-center gap-3 py-2"
 			>
 				<span
@@ -69,7 +70,7 @@ async function disconnect(name: string) {
 						theme="red"
 						:label="__('Disconnect')"
 						:loading="disconnecting"
-						@click="disconnect(agent.name)"
+						@click="disconnect(agent.name, index)"
 					/>
 				</div>
 				<template v-else>
@@ -91,7 +92,12 @@ async function disconnect(name: string) {
 			<p class="text-sm text-ink-gray-6">
 				{{ __("Disconnecting signs it out on every device.") }}
 			</p>
-			<Button icon-left="lucide-plus" :label="__('Connect another')" @click="$emit('another')" />
+			<Button
+				icon-left="lucide-plus"
+				:label="__('Connect another')"
+				:disabled="disconnecting"
+				@click="$emit('another')"
+			/>
 		</div>
 	</div>
 </template>
