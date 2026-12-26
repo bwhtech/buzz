@@ -12,6 +12,7 @@ import {
 import { computed, ref, useTemplateRef, watch } from "vue"
 import { useRoute } from "vue-router"
 
+import AgentsButton from "@/components/dashboard/agents/AgentsButton.vue"
 import CommandPaletteDialog from "@/components/dashboard/command-palette/CommandPaletteDialog.vue"
 import { paletteOpen } from "@/components/dashboard/command-palette/paletteOpen"
 import ManagerSidebarHeader from "@/components/dashboard/ManagerSidebarHeader.vue"
@@ -149,6 +150,7 @@ watch(headerKey, (key, previous) => {
 
 				<div class="mt-auto flex flex-col gap-2 px-2 py-2">
 					<WhatsNewCard />
+					<AgentsButton />
 					<NotificationsPanel />
 					<SidebarItem
 						:label="discoverEvents.label"

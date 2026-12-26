@@ -5,6 +5,7 @@ const authFile = "e2e/.auth/user.json"
 const frontdeskFile = "e2e/.auth/frontdesk.json"
 const ticketsAttendeeFile = "e2e/.auth/tickets-attendee.json"
 const settingsUserFile = "e2e/.auth/settings-user.json"
+const agentOwnerFile = "e2e/.auth/agent-owner.json"
 const baseURL = process.env.BASE_URL || "http://buzz.test:8000"
 
 /**
@@ -77,7 +78,7 @@ export default defineConfig({
 		{
 			name: "chromium",
 			testIgnore:
-				/guest-booking|custom-forms|form-builder|event-proposal|login-modal|check-in|tickets|language|user-settings|ticket-holds|offline-payment|coupons|add-host|registration-requests|onboarding/,
+				/guest-booking|custom-forms|form-builder|event-proposal|login-modal|check-in|tickets|language|user-settings|ticket-holds|offline-payment|coupons|add-host|registration-requests|onboarding|agents/,
 			use: {
 				...devices["Desktop Chrome"],
 				storageState: authFile,
@@ -177,6 +178,24 @@ export default defineConfig({
 				storageState: settingsUserFile,
 			},
 			dependencies: ["user-settings-setup"],
+		},
+		{
+			name: "agents-setup",
+			testMatch: /agents\.setup\.ts/,
+			use: {
+				storageState: authFile,
+			},
+			dependencies: ["users-setup"],
+		},
+		{
+			// Its own user: the spec signs agents in and out of the session user's account.
+			name: "agents-chromium",
+			testMatch: /agents\.spec\.ts/,
+			use: {
+				...devices["Desktop Chrome"],
+				storageState: agentOwnerFile,
+			},
+			dependencies: ["agents-setup"],
 		},
 		{
 			name: "language-setup",
