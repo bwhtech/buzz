@@ -69,7 +69,7 @@ const openApp = (href: string) => window.location.assign(href)
 						<h4 class="text-base font-medium text-ink-gray-9">{{ step.title }}</h4>
 						<p v-if="step.body" class="text-p-sm text-ink-gray-7">{{ step.body }}</p>
 					</div>
-					<CopyBlock v-if="step.code" :text="step.code" />
+					<CopyBlock v-if="step.code" :key="step.code" :text="step.code" />
 					<template v-if="step.link">
 						<Button
 							v-if="isWebLink(step.link.href)"
@@ -89,8 +89,40 @@ const openApp = (href: string) => window.location.assign(href)
 			</li>
 		</ol>
 
-		<p class="border-t border-outline-gray-1 pt-4 text-sm text-ink-gray-6">
-			{{ __("This window updates by itself once you have signed in.") }}
+		<p
+			class="flex items-center gap-2.5 border-t border-outline-gray-1 pt-4 text-sm text-ink-gray-6"
+		>
+			<span
+				class="pulse relative size-1.5 shrink-0 rounded-full bg-surface-green-6"
+				aria-hidden="true"
+			/>
+			{{ __("Waiting for you to sign in. This updates by itself.") }}
 		</p>
 	</div>
 </template>
+
+<style scoped>
+/* A ring that leaves the dot, so the wait reads as live. */
+.pulse::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	background: inherit;
+	animation: ring 2s cubic-bezier(0.23, 1, 0.32, 1) infinite;
+}
+@keyframes ring {
+	from {
+		opacity: 0.6;
+	}
+	to {
+		opacity: 0;
+		transform: scale(3.2);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.pulse::after {
+		animation: none;
+	}
+}
+</style>

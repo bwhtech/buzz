@@ -1,68 +1,51 @@
 <script setup lang="ts">
 import { useDocumentVisibility, useTimeoutPoll } from "@vueuse/core"
-import { Button, Dialog } from "frappe-ui"
-import { computed, ref, watch } from "vue"
+import { Button, Dialog, toast } from "frappe-ui"
+import { DialogTitle } from "reka-ui"
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue"
 
-import { agentAccess, refreshAgentAccess } from "@/data/agents"
+import { agentAccess, disconnectAgent, refreshAgentAccess } from "@/data/agents"
 
 import AgentConnected from "./AgentConnected.vue"
 import { agentOptions, type AgentId } from "./agentGuides"
-import AgentList from "./AgentList.vue"
-import AgentPicker from "./AgentPicker.vue"
+import AgentSidebar from "./AgentSidebar.vue"
 import AgentSteps from "./AgentSteps.vue"
 
 const POLL_MS = 3000
-
-type View = "pick" | "steps" | "connected" | "list"
 
 const open = defineModel<boolean>("open", { required: true })
 
 const agents = computed(() => agentAccess.value?.agents ?? [])
 const serverUrl = computed(() => agentAccess.value?.server_url ?? "")
 
-const view = ref<View>("pick")
-const agentId = ref<AgentId>("claude")
-const agent = computed(() => agentOptions().find((option) => option.id === agentId.value)!)
-const connectedName = ref("")
+// The pane shows a connected agent, or else the steps to connect one.
+const connectedName = ref<string | null>(null)
+const guideId = ref<AgentId>("claude")
+const guide = computed(() => agentOptions().find(({ id }) => id === guideId.value)!)
+// Set while the agent on screen is one whose sign-in was just noticed.
+const justConnected = ref(false)
 
 const title = computed(() => {
-	if (view.value === "list") return __("Agents")
-	if (view.value === "steps") {
-		return agentId.value === "other"
-			? __("Connect another agent")
-			: __("Connect {0}", [agent.value.name])
-	}
-	if (view.value === "connected") return __("{0} is connected", [connectedName.value])
-	return __("Connect your agent")
+	if (connectedName.value) return connectedName.value
+	return guideId.value === "other"
+		? __("Connect another agent")
+		: __("Connect {0}", [guide.value.name])
 })
 
-const previousView = computed<View | null>(() => {
-	if (view.value === "steps") return "pick"
-	return view.value === "pick" && agents.value.length ? "list" : null
-})
+function showConnected(name: string, isNew = false) {
+	connectedName.value = name
+	justConnected.value = isNew
+}
+
+function showGuide(id: AgentId) {
+	guideId.value = id
+	connectedName.value = null
+	justConnected.value = false
+	installsBefore = refreshed.then(countInstalls)
+}
 
 // The answer asked for on opening, as the page may have loaded long before.
 let refreshed: Promise<boolean>
-watch(
-	open,
-	(isOpen) => {
-		if (!isOpen) return
-		view.value = agents.value.length ? "list" : "pick"
-		refreshed = refreshAgentAccess()
-	},
-	{ immediate: true },
-)
-
-// Disconnecting the last one leaves nothing to list.
-watch(agents, (list) => {
-	if (view.value === "list" && !list.length) view.value = "pick"
-})
-
-function showSteps(id: AgentId) {
-	agentId.value = id
-	installsBefore = refreshed.then(countInstalls)
-	view.value = "steps"
-}
 
 // A sign-in finishes in another tab or app, so the steps ask the server whether one has landed.
 // Installs are compared, not names: a second Claude is listed under the same name as the first.
@@ -71,73 +54,135 @@ function showSteps(id: AgentId) {
 let installsBefore: Promise<Map<string, number>>
 const countInstalls = () => new Map(agents.value.map(({ name, installs }) => [name, installs]))
 
-const visibility = useDocumentVisibility()
-const waiting = computed(
-	() => open.value && view.value === "steps" && visibility.value === "visible",
+watch(
+	open,
+	(isOpen) => {
+		if (!isOpen) return
+		refreshed = refreshAgentAccess()
+		if (agents.value.length) showConnected(agents.value[0].name)
+		else showGuide("claude")
+	},
+	{ immediate: true },
 )
+
+// The agent on screen is gone, and the button that had focus with it: the one that takes its
+// place in the list is next.
+const sidebar = useTemplateRef("sidebar")
+watch(agents, async (list, before) => {
+	const name = connectedName.value
+	if (!name || list.some((agent) => agent.name === name)) return
+	const next = list[before.findIndex((agent) => agent.name === name)] ?? list.at(-1)
+	if (next) showConnected(next.name)
+	else showGuide(guideId.value)
+	await nextTick()
+	sidebar.value?.focusSelected()
+})
+
+const visibility = useDocumentVisibility()
+const waiting = computed(() => open.value && !connectedName.value && visibility.value === "visible")
 async function checkForSignIn() {
 	const before = await installsBefore
 	if (!(await refreshAgentAccess()) || !waiting.value) return
 	const arrived = agents.value.find(({ name, installs }) => installs > (before.get(name) ?? 0))
-	if (!arrived) return
-	connectedName.value = arrived.name
-	view.value = "connected"
+	if (arrived) showConnected(arrived.name, true)
 }
 const poll = useTimeoutPoll(checkForSignIn, POLL_MS, {
 	immediate: false,
 	immediateCallback: true,
 })
-watch(waiting, (isWaiting) => (isWaiting ? poll.resume() : poll.pause()))
+watch(waiting, (isWaiting) => (isWaiting ? poll.resume() : poll.pause()), { immediate: true })
+
+const disconnecting = ref<string | null>(null)
+async function disconnect(name: string) {
+	disconnecting.value = name
+	try {
+		await disconnectAgent(name)
+	} catch (error) {
+		toast.error((error as Error).message)
+	} finally {
+		if (disconnecting.value === name) disconnecting.value = null
+	}
+}
+
+const pane = useTemplateRef("pane")
+watch([connectedName, guideId], () => pane.value?.scrollTo({ top: 0 }), { flush: "post" })
 </script>
 
 <template>
-	<Dialog v-model:open="open" size="xl">
-		<template #title>
-			<!-- The connected view shows this under the logos. -->
-			<h3
-				class="text-2xl-semibold leading-6 text-ink-gray-8"
-				:class="{ 'sr-only': view === 'connected' }"
+	<Dialog v-model:open="open" size="3xl" bare>
+		<div class="flex h-[min(34rem,calc(100dvh-6rem))]">
+			<div
+				class="flex w-60 shrink-0 flex-col overflow-y-auto border-r border-outline-gray-1 bg-surface-gray-1 p-2"
 			>
-				{{ title }}
-			</h3>
-		</template>
-		<!-- Not in the title, which names the dialog. -->
-		<Button
-			v-if="previousView"
-			class="-ml-2 -mt-3 mb-3"
-			variant="ghost"
-			icon-left="lucide-chevron-left"
-			:label="__('Back')"
-			@click="view = previousView"
-		/>
-		<Transition name="view" mode="out-in">
-			<AgentList v-if="view === 'list'" :agents="agents" @another="view = 'pick'" />
-			<AgentPicker v-else-if="view === 'pick'" @pick="showSteps" />
-			<AgentSteps v-else-if="view === 'steps'" :agent="agent" :server-url="serverUrl" />
-			<AgentConnected v-else :name="connectedName" @another="view = 'pick'" @done="open = false" />
-		</Transition>
+				<DialogTitle as="h2" class="px-2 pb-3 pt-2.5 text-lg font-semibold text-ink-gray-9">
+					{{ __("Agents") }}
+				</DialogTitle>
+				<AgentSidebar
+					ref="sidebar"
+					:agents="agents"
+					:connected-name="connectedName"
+					:guide-id="guideId"
+					@connected="showConnected"
+					@guide="showGuide"
+				/>
+				<p v-if="!agents.length" class="mt-auto px-2 pb-2 pt-4 text-p-sm text-ink-gray-6">
+					{{ __("Ask it about your events, guests and talks, and have it make changes for you.") }}
+				</p>
+			</div>
+
+			<div ref="pane" class="min-w-0 flex-1 overflow-y-auto p-6">
+				<div class="mb-5 flex items-start justify-between gap-4">
+					<div class="flex min-w-0 flex-col gap-1.5">
+						<h3 class="truncate text-xl font-semibold text-ink-gray-9">{{ title }}</h3>
+						<p v-if="!connectedName" class="text-sm text-ink-gray-6">{{ guide.where }}</p>
+					</div>
+					<Button variant="ghost" icon="lucide-x" :label="__('Close')" @click="open = false" />
+				</div>
+				<p class="sr-only" role="status">
+					{{ justConnected ? __("{0} is connected", [connectedName]) : "" }}
+				</p>
+				<div class="relative">
+					<!-- Browsing the list is instant. Only a sign-in that lands crossfades. -->
+					<Transition name="settle" :css="justConnected">
+						<AgentConnected
+							v-if="connectedName"
+							:key="connectedName"
+							:name="connectedName"
+							:is-new="justConnected"
+							:disconnecting="disconnecting === connectedName"
+							@disconnect="disconnect(connectedName)"
+						/>
+						<!-- One for all guides, so "View only" stays picked from one agent to the next. -->
+						<AgentSteps v-else :agent="guide" :server-url="serverUrl" />
+					</Transition>
+				</div>
+			</div>
+		</div>
 	</Dialog>
 </template>
 
 <style scoped>
-.view-enter-active {
+.settle-enter-active {
 	transition:
-		opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 240ms cubic-bezier(0.23, 1, 0.32, 1),
+		filter 240ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-.view-leave-active {
-	transition: opacity 80ms ease-out;
+.settle-leave-active {
+	position: absolute;
+	inset: 0 0 auto;
+	transition:
+		opacity 120ms cubic-bezier(0.23, 1, 0.32, 1),
+		filter 120ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-.view-enter-from {
+.settle-enter-from,
+.settle-leave-to {
 	opacity: 0;
-	transform: translateX(8px);
-}
-.view-leave-to {
-	opacity: 0;
+	filter: blur(2px);
 }
 @media (prefers-reduced-motion: reduce) {
-	.view-enter-from {
-		transform: none;
+	.settle-enter-from,
+	.settle-leave-to {
+		filter: none;
 	}
 }
 </style>

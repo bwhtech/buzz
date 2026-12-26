@@ -11,6 +11,14 @@ const AGENT_ACCESS = "**/buzz.api.agents.get_agent_access"
 const dialog = (page: Page) => page.getByRole("dialog")
 const connectButton = (page: Page) => page.getByRole("button", { name: "Connect your agent" })
 
+const agentRow = (page: Page) =>
+	dialog(page).getByRole("button", { name: `${AGENT} Connected`, exact: true })
+const disconnectButton = (page: Page) =>
+	dialog(page).getByRole("button", { name: "Hold to disconnect" })
+
+// Longer than the second a disconnect takes.
+const HOLD_MS = 1200
+
 /** The server URL as the dialog shows it, which is the one a person pastes into their agent. */
 async function serverUrl(page: Page): Promise<string> {
 	const url = await dialog(page)
@@ -68,9 +76,7 @@ test.describe("Connect your agent", () => {
 		context,
 	}) => {
 		await openSteps(page)
-		await expect(
-			page.getByRole("dialog", { name: "Connect another agent", exact: true }),
-		).toBeVisible()
+		await expect(page.getByRole("dialog", { name: "Agents", exact: true })).toBeVisible()
 		const url = await serverUrl(page)
 
 		const consent = await context.newPage()
@@ -82,11 +88,15 @@ test.describe("Connect your agent", () => {
 
 		await page.reload()
 		await page.getByRole("button", { name: "Agents", exact: true }).click()
-		await dialog(page)
-			.getByRole("button", { name: `Disconnect ${AGENT}` })
-			.click()
-		await dialog(page).getByRole("button", { name: "Disconnect", exact: true }).click()
-		await expect(dialog(page).getByRole("listitem")).toHaveCount(0)
+		// Letting go early must cancel, so wait until a hold would have finished.
+		await disconnectButton(page).click()
+		await page.waitForTimeout(HOLD_MS)
+		expect((await agent.listTools(url)).status).toBe(200)
+
+		await disconnectButton(page).click({ delay: HOLD_MS })
+		await expect(agentRow(page)).toBeHidden()
+		// The button went with the agent, so focus moves to the row that is now selected.
+		await expect(dialog(page).getByRole("button", { name: "Claude", exact: true })).toBeFocused()
 
 		expect((await agent.listTools(url)).status).toBe(401)
 		await page.reload()
@@ -116,20 +126,13 @@ test.describe("Connect your agent", () => {
 		await agentsButton.click()
 		await answerRead.promise
 
-		await dialog(page).getByRole("button", { name: "Connect another" }).click()
-		await expect(dialog(page).getByRole("button", { name: "Another agent" })).toBeVisible()
-		await dialog(page).getByRole("button", { name: "Back" }).click()
-		await dialog(page)
-			.getByRole("button", { name: `Disconnect ${AGENT}` })
-			.click()
-		await dialog(page).getByRole("button", { name: "Disconnect", exact: true }).click()
-		await expect(dialog(page).getByRole("button", { name: "Another agent" })).toBeVisible()
+		await disconnectButton(page).press("Enter", { delay: HOLD_MS })
+		await expect(agentRow(page)).toBeHidden()
 
 		const landed = page.waitForResponse(AGENT_ACCESS)
 		lateAnswer.resolve()
 		await (await landed).finished()
-		// The picker offers Back only while an agent is connected.
-		await expect(dialog(page).getByRole("button", { name: "Back" })).toBeHidden()
+		await expect(agentRow(page)).toBeHidden()
 		await page.keyboard.press("Escape")
 		await expect(connectButton(page)).toBeVisible()
 	})
