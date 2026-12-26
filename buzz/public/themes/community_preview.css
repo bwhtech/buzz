@@ -56,6 +56,13 @@
 	font-size: 12px;
 }
 
+/* The window is cropped, not scrolled, and its bottom fade must cover the dates too */
+.preview-window .team-day-heading {
+	position: relative;
+	top: 0;
+	z-index: auto;
+}
+
 .preview-window .team-map {
 	height: 200px;
 	border-top: 0;
