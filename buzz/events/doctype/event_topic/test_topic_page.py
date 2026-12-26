@@ -46,3 +46,13 @@ class TestTopicPage(IntegrationTestCase):
 
 	def test_past_lists_only_the_topics_events(self):
 		self.assertEqual(event_titles(self.context()["past_days"]), ["Past Topic Meetup"])
+
+	def test_stats_do_not_count_a_missing_team_as_a_host(self):
+		topic = EventTopicFactory.create(is_published=1)
+		for _ in range(2):
+			event = BuzzEventFactory.create(start_date=add_days(today(), 7), topics=[{"topic": topic.name}])
+		event.db_set("team", None)
+
+		stats = TopicPage(topic).stats()
+
+		self.assertEqual([stat["value"] for stat in stats if stat["label"] in ("host", "hosts")], [1])
