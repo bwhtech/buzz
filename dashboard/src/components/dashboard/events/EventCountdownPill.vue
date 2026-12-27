@@ -58,9 +58,9 @@ const countdown = computed(() => {
 		</template>
 
 		<span v-if="isLive" class="text-xs text-inherit">Live</span>
-		<template v-else>
-			<span class="text-xs text-inherit">Starting in</span>
-			<span class="text-xs font-semibold tabular-nums text-ink-gray-8">{{ countdown }}</span>
-		</template>
+		<span v-else class="flex items-center gap-1 text-xs">
+			<span>Starting in</span>
+			<span class="font-semibold tabular-nums text-ink-gray-8">{{ countdown }}</span>
+		</span>
 	</Badge>
 </template>

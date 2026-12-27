@@ -63,7 +63,7 @@ test.describe("as a guest", () => {
 
 		await page.getByRole("link", { name: "Create a community" }).first().click()
 		await page.getByLabel("Email").fill(SETTINGS_EMAIL)
-		await page.getByLabel("Password").fill(SETTINGS_PASSWORD)
+		await page.getByRole("textbox", { name: "Password" }).fill(SETTINGS_PASSWORD)
 		await page.getByRole("button", { name: "Login", exact: true }).click()
 		await expect(page.getByRole("heading", { name: "Set up your community" })).toBeVisible()
 	})

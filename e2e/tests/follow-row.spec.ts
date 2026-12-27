@@ -91,7 +91,7 @@ test.describe("as a guest", () => {
 		await page.locator(".follow-row").getByRole("link", { name: "Follow", exact: true }).click()
 
 		await page.getByLabel("Email").fill(SETTINGS_EMAIL)
-		await page.getByLabel("Password").fill(SETTINGS_PASSWORD)
+		await page.getByRole("textbox", { name: "Password" }).fill(SETTINGS_PASSWORD)
 		await page.getByRole("button", { name: "Login", exact: true }).click()
 
 		await expect(page.getByRole("button", { name: "Following" })).toBeVisible()

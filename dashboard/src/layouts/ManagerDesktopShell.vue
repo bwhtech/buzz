@@ -177,9 +177,9 @@ watch(headerKey, (key, previous) => {
 				class="relative flex h-full flex-col overflow-hidden rounded-l-6 bg-surface-elevation-1 shadow-base"
 			>
 				<PageHeaderTarget v-if="!fullScreen" />
-				<div class="relative min-h-0 flex-1 overflow-y-auto">
+				<main class="relative min-h-0 flex-1 overflow-y-auto">
 					<router-view :key="$route.params.eventId as string" />
-				</div>
+				</main>
 				<WorkspaceOpening />
 			</div>
 		</div>
