@@ -85,18 +85,25 @@ class HostCards:
 	@cached_property
 	def event_counts(self) -> Counter:
 		"""The number the team's own page shows: its events, and those it lists from other sites."""
-		counts = Counter(self.external_events)
+		counts = Counter(self.external_event_counts)
 		for row in self.own_events:
 			counts[row.team] += row.events
 		return counts
 
 	@cached_property
-	def external_events(self) -> list[str]:
+	def external_event_counts(self) -> dict[str, int]:
 		teams = [name for name, row in self.team_rows.items() if row.accept_community_submissions]
 		if not teams:
-			return []
-		filters = {"community": ["in", teams], "status": "Approved", "is_external_event": 1}
-		return frappe.get_all("Community Event Request", filters=filters, pluck="community")
+			return {}
+		request = frappe.qb.DocType("Community Event Request")
+		return dict(
+			frappe.qb.from_(request)
+			.select(request.community, Count("*"))
+			.where((request.status == "Approved") & (request.is_external_event == 1))
+			.where(request.community.isin(teams))
+			.groupby(request.community)
+			.run()
+		)
 
 	@cached_property
 	def city_counts(self) -> dict[str, Counter]:

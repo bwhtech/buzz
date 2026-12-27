@@ -70,7 +70,9 @@ function hostFollows({ hosts, labels, is_guest }: HostCards, sheet?: DocumentFra
 			const { wanted, failed } = host
 			const followers = host.followers + Number(wanted) - Number(host.following)
 			const label = followers === 1 ? labels.one_follower : labels.followers
-			counts.push(label.replace("{0}", followers.toLocaleString(document.documentElement.lang)))
+			counts.push(
+				label.replace("{0}", followers.toLocaleString(document.documentElement.lang || undefined)),
+			)
 			button.textContent = failed ? labels.retry : wanted ? labels.following : labels.follow
 			button.dataset.variant = wanted || failed ? "outline" : "solid"
 			button.toggleAttribute("data-failed", Boolean(failed))
@@ -208,7 +210,8 @@ function mountCard(rows: Map<HTMLElement, number>, { addDetails }: Follows) {
 		box.setAttribute("role", "dialog")
 		box.addEventListener("pointerenter", settle)
 		box.addEventListener("pointerleave", closeSoon)
-		document.querySelector(ROWS)?.append(box)
+		// Straight after the rows, so Tab goes on to whatever follows them
+		document.querySelector(`${ROWS} .host-list`)?.after(box)
 		return box
 	}
 
@@ -295,14 +298,21 @@ function mountCard(rows: Map<HTMLElement, number>, { addDetails }: Follows) {
 		const target = event.shiftKey
 			? stops[position - 1]
 			: (stops[position + 1] ?? order[order.indexOf(row) + 1])
-		if (!target) return
+		// Focus may leave the page here, which fires no focusin
+		if (!target) return void setTimeout(() => owns(document.activeElement) || close(true))
 		event.preventDefault()
 		target.focus()
 	})
 	document.addEventListener("focusin", (event) => owns(event.target) || close(true))
 	document.addEventListener("pointerdown", (event) => owns(event.target) || close())
 	// Tabbing to a row can scroll it into view, and then the card stays with it
-	addEventListener("scroll", () => (hasKeyboardFocus() ? place() : close()), { passive: true })
+	const follow = () => {
+		const row = active?.getBoundingClientRect()
+		const visible = row && row.bottom > 0 && row.top < innerHeight
+		if (focusInCard() || (visible && hasKeyboardFocus())) place()
+		else close()
+	}
+	addEventListener("scroll", follow, { passive: true })
 	addEventListener("resize", () => close(true))
 }
 
