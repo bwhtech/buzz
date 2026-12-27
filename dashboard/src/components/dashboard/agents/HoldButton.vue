@@ -62,7 +62,7 @@ function clickWithoutPress(event: MouseEvent) {
 <style scoped>
 .hold {
 	transition:
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 160ms var(--ease-out),
 		background-color 150ms;
 }
 .hold[data-holding] {
@@ -71,7 +71,7 @@ function clickWithoutPress(event: MouseEvent) {
 /* Slow while deciding, quick to let go. */
 .fill {
 	clip-path: inset(0 100% 0 0);
-	transition: clip-path 200ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: clip-path 200ms var(--ease-out);
 }
 .hold[data-holding] .fill {
 	clip-path: inset(0);

@@ -166,15 +166,15 @@ watch([connectedName, guideId], () => pane.value?.scrollTo({ top: 0 }), { flush:
 <style scoped>
 .settle-enter-active {
 	transition:
-		opacity 240ms cubic-bezier(0.23, 1, 0.32, 1),
-		filter 240ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 240ms var(--ease-out),
+		filter 240ms var(--ease-out);
 }
 .settle-leave-active {
 	position: absolute;
 	inset: 0 0 auto;
 	transition:
-		opacity 120ms cubic-bezier(0.23, 1, 0.32, 1),
-		filter 120ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 120ms var(--ease-out),
+		filter 120ms var(--ease-out);
 }
 .settle-enter-from,
 .settle-leave-to {

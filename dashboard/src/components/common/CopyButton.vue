@@ -32,9 +32,9 @@ async function copy() {
 .idle,
 .done {
 	transition:
-		opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
-		filter 160ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 160ms var(--ease-out),
+		transform 160ms var(--ease-out),
+		filter 160ms var(--ease-out);
 }
 .done,
 [data-copied] .idle {
