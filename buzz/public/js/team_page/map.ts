@@ -116,6 +116,7 @@ export class TeamMap {
 	}
 
 	filterByCountry(country: string) {
+		if (country === this.country) return
 		this.country = country
 		for (const pin of this.pins) {
 			pin.element.toggleAttribute("data-dimmed", Boolean(country) && pin.country !== country)

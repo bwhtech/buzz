@@ -67,6 +67,8 @@ function fadeInCards() {
 	for (const card of document.querySelectorAll(
 		"[data-panel]:not([hidden]) [data-event-card]:not([hidden])",
 	)) {
+		// A big community has hundreds; only the ones on screen are worth animating
+		if (card.getBoundingClientRect().top > innerHeight) break
 		card.animate([from, { opacity: 1, transform: "none" }], { duration: 180, easing: EASE_OUT })
 	}
 }
@@ -138,8 +140,8 @@ function showDayChip() {
 function scrollToList(withPointer: boolean) {
 	if (calendarElement!.closest(".preview-window")) return
 	const { top } = dayChip.getBoundingClientRect()
-	const navbarHeight = document.querySelector<HTMLElement>(".buzz-navbar")?.offsetHeight || 0
-	if (top >= navbarHeight && top < innerHeight - 120) return
+	const covered = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0
+	if (top >= covered && top < innerHeight - 120) return
 	const smooth = withPointer && !reducedMotion.matches
 	dayChip.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" })
 }

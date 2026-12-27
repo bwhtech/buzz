@@ -47,7 +47,7 @@ class TeamMap:
 			"upcoming_count": len(self.upcoming),
 			"page_data": {
 				"upcoming": script_cards(self.upcoming),
-				"past": script_cards(self.past),
+				"past": [{"date": card["date"]} for card in self.past],
 				"today": today(),
 				"time_zone_countries": self.time_zone_countries(),
 			},

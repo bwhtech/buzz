@@ -95,11 +95,16 @@ export class MonthCalendar {
 	}
 
 	// direction is -1 or 1 to slide the new month in, 0 for keyboard moves.
+	// Arabic and Persian read the grid from right to left.
+	private get inlineSign(): number {
+		return getComputedStyle(this.grid).direction === "rtl" ? -1 : 1
+	}
+
 	private showMonth(month: Date, direction: number) {
 		this.month = month
 		this.render()
 		if (!direction) return
-		const shift = reducedMotion.matches ? 0 : Math.sign(direction) * 12
+		const shift = reducedMotion.matches ? 0 : Math.sign(direction) * 12 * this.inlineSign
 		this.grid.animate(
 			[
 				{ opacity: 0, transform: `translateX(${shift}px)` },
@@ -128,7 +133,8 @@ export class MonthCalendar {
 		// With a modifier these are the browser's own shortcuts
 		if (event.altKey || event.ctrlKey || event.metaKey) return
 		const from = (event.target as HTMLElement).dataset.date
-		const days = DAY_STEPS[event.key]
+		const sideways = event.key === "ArrowLeft" || event.key === "ArrowRight"
+		const days = DAY_STEPS[event.key] * (sideways ? this.inlineSign : 1)
 		const months = MONTH_STEPS[event.key]
 		if (!from || (!days && !months)) return
 		event.preventDefault()

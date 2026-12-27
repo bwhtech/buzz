@@ -349,8 +349,8 @@ button.calendar-day[aria-pressed="true"]:not([aria-disabled="true"]) {
 }
 
 /* Clears the sticky header when a pick scrolls to its chip. */
-:root:has(.timeline-day-chip) {
-	scroll-padding-top: 76px;
+:root {
+	scroll-padding-top: calc(76px + var(--follow-row-height, 0px));
 }
 
 /* The chosen date, over the list it narrowed. */

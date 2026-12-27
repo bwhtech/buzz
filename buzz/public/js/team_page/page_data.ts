@@ -12,7 +12,8 @@ export interface EventCard {
 
 export interface PageData {
 	upcoming: EventCard[]
-	past: EventCard[]
+	// Only their days are marked on the calendar; the list itself is in the markup
+	past: { date: string }[]
 	today: string
 	time_zone_countries: Record<string, string>
 }
