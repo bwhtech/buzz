@@ -43,16 +43,6 @@ const syncStatus = computed(() => {
 	return checkedIn.value ? __("Offline · 1 to send") : __("Offline")
 })
 
-const PHONE_APPS = [
-	["lucide-calendar", "bg-[#f97316]"],
-	["lucide-camera", "bg-[#52525b]"],
-	["lucide-mail", "bg-[#3b82f6]"],
-	["lucide-map", "bg-[#22c55e]"],
-	["lucide-image", "bg-[#ec4899]"],
-	["lucide-file-text", "bg-[#eab308]"],
-	["lucide-settings", "bg-[#71717a]"],
-]
-
 // Where the pointer rests at each step, from the panel's top right corner so it holds at
 // any sidebar width.
 const POINTER: Record<string, [right: number, top: number][]> = {
@@ -160,27 +150,23 @@ const pointerGone = computed(() => props.entry.id === "offline-check-in" && chec
 			</span>
 		</template>
 
-		<!-- A phone's home screen: it keeps its own colours in dark mode. -->
+		<!-- The other apps stay blank, so Buzz is the only thing that stands out. -->
 		<span
 			v-else-if="entry.id === 'check-in-app'"
-			class="absolute left-1/2 top-2.5 h-40 w-[132px] -translate-x-1/2 rounded-t-[18px] bg-[#111] p-[3px] pb-0 shadow-md"
+			class="absolute left-1/2 top-2.5 h-40 w-[136px] -translate-x-1/2 rounded-t-[20px] bg-[#171717] p-[3px] pb-0 shadow-md dark:bg-[#4a4a4a]"
 		>
 			<span
-				class="grid h-full grid-cols-4 content-start gap-x-2 gap-y-1.5 rounded-t-[15px] bg-gradient-to-b from-[#3b32a8] to-[#6d6af5] px-3 pt-3"
+				class="relative grid h-full grid-cols-4 content-start gap-x-2.5 gap-y-2 rounded-t-[17px] bg-surface-elevation-1 px-3 pt-[19px]"
 			>
 				<span
-					v-for="[icon, tint] in PHONE_APPS"
-					:key="icon"
-					class="grid aspect-square place-items-center rounded-[5px] text-white"
-					:class="tint"
-				>
-					<span :class="icon" class="size-2.5" />
-				</span>
+					class="absolute left-1/2 top-[5px] h-[7px] w-[30px] -translate-x-1/2 rounded-full bg-[#171717] dark:bg-[#4a4a4a]"
+				/>
+				<span v-for="app in 7" :key="app" class="aspect-square rounded-[5px] bg-surface-gray-3" />
 				<!-- Bound, so Vite leaves the app's public path alone. -->
 				<img
 					:src="'/assets/buzz/images/buzz-logo-rounded.png'"
 					alt=""
-					class="aspect-square w-full rounded-[5px] ring-1 ring-white/70 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)]"
+					class="aspect-square w-full rounded-[5px] ring-outline-gray-3 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] dark:ring-1"
 					:class="step >= 1 ? 'scale-100 opacity-100' : 'scale-50 opacity-0'"
 				/>
 			</span>
