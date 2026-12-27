@@ -26,6 +26,13 @@ test("a community's email reaches its event page only once it is turned on", asy
 		is_published: 1,
 	})
 
+	// CI serves plain http, where a browser has no clipboard
+	await page.addInitScript(() => {
+		Object.defineProperty(navigator, "clipboard", {
+			value: { writeText: async (text: string) => void Object.assign(window, { copied: text }) },
+		})
+	})
+
 	try {
 		await page.goto(`/events/${route}`)
 		await expect(page.getByRole("heading", { name: `Contact Host ${run}` })).toBeVisible()
@@ -45,9 +52,10 @@ test("a community's email reaches its event page only once it is turned on", asy
 			`mailto:${ADDRESS}?subject=Question%20about%20Contact%20Host%20${run}`,
 		)
 
-		await page.context().grantPermissions(["clipboard-read", "clipboard-write"])
 		await page.getByRole("button", { name: /^Copy the email address/ }).click()
-		await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(ADDRESS)
+		await expect
+			.poll(() => page.evaluate(() => (window as { copied?: string }).copied))
+			.toBe(ADDRESS)
 	} finally {
 		// Kept off the public listings for other specs
 		await updateDoc(request, "Buzz Event", event.name, { is_published: 0 })
