@@ -87,9 +87,11 @@ const addOnLabel = (addOn: EventGuest["add_ons"][number]) =>
 						v-for="addOn in guest.add_ons"
 						:key="addOnLabel(addOn)"
 						variant="subtle"
-						:label="addOnLabel(addOn)"
-						class="!h-auto max-w-full !whitespace-normal break-words py-0.5"
-					/>
+						class="!h-auto max-w-full py-0.5"
+					>
+						<!-- Badge keeps its label on one line; the inner span lets a long add-on wrap. -->
+						<span class="whitespace-normal break-words">{{ addOnLabel(addOn) }}</span>
+					</Badge>
 				</div>
 			</section>
 
