@@ -134,15 +134,16 @@
 		visibility 0s 130ms;
 }
 
-/* The hairline rides the surface's lower edge */
+/* The hairline rides the surface's lower edge down. On closing the site header's own line is back at
+   once, so this one goes rather than showing two. */
 .follow-row::after {
 	content: "";
 	position: absolute;
 	inset: auto 0 0;
 	height: 1px;
 	background: var(--border);
+	opacity: 0;
 	transform: translateY(calc(var(--follow-row-height) - var(--follow-row-full)));
-	transition: transform 130ms var(--follow-row-ease);
 }
 
 .follow-row > * {
@@ -156,34 +157,25 @@
 	transition: clip-path 200ms var(--follow-row-ease);
 }
 
-:root[data-follow-row="open"] .follow-row::after,
-:root[data-follow-row="open"] .follow-row > * {
-	transition-duration: 200ms;
+:root[data-follow-row="open"] .follow-row::after {
+	opacity: 1;
+	transition: transform 200ms var(--follow-row-ease);
 }
 
 :root[data-follow-row="open"] .follow-row > * {
 	opacity: 1;
+	transition-duration: 200ms;
 }
 
-/* The site header lends its glass and hairline to the shared surface, and takes them back once the
-   row has closed. Its own animation draws the hairline, so this one replaces it. */
-@keyframes follow-row-header-edge {
-	to {
-		border-bottom-color: var(--follow-row-header-border);
-	}
-}
-
+/* The site header lends its glass to the shared surface, and takes it back once the row has closed */
 :root[data-follow-row] .buzz-navbar {
-	--follow-row-header-border: var(--navbar-border);
-	animation-name: follow-row-header-edge;
 	transition:
-		--follow-row-header-border 0s 130ms allow-discrete,
 		background-color 0s 130ms,
 		backdrop-filter 0s 130ms;
 }
 
 :root[data-follow-row="open"] .buzz-navbar {
-	--follow-row-header-border: transparent;
+	animation: none;
 	background-color: transparent;
 	backdrop-filter: none;
 	transition: none;
@@ -290,10 +282,6 @@
 		transition:
 			clip-path 0s 130ms,
 			visibility 0s 130ms;
-	}
-
-	:root[data-follow-row] .follow-row::after {
-		transition: transform 0s 130ms;
 	}
 
 	:root[data-follow-row="open"] .follow-row,
