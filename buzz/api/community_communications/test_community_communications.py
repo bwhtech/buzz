@@ -343,6 +343,28 @@ class TestPermissions(CommunityCommunicationsTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			update_automation_settings(self.team, event_digest_frequency="Daily")
 
+		# The address stays off event pages until the team turns it on.
+		self.assertFalse(settings.show_support_email)
+		shown = update_automation_settings(
+			self.team, support_email="ask@example.com", show_support_email=True
+		)
+		self.assertTrue(shown.show_support_email)
+		self.assertTrue(update_automation_settings(self.team).show_support_email)
+		self.assertFalse(update_automation_settings(self.team, show_support_email=False).show_support_email)
+
+	def test_clearing_the_support_email_stops_showing_it(self):
+		update_automation_settings(self.team, support_email="old@example.com", show_support_email=True)
+		cleared = update_automation_settings(self.team, support_email="", show_support_email=True)
+		self.assertFalse(cleared.show_support_email)
+		self.assertFalse(
+			update_automation_settings(self.team, support_email="new@example.com").show_support_email
+		)
+
+	def test_only_admins_publish_the_support_email(self):
+		frappe.set_user(self.manager)
+		with self.assertRaises(CannotEditTeam):
+			update_automation_settings(self.team, show_support_email=True)
+
 
 class TestEmailUnsubscribe(CommunityCommunicationsTestCase):
 	def setUp(self):

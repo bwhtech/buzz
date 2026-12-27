@@ -98,6 +98,9 @@ TAX_DETAIL_FIELDS = ("legal_name", "tax_id", "billing_address")
 class BuzzTeamSettings(Document):
 	def validate(self):
 		self.validate_tax_details()
+		# Otherwise the next address saved here would go public unasked
+		if not self.support_email:
+			self.show_support_email = 0
 
 	def validate_tax_details(self):
 		"""Tax details are all or nothing: a tax ID alone cannot go on an invoice."""

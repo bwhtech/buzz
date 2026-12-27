@@ -36,7 +36,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 				type="email"
 				label="Support email"
 				placeholder="hello@yourteam.com"
-				description="Replies to every message this team sends go here. Leave it empty and replies go to whoever sent the message."
+				description="Replies to every message this team sends go here. Leave it empty and replies go to whoever sent the message. If your team shows its email on event pages, visitors get this address."
 				:disabled="!canEdit"
 			/>
 			<ErrorMessage :message="message(update.error)" />

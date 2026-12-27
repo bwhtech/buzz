@@ -9,6 +9,7 @@
   "team",
   "general_section",
   "support_email",
+  "show_support_email",
   "ticketing_section",
   "allow_transfer_ticket_before_event_start_days",
   "column_break_windows_one",
@@ -64,6 +65,13 @@
    "fieldtype": "Data",
    "label": "Support Email",
    "options": "Email"
+  },
+  {
+   "default": "0",
+   "description": "Adds a link to email this address on the team's event pages.",
+   "fieldname": "show_support_email",
+   "fieldtype": "Check",
+   "label": "Show this email on event pages"
   },
   {
    "fieldname": "ticketing_section",
@@ -262,7 +270,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-05 12:30:00",
+ "modified": "2026-12-27 12:00:00",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Team Settings",

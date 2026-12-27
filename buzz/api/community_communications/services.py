@@ -71,6 +71,7 @@ def automation_settings(team: str) -> AutomationSettings:
 		auto_notify_approved_events=bool(settings.auto_notify_approved_events),
 		auto_remind_before_days=settings.auto_remind_before_days or 0,
 		event_digest_frequency=settings.event_digest_frequency or "Off",
+		show_support_email=bool(settings.show_support_email),
 	)
 
 

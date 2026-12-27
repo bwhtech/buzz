@@ -230,7 +230,10 @@ def update_team_support_email(team: str, support_email: str) -> None:
 	support_email = support_email.strip()
 	if support_email:
 		validate_email_address(support_email, throw=True)
-	frappe.db.set_value("Buzz Team Settings", team, "support_email", support_email or None)
+	values = {"support_email": support_email or None}
+	if not support_email:
+		values["show_support_email"] = 0
+	frappe.db.set_value("Buzz Team Settings", team, values)
 	frappe.clear_document_cache("Buzz Team Settings", team)
 
 

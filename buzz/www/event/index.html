@@ -339,6 +339,7 @@
 					</li>
 					{% endfor %}
 				</ul>
+				{% if host_contact %}{% include "buzz/templates/event_page/host_contact.html" %}{% endif %}
 				{% if host_cards %}<script type="application/json" data-host-cards>{{ host_cards | tojson }}</script>{% endif %}
 			</section>
 			{% endif %}
