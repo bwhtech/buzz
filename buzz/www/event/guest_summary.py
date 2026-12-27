@@ -37,7 +37,6 @@ def guest_summary(event) -> dict | None:
 	label = guest_line(total, includes_you, over)
 	going = _("{0} went") if over else _("{0} going")
 	return {
-		"total": total,
 		"initials": [initials_of(name) for name in names],
 		"heading": _("Went") if over else _("Going"),
 		"label": label,

@@ -14,7 +14,7 @@ from buzz.tests.factories import (
 	EventTicketTypeFactory,
 	UserFactory,
 )
-from buzz.www.event.guest_summary import guest_summary, initials_of
+from buzz.www.event.guest_summary import Guests, guest_summary, initials_of
 from buzz.www.event.test_event_render import render
 from buzz.www.markdown_pages import event_markdown
 
@@ -57,12 +57,12 @@ class TestGuestSummary(IntegrationTestCase):
 	def test_one_person_with_three_tickets_counts_once(self):
 		for email in ("asha@guests.test", "Asha@Guests.test", " asha@guests.test "):
 			self.book("Asha Rao", email)
-		self.assertEqual(self.summary()["total"], 1)
+		self.assertEqual(Guests(self.event).count(), 1)
 
 	def test_tickets_without_email_are_separate_guests(self):
 		self.book("Asha Rao", "")
 		self.book("Ben Roy", "")
-		self.assertEqual(self.summary()["total"], 2)
+		self.assertEqual(Guests(self.event).count(), 2)
 
 	def test_cancelled_and_pending_tickets_do_not_count(self):
 		self.book("Asha Rao", "asha@guests.test")
@@ -71,7 +71,7 @@ class TestGuestSummary(IntegrationTestCase):
 		EventTicketFactory.create(
 			event=self.event, ticket_type=self.ticket_type, attendee_email="draft@guests.test"
 		)
-		self.assertEqual(self.summary()["total"], 1)
+		self.assertEqual(Guests(self.event).count(), 1)
 
 	def test_one_guest_is_a_count_without_a_face(self):
 		self.book("Asha Rao", "asha@guests.test")
