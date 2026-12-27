@@ -94,12 +94,12 @@ export class MonthCalendar {
 		this.paint()
 	}
 
-	// direction is -1 or 1 to slide the new month in, 0 for keyboard moves.
 	// Arabic and Persian read the grid from right to left.
 	private get inlineSign(): number {
 		return getComputedStyle(this.grid).direction === "rtl" ? -1 : 1
 	}
 
+	// The sign of `direction` slides the new month in from that side; 0, for keyboard moves, does not.
 	private showMonth(month: Date, direction: number) {
 		this.month = month
 		this.render()
