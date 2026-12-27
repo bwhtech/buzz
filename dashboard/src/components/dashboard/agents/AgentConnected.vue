@@ -57,7 +57,7 @@ defineEmits<{ disconnect: [] }>()
 	animation: draw 240ms cubic-bezier(0.77, 0, 0.175, 1) 80ms backwards;
 }
 .is-new .check {
-	animation: pop 240ms cubic-bezier(0.23, 1, 0.32, 1) 280ms backwards;
+	animation: pop 240ms var(--ease-out) 280ms backwards;
 }
 @keyframes draw {
 	from {
