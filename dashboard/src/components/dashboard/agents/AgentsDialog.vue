@@ -129,9 +129,6 @@ watch([connectedName, guideId], () => pane.value?.scrollTo({ top: 0 }), { flush:
 					@connected="showConnected"
 					@guide="showGuide"
 				/>
-				<p v-if="!agents.length" class="mt-auto px-2 pb-2 pt-4 text-p-sm text-ink-gray-6">
-					{{ __("Ask it about your events, guests and talks, and have it make changes for you.") }}
-				</p>
 			</div>
 
 			<div ref="pane" class="min-w-0 flex-1 overflow-y-auto p-6">
