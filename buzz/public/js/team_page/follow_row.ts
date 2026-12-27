@@ -52,11 +52,16 @@ export function wireFollowRow() {
 		// Neither the row nor its button moves under the keyboard or an open menu; focusout tries again.
 		if (row.querySelector(IN_USE) || follow?.querySelector(IN_USE)) return
 		const [from, to] = headerPast ? [headerSlot, rowSlot] : [rowSlot, headerSlot]
+		const changes = headerPast === row.inert
 		// Read before the writes below, while the layout is still clean
-		const width = from?.offsetWidth
-		root.toggleAttribute("data-follow-row-instant", performance.now() < instantUntil)
+		const width = changes && from?.offsetWidth
+		const focused = document.activeElement
+		if (performance.now() < instantUntil) {
+			root.toggleAttribute("data-follow-row-instant", true)
+			setTimeout(() => root.removeAttribute("data-follow-row-instant"), 100)
+		}
 		root.toggleAttribute("data-follow-row-tabs", tabsPast)
-		if (headerPast === !row.inert) return
+		if (!changes) return
 		root.dataset.followRow = headerPast ? "open" : "closed"
 		row.inert = !headerPast
 		if (!follow || !from || !to) return
@@ -64,6 +69,8 @@ export function wireFollowRow() {
 		from.style.width = `${width}px`
 		to.style.width = ""
 		to.append(follow)
+		// Moving a node drops its focus, which would send the next Tab to the top of the page
+		if (follow.contains(focused)) (focused as HTMLElement).focus({ preventScroll: true })
 	}
 
 	root.dataset.followRow = "closed"
@@ -85,9 +92,16 @@ export function wireFollowRow() {
 		})
 	}
 	document.addEventListener("focusout", () => requestAnimationFrame(render))
+	// Safari gives a clicked button no focus, so its menu can close without a focusout
+	if (follow) {
+		const menu = new MutationObserver(() => requestAnimationFrame(render))
+		menu.observe(follow, { subtree: true, attributeFilter: ["aria-expanded"] })
+	}
 	document.addEventListener("keydown", (event) => (instantUntil = event.timeStamp + INSTANT_MS))
 
-	rowTabs.addEventListener("click", showPanelStart)
+	rowTabs.addEventListener("click", (event) => {
+		if ((event.target as Element).closest(".es-pill")) showPanelStart()
+	})
 	rowTabs.addEventListener("keydown", (event) => {
 		if (event.key === "ArrowRight" || event.key === "ArrowLeft") showPanelStart()
 	})

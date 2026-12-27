@@ -165,15 +165,25 @@
 	opacity: 1;
 }
 
-/* The site header lends its glass to the shared surface, and takes it back once the row has closed */
+/* The site header lends its glass and hairline to the shared surface, and takes them back once the
+   row has closed. Its own animation draws the hairline, so this one replaces it. */
+@keyframes follow-row-header-edge {
+	to {
+		border-bottom-color: var(--follow-row-header-border);
+	}
+}
+
 :root[data-follow-row] .buzz-navbar {
+	--follow-row-header-border: var(--navbar-border);
+	animation-name: follow-row-header-edge;
 	transition:
+		--follow-row-header-border 0s 130ms allow-discrete,
 		background-color 0s 130ms,
 		backdrop-filter 0s 130ms;
 }
 
 :root[data-follow-row="open"] .buzz-navbar {
-	animation: none;
+	--follow-row-header-border: transparent;
 	background-color: transparent;
 	backdrop-filter: none;
 	transition: none;
@@ -275,8 +285,23 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	:root[data-follow-row] :is(.follow-row, .follow-row-identity),
+	/* The surface waits for its contents to fade, then goes at once */
+	:root[data-follow-row] .follow-row {
+		transition:
+			clip-path 0s 130ms,
+			visibility 0s 130ms;
+	}
+
 	:root[data-follow-row] .follow-row::after {
+		transition: transform 0s 130ms;
+	}
+
+	:root[data-follow-row="open"] .follow-row,
+	:root[data-follow-row="open"] .follow-row::after {
+		transition: none;
+	}
+
+	.follow-row > .follow-row-identity {
 		transition-property: opacity;
 	}
 
