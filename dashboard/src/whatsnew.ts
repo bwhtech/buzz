@@ -12,6 +12,8 @@ export interface WhatsNewEntry {
 	icon: string
 	video?: string
 	poster?: string
+	// The CSS transform-origin the sidebar card zooms the poster at, when it has no demo.
+	posterFocus?: string
 }
 
 // Only the current release: git history keeps the old ones. A function, not a constant,
