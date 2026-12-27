@@ -240,8 +240,8 @@ async function submit() {
 	position: absolute;
 	inset-inline: 0;
 	transition:
-		opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 150ms var(--ease-out),
+		transform 150ms var(--ease-out);
 }
 
 .row-leave-to {
@@ -250,7 +250,7 @@ async function submit() {
 }
 
 .row-move {
-	transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 250ms var(--ease-out);
 }
 
 /* Entry is opacity only, on purpose: a row arrives mid-keystroke, and anything that
@@ -260,7 +260,7 @@ async function submit() {
 }
 
 .row-enter-active {
-	transition: opacity 120ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: opacity 120ms var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {

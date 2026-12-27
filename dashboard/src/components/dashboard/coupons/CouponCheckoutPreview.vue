@@ -53,7 +53,7 @@ const offerName = computed(() =>
 	<div v-else-if="compact" class="border-t border-outline-gray-1 bg-surface-gray-1">
 		<!-- Rows grow from 0fr, faster on close. -->
 		<div
-			class="grid transition-[grid-template-rows] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+			class="grid transition-[grid-template-rows] ease-out-quint motion-reduce:transition-none"
 			:class="expanded ? 'grid-rows-[1fr] duration-200' : 'grid-rows-[0fr] duration-150'"
 			:inert="!expanded"
 		>
@@ -85,7 +85,7 @@ const offerName = computed(() =>
 			}}</span>
 			<Icon
 				icon="lucide-chevron-up"
-				class="size-4 text-ink-gray-5 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+				class="size-4 text-ink-gray-5 transition-transform duration-200 ease-out-quint motion-reduce:transition-none"
 				:class="{ 'rotate-180': expanded }"
 			/>
 		</button>

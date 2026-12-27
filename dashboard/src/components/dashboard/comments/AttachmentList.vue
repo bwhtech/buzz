@@ -52,8 +52,8 @@ const remove = (choice: EmailAttachmentChoice) =>
 <style scoped>
 .attachment {
 	transition:
-		opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 160ms var(--ease-out),
+		transform 160ms var(--ease-out);
 }
 
 @starting-style {

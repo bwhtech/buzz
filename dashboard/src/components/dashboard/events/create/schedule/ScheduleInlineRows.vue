@@ -112,7 +112,7 @@ const dateLabel = (row: { key: string; date: string }) =>
 	background: var(--surface-gray-2);
 	color: var(--ink-gray-8);
 	transition:
-		transform 150ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 150ms var(--ease-out),
 		background-color 150ms ease;
 }
 .chip[aria-expanded="true"] {
@@ -127,7 +127,7 @@ const dateLabel = (row: { key: string; date: string }) =>
 }
 .expand {
 	grid-template-rows: 0fr;
-	transition: grid-template-rows 240ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: grid-template-rows 240ms var(--ease-out);
 }
 .expand[data-open] {
 	grid-template-rows: 1fr;

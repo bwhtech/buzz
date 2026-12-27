@@ -43,7 +43,7 @@ const toggle = (key: string) => (collapsed.has(key) ? collapsed.delete(key) : co
 						>
 							<Icon
 								icon="lucide-chevron-down"
-								class="size-4 shrink-0 text-ink-gray-5 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+								class="size-4 shrink-0 text-ink-gray-5 transition-transform duration-150 ease-out-quint motion-reduce:transition-none"
 								:class="{ '-rotate-90': collapsed.has(group.key) }"
 								aria-hidden="true"
 							/>
@@ -91,7 +91,7 @@ const toggle = (key: string) => (collapsed.has(key) ? collapsed.delete(key) : co
 				v-if="!collapsed.has(group.key)"
 				tag="ul"
 				class="space-y-2"
-				enter-active-class="transition duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+				enter-active-class="transition duration-200 ease-out-quint motion-reduce:transition-none"
 				enter-from-class="-translate-y-1 opacity-0"
 			>
 				<li
@@ -113,7 +113,7 @@ const toggle = (key: string) => (collapsed.has(key) ? collapsed.delete(key) : co
 					<button
 						v-if="canWrite && !organizer.dragging.value"
 						type="button"
-						class="flex h-16 w-full items-center gap-2 rounded-4 border border-dashed border-outline-gray-3 px-3.5 text-base text-ink-gray-6 transition-[border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] [@media(hover:hover)]:hover:border-outline-gray-4 [@media(hover:hover)]:hover:text-ink-gray-8 active:scale-[0.99] motion-reduce:transform-none"
+						class="flex h-16 w-full items-center gap-2 rounded-4 border border-dashed border-outline-gray-3 px-3.5 text-base text-ink-gray-6 transition-[border-color,color,transform] duration-150 ease-out-quint [@media(hover:hover)]:hover:border-outline-gray-4 [@media(hover:hover)]:hover:text-ink-gray-8 active:scale-[0.99] motion-reduce:transform-none"
 						@click="$emit('add', group.key)"
 					>
 						<Icon icon="lucide-plus" class="size-4" aria-hidden="true" />

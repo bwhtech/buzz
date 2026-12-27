@@ -228,7 +228,7 @@ defineExpose({ commit, restore, ownsUndo })
 <style scoped>
 /* A row arrives mid-keystroke, so entry is opacity only: movement under the caret reads as lag. */
 .guest-enter-active {
-	transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: opacity 140ms var(--ease-out);
 }
 .guest-enter-from {
 	opacity: 0;
@@ -239,26 +239,26 @@ defineExpose({ commit, restore, ownsUndo })
 	position: absolute;
 	inset-inline: 0;
 	transition:
-		opacity 120ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 120ms var(--ease-out),
+		transform 120ms var(--ease-out);
 }
 .guest-leave-to {
 	opacity: 0;
 	transform: translateX(8px);
 }
 .guest-move {
-	transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 200ms var(--ease-out);
 }
 
 /* List and upload trade places: the incoming side settles up, the outgoing side just fades. */
 .swap-enter-active {
 	transition:
-		opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
-		filter 200ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 200ms var(--ease-out),
+		transform 200ms var(--ease-out),
+		filter 200ms var(--ease-out);
 }
 .swap-leave-active {
-	transition: opacity 120ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: opacity 120ms var(--ease-out);
 }
 .swap-enter-from {
 	opacity: 0;

@@ -118,7 +118,7 @@ function open(item: NotificationItem) {
 <style scoped>
 /* A row read away from the Unread tab fades out, and the ones below close the gap. */
 .notification-move {
-	transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 200ms var(--ease-out);
 }
 .notification-leave-active {
 	position: absolute;

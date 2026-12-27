@@ -171,8 +171,8 @@ function reset() {
 .invite-stage-forward-enter-active,
 .invite-stage-back-enter-active {
 	transition:
-		opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 200ms var(--ease-out),
+		transform 200ms var(--ease-out);
 }
 .invite-stage-forward-leave-active,
 .invite-stage-back-leave-active {

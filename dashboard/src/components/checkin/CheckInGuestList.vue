@@ -496,7 +496,7 @@ watch(validationResult, (result) => {
 					size="lg"
 					:icon-left="scanning ? 'lucide-x' : 'lucide-scan-line'"
 					:label="scanning ? 'Close scanner' : 'Scan tickets'"
-					class="!h-12 w-full transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] motion-reduce:transition-none"
+					class="!h-12 w-full transition-transform duration-150 ease-out-quint active:scale-[0.98] motion-reduce:transition-none"
 					@click="scanning = !scanning"
 				/>
 			</div>
@@ -573,7 +573,7 @@ watch(validationResult, (result) => {
 				class="pointer-events-none fixed inset-x-4 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-20 flex justify-center"
 			>
 				<Button
-					class="pointer-events-auto shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none"
+					class="pointer-events-auto shadow-lg transition-transform duration-150 ease-out-quint active:scale-[0.97] motion-reduce:transition-none"
 					variant="solid"
 					size="lg"
 					:icon-left="scanning ? 'lucide-x' : 'lucide-scan-line'"
@@ -600,8 +600,8 @@ watch(validationResult, (result) => {
 <style scoped>
 .shutter-enter-active {
 	transition:
-		grid-template-rows 350ms cubic-bezier(0.23, 1, 0.32, 1),
-		clip-path 500ms cubic-bezier(0.23, 1, 0.32, 1);
+		grid-template-rows 350ms var(--ease-out),
+		clip-path 500ms var(--ease-out);
 }
 .shutter-leave-active {
 	transition:

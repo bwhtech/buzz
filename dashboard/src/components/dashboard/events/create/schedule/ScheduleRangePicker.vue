@@ -113,7 +113,7 @@ const isPicked = (start: string, end: string) =>
 <style scoped>
 .press {
 	transition:
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 160ms var(--ease-out),
 		background-color 150ms ease,
 		border-color 150ms ease;
 }

@@ -52,8 +52,8 @@ const user = computed(() => userResource.data)
 /* Onboarding and community creation slide between steps with this transition. */
 .step-slide-enter-active {
 	transition:
-		opacity 220ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 220ms var(--ease-out),
+		transform 220ms var(--ease-out);
 }
 .step-slide-leave-active {
 	transition:

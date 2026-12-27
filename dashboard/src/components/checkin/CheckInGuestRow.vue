@@ -58,7 +58,7 @@ const detail = computed(() =>
 		<Transition
 			mode="out-in"
 			enter-from-class="opacity-0 scale-90 motion-reduce:scale-100"
-			enter-active-class="transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
+			enter-active-class="transition-[opacity,transform] duration-200 ease-out-quint"
 		>
 			<span
 				v-if="checkedInAt"

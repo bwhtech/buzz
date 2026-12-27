@@ -87,7 +87,7 @@ const checked = computed(() => allowed.value.filter((zone) => zone.checked_in_at
 		background-color 200ms ease,
 		box-shadow 200ms ease,
 		opacity 150ms ease,
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+		transform 160ms var(--ease-out);
 }
 .zone-row:active:not(:disabled) .zone-circle {
 	transform: scale(0.9);
@@ -111,7 +111,7 @@ const checked = computed(() => allowed.value.filter((zone) => zone.checked_in_at
 	stroke-dashoffset: 0;
 	opacity: 1;
 	transition:
-		stroke-dashoffset 220ms cubic-bezier(0.23, 1, 0.32, 1) 60ms,
+		stroke-dashoffset 220ms var(--ease-out) 60ms,
 		opacity 60ms ease;
 }
 

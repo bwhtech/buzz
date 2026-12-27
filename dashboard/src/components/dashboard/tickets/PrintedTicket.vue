@@ -124,7 +124,7 @@ const time = computed(() => {
 	-webkit-mask-composite: source-in;
 	mask-composite: intersect;
 	transition:
-		transform 120ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 120ms var(--ease-out),
 		background-color 160ms ease;
 }
 

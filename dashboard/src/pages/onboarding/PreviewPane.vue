@@ -166,7 +166,7 @@ onBeforeUnmount(() => {
 	transform: translateY(24px) scale(0.92);
 	transition:
 		opacity 500ms ease,
-		transform 700ms cubic-bezier(0.23, 1, 0.32, 1);
+		transform 700ms var(--ease-out);
 }
 [data-revealed] .globe[data-ready] {
 	opacity: 1;
@@ -183,7 +183,7 @@ onBeforeUnmount(() => {
 .preview-card-enter-active {
 	transition:
 		opacity 240ms ease-out,
-		transform 280ms cubic-bezier(0.23, 1, 0.32, 1);
+		transform 280ms var(--ease-out);
 }
 .preview-card-leave-active {
 	transition:

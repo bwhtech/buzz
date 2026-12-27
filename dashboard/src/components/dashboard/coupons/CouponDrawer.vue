@@ -235,7 +235,7 @@ function closeAndDiscard() {
 			<div class="flex min-h-0 flex-1">
 				<!-- Slides in from the drawer's edge once a type is picked; leaves faster. -->
 				<Transition
-					enter-active-class="transition-[opacity,transform] duration-[240ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-opacity"
+					enter-active-class="transition-[opacity,transform] duration-[240ms] ease-out-quint motion-reduce:transition-opacity"
 					enter-from-class="opacity-0 -translate-x-4 motion-reduce:translate-x-0"
 					leave-active-class="transition-opacity duration-100 ease-out"
 					leave-to-class="opacity-0"
@@ -268,7 +268,7 @@ function closeAndDiscard() {
 						<!-- A short crossfade so the step swap doesn't jump; the exit is quicker than the entry. -->
 						<Transition
 							mode="out-in"
-							enter-active-class="transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-opacity"
+							enter-active-class="transition-[opacity,transform] duration-150 ease-out-quint motion-reduce:transition-opacity"
 							enter-from-class="opacity-0 translate-y-1 motion-reduce:translate-y-0"
 							leave-active-class="transition-opacity duration-100 ease-out"
 							leave-to-class="opacity-0"
@@ -313,7 +313,7 @@ function closeAndDiscard() {
 					<!-- Sits under the form only, so the preview panel runs the full height. Slides up
 					     when an edit makes it appear; leaves faster than it arrives. -->
 					<Transition
-						enter-active-class="transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-opacity"
+						enter-active-class="transition-[opacity,transform] duration-200 ease-out-quint motion-reduce:transition-opacity"
 						enter-from-class="opacity-0 translate-y-2 motion-reduce:translate-y-0"
 						leave-active-class="transition-opacity duration-150 ease-out"
 						leave-to-class="opacity-0"

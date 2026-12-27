@@ -125,7 +125,7 @@ const isDisabled = (date: string) => Boolean(props.min && date < props.min)
 }
 .day-face {
 	transition:
-		transform 140ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 140ms var(--ease-out),
 		background-color 150ms ease;
 }
 .day:not(:disabled):active .day-face {
