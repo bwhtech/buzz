@@ -13,9 +13,25 @@
 	{% from "buzz/templates/event_page/timeline.html" import timeline, month_calendar, dot_map with context %}
 	{% from "buzz/templates/event_page/manage_alert.html" import manage_alert with context %}
 
+	{% set followers = _("1 follower") if follower_count == 1 else _("{0} followers").format(follower_count) %}
+
 	{% if has_pins %}
 	{{ dot_map() }}
 	{% endif %}
+
+	{# Opens under the site header once the community's own header has scrolled away; follow_row.ts shows it. #}
+	<div class="follow-row" hidden inert>
+		<button type="button" class="follow-row-identity" aria-label="{{ _('{0}, back to top').format(doc.team_name) }}">
+			{% if doc.logo %}<img class="team-logo" src="{{ doc.logo }}" alt="" onerror="this.remove()">{% else %}<span class="team-logo" aria-hidden="true">{{ doc.team_name[:1] | upper }}</span>{% endif %}
+			<span class="follow-row-name" dir="auto">{{ doc.team_name }}</span>
+		</button>
+		{% if can_follow %}<span class="follow-row-count" data-follower-count>{{ followers }}</span>{% endif %}
+		<div class="es-tab-buttons follow-row-tabs" role="radiogroup" data-type="ghost" data-size="md" data-tab-buttons aria-label="{{ _('Events') }}">
+			<button type="button" class="es-pill" data-size="md" data-active-style="subtle" role="radio" aria-checked="true" data-state="active" data-tab="upcoming">{{ _("Upcoming") }}</button>
+			<button type="button" class="es-pill" data-size="md" data-active-style="subtle" role="radio" aria-checked="false" data-state="inactive" data-tab="past" tabindex="-1">{{ _("Past") }}</button>
+		</div>
+		{% if can_follow %}<div class="team-follow-slot"></div>{% endif %}
+	</div>
 
 	<main class="event-content team-page">
 		{% if manage_url %}
@@ -25,7 +41,7 @@
 			{% if doc.logo %}<img class="team-logo" src="{{ doc.logo }}" alt="">{% else %}<span class="team-logo" aria-hidden="true">{{ doc.team_name[:1] | upper }}</span>{% endif %}
 			<div class="team-identity-text">
 				<h1 class="event-title">{{ doc.team_name }}</h1>
-				<p class="team-stats">{% if events_hosted == 1 %}{{ _("1 event hosted") }}{% else %}{{ _("{0} events hosted").format(events_hosted) }}{% endif %}{% if can_follow %} · <span data-follower-count>{% if follower_count == 1 %}{{ _("1 follower") }}{% else %}{{ _("{0} followers").format(follower_count) }}{% endif %}</span>{% endif %}</p>
+				<p class="team-stats">{% if events_hosted == 1 %}{{ _("1 event hosted") }}{% else %}{{ _("{0} events hosted").format(events_hosted) }}{% endif %}{% if can_follow %} · <span data-follower-count>{{ followers }}</span>{% endif %}</p>
 			</div>
 			{% if can_follow or doc.accept_community_submissions %}
 			<div class="team-actions">
@@ -38,6 +54,8 @@
 			{% endif %}
 			{% endif %}
 			{% if can_follow %}
+			{# follow_row.ts moves the inner wrapper: an island replaces the button itself when it mounts. #}
+			<div class="team-follow-slot"><div class="team-follow">
 			{% if is_guest %}
 			{# Signing in returns here with ?follow=1, and the island below follows on load. #}
 			{% set follow_next = "/" ~ doc.route ~ "?follow=1" %}
@@ -46,6 +64,7 @@
 			{# The server's label matches the island's, so nothing moves when it mounts. #}
 			<button type="button" class="es-button team-follow-action" data-variant="{{ 'subtle' if is_following else 'solid' }}" data-size="md" data-island="follow-community" data-island-inline{% if auto_follow %} data-island-auto{% endif %} data-props='{{ {"team": doc.name, "teamName": doc.team_name, "isFollowing": is_following, "isMuted": is_muted, "followerCount": follower_count, "preferences": follow_preferences, "autoFollow": auto_follow} | tojson }}'>{% if not is_following %}{{ _("Follow") }}{% elif is_muted %}{{ _("Muted") }}{% else %}{{ _("Following") }}{% endif %}</button>
 			{% endif %}
+			</div></div>
 			{% endif %}
 			</div>
 			{% endif %}

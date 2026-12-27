@@ -2,11 +2,13 @@
 // The country chips and the calendar both narrow the list; applyFilters shows the result of the two.
 import { MonthCalendar } from "./team_page/calendar"
 import { wireCardLayout } from "./team_page/card_layout"
+import { wireFollowRow } from "./team_page/follow_row"
 import { TeamMap } from "./team_page/map"
 import { EASE_OUT, readPageData, reducedMotion } from "./team_page/page_data"
 import { activePanel, showPanel, wireTabs } from "./team_page/timeline"
 
 wireCardLayout()
+wireFollowRow()
 
 const data = readPageData()
 const mapElement = document.querySelector<HTMLElement>("[data-map]")
