@@ -58,7 +58,10 @@ def invite_one(team: str, email: str, team_role: str, user: dict | None) -> Invi
 
 def resend_invite(team: str, email: str) -> None:
 	"""Mail the invitation again. Core rotates the key, so the earlier link stops working."""
-	resend_invitation(name=pending_invite(team, email), app_name="buzz")
+	name = pending_invite(team, email)
+	# Accepting checks the inviter's authority, and the first inviter may have lost theirs.
+	frappe.db.set_value("User Invitation", name, "invited_by", frappe.session.user)
+	resend_invitation(name=name, app_name="buzz")
 
 
 def retract_invite(team: str, email: str) -> None:

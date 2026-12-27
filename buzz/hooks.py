@@ -235,6 +235,9 @@ for _doctype in commentable_doctypes:
 		"buzz.subscriptions.delete_record_subscriptions"
 	)
 doc_events["Communication"] = {"after_insert": "buzz.comments.notify_team_of_email"}
+doc_events["User Invitation"] = {
+	"before_insert": "buzz.events.doctype.buzz_team_membership.buzz_team_membership.validate_invitation_before_mailing"
+}
 doc_events["OAuth Client"] = {"before_validate": "buzz.mcp.token_scope.open_to_every_user"}
 doc_events["Email Queue"] = {
 	"after_insert": ["buzz.email_log.log_queued_email", "buzz.playground.inbox.capture_email"]
