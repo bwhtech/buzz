@@ -3,8 +3,7 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, get_datetime, set_request, today
-from frappe.website.serve import get_response_content
+from frappe.utils import add_days, get_datetime, today
 
 from buzz.api.discovery.services import PublicEvent
 from buzz.api.events.services import event_detail, update_event
@@ -16,6 +15,7 @@ from buzz.tests.factories import (
 	UserFactory,
 )
 from buzz.www.event.guest_summary import guest_summary, initials_of
+from buzz.www.event.test_event_render import render
 from buzz.www.markdown_pages import event_markdown
 
 OWNER_EMAIL = "guest-summary-owner@example.com"
@@ -66,7 +66,8 @@ class TestGuestSummary(IntegrationTestCase):
 
 	def test_cancelled_and_pending_tickets_do_not_count(self):
 		self.book("Asha Rao", "asha@guests.test")
-		self.book("Ben Roy", "ben@guests.test").cancel()
+		# Not cancel(), which emails the guest and so needs an email account
+		self.book("Ben Roy", "ben@guests.test").db_set("docstatus", 2)
 		EventTicketFactory.create(
 			event=self.event, ticket_type=self.ticket_type, attendee_email="draft@guests.test"
 		)
@@ -201,5 +202,4 @@ class TestGuestSummary(IntegrationTestCase):
 		event.save()
 
 	def render(self) -> str:
-		set_request(method="GET", path=f"events/{self.route}")
-		return get_response_content(f"events/{self.route}")
+		return render(self.route)
