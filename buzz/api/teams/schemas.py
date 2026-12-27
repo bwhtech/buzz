@@ -38,6 +38,8 @@ class TeamInviteDetails(APIResponse):
 	"""What the invite page shows before the person answers."""
 
 	team_name: str
+	team_logo: str | None
+	team_role: str
 	inviter: str
 	email: str
 	needs_login: bool

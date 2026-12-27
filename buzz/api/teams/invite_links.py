@@ -37,8 +37,11 @@ def open_invitation(key: str) -> None:
 def get_team_invite(key: str) -> TeamInviteDetails:
 	invitation = pending_invitation(key)
 	existing = get_user_by_email(invitation.email)
+	team_name, team_logo = frappe.db.get_value("Buzz Team", invitation.buzz_team, ["team_name", "logo"])
 	return TeamInviteDetails(
-		team_name=frappe.db.get_value("Buzz Team", invitation.buzz_team, "team_name"),
+		team_name=team_name,
+		team_logo=team_logo,
+		team_role=invitation.buzz_team_role,
 		inviter=get_fullname(invitation.invited_by),
 		email=invitation.email,
 		needs_login=bool(existing) and existing != frappe.session.user,

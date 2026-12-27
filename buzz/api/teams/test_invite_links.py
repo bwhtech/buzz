@@ -66,6 +66,14 @@ class TestInviteLinks(IntegrationTestCase):
 		self.assertEqual(self.status(), "Accepted")
 		self.assertEqual(self.role_of(self.invitation.email), "Admin")
 
+	def test_the_page_shows_the_role_and_the_team_logo(self):
+		frappe.db.set_value("Buzz Team", self.team, "logo", "/files/team-logo.png")
+
+		details = get_team_invite(self.key)
+
+		self.assertEqual(details.team_role, "Admin")
+		self.assertEqual(details.team_logo, "/files/team-logo.png")
+
 	def test_a_new_person_sets_a_password_then_lands_on_the_dashboard(self):
 		redirect_to = urlparse(accept_team_invite(self.key).redirect_to)
 

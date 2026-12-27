@@ -1,83 +1,163 @@
 <script setup lang="ts">
 import { Button, ErrorMessage, LoadingIndicator } from "frappe-ui"
-import { computed } from "vue"
+import { computed, ref } from "vue"
 import { useRoute } from "vue-router"
 
+import CrewBadge from "@/components/dashboard/teams/CrewBadge.vue"
 import { session } from "@/data/session"
 import { useAcceptTeamInvite, useTeamInvite } from "@/data/teams"
+import { userResource } from "@/data/user"
+import type { FrappeError } from "@/types"
 import { serverErrorMessage } from "@/utils/serverError"
+
+// Long enough to see the badge change to "You're in" before the next page replaces it.
+const JOINED_PAUSE = 500
 
 const key = String(useRoute().query.key ?? "")
 const invite = useTeamInvite(key)
 const accept = useAcceptTeamInvite()
-const errorMessage = computed(() => serverErrorMessage(invite.error ?? accept.error))
+const joined = ref(false)
+
+// The link can also stop working while the page is open.
+const linkIsDead = computed(() =>
+	[invite.error, accept.error].some(
+		(error) => (error as FrappeError | null)?.type === "InvalidTeamInvite",
+	),
+)
+
+const wrongAccount = computed(() => invite.data?.needs_login && session.isLoggedIn)
+
+const action = computed(() => {
+	const details = invite.data
+	if (wrongAccount.value)
+		return {
+			label: __("Log Out to Switch Account"),
+			// The login page sends a logged-in person straight back, so they log out first.
+			run: () => session.logout.submit(),
+			note: __("This is for {0}. You're logged in as {1}.", [
+				details?.email,
+				userResource.data?.email,
+			]),
+		}
+	if (details?.needs_login)
+		return {
+			label: __("Log In to Join"),
+			run: () => logIn(window.location.pathname + window.location.search),
+			note: __("You already have an account as {0}.", [details.email]),
+		}
+	return { label: __("Join Team"), run: join, note: __("Joining as {0}", [details?.email]) }
+})
 
 // Accepting waits for this press: mail scanners open links too, and must not use the invitation up.
-async function onAccept() {
-	const result = await accept.submit({ key })
+async function join() {
+	const result = await accept.submit({ key }).catch(() => null)
+	if (!result) return
+	joined.value = true
 	// A full load: the session may have just been created, and the redirect may leave /b.
-	if (result) window.location.assign(result.redirect_to)
+	setTimeout(() => window.location.assign(result.redirect_to), JOINED_PAUSE)
+}
+
+// A used key names nobody, so the page offers each case instead of guessing.
+const deadLinkOptions = computed(() =>
+	session.isLoggedIn
+		? [{ title: __("I already joined"), hint: __("Open Buzz as {0}", [userResource.data?.email]) }]
+		: [
+				{ title: __("I already joined"), hint: __("Log in to open the team") },
+				{
+					title: __("I never set a password"),
+					hint: __("Get a link by email instead"),
+				},
+			],
+)
+
+function openBuzz() {
+	if (session.isLoggedIn) window.location.assign("/b/manage")
+	else logIn("/b/manage")
 }
 
 function logIn(returnTo: string) {
 	window.location.assign(`/b/login?redirect-to=${encodeURIComponent(returnTo)}`)
 }
-
-const thisPage = () => window.location.pathname + window.location.search
 </script>
 
 <template>
-	<div class="flex h-full flex-col items-center justify-center gap-4 p-8 text-center">
-		<LoadingIndicator v-if="invite.loading" class="size-6 text-ink-gray-5" />
+	<div class="mx-auto flex w-full max-w-72 flex-col gap-6">
+		<LoadingIndicator v-if="invite.loading" class="mx-auto mt-24 size-6 text-ink-gray-5" />
 
-		<template v-else-if="invite.error">
-			<span class="lucide-mail-warning size-12 text-ink-gray-5" aria-hidden="true" />
-			<h2 class="text-xl font-semibold text-ink-gray-8">{{ __("Invitation not valid") }}</h2>
-			<ErrorMessage class="max-w-md text-balance" :message="errorMessage" />
-			<Button
-				v-if="session.isLoggedIn"
-				variant="solid"
-				:label="__('Go to Dashboard')"
-				route="/manage"
+		<template v-else-if="linkIsDead">
+			<CrewBadge
+				role="alert"
+				:title="__('This link no longer works')"
+				:line="__('It was used already, or it expired.')"
 			/>
-			<Button v-else variant="solid" :label="__('Log In')" @click="logIn('/b/manage')" />
+			<ul
+				class="divide-y divide-outline-gray-1 overflow-hidden rounded-5 border border-outline-gray-2 bg-surface-elevation-1"
+			>
+				<li v-for="option in deadLinkOptions" :key="option.title">
+					<button
+						type="button"
+						class="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-surface-gray-1 active:bg-surface-gray-2 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-outline-gray-8"
+						@click="openBuzz"
+					>
+						<span class="flex flex-1 flex-col gap-0.5">
+							<span class="text-base-medium text-ink-gray-9">{{ option.title }}</span>
+							<span class="text-p-sm text-ink-gray-5">{{ option.hint }}</span>
+						</span>
+						<span class="lucide-chevron-right size-4 text-ink-gray-4" aria-hidden="true" />
+					</button>
+				</li>
+				<li class="flex flex-col gap-0.5 px-4 py-3">
+					<span class="text-base-medium text-ink-gray-9">{{ __("I haven't joined yet") }}</span>
+					<span class="text-p-sm text-ink-gray-5">
+						{{ __("Ask for a new invitation") }}
+					</span>
+				</li>
+			</ul>
 		</template>
 
+		<div v-else-if="invite.error" class="mt-24 flex flex-col items-center gap-4 text-center">
+			<ErrorMessage :message="serverErrorMessage(invite.error)" />
+			<Button :label="__('Try Again')" @click="invite.reload()" />
+		</div>
+
 		<template v-else-if="invite.data">
-			<span class="lucide-users-round size-12 text-ink-gray-5" aria-hidden="true" />
-			<div class="max-w-md space-y-1.5">
-				<h2 class="text-balance text-xl font-semibold text-ink-gray-8">
-					{{ __("Join {0}?", [invite.data.team_name]) }}
-				</h2>
-				<p class="text-balance text-p-base text-ink-gray-6">
-					{{ __("{0} invited {1} to join this team.", [invite.data.inviter, invite.data.email]) }}
+			<CrewBadge
+				:title="invite.data.team_name"
+				:line="__('{0} wants you on the crew.', [invite.data.inviter])"
+				:logo="invite.data.team_logo"
+				:team-role="invite.data.team_role"
+				:joined="joined"
+			/>
+			<div class="flex flex-col gap-3 text-center">
+				<ErrorMessage :message="serverErrorMessage(accept.error)" />
+				<Button
+					class="press"
+					variant="solid"
+					size="lg"
+					:label="action.label"
+					:loading="accept.loading || session.logout.loading || joined"
+					@click="action.run"
+				/>
+				<p role="status" class="text-pretty break-words text-p-sm text-ink-gray-5">
+					{{ joined ? __("You're in. Taking you to Buzz.") : action.note }}
 				</p>
 			</div>
-			<ErrorMessage :message="errorMessage" />
-			<Button
-				v-if="!invite.data.needs_login"
-				variant="solid"
-				size="md"
-				:label="__('Join Team')"
-				:loading="accept.loading"
-				@click="onAccept"
-			/>
-			<!-- The login page sends a logged-in person straight back, so they log out first. -->
-			<Button
-				v-else-if="session.isLoggedIn"
-				variant="solid"
-				size="md"
-				:label="__('Log Out to Switch Account')"
-				:loading="session.logout.loading"
-				@click="session.logout.submit()"
-			/>
-			<Button
-				v-else
-				variant="solid"
-				size="md"
-				:label="__('Log In as {0}', [invite.data.email])"
-				@click="logIn(thisPage())"
-			/>
 		</template>
 	</div>
 </template>
+
+<style scoped>
+.press {
+	transition:
+		background-color 120ms ease,
+		transform 160ms var(--ease-out);
+}
+.press:active {
+	transform: scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+	.press:active {
+		transform: none;
+	}
+}
+</style>

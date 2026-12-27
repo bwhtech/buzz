@@ -246,6 +246,8 @@ export interface TeamInvite {
 /** What the invite page shows before the person answers. */
 export interface TeamInviteDetails {
 	team_name: string
+	team_logo: string | null
+	team_role: string
 	inviter: string
 	email: string
 	needs_login: boolean
