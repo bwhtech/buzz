@@ -187,7 +187,7 @@ export class TeamMap {
 		this.sizeDots(scale)
 		for (const pin of this.pins) {
 			const left = (width - w * scale) / 2 + (pin.x - x) * scale
-			this.positionPin(pin, left, (height - h * scale) / 2 + (pin.y - y) * scale)
+			this.positionPin(pin, left, (height - h * scale) / 2 + (pin.y - y) * scale, width)
 		}
 	}
 
@@ -200,11 +200,10 @@ export class TeamMap {
 		this.dots?.setAttribute("stroke-width", String(pixels / scale))
 	}
 
-	private positionPin(pin: Pin, left: number, top: number) {
+	private positionPin(pin: Pin, left: number, top: number, width: number) {
 		pin.element.style.transform = `translate(${left}px, ${top}px)`
 		pin.element.toggleAttribute("data-tooltip-below", top < TOOLTIP_EDGE_DISTANCE.top)
 		const { side } = TOOLTIP_EDGE_DISTANCE
-		const width = this.root.clientWidth
 		pin.element.dataset.tooltipAlign =
 			left < side ? "start" : left > width - side ? "end" : "center"
 	}

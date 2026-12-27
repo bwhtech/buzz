@@ -10,6 +10,29 @@ def country_time_zones(country) -> list[str]:
 	return (country.time_zones or "").split() or pytz.country_timezones.get((country.code or "").upper(), [])
 
 
+# What the page's scripts read. The rest of a card is only in its server-rendered markup.
+SCRIPT_FIELDS = (
+	"route",
+	"date",
+	"title",
+	"url",
+	"time",
+	"city",
+	"country",
+	"latitude",
+	"longitude",
+	# The city page's pin card
+	"place",
+	"is_live",
+	"end_date",
+	"end_time",
+)
+
+
+def script_cards(cards: list[dict]) -> list[dict]:
+	return [{key: card[key] for key in SCRIPT_FIELDS if key in card} for card in cards]
+
+
 class TeamMap:
 	"""Map pins, region chips and calendar data for a team page, from its event cards."""
 
@@ -23,8 +46,8 @@ class TeamMap:
 			"countries": self.country_counts(),
 			"upcoming_count": len(self.upcoming),
 			"page_data": {
-				"upcoming": self.upcoming,
-				"past": self.past,
+				"upcoming": script_cards(self.upcoming),
+				"past": script_cards(self.past),
 				"today": today(),
 				"time_zone_countries": self.time_zone_countries(),
 			},

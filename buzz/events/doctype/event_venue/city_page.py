@@ -49,8 +49,6 @@ class CityPageRenderer(BaseTemplatePage):
 		self.init_context()
 		apply_site_context(self.context)
 		self.context.update(CityPage(self.city).as_context())
-		# The page layout versions its stylesheet URLs with it, as TemplatePage sets it for www pages
-		self.context.build_version = frappe.utils.get_build_version()
 		self.post_process_context()
 		html = frappe.get_template(TEMPLATE).render(self.context)
 		return self.build_response(self.add_csrf_token(html))

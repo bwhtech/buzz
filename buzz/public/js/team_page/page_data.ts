@@ -18,6 +18,7 @@ export interface PageData {
 }
 
 export const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)")
+export const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)"
 
 const dayFormat = new Intl.DateTimeFormat(undefined, {
 	weekday: "short",
