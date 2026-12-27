@@ -136,7 +136,7 @@ function save(kind: string, value: unknown) {
 			@click="open = !open"
 		>
 			<span
-				class="lucide-chevron-right size-4 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+				class="lucide-chevron-right size-4 transition-transform duration-200 ease-out-quint motion-reduce:transition-none"
 				:class="open && 'rotate-90'"
 				aria-hidden="true"
 			/>

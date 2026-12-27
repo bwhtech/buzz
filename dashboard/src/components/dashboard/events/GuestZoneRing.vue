@@ -26,7 +26,7 @@ const CIRCUMFERENCE = 2 * Math.PI * 7
 			<span class="grid size-6 shrink-0 place-items-center" role="img" :aria-label="summary">
 				<span
 					v-if="allowed && progress === 1"
-					class="grid size-4 place-items-center rounded-full bg-surface-green-6 text-ink-white"
+					class="grid size-4 place-items-center rounded-full bg-surface-green-6 text-ink-base"
 				>
 					<span class="lucide-check size-3" aria-hidden="true" />
 				</span>

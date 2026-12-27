@@ -137,11 +137,11 @@ const hintStyle = computed(() => {
 	box-shadow:
 		0 0 0 2px rgb(255 255 255 / 0.9),
 		0 0 0 9999px rgb(0 0 0 / 0.4);
-	animation: spotlight-in 300ms cubic-bezier(0.23, 1, 0.32, 1);
+	animation: spotlight-in 300ms var(--ease-out);
 }
 
 .spotlight-hint {
-	animation: spotlight-in 200ms cubic-bezier(0.23, 1, 0.32, 1) 100ms backwards;
+	animation: spotlight-in 200ms var(--ease-out) 100ms backwards;
 }
 
 /* Plays once per page load, so a keyframe cannot be interrupted mid-way. */

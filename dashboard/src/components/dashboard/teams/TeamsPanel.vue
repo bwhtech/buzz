@@ -58,7 +58,7 @@ const filtered = computed(() => {
 								<button
 									type="button"
 									:class="COLUMNS"
-									class="group w-full border-b py-3 text-left transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] hover:bg-surface-gray-1 active:scale-[0.99] motion-reduce:active:scale-100"
+									class="group w-full border-b py-3 text-left transition-[background-color,transform] duration-150 ease-out-quint hover:bg-surface-gray-1 active:scale-[0.99] motion-reduce:active:scale-100"
 									@click="managing = team"
 								>
 									<div class="flex min-w-0 items-center gap-3">
@@ -76,7 +76,7 @@ const filtered = computed(() => {
 									<UserGroup :users="team.members" />
 
 									<span
-										class="lucide-chevron-right size-4 text-ink-gray-5 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0"
+										class="lucide-chevron-right size-4 text-ink-gray-5 transition-transform duration-150 ease-out-quint group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0"
 										aria-hidden="true"
 									/>
 								</button>
@@ -93,8 +93,8 @@ const filtered = computed(() => {
 .view-enter-active,
 .view-leave-active {
 	transition:
-		opacity 120ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 120ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 120ms var(--ease-out),
+		transform 120ms var(--ease-out);
 }
 
 .view-enter-from {

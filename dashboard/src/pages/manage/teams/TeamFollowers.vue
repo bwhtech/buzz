@@ -219,7 +219,7 @@ const COLUMNS =
 
 <style scoped>
 .follower-row {
-	animation: follower-rise 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+	animation: follower-rise 260ms var(--ease-out) both;
 }
 
 @keyframes follower-rise {

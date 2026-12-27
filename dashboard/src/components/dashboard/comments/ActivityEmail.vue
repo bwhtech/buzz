@@ -71,7 +71,7 @@ const cue = computed(() =>
 				</time>
 			</Tooltip>
 			<span
-				class="lucide-chevron-down size-3.5 shrink-0 text-ink-gray-5 transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none [@media(hover:hover)]:group-hover:text-ink-gray-8"
+				class="lucide-chevron-down size-3.5 shrink-0 text-ink-gray-5 transition-transform duration-200 ease-out-quint motion-reduce:transition-none [@media(hover:hover)]:group-hover:text-ink-gray-8"
 				:class="open && 'rotate-180'"
 				aria-hidden="true"
 			/>

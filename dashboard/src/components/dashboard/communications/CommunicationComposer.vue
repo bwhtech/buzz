@@ -64,7 +64,6 @@ const canSend = computed(
 
 <style scoped>
 .composer {
-	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 	transition: border-color 150ms var(--ease-out);
 }
 

@@ -49,14 +49,14 @@ defineProps<{ eventTitle: string; ticketCount: number; title?: string | null; no
 
 <style scoped>
 .check-badge {
-	animation: check-pop 450ms cubic-bezier(0.23, 1, 0.32, 1) both;
+	animation: check-pop 450ms var(--ease-out) both;
 }
 .check-ring {
-	animation: check-ring 900ms cubic-bezier(0.23, 1, 0.32, 1) 350ms both;
+	animation: check-ring 900ms var(--ease-out) 350ms both;
 }
 .check-mark {
 	stroke-dasharray: 24;
-	animation: check-draw 380ms cubic-bezier(0.23, 1, 0.32, 1) 220ms both;
+	animation: check-draw 380ms var(--ease-out) 220ms both;
 }
 
 @keyframes check-pop {

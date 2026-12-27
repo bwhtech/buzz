@@ -60,10 +60,10 @@ withDefaults(
 	overflow: hidden;
 }
 .card-content[data-state="open"] {
-	animation: card-open 220ms cubic-bezier(0.23, 1, 0.32, 1);
+	animation: card-open 220ms var(--ease-out);
 }
 .card-content[data-state="closed"] {
-	animation: card-close 160ms cubic-bezier(0.23, 1, 0.32, 1);
+	animation: card-close 160ms var(--ease-out);
 }
 
 @keyframes card-open {
