@@ -196,7 +196,7 @@ class EventPage:
 			return None
 		# A line break in a mail subject starts a new header in some mail apps
 		subject = " ".join(_("Question about {0}").format(self.event.title).split())
-		address = quote(settings.support_email, safe="@")
+		address = quote(settings.support_email, safe="@+")
 		return {
 			"email": settings.support_email,
 			"url": f"mailto:{address}?subject={quote(subject, safe='')}",

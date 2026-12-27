@@ -113,19 +113,19 @@ const copiedTimers = new WeakMap<HTMLElement, number>()
 // The status sits after the button: heard when copied, also seen when copying fails.
 function copyEmail(button: HTMLElement) {
 	const status = button.nextElementSibling as HTMLElement
-	status.textContent = ""
-	status.removeAttribute("data-failed")
 	const reset = () => {
+		clearTimeout(copiedTimers.get(button))
 		button.removeAttribute("data-copied")
+		status.removeAttribute("data-failed")
 		status.textContent = ""
 	}
+	reset()
 	// Inside then(), so a browser without a clipboard lands in the same failure
 	Promise.resolve()
 		.then(() => navigator.clipboard.writeText(button.dataset.email || ""))
 		.then(() => {
 			button.setAttribute("data-copied", "")
 			status.textContent = button.dataset.doneLabel || ""
-			clearTimeout(copiedTimers.get(button))
 			copiedTimers.set(button, window.setTimeout(reset, COPIED_MS))
 		})
 		.catch(() => {

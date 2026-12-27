@@ -119,7 +119,7 @@ async function save() {
 			/>
 
 			<Switch
-				v-model="form.show_support_email"
+				:model-value="form.show_support_email && !!form.support_email.trim()"
 				label="Show this email on event pages"
 				:description="
 					form.support_email.trim()
@@ -127,6 +127,7 @@ async function save() {
 						: 'Add an email address above to use this.'
 				"
 				:disabled="!canEdit || !form.support_email.trim()"
+				@update:model-value="form.show_support_email = $event"
 			/>
 
 			<div v-if="canEdit" class="flex gap-2">

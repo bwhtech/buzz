@@ -1759,6 +1759,12 @@ summary.schedule-summary:focus-visible {
 	}
 }
 
+@media (scripting: none) {
+	.es-button.host-contact-copy {
+		display: none;
+	}
+}
+
 @media (pointer: coarse) {
 	.host-contact-link {
 		min-height: 40px;
