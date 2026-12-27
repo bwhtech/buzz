@@ -45,7 +45,7 @@ defineProps<{ step: SetupCardStep; event: StepEvent }>()
 
 <style scoped>
 .setup-card {
-	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 160ms var(--ease-out);
 }
 .setup-card:active {
 	transform: scale(0.99);
@@ -85,7 +85,7 @@ defineProps<{ step: SetupCardStep; event: StepEvent }>()
 	transition:
 		opacity 200ms ease,
 		filter 200ms ease,
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+		transform 200ms var(--ease-out);
 }
 .setup-overlay {
 	opacity: 0;

@@ -101,7 +101,7 @@ function actOnChosen(action: RequestAction) {
 .request-leave-active {
 	transition:
 		opacity 200ms ease-out,
-		transform 260ms cubic-bezier(0.23, 1, 0.32, 1);
+		transform 260ms var(--ease-out);
 }
 
 .request-leave-to {

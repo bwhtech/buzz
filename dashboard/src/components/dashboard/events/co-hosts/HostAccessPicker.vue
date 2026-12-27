@@ -132,14 +132,14 @@ watch(
 	grid-template-rows: 0fr;
 	opacity: 0;
 	transition:
-		grid-template-rows 160ms cubic-bezier(0.23, 1, 0.32, 1),
+		grid-template-rows 160ms var(--ease-out),
 		opacity 100ms ease-out;
 }
 .expander[data-open="true"] {
 	grid-template-rows: 1fr;
 	opacity: 1;
 	transition:
-		grid-template-rows 240ms cubic-bezier(0.23, 1, 0.32, 1),
+		grid-template-rows 240ms var(--ease-out),
 		opacity 200ms ease-out 40ms;
 }
 .expander > * {
@@ -148,7 +148,7 @@ watch(
 }
 
 .option {
-	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 160ms var(--ease-out);
 }
 .option:active {
 	transform: scale(0.99);

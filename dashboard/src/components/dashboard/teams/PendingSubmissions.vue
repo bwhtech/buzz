@@ -160,7 +160,7 @@ async function reject(reason: string) {
 }
 
 .pending-row-move {
-	transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 200ms var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {

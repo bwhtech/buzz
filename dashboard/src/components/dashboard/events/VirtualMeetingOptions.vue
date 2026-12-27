@@ -21,7 +21,7 @@ const link = defineModel<string>("link", { required: true })
 				</Radio>
 				<!-- A collapsing grid row animates the height; `inert` keeps Tab out of the hidden input. -->
 				<div
-					class="grid transition-[grid-template-rows] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+					class="grid transition-[grid-template-rows] ease-out-quint motion-reduce:transition-none"
 					:class="
 						choice === 'link' ? 'grid-rows-[1fr] duration-200' : 'grid-rows-[0fr] duration-150'
 					"
@@ -29,7 +29,7 @@ const link = defineModel<string>("link", { required: true })
 				>
 					<div class="overflow-hidden">
 						<div
-							class="pb-0.5 pl-6 pr-0.5 pt-2 transition-[opacity,transform] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:translate-y-0"
+							class="pb-0.5 pl-6 pr-0.5 pt-2 transition-[opacity,transform] ease-out-quint motion-reduce:translate-y-0"
 							:class="
 								choice === 'link'
 									? 'opacity-100 duration-200'

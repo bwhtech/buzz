@@ -140,8 +140,8 @@ function confirmRemove(host: EventHostRef) {
 <style scoped>
 .host-enter-active {
 	transition:
-		opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 200ms var(--ease-out),
+		transform 200ms var(--ease-out);
 }
 
 .host-enter-from {
@@ -155,8 +155,8 @@ function confirmRemove(host: EventHostRef) {
 	position: absolute;
 	inset-inline: 0;
 	transition:
-		opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 150ms var(--ease-out),
+		transform 150ms var(--ease-out);
 }
 
 .host-leave-to {
@@ -165,7 +165,7 @@ function confirmRemove(host: EventHostRef) {
 }
 
 .host-move {
-	transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 250ms var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {

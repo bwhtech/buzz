@@ -27,7 +27,9 @@ const emit = defineEmits<{ another: []; done: [] }>()
 			<span
 				class="status absolute -bottom-1 -right-1 grid size-6 place-items-center rounded-full"
 				:class="
-					outcome.pending ? 'bg-surface-gray-7 text-ink-base' : 'bg-surface-green-3 text-ink-white'
+					outcome.pending
+						? 'bg-surface-gray-7 text-ink-base'
+						: 'bg-surface-green-3 text-ink-green-8'
 				"
 			>
 				<span
@@ -61,7 +63,7 @@ const emit = defineEmits<{ another: []; done: [] }>()
 }
 
 .done-mark {
-	animation: settle 300ms cubic-bezier(0.23, 1, 0.32, 1);
+	animation: settle 300ms var(--ease-out);
 }
 
 @keyframes settle {

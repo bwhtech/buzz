@@ -207,7 +207,7 @@ function post(content: string, toSpeakers: boolean, copies: EmailCopies) {
 }
 
 .description {
-	transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: opacity 200ms var(--ease-out);
 }
 
 @starting-style {

@@ -298,7 +298,7 @@ function handOff(event: "manual" | "collaborator") {
 
 .progress {
 	transform-origin: left;
-	transition: transform 300ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 300ms var(--ease-out);
 }
 
 /* Clips the sliding step but leaves room for focus rings. */
@@ -308,8 +308,8 @@ function handOff(event: "manual" | "collaborator") {
 }
 .step-enter-active {
 	transition:
-		opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 200ms var(--ease-out),
+		transform 200ms var(--ease-out);
 }
 /* Exits are quicker than entrances, so the next step is never kept waiting. */
 .step-leave-active {

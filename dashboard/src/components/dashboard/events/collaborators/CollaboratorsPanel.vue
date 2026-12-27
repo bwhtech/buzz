@@ -214,8 +214,8 @@ function confirmRevoke(collaborator: EventCollaborator) {
 	position: absolute;
 	inset-inline: 0;
 	transition:
-		opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 150ms var(--ease-out),
+		transform 150ms var(--ease-out);
 }
 
 .collaborator-leave-to {
@@ -224,7 +224,7 @@ function confirmRevoke(collaborator: EventCollaborator) {
 }
 
 .collaborator-move {
-	transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 250ms var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {

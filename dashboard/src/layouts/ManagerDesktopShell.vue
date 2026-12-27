@@ -12,6 +12,7 @@ import {
 import { computed, ref, useTemplateRef, watch } from "vue"
 import { useRoute } from "vue-router"
 
+import AgentsButton from "@/components/dashboard/agents/AgentsButton.vue"
 import CommandPaletteDialog from "@/components/dashboard/command-palette/CommandPaletteDialog.vue"
 import { paletteOpen } from "@/components/dashboard/command-palette/paletteOpen"
 import ManagerSidebarHeader from "@/components/dashboard/ManagerSidebarHeader.vue"
@@ -149,6 +150,7 @@ watch(headerKey, (key, previous) => {
 
 				<div class="mt-auto flex flex-col gap-2 px-2 py-2">
 					<WhatsNewCard />
+					<AgentsButton />
 					<NotificationsPanel />
 					<SidebarItem
 						:label="discoverEvents.label"
@@ -188,7 +190,7 @@ watch(headerKey, (key, previous) => {
 /* Moves the panel's left edge over the sidebar, so it grows from the corner it already has. */
 .shell-panel {
 	transition-property: margin-left;
-	transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+	transition-timing-function: var(--ease-out);
 	transition-duration: 260ms;
 }
 
@@ -209,15 +211,15 @@ watch(headerKey, (key, previous) => {
 .nav-forward-enter-active,
 .nav-back-enter-active {
 	transition:
-		opacity 140ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 140ms var(--ease-out),
+		transform 200ms var(--ease-out);
 }
 
 .nav-forward-leave-active,
 .nav-back-leave-active {
 	transition:
-		opacity 100ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 140ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 100ms var(--ease-out),
+		transform 140ms var(--ease-out);
 }
 
 /* Only the list leaves the flow; re-anchoring the header would shift it 4px. */

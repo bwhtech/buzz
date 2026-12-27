@@ -78,7 +78,7 @@ const submitted = computed(() => dayjsLocal(props.enquiry.creation))
 <style scoped>
 .enquiry-card {
 	transition:
-		transform 120ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 120ms var(--ease-out),
 		border-color 160ms ease;
 }
 

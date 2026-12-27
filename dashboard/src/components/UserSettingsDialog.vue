@@ -272,14 +272,14 @@ async function save(fields: Partial<Profile> = { ...form }) {
 /* Leave is quicker than enter: the user has already decided by then. */
 .save-enter-active {
 	transition:
-		opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 150ms var(--ease-out),
+		transform 150ms var(--ease-out);
 }
 
 .save-leave-active {
 	transition:
-		opacity 100ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 100ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 100ms var(--ease-out),
+		transform 100ms var(--ease-out);
 }
 
 .save-enter-from,

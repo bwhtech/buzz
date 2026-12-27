@@ -137,8 +137,8 @@ const sectionLabel = computed(() => sections.find((item) => item.value === secti
 .enter-from-right,
 .enter-from-left {
 	transition:
-		opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 200ms var(--ease-out),
+		transform 200ms var(--ease-out);
 }
 
 @starting-style {
