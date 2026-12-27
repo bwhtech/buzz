@@ -3051,6 +3051,11 @@ to-regex-range@^5.0.1:
   dependencies:
     is-number "^7.0.0"
 
+torph@0.2.0:
+  version "0.2.0"
+  resolved "https://registry.npmjs.org/torph/-/torph-0.2.0.tgz"
+  integrity sha512-SrSo3Af8U2RlrO9JXxWyYqGIDQshBTtRH6oeLI33HvUW24fNkEI5vnGvVPDkY2nJtL7noSA7P9G+n4mXrr18lQ==
+
 ts-interface-checker@^0.1.9:
   version "0.1.13"
   resolved "https://registry.npmjs.org/ts-interface-checker/-/ts-interface-checker-0.1.13.tgz"

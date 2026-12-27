@@ -19,6 +19,12 @@ const summary = (page: Page) => page.locator("aside")
 const automaticDiscount = (page: Page) =>
 	summary(page).locator("dt", { hasText: `Discount · ${AUTOMATIC_OFFER_TITLE}` })
 
+// The figures roll, so their textContent repeats the digits; assert the accessible text.
+const expectDiscount = (page: Page, amount: number) =>
+	expect(summary(page).locator('dt:has-text("Discount ·") + dd')).toMatchAriaSnapshot(
+		`- definition: /₹ ?${amount}$/`,
+	)
+
 async function applyCode(page: Page, code: string) {
 	await page.getByRole("button", { name: "Add discount code" }).click()
 	await page.getByLabel("Discount code").fill(code)
@@ -31,16 +37,16 @@ test.describe("Coupons", () => {
 	}) => {
 		await openBookingForm(page)
 		await expect(automaticDiscount(page)).toBeVisible()
-		await expect(summary(page).getByText(/₹100$/).first()).toBeVisible()
+		await expectDiscount(page, 100)
 
 		await applyCode(page, "E2EPROMO")
 		await expect(summary(page).locator("dt", { hasText: "Discount · E2EPROMO" })).toBeVisible()
 		await expect(automaticDiscount(page)).toHaveCount(0)
-		await expect(summary(page).getByText(/₹50$/).first()).toBeVisible()
+		await expectDiscount(page, 50)
 
 		await page.getByRole("button", { name: "Remove code" }).click()
 		await expect(automaticDiscount(page)).toBeVisible()
-		await expect(summary(page).getByText(/₹100$/).first()).toBeVisible()
+		await expectDiscount(page, 100)
 	})
 
 	test("unknown code shows an error and keeps the automatic discount", async ({ page }) => {

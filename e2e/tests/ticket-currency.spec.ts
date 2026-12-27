@@ -70,6 +70,7 @@ test.describe("Ticket currencies", () => {
 		await usd.click()
 		await page.getByRole("button", { name: "Add Standard" }).click()
 		await expect(page.getByText("Pay in")).toBeVisible()
-		await expect(page.locator("aside dd").last()).toHaveText("$15")
+		// Rolling figures repeat their digits in textContent, so match the accessible text.
+		await expect(page.locator("aside dd").last()).toMatchAriaSnapshot(`- definition: /^\\$ ?15$/`)
 	})
 })
