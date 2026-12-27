@@ -1,7 +1,7 @@
 // The event page's phone layout: bottom sheets, the bottom bar, read more on a long About,
 // and the share and calendar actions.
 
-const PHONE = "(max-width: 720px)"
+export const PHONE = "(max-width: 720px)"
 const LONG_ABOUT_HEIGHT = 480
 const SHEET_CLOSE_MS = 220
 
@@ -183,7 +183,8 @@ export function mountEventMobile() {
 			return actions[action.dataset.action](action)
 		}
 		const opener = target.closest<HTMLElement>("[data-sheet-open]")
-		if (opener) {
+		// The sheet is laid out for phones only; on a wider screen a host's link goes to its page
+		if (opener && (opener.tagName !== "A" || matchMedia(PHONE).matches)) {
 			event.preventDefault()
 			sheet.open(opener.dataset.sheetOpen || "")
 		}

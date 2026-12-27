@@ -702,14 +702,38 @@
 	.sheet-host .host-avatar {
 		width: 32px;
 		height: 32px;
-		border-radius: 6px;
+		border-radius: var(--host-inner-radius);
 		font-size: 13px;
 	}
 
 	.sheet-host-name {
 		flex: 1;
 		min-width: 0;
+		font-weight: 500;
 		overflow-wrap: anywhere;
+	}
+
+	/* A host with details: name and Follow on one line, the rest under the name */
+	.sheet-hosts li[data-host] {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		align-items: center;
+		padding-bottom: 12px;
+	}
+
+	.sheet-hosts :is(.host-bio, .host-counts, .host-cities) {
+		grid-column: 1 / -1;
+		margin: 0 8px 2px 52px;
+	}
+
+	.sheet-hosts .host-follow {
+		grid-area: 1 / 2;
+		min-height: 40px;
+		margin-right: 8px;
+	}
+
+	.sheet-hosts li:has(.host-follow) .icon {
+		display: none;
 	}
 
 	.sheet-host .icon {

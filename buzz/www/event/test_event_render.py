@@ -183,6 +183,21 @@ class TestEventPageRender(IntegrationTestCase):
 		self.assertIn('class="event-fact" data-venue-map', page)
 		self.assertIn('id="venue-locations"', page)
 
+	def test_a_single_public_host_opens_the_hosts_sheet(self):
+		frappe.db.set_value("Buzz Team", self.team, {"is_published": 1, "route": "community/event-page-team"})
+		html = render(self.route)
+		self.assertIn('href="/community/event-page-team" data-sheet-open="hosts"', html)
+		self.assertIn('<template data-sheet="hosts"', html)
+		self.assertIn("data-host-cards", html)
+
+	def test_an_unpublished_host_is_a_name_and_nothing_more(self):
+		values = {"is_published": 0, "route": None, "short_description": "Not public yet"}
+		frappe.db.set_value("Buzz Team", self.team, values)
+		html = render(self.route)
+		self.assertNotIn("Not public yet", html)
+		self.assertNotIn('data-sheet="hosts"', html)
+		self.assertNotIn("data-host-cards", html)
+
 	def set_event(self, values: dict):
 		frappe.db.set_value("Buzz Event", self.event, values)
 

@@ -19,9 +19,10 @@ from buzz.api.events.exceptions import (
 )
 from buzz.api.events.schemas import CoHostCandidate, CoHostedEvent, EventHostRef
 from buzz.events.doctype.buzz_team.buzz_team import (
-	host_page_url,
 	personal_team_owner,
+	personal_team_owners,
 	personal_teams_enabled,
+	team_page_url,
 )
 from buzz.permissions import (
 	ADMIN_ROLES,
@@ -47,7 +48,10 @@ def primary_host_of(team: str | None) -> EventHostRef | None:
 	row = frappe.get_cached_value("Buzz Team", team, ["team_name", "logo", "is_personal"], as_dict=True)
 	if not row:
 		return None
-	owner = personal_team_owner(team) if row.is_personal else None
+	return team_host_ref(team, row, personal_team_owner(team) if row.is_personal else None)
+
+
+def team_host_ref(team: str, row, owner) -> EventHostRef:
 	if owner:
 		return EventHostRef(host=team, label=owner.full_name, logo=owner.user_image, kind="person")
 	return EventHostRef(host=team, label=row.team_name or team, logo=row.logo)
@@ -67,16 +71,18 @@ def co_host_rows(events: list[str], public: bool = False) -> dict[str, list[Even
 		.left_join(host)
 		.on(host.name == co_host.host)
 		.select(co_host.parent, co_host.host, co_host.team, co_host.email, co_host.status)
-		.select(host.host_name, host.logo)
+		.select(host.host_name, host.logo, host.by_line)
 		.select(*(co_host[f"{section}_access"] for section in SECTIONS))
 		.where((co_host.parenttype == "Buzz Event") & co_host.parent.isin(events))
 		.orderby(co_host.idx)
 	)
 	if public:
 		query = query.where(co_host.status == ACCEPTED)
+	rows = query.run(as_dict=True)
+	linked = linked_host_refs({row.team for row in rows if row.team})
 	by_event = defaultdict(list)
-	for row in query.run(as_dict=True):
-		if ref := host_ref(row, public):
+	for row in rows:
+		if ref := host_ref(row, public, linked):
 			by_event[row.parent].append(ref)
 	return by_event
 
@@ -85,9 +91,9 @@ def co_hosts_of(event: str, public: bool = False) -> list[EventHostRef]:
 	return co_host_rows([str(event)], public).get(str(event), [])
 
 
-def host_ref(row, public: bool) -> EventHostRef | None:
+def host_ref(row, public: bool, linked: dict[str, EventHostRef]) -> EventHostRef | None:
 	if row.team:
-		return linked_host_ref(row, public)
+		return linked_host_ref(row, public, linked.get(row.team))
 	if row.email:
 		return invited_host_ref(row)
 	return manual_host_ref(row)
@@ -101,15 +107,32 @@ def invited_host_ref(row) -> EventHostRef:
 
 def manual_host_ref(row) -> EventHostRef:
 	label = row.host_name or row.host
-	return EventHostRef(host=row.host, label=label, logo=row.logo, kind="manual", status=row.status)
-
-
-def linked_host_ref(row, public: bool) -> EventHostRef | None:
-	ref = primary_host_of(row.team)
-	access = {} if public else section_levels(row)
-	return ref and ref.model_copy(
-		update={"status": row.status, "url": host_page_url(row.team), "access": access}
+	return EventHostRef(
+		host=row.host, label=label, logo=row.logo, kind="manual", status=row.status, by_line=row.by_line
 	)
+
+
+def linked_host_ref(row, public: bool, ref: EventHostRef | None) -> EventHostRef | None:
+	access = {} if public else section_levels(row)
+	return ref and ref.model_copy(update={"status": row.status, "access": access})
+
+
+def linked_host_refs(teams: set[str]) -> dict[str, EventHostRef]:
+	"""Teams as linked hosts with their page links, in two queries however many teams there are."""
+	if not teams:
+		return {}
+	rows = frappe.get_all(
+		"Buzz Team",
+		filters={"name": ["in", list(teams)]},
+		fields=["name", "team_name", "logo", "is_personal", "is_published", "route"],
+	)
+	owners = personal_team_owners([row.name for row in rows if row.is_personal])
+	return {
+		row.name: team_host_ref(row.name, row, owners.get(row.name)).model_copy(
+			update={"url": team_page_url(row, owners.get(row.name))}
+		)
+		for row in rows
+	}
 
 
 def co_hosted_events(team: str) -> list[str]:
