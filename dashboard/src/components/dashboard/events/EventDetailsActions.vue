@@ -2,23 +2,43 @@
 import { ErrorMessage, Switch } from "frappe-ui"
 import { computed } from "vue"
 
-import { setShowCountdown } from "@/data/events"
+import { setShowCountdown, setShowGuestCount } from "@/data/events"
 import { serverErrorMessage } from "@/utils/serverError"
 
-const props = defineProps<{ event: string }>()
+const props = defineProps<{
+	event: string
+	// An outside registration page leaves Buzz with no guests to count.
+	external?: boolean
+	guestCount?: number | null
+	over?: boolean
+}>()
 const emit = defineEmits<{ changed: [] }>()
 
-// Flipped before the save lands so the banner answers at once; a refused save flips it back.
+// Flipped before the save lands so the page answers at once; a refused save flips it back.
 const showCountdown = defineModel<boolean>("showCountdown", { required: true })
+const showGuestCount = defineModel<boolean>("showGuestCount", { required: true })
 
-const errorMessage = computed(() => serverErrorMessage(setShowCountdown.error))
+const errorMessage = computed(() =>
+	serverErrorMessage(setShowCountdown.error || setShowGuestCount.error),
+)
 
-async function toggle(show: boolean) {
-	showCountdown.value = show
-	await setShowCountdown
-		.submit({ name: props.event, show_countdown: show ? 1 : 0 })
-		.catch(() => null)
-	if (setShowCountdown.error) showCountdown.value = !show
+const guestPreview = computed(() => {
+	if (!showGuestCount.value || props.guestCount == null) return ""
+	if (!props.guestCount) return __("Shows up once someone registers.")
+	const count = props.guestCount.toLocaleString()
+	return props.over ? __("{0} went", [count]) : __("{0} going", [count])
+})
+
+const switches = {
+	show_countdown: [setShowCountdown, showCountdown],
+	show_guest_count: [setShowGuestCount, showGuestCount],
+} as const
+
+async function save(field: keyof typeof switches, show: boolean) {
+	const [request, model] = switches[field]
+	model.value = show
+	await request.submit({ name: props.event, [field]: show ? 1 : 0 }).catch(() => null)
+	if (request.error) model.value = !show
 	else emit("changed")
 }
 </script>
@@ -33,8 +53,23 @@ async function toggle(show: boolean) {
 			description="Shows the time until the event starts on the event page banner."
 			padded
 			:disabled="setShowCountdown.loading"
-			@update:model-value="toggle"
+			@update:model-value="save('show_countdown', $event)"
 		/>
+		<template v-if="!external">
+			<Switch
+				:model-value="showGuestCount"
+				:label="__('Show who\'s going')"
+				:description="
+					__('Shows initials of up to 4 guests and how many are coming on the event page.')
+				"
+				padded
+				:disabled="setShowGuestCount.loading"
+				@update:model-value="save('show_guest_count', $event)"
+			/>
+			<p v-if="guestPreview" class="px-2 pb-1.5 text-p-sm text-ink-gray-7 tabular-nums">
+				{{ guestPreview }}
+			</p>
+		</template>
 	</div>
 	<ErrorMessage v-if="errorMessage" :message="errorMessage" />
 </template>

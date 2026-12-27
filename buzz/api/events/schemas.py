@@ -131,6 +131,10 @@ class EventDetail(APIResponse):
 	meeting_link: str | None = None
 	is_published: bool
 	show_countdown: bool = False
+	show_guest_count: bool = False
+	# Only counted while the switch is on, for its preview line.
+	guest_count: int | None = None
+	external_registration_page: bool = False
 	# None once the event is over.
 	countdown: EventCountdown | None = None
 	primary_host: EventHostRef | None = None

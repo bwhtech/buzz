@@ -31,6 +31,7 @@ from buzz.www.event.date_range import (
 	join_parts,
 )
 from buzz.www.event.dot_map import DotMap
+from buzz.www.event.guest_summary import guest_summary
 from buzz.www.event.link_icons import LINK_ICON_PATHS
 from buzz.www.event.meta import EventMeta, event_time_zone
 from buzz.www.event.public_schedule import PublicSchedule, speaker_summary
@@ -106,6 +107,7 @@ class EventPage:
 			"registration": RegistrationCard(self.event).as_dict(),
 			"proposal_card": ProposalCard(self.event).as_dict(),
 			"countdown": event_countdown(self.event) if self.event.show_countdown else None,
+			"guests": guest_summary(self.event),
 			"manage_url": self.manage_url(),
 			"calendar_links": CalendarLinks.for_event(self.event),
 			"schedule_summary": self.schedule_summary(),

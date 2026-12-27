@@ -81,6 +81,12 @@
 		order: 8;
 	}
 
+	/* After the venue: same order, later in the markup */
+	.event-aside > .going {
+		display: block;
+		order: 8;
+	}
+
 	.event-aside > .hosts {
 		display: block;
 		order: 9;
