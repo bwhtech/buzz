@@ -14,9 +14,10 @@ export function showPanel(name: string) {
 	}
 }
 
-// Arrow keys move within the group, as a radiogroup expects.
+// Arrow keys move within the group they started in, as a radiogroup expects.
 function moveFocus(from: HTMLButtonElement, offset: number) {
-	const next = pills[(pills.indexOf(from) + offset + pills.length) % pills.length]
+	const group = pills.filter((pill) => pill.parentElement === from.parentElement)
+	const next = group[(group.indexOf(from) + offset + group.length) % group.length]
 	showPanel(next.dataset.tab || "")
 	next.focus()
 }

@@ -75,6 +75,15 @@
 	}
 }
 
+/* The page's header and the follow row each have one; follow_row.ts moves the button between them. */
+.team-follow-slot {
+	min-height: calc(var(--spacing) * 8);
+}
+
+.team-follow {
+	display: flex;
+}
+
 .team-identity-text {
 	flex: 1;
 	min-width: 240px;
@@ -90,6 +99,199 @@
 	color: var(--ink-muted);
 	font-size: 13px;
 	font-variant-numeric: tabular-nums;
+}
+
+/* The follow row: a second line under the site header. One glass surface runs behind both, clipped
+   to the header's height until the row opens. follow_row.ts sets the attributes on <html>. */
+:root[data-follow-row] {
+	--follow-row-full: 48px;
+	--follow-row-height: 0px;
+	--follow-row-ease: cubic-bezier(0.23, 1, 0.32, 1);
+	scroll-padding-top: calc(76px + var(--follow-row-height));
+}
+
+:root[data-follow-row="open"] {
+	--follow-row-height: 48px;
+}
+
+.follow-row:not([hidden]) {
+	position: fixed;
+	z-index: 9;
+	inset: 0 0 auto;
+	display: flex;
+	align-items: center;
+	gap: 8px 12px;
+	height: calc(65px + var(--follow-row-full));
+	padding: 68px max(16px, (100% - var(--page-width, 1024px)) / 2) 13px;
+	background: color-mix(in srgb, var(--page-bg) 80%, transparent);
+	backdrop-filter: blur(12px) saturate(1.5);
+	font-size: 14px;
+	line-height: 20px;
+	clip-path: inset(0 0 calc(var(--follow-row-full) - var(--follow-row-height)));
+	visibility: hidden;
+	transition:
+		clip-path 130ms var(--follow-row-ease),
+		visibility 0s 130ms;
+}
+
+/* The hairline rides the surface's lower edge */
+.follow-row::after {
+	content: "";
+	position: absolute;
+	inset: auto 0 0;
+	height: 1px;
+	background: var(--border);
+	transform: translateY(calc(var(--follow-row-height) - var(--follow-row-full)));
+	transition: transform 130ms var(--follow-row-ease);
+}
+
+.follow-row > * {
+	flex-shrink: 0;
+	opacity: 0;
+	transition: opacity 130ms var(--follow-row-ease);
+}
+
+:root[data-follow-row="open"] .follow-row {
+	visibility: visible;
+	transition: clip-path 200ms var(--follow-row-ease);
+}
+
+:root[data-follow-row="open"] .follow-row::after,
+:root[data-follow-row="open"] .follow-row > * {
+	transition-duration: 200ms;
+}
+
+:root[data-follow-row="open"] .follow-row > * {
+	opacity: 1;
+}
+
+/* The site header lends its glass to the shared surface, and takes it back once the row has closed */
+:root[data-follow-row] .buzz-navbar {
+	transition:
+		background-color 0s 130ms,
+		backdrop-filter 0s 130ms;
+}
+
+:root[data-follow-row="open"] .buzz-navbar {
+	animation: none;
+	background-color: transparent;
+	backdrop-filter: none;
+	transition: none;
+}
+
+.follow-row > .follow-row-identity {
+	display: flex;
+	flex-shrink: 1;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	height: 32px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--ink-strong);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	transition:
+		opacity 130ms var(--follow-row-ease),
+		transform 160ms var(--follow-row-ease);
+}
+
+.follow-row-identity:active {
+	transform: scale(0.97);
+}
+
+.follow-row-identity:focus-visible {
+	outline: 2px solid var(--ink-muted);
+	outline-offset: 2px;
+}
+
+.follow-row .team-logo {
+	width: 24px;
+	height: 24px;
+	border-radius: 6px;
+	font-size: 12px;
+	line-height: 1;
+}
+
+.follow-row-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.follow-row-count {
+	color: var(--ink-muted);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+
+/* Pills are buttons, which do not take the page's font by themselves */
+:is(.timeline-controls, .follow-row) .es-pill {
+	font-family: inherit;
+}
+
+/* Only while the page's own tabs are out of sight */
+:root:not([data-follow-row-tabs]) .follow-row > .follow-row-tabs {
+	opacity: 0;
+	visibility: hidden;
+	transition:
+		opacity 130ms var(--follow-row-ease),
+		visibility 0s 130ms;
+}
+
+.follow-row > .team-follow-slot {
+	margin-inline-start: auto;
+}
+
+/* Phones: the tabs take a second line, uncovered only while they show */
+@media (max-width: 640px) {
+	:root[data-follow-row] {
+		--follow-row-full: 88px;
+	}
+
+	:root[data-follow-row="open"][data-follow-row-tabs] {
+		--follow-row-height: 88px;
+	}
+
+	.follow-row:not([hidden]) {
+		flex-wrap: wrap;
+	}
+
+	.follow-row > .follow-row-identity {
+		flex: 1 1 0;
+	}
+
+	.follow-row > .follow-row-count {
+		display: none;
+	}
+
+	.follow-row > .follow-row-tabs {
+		order: 1;
+		flex-basis: 100%;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	:root[data-follow-row] :is(.follow-row, .follow-row-identity),
+	:root[data-follow-row] .follow-row::after {
+		transition-property: opacity;
+	}
+
+	:root[data-follow-row] .buzz-navbar {
+		transition: none;
+	}
+
+	.follow-row-identity:active {
+		transform: none;
+	}
+}
+
+:root[data-follow-row-instant] :is(.follow-row, .follow-row > *, .buzz-navbar),
+:root[data-follow-row-instant] .follow-row::after {
+	transition: none;
 }
 
 .team-columns {
@@ -190,7 +392,7 @@
 /* Sticks under the site header while its day scrolls by, above the cards' own actions */
 .team-day-heading {
 	position: sticky;
-	top: 64px;
+	top: calc(64px + var(--follow-row-height, 0px));
 	z-index: 3;
 	display: flex;
 	align-items: baseline;
@@ -239,7 +441,7 @@
 
 .team-aside {
 	position: sticky;
-	top: 76px;
+	top: calc(76px + var(--follow-row-height, 0px));
 	align-self: start;
 }
 
