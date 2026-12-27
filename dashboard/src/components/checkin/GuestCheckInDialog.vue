@@ -89,7 +89,6 @@ const addOnLabel = (addOn: EventGuest["add_ons"][number]) =>
 						variant="subtle"
 						class="!h-auto max-w-full py-0.5"
 					>
-						<!-- Badge keeps its label on one line; the inner span lets a long add-on wrap. -->
 						<span class="whitespace-normal break-words">{{ addOnLabel(addOn) }}</span>
 					</Badge>
 				</div>

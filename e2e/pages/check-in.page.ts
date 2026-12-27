@@ -54,7 +54,6 @@ export class CheckInPage {
 		await expect(this.ticketModal.getByText(attendeeName)).toBeVisible()
 	}
 
-	/** Nothing cuts the text off. Clipped text is still in the DOM, so toBeVisible passes on it. */
 	async expectReadInFull(text: string): Promise<void> {
 		const line = this.ticketModal.getByText(text)
 		await expect(line).toBeVisible()
@@ -66,7 +65,6 @@ export class CheckInPage {
 			for (let box: Element | null = element; box; box = box.parentElement) {
 				if (getComputedStyle(box).overflow === "visible") continue
 				const edge = box.getBoundingClientRect()
-				// Half a pixel of slack for subpixel layout.
 				if (content.right > edge.right + 0.5 || content.bottom > edge.bottom + 0.5)
 					cutting.push(box.className)
 			}
