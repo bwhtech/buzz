@@ -80,7 +80,7 @@ function toggle(index: number) {
 
 <style scoped>
 .qr-panel {
-	animation: fade-up-in 240ms cubic-bezier(0.23, 1, 0.32, 1) both;
+	animation: fade-up-in 240ms var(--ease-out) both;
 }
 
 @media (prefers-reduced-motion: reduce) {

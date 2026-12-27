@@ -31,6 +31,5 @@ defineProps<{ startsAt: string; endsAt: string }>()
 	--border: var(--outline-gray-2);
 	--ink-muted: var(--ink-gray-5);
 	--ink-strong: var(--ink-gray-9);
-	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 </style>

@@ -128,7 +128,7 @@ function pillFill(position: number) {
 					</div>
 				</Transition>
 				<button
-					class="absolute right-3 top-3 z-10 grid size-7 place-items-center rounded-full bg-surface-gray-9/60 text-ink-white backdrop-blur transition-transform duration-100 ease-out active:scale-95 focus-visible:outline-none focus-visible:focus-ring"
+					class="absolute right-3 top-3 z-10 grid size-7 place-items-center rounded-full bg-surface-gray-9/60 text-ink-base backdrop-blur transition-transform duration-100 ease-out active:scale-95 focus-visible:outline-none focus-visible:focus-ring"
 					:aria-label="__('Close')"
 					@click="close"
 				>
@@ -145,7 +145,7 @@ function pillFill(position: number) {
 							@click="goTo(position)"
 						>
 							<span
-								class="relative h-2 overflow-hidden rounded-full bg-surface-gray-3 transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
+								class="relative h-2 overflow-hidden rounded-full bg-surface-gray-3 transition-[width] duration-200 ease-out-quint"
 								:class="position === index ? 'w-8' : 'w-2'"
 							>
 								<span
@@ -190,8 +190,8 @@ function pillFill(position: number) {
 }
 .slide-enter-active {
 	transition:
-		opacity 220ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 220ms var(--ease-out),
+		transform 220ms var(--ease-out);
 }
 .slide-leave-to {
 	opacity: 0;

@@ -39,7 +39,7 @@ onBeforeUnmount(() => timers.forEach(clearTimeout))
 	>
 		<span
 			v-if="entry.id === 'notifications'"
-			class="flex items-center gap-2 rounded-2 bg-surface-elevation-1 px-2 py-1.5 shadow-sm ring-1 ring-outline-gray-1 transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+			class="flex items-center gap-2 rounded-2 bg-surface-elevation-1 px-2 py-1.5 shadow-sm ring-1 ring-outline-gray-1 transition-[opacity,transform] duration-300 ease-out-quint"
 			:class="arrived ? 'translate-y-0 opacity-100' : '-translate-y-1.5 opacity-0'"
 		>
 			<span

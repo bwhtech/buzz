@@ -312,8 +312,8 @@ watch(inspectorOpen, (open) => open && nextTick().then(() => inspector.value?.fo
 		<Transition
 			enter-from-class="translate-x-3 opacity-0"
 			leave-to-class="translate-x-3 opacity-0"
-			enter-active-class="transition duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
-			leave-active-class="transition duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+			enter-active-class="transition duration-200 ease-out-quint motion-reduce:transition-none"
+			leave-active-class="transition duration-150 ease-out-quint motion-reduce:transition-none"
 		>
 			<aside
 				v-if="!isNarrow && inspectorOpen"

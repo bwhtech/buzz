@@ -43,7 +43,7 @@ defineProps<{ done: boolean }>()
 	border-radius: 999px;
 	background: var(--surface-white);
 	box-shadow: 0 1px 1px rgba(0, 0, 0, 0.15);
-	transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 200ms var(--ease-out);
 }
 .mini-switch[data-on] {
 	background: var(--ink-gray-9);

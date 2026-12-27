@@ -189,7 +189,7 @@ onBeforeUnmount(() => clearInterval(timer))
 <style scoped>
 .action {
 	transition: background-color 150ms ease;
-	animation: action-in 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+	animation: action-in 260ms var(--ease-out) both;
 	animation-delay: calc(120ms + var(--index) * 60ms);
 }
 @keyframes action-in {
@@ -203,7 +203,7 @@ onBeforeUnmount(() => clearInterval(timer))
 }
 .chevron {
 	transition:
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 200ms var(--ease-out),
 		color 150ms ease;
 }
 @media (hover: hover) and (pointer: fine) {

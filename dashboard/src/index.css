@@ -2,6 +2,11 @@
 @import "./assets/LeagueGothic/league-gothic.css";
 @import "frappe-ui/style.css";
 
+/* The curve Buzz moves on, named as on the public pages. In classes: ease-out-quint. */
+:root {
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
 html {
 	/* Landscape iOS inflates text it guesses is too small. */
 	-webkit-text-size-adjust: 100%;
@@ -120,8 +125,8 @@ button,
    runs many times a session. */
 .reveal {
 	transition:
-		opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 150ms var(--ease-out),
+		transform 150ms var(--ease-out);
 }
 
 @starting-style {
