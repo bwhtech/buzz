@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { usePreferredReducedMotion } from "@vueuse/core"
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, onBeforeUnmount, ref } from "vue"
 
 import type { WhatsNewEntry } from "@/whatsnew"
 
 // One piece of the feature playing itself: a single row or field, not a whole screen.
 // Look only: the card around it is the button and decides when to move on. An update
-// without a demo here shows its poster, zoomed in at `posterFocus`.
+// without a demo here shows its poster, or its icon if that fails to load.
 const props = defineProps<{ entry: WhatsNewEntry }>()
 
 const QUERY = "Design"
@@ -19,23 +19,16 @@ const SCRIPT: Record<string, number[]> = {
 	"check-in-app": [700],
 	"offline-check-in": [300, 950, 1150, 2400],
 }
-const script = SCRIPT[props.entry.id]
-const reducedMotion = usePreferredReducedMotion()
+const script = SCRIPT[props.entry.id] ?? []
 // Reduced motion starts at the end state, so nothing moves to get there.
-const still = reducedMotion.value === "reduce"
-const step = ref(still && script ? script.length : 0)
-const timers: number[] = []
-
-onMounted(() => {
-	if (still) return
-	script?.forEach((ms, index) => timers.push(window.setTimeout(() => (step.value = index + 1), ms)))
-})
+const still = usePreferredReducedMotion().value === "reduce"
+const step = ref(still ? script.length : 0)
+const timers = still
+	? []
+	: script.map((ms, index) => window.setTimeout(() => (step.value = index + 1), ms))
 onBeforeUnmount(() => timers.forEach(clearTimeout))
 
-const posterFailed = ref(false)
-
 const query = computed(() => QUERY.slice(0, step.value))
-const muted = computed(() => step.value >= 4)
 const checkedIn = computed(() => step.value >= 3)
 const synced = computed(() => step.value >= 4)
 const syncStatus = computed(() => {
@@ -44,27 +37,23 @@ const syncStatus = computed(() => {
 })
 
 // Where the pointer rests at each step, from the panel's top right corner so it holds at
-// any sidebar width.
+// any sidebar width. It stays at the last one.
 const POINTER: Record<string, [right: number, top: number][]> = {
 	"event-notifications": [
 		[70, 66],
 		[14, 22],
 		[14, 22],
 		[44, 66],
-		[44, 66],
-		[44, 66],
 	],
 	"offline-check-in": [
 		[90, 70],
 		[28, 58],
-		[28, 58],
-		[28, 58],
-		[28, 58],
 	],
 }
-const pointer = computed(() => POINTER[props.entry.id]?.[step.value])
-const pressed = computed(() => step.value === 2 || step.value === 4)
-const pointerGone = computed(() => props.entry.id === "offline-check-in" && checkedIn.value)
+const pointer = computed(() => {
+	const stops = POINTER[props.entry.id]
+	return stops?.[Math.min(step.value, stops.length - 1)]
+})
 </script>
 
 <template>
@@ -107,7 +96,7 @@ const pointerGone = computed(() => props.entry.id === "offline-check-in" && chec
 					class="grid size-5 place-items-center rounded-1 text-ink-gray-7 transition-colors duration-150"
 					:class="{ 'bg-surface-gray-3': step >= 1 }"
 				>
-					<span :class="muted ? 'lucide-bell-off' : 'lucide-bell'" class="size-3.5" />
+					<span :class="step >= 4 ? 'lucide-bell-off' : 'lucide-bell'" class="size-3.5" />
 				</span>
 			</span>
 			<span
@@ -210,18 +199,17 @@ const pointerGone = computed(() => props.entry.id === "offline-check-in" && chec
 			</span>
 		</template>
 
-		<!-- Zoomed, as a whole screen is unreadable at this size. -->
-		<template v-else-if="entry.poster && !posterFailed">
+		<!-- The poster covers the icon. Zoomed, as a whole screen is unreadable at this size. -->
+		<template v-else>
+			<span :class="entry.icon" class="mx-auto size-8 text-ink-gray-5" />
 			<img
+				v-if="entry.poster"
 				:src="entry.poster"
 				alt=""
-				class="absolute inset-x-0 top-0 w-full scale-[2.5]"
-				:style="{ transformOrigin: entry.posterFocus ?? 'top' }"
-				@error="posterFailed = true"
+				class="absolute inset-x-0 top-0 w-full origin-top scale-[2.5]"
 			/>
 			<span class="absolute inset-0 rounded-3 ring-1 ring-inset ring-outline-gray-1" />
 		</template>
-		<span v-else :class="entry.icon" class="mx-auto size-8 text-ink-gray-5" />
 
 		<svg
 			v-if="pointer"
@@ -229,7 +217,10 @@ const pointerGone = computed(() => props.entry.id === "offline-check-in" && chec
 			height="16"
 			viewBox="0 0 18 22"
 			class="absolute transition-[right,top,transform,opacity] duration-[550ms] ease-[cubic-bezier(0.65,0,0.35,1)]"
-			:class="[pressed ? 'scale-[0.86]' : 'scale-100', pointerGone ? 'opacity-0' : 'opacity-100']"
+			:class="[
+				step === 2 || step === 4 ? 'scale-[0.86]' : 'scale-100',
+				entry.id === 'offline-check-in' && checkedIn ? 'opacity-0' : 'opacity-100',
+			]"
 			:style="{ right: `${pointer[0]}px`, top: `${pointer[1]}px` }"
 		>
 			<path
