@@ -529,6 +529,10 @@ override_whitelisted_methods = {
 }
 # AI apps connecting over MCP see Buzz's screen instead of Frappe's.
 override_whitelisted_methods["frappe.integrations.oauth2.authorize"] = "buzz.mcp.connect.authorize"
+# Frappe's invitation link joins on the first open. Buzz's opens a page that asks first.
+override_whitelisted_methods["frappe.core.api.user_invitation.accept_invitation"] = (
+	"buzz.api.teams.invite_links.open_invitation"
+)
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,

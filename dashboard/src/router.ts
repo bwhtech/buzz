@@ -38,6 +38,13 @@ const routes: RouteRecordRaw[] = [
 	},
 	{
 		// Outside the manage shell: the invitee may not have an account yet.
+		path: "/manage/team-invite",
+		name: "team-invite",
+		meta: { isPublic: true, title: "Team Invitation" },
+		component: () => import("@/pages/manage/TeamInvite.vue"),
+	},
+	{
+		// Outside the manage shell: the invitee may not have an account yet.
 		path: "/manage/co-host-invite",
 		name: "co-host-invite",
 		meta: { isPublic: true, title: "Host Invitation" },
