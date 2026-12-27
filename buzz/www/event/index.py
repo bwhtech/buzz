@@ -31,6 +31,7 @@ from buzz.www.event.date_range import (
 	join_parts,
 )
 from buzz.www.event.dot_map import DotMap
+from buzz.www.event.host_cards import HostCards
 from buzz.www.event.link_icons import LINK_ICON_PATHS
 from buzz.www.event.meta import EventMeta, event_time_zone
 from buzz.www.event.public_schedule import PublicSchedule, speaker_summary
@@ -46,6 +47,7 @@ def get_context(context):
 	apply_site_context(context, page.event.theme)
 	vary_on_accept()
 	context.update(page.as_context())
+	context.host_cards = HostCards(context.hosts).as_context()
 
 
 def web_url(url: str | None) -> str | None:

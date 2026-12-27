@@ -61,6 +61,8 @@ class EventHostRef(APIResponse):
 	kind: Literal["manual", "team", "person", "email"] = "team"
 	status: Literal["Accepted", "Pending", "Declined"] = "Accepted"
 	url: str | None = None
+	# A manual co-host's own line, such as "Venue partner"
+	by_line: str | None = None
 	# Section -> View | Edit | None for a linked co-host; left empty on public pages.
 	access: dict[str, str | None] = Field(default_factory=dict)
 
