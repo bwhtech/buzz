@@ -51,6 +51,9 @@ def create_personal_team_on_signup(doc, event=None):
 		"Buzz Settings", "create_personal_team_on_signup"
 	):
 		create_personal_team_for(doc.name)
+		# Owning the team writes the user's roles and username through another copy of this document.
+		# Frappe's sign-up and invitation accept save this one again, which fails while it is stale.
+		doc.reload()
 
 
 def personal_team_of(user: str) -> str | None:
