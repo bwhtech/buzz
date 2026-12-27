@@ -4,9 +4,10 @@ import frappe
 from frappe.utils import get_url
 
 from buzz.api.agents.schemas import AgentAccess, ConnectedAgent
-from buzz.mcp.token_scope import is_mcp_client
+from buzz.mcp.known_apps import app_named
+from buzz.mcp.token_scope import MCP_ENDPOINT, is_mcp_client
 
-SERVER_PATH = "/api/v2/method/buzz.mcp.endpoint.handle"
+SERVER_PATH = f"/api/v2/method/{MCP_ENDPOINT}"
 TOKEN = "OAuth Bearer Token"
 APPROVAL = "OAuth Authorization Code"
 
@@ -32,7 +33,7 @@ class AgentConnections:
 	def agents(self) -> list[ConnectedAgent]:
 		installs = Counter(self.client_names(TOKEN, self.active).values())
 		return [
-			ConnectedAgent(name=name, installs=count)
+			ConnectedAgent(name=name, installs=count, logo=known.logo if (known := app_named(name)) else None)
 			for name, count in sorted(installs.items(), key=lambda item: item[0].casefold())
 		]
 

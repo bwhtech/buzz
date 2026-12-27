@@ -46,6 +46,21 @@ class TestAgentAccess(McpTestCase):
 		agents = [(agent.name, agent.installs) for agent in self.access().agents]
 		self.assertEqual(agents, [("Claude", 2), ("Cursor", 1)])
 
+	def test_each_agent_carries_the_logo_of_the_app_it_calls_itself(self):
+		for name in ("Claude", "Claude Code (buzz)", "codex-mcp-client", "Visual Studio Code", "Cursorless"):
+			self.sign_in(name)
+		logos = {agent.name: agent.logo for agent in self.access().agents}
+		self.assertEqual(
+			logos,
+			{
+				"Claude": "claude",
+				"Claude Code (buzz)": "claude_code",
+				"codex-mcp-client": "chatgpt",
+				"Visual Studio Code": "vscode",
+				"Cursorless": None,
+			},
+		)
+
 	def test_leaves_out_an_app_an_admin_registered(self):
 		client = OAuthClientFactory.create(app_name="Company Website").name
 		self.bearer_for(self.user, client=client)

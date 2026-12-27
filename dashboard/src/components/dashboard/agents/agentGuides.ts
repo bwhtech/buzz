@@ -1,5 +1,3 @@
-import type { AgentLogoId } from "./agentLogos"
-
 export type AgentId =
 	| "claude"
 	| "chatgpt"
@@ -14,7 +12,8 @@ export interface AgentOption {
 	id: AgentId
 	name: string
 	where: string
-	logo: AgentLogoId
+	// A file name in images/mcp_apps.
+	logo: string
 	// Runs commands itself, so it can also be handed a prompt that does the setup.
 	takesPrompt: boolean
 }
@@ -38,21 +37,21 @@ export const agentOptions = (): AgentOption[] => [
 		id: "chatgpt",
 		name: "ChatGPT",
 		where: __("Web"),
-		logo: "openai",
+		logo: "chatgpt",
 		takesPrompt: false,
 	},
 	{
 		id: "claudecode",
 		name: "Claude Code",
 		where: __("Terminal"),
-		logo: "claudecode",
+		logo: "claude_code",
 		takesPrompt: true,
 	},
 	{
 		id: "codex",
 		name: "Codex",
 		where: __("Terminal and editor"),
-		logo: "openai",
+		logo: "chatgpt",
 		takesPrompt: true,
 	},
 	{ id: "cursor", name: "Cursor", where: __("Editor"), logo: "cursor", takesPrompt: true },
@@ -95,7 +94,7 @@ export function guideSteps(id: AgentId, url: string): GuideStep[] {
 	switch (id) {
 		case "claude":
 			return [
-				{ title: __("Copy the server URL"), code: url },
+				copyUrl(url),
 				{
 					title: __("Add Buzz to Claude"),
 					body: __(
@@ -107,7 +106,7 @@ export function guideSteps(id: AgentId, url: string): GuideStep[] {
 			]
 		case "chatgpt":
 			return [
-				{ title: __("Copy the server URL"), code: url },
+				copyUrl(url),
 				{
 					title: __("Add Buzz to ChatGPT"),
 					body: __(
@@ -119,10 +118,7 @@ export function guideSteps(id: AgentId, url: string): GuideStep[] {
 			]
 		case "claudecode":
 			return [
-				{
-					title: __("Run this in your terminal"),
-					code: `claude mcp add --transport http --scope user buzz "${url}"`,
-				},
+				runInTerminal(`claude mcp add --transport http --scope user buzz "${url}"`),
 				{
 					...signIn(__("Start Claude Code, run this command and pick buzz.") + " " + allow),
 					code: "/mcp",
@@ -130,7 +126,7 @@ export function guideSteps(id: AgentId, url: string): GuideStep[] {
 			]
 		case "codex":
 			return [
-				{ title: __("Run this in your terminal"), code: `codex mcp add buzz --url "${url}"` },
+				runInTerminal(`codex mcp add buzz --url "${url}"`),
 				{
 					...signIn(__("Your browser opens by itself. If it does not, run this command.")),
 					code: "codex mcp login buzz",
@@ -156,10 +152,7 @@ export function guideSteps(id: AgentId, url: string): GuideStep[] {
 			]
 		case "gemini":
 			return [
-				{
-					title: __("Run this in your terminal"),
-					code: `gemini mcp add --transport http --scope user buzz "${url}"`,
-				},
+				runInTerminal(`gemini mcp add --transport http --scope user buzz "${url}"`),
 				{
 					...signIn(__("Start Gemini CLI and run this command.") + " " + allow),
 					code: "/mcp auth buzz",
@@ -167,7 +160,7 @@ export function guideSteps(id: AgentId, url: string): GuideStep[] {
 			]
 		case "other":
 			return [
-				{ title: __("Copy the server URL"), code: url },
+				copyUrl(url),
 				{
 					title: __("Add it to your agent"),
 					body: __(
@@ -179,6 +172,11 @@ export function guideSteps(id: AgentId, url: string): GuideStep[] {
 	}
 }
 
+const copyUrl = (url: string): GuideStep => ({ title: __("Copy the server URL"), code: url })
+const runInTerminal = (code: string): GuideStep => ({
+	title: __("Run this in your terminal"),
+	code,
+})
 const signIn = (body: string): GuideStep => ({ title: __("Sign in to Buzz"), body })
 
 function cursorInstallLink(url: string) {

@@ -12,7 +12,7 @@ const dialog = (page: Page) => page.getByRole("dialog")
 const connectButton = (page: Page) => page.getByRole("button", { name: "Connect your agent" })
 
 const agentRow = (page: Page) =>
-	dialog(page).getByRole("button", { name: `${AGENT} Connected`, exact: true })
+	dialog(page).getByRole("button", { name: `${AGENT}, connected`, exact: true })
 const disconnectButton = (page: Page) =>
 	dialog(page).getByRole("button", { name: "Hold to disconnect" })
 

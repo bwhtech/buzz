@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, useTemplateRef, watch } from "vue"
+import { SidebarItem } from "frappe-ui"
+import { computed, useTemplateRef } from "vue"
 
 import type { ConnectedAgent } from "@/data/agents"
 
 import { agentOptions, type AgentId } from "./agentGuides"
 import AgentLogo from "./AgentLogo.vue"
-import { logoForName, type AgentLogoId } from "./agentLogos"
 
 const props = defineProps<{
 	agents: ConnectedAgent[]
@@ -17,9 +17,9 @@ const emit = defineEmits<{ connected: [name: string]; guide: [id: AgentId] }>()
 interface Row {
 	key: string
 	label: string
-	// A row without one is a heading.
-	logo?: AgentLogoId
+	logo?: string | null
 	connected?: boolean
+	// A row without one is a heading.
 	select?: () => void
 }
 
@@ -34,10 +34,10 @@ const rows = computed<Row[]>(() => {
 	if (!props.agents.length) return guides
 	return [
 		{ key: "connected", label: __("Connected") },
-		...props.agents.map(({ name }) => ({
+		...props.agents.map(({ name, logo }) => ({
 			key: `agent:${name}`,
 			label: name,
-			logo: logoForName(name),
+			logo,
 			connected: true,
 			select: () => emit("connected", name),
 		})),
@@ -52,43 +52,31 @@ const selected = computed(() =>
 const list = useTemplateRef("list")
 // A disconnected agent's row is still there, and still marked as selected, while it fades out.
 const selectedRow = () =>
-	list.value?.querySelector<HTMLElement>("[aria-current=true]:not(.row-leave-active)")
-
-// Null until measured, so the highlight starts on its row and does not slide there on opening.
-const highlightTop = ref<number | null>(null)
-const placeHighlight = () => (highlightTop.value = selectedRow()?.offsetTop ?? null)
-onMounted(placeHighlight)
-watch([selected, rows], placeHighlight, { flush: "post" })
+	list.value?.querySelector<HTMLElement>(":not(.row-leave-active) > [aria-current=true]")
 
 defineExpose({ focusSelected: () => selectedRow()?.focus() })
 </script>
 
 <template>
-	<div ref="list" class="relative">
-		<span
-			v-if="highlightTop !== null"
-			class="highlight absolute inset-x-0 top-0 h-10 rounded-5 bg-surface-elevation-1 shadow-sm ring-1 ring-outline-gray-1 dark:bg-surface-gray-3"
-			:style="{ transform: `translateY(${highlightTop}px)` }"
-			aria-hidden="true"
-		/>
+	<!-- Not a flex column: a row leaving one would jump to its top. -->
+	<div ref="list" class="relative space-y-0.5">
 		<TransitionGroup name="row">
 			<template v-for="row in rows" :key="row.key">
-				<button
-					v-if="row.logo"
-					class="relative flex h-10 w-full items-center gap-3 rounded-5 px-3 text-left text-base text-ink-gray-8 focus-visible:outline-none focus-visible:focus-ring"
+				<SidebarItem
+					v-if="row.select"
+					class="w-full shrink-0"
+					:label="row.label"
+					:active="row.key === selected"
 					:aria-current="row.key === selected"
-					@click="row.select"
+					:aria-label="row.connected ? __('{0}, connected', [row.label]) : undefined"
+					:on-click="row.select"
 				>
-					<AgentLogo :logo="row.logo" class="size-5" />
-					<span class="min-w-0 flex-1 truncate">{{ row.label }}</span>
-					<span
-						v-if="row.connected"
-						class="lucide-check size-4 shrink-0 text-ink-green-8"
-						role="img"
-						:aria-label="__('Connected')"
-					/>
-				</button>
-				<h3 v-else class="px-3 pb-1.5 pt-3 text-sm text-ink-gray-6 first-of-type:pt-0">
+					<template #prefix><AgentLogo :logo="row.logo ?? null" class="size-4" /></template>
+					<template v-if="row.connected" #suffix>
+						<span class="lucide-check mr-2 size-4 text-ink-green-8" aria-hidden="true" />
+					</template>
+				</SidebarItem>
+				<h3 v-else class="px-2 pb-1.5 pt-3 text-sm text-ink-gray-5 first:pt-0">
 					{{ row.label }}
 				</h3>
 			</template>
@@ -97,9 +85,6 @@ defineExpose({ focusSelected: () => selectedRow()?.focus() })
 </template>
 
 <style scoped>
-.highlight {
-	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
-}
 /* A row that moves for a new or gone agent. */
 .row-move {
 	transition: transform 200ms cubic-bezier(0.77, 0, 0.175, 1);
@@ -117,7 +102,6 @@ defineExpose({ focusSelected: () => selectedRow()?.focus() })
 	opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
-	.highlight,
 	.row-move {
 		transition: none;
 	}

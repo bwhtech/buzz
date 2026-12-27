@@ -1,9 +1,10 @@
 import { call } from "frappe-ui"
-import { shallowRef } from "vue"
+import { computed, shallowRef } from "vue"
 
 export interface ConnectedAgent {
 	name: string
 	installs: number
+	logo: string | null
 }
 
 export interface AgentAccess {
@@ -15,6 +16,7 @@ export interface AgentAccess {
 // Shared by the sidebar button and the dialog. It keeps the last good answer, as useCall drops
 // its data on a failed reload and one failed poll would take the open dialog away.
 export const agentAccess = shallowRef<AgentAccess | null>(null)
+export const connectedAgents = computed(() => agentAccess.value?.agents ?? [])
 
 // Answers can land out of order. One asked for before the last one shown, or before a
 // disconnect, is out of date.

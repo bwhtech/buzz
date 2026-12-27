@@ -1,25 +1,24 @@
+<script lang="ts">
+// The files the connect screen uses. Inlined, so a mark drawn in currentColor holds in dark mode.
+const FILES = import.meta.glob<string>("@public/images/mcp_apps/*.svg", {
+	query: "?raw",
+	import: "default",
+	eager: true,
+})
+const MARKS = Object.fromEntries(
+	Object.entries(FILES).map(([path, svg]) => [path.split("/").at(-1)!.replace(".svg", ""), svg]),
+)
+</script>
+
 <script setup lang="ts">
-import { AGENT_LOGOS, type AgentLogoId } from "./agentLogos"
-
-defineProps<{ logo: AgentLogoId }>()
-
-// Marks that are black or white by design take the text color, so they hold in dark mode.
-const BRAND_COLORS: Partial<Record<AgentLogoId, string>> = {
-	claude: "#D97757",
-	claudecode: "#D97757",
-	vscode: "#1F8AD2",
-	gemini: "#8E75B2",
-}
+/** The mark of a known app, or the plain MCP one. */
+defineProps<{ logo: string | null }>()
 </script>
 
 <template>
-	<svg
-		viewBox="0 0 24 24"
-		class="shrink-0 text-ink-gray-8"
-		fill="currentColor"
-		:style="{ color: BRAND_COLORS[logo] }"
+	<span
+		class="block shrink-0 text-ink-gray-8 [&>svg]:size-full"
 		aria-hidden="true"
-	>
-		<path :d="AGENT_LOGOS[logo]" />
-	</svg>
+		v-html="MARKS[logo ?? 'mcp'] ?? MARKS.mcp"
+	/>
 </template>

@@ -6,6 +6,8 @@ class ConnectedAgent(APIResponse):
 	name: str
 	# Separate registrations under this name, such as the same app on two computers.
 	installs: int
+	# The known app it calls itself, as a file name in images/mcp_apps.
+	logo: str | None
 
 
 class AgentAccess(APIResponse):

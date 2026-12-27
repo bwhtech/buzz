@@ -3,11 +3,10 @@ import BuzzLogo from "@/components/common/BuzzLogo.vue"
 
 import { samplePrompts } from "./agentGuides"
 import AgentLogo from "./AgentLogo.vue"
-import { logoForName } from "./agentLogos"
 import CopyBlock from "./CopyBlock.vue"
 import HoldButton from "./HoldButton.vue"
 
-defineProps<{ name: string; isNew: boolean; disconnecting: boolean }>()
+defineProps<{ name: string; logo: string | null; isNew: boolean; disconnecting: boolean }>()
 defineEmits<{ disconnect: [] }>()
 </script>
 
@@ -15,7 +14,7 @@ defineEmits<{ disconnect: [] }>()
 	<div class="flex flex-col gap-6">
 		<div class="flex flex-col items-center gap-4 py-4">
 			<div class="flex items-center gap-2" :class="{ 'is-new': isNew }" aria-hidden="true">
-				<span class="app"><AgentLogo :logo="logoForName(name)" class="size-6" /></span>
+				<span class="app"><AgentLogo :logo="logo" class="size-6" /></span>
 				<span class="line origin-left" />
 				<span class="check grid size-6 place-items-center rounded-full bg-surface-green-2">
 					<span class="lucide-check size-4 text-ink-green-8" />

@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { useDocumentVisibility, useTimeoutPoll } from "@vueuse/core"
 import { Button, Dialog, toast } from "frappe-ui"
-import { DialogTitle } from "reka-ui"
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue"
 
-import { agentAccess, disconnectAgent, refreshAgentAccess } from "@/data/agents"
+import {
+	agentAccess,
+	connectedAgents as agents,
+	disconnectAgent,
+	refreshAgentAccess,
+} from "@/data/agents"
+import { serverErrorMessage } from "@/utils/serverError"
 
 import AgentConnected from "./AgentConnected.vue"
 import { agentOptions, type AgentId } from "./agentGuides"
@@ -15,7 +20,6 @@ const POLL_MS = 3000
 
 const open = defineModel<boolean>("open", { required: true })
 
-const agents = computed(() => agentAccess.value?.agents ?? [])
 const serverUrl = computed(() => agentAccess.value?.server_url ?? "")
 
 // The pane shows a connected agent, or else the steps to connect one.
@@ -98,7 +102,7 @@ async function disconnect(name: string) {
 	try {
 		await disconnectAgent(name)
 	} catch (error) {
-		toast.error((error as Error).message)
+		toast.error(serverErrorMessage(error))
 	} finally {
 		if (disconnecting.value === name) disconnecting.value = null
 	}
@@ -114,9 +118,9 @@ watch([connectedName, guideId], () => pane.value?.scrollTo({ top: 0 }), { flush:
 			<div
 				class="flex w-60 shrink-0 flex-col overflow-y-auto border-r border-outline-gray-1 bg-surface-gray-1 p-2"
 			>
-				<DialogTitle as="h2" class="px-2 pb-3 pt-2.5 text-lg font-semibold text-ink-gray-9">
+				<Dialog.Title as="h2" class="px-2 pb-3 pt-2.5 text-lg font-semibold text-ink-gray-9">
 					{{ __("Agents") }}
-				</DialogTitle>
+				</Dialog.Title>
 				<AgentSidebar
 					ref="sidebar"
 					:agents="agents"
@@ -148,6 +152,7 @@ watch([connectedName, guideId], () => pane.value?.scrollTo({ top: 0 }), { flush:
 							v-if="connectedName"
 							:key="connectedName"
 							:name="connectedName"
+							:logo="agents.find(({ name }) => name === connectedName)?.logo ?? null"
 							:is-new="justConnected"
 							:disconnecting="disconnecting === connectedName"
 							@disconnect="disconnect(connectedName)"
