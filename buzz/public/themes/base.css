@@ -1656,7 +1656,7 @@ summary.schedule-summary:focus-visible {
 
 .going-face + .going-face {
 	/* Any more overlap, plus the ring, cuts off the second initial */
-	margin-left: -4px;
+	margin-inline-start: -4px;
 }
 
 .going-face .icon {

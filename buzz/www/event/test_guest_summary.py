@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -99,8 +100,14 @@ class TestGuestSummary(IntegrationTestCase):
 		self.book("Yuvi Singh", OWNER_EMAIL.upper())
 		self.book_crowd(5)
 		frappe.set_user(self.owner)
-		summary = self.assert_line("You and 5 more are going", faces=["YS", "GE", "GD", "GC"])
-		self.assertTrue(summary["includes_you"])
+		self.assert_line("You and 5 more are going", faces=["YS", "GE", "GD", "GC"])
+
+	def test_one_buyer_with_many_tickets_does_not_hide_the_others(self):
+		self.book("Asha Rao", "asha@guests.test")
+		self.book("Ben Roy", "ben@guests.test")
+		self.book("Bulk Buyer", "bulk@guests.test")
+		with patch("buzz.www.event.guest_summary.RECENT_TICKETS", 1):
+			self.assert_line("3 going", faces=["BB", "BR", "AR"])
 
 	def test_only_you(self):
 		self.book("Yuvi Singh", OWNER_EMAIL)
@@ -110,7 +117,7 @@ class TestGuestSummary(IntegrationTestCase):
 	def test_a_visitor_is_never_you(self):
 		self.book("Yuvi Singh", OWNER_EMAIL)
 		frappe.set_user("Guest")
-		self.assertFalse(self.summary()["includes_you"])
+		self.assertEqual(self.summary()["label"], "1 going")
 
 	def test_past_event_says_went(self):
 		self.book_crowd(6)

@@ -3,7 +3,7 @@
 import frappe
 from frappe import _
 from frappe.query_builder import Order
-from frappe.query_builder.functions import Coalesce, Concat, Count, Max
+from frappe.query_builder.functions import Coalesce, Count
 from frappe.utils import get_abbr
 from pypika.functions import Lower, NullIf, Trim
 
@@ -11,8 +11,8 @@ from buzz.events.countdown import event_countdown
 from buzz.users import email_of
 
 FACES = 4
-# `creation` as text: "2026-01-31 10:00:00.000000"
-TIMESTAMP_LENGTH = 26
+# Newest tickets read first; enough for four different people unless one buyer holds dozens
+RECENT_TICKETS = 50
 
 
 def guest_summary(event) -> dict | None:
@@ -39,7 +39,6 @@ def guest_summary(event) -> dict | None:
 	return {
 		"total": total,
 		"initials": [initials_of(name) for name in names],
-		"includes_you": includes_you,
 		"heading": _("Went") if over else _("Going"),
 		"label": label,
 		# "and 82 more" means nothing without the faces, which screen readers skip
@@ -94,15 +93,26 @@ class Guests:
 
 	def name_of(self, email: str) -> str | None:
 		"""The name on this person's newest ticket, or None when they hold none."""
-		query = self.tickets().select(self.ticket.attendee_name).where(self.key == email)
+		# The plain column, whose collation ignores case, so its own index is used
+		query = self.tickets().select(self.ticket.attendee_name).where(self.ticket.attendee_email == email)
 		rows = query.orderby(self.ticket.creation, order=Order.desc).limit(1).run()
 		return (rows[0][0] or "") if rows else None
 
 	def newest_names(self, limit: int, excluding: str | None = None) -> list[str]:
-		# The timestamp leads, so the greatest string holds the name on the newest ticket
-		newest = Max(Concat(self.ticket.creation, Coalesce(self.ticket.attendee_name, "")))
-		query = self.tickets().select(newest).groupby(self.key)
-		if excluding:
-			query = query.where(self.key != excluding)
-		query = query.orderby(Max(self.ticket.creation), order=Order.desc).limit(limit)
-		return [row[0][TIMESTAMP_LENGTH:] for row in query.run()]
+		"""The latest guests' names, in index order so a big event costs no more than a small one."""
+		query = self.tickets().select(self.key, self.ticket.attendee_name)
+		query = query.orderby(self.ticket.creation, order=Order.desc)
+		recent = query.limit(RECENT_TICKETS).run()
+		names = first_names(recent, excluding)
+		if len(names) < limit and len(recent) == RECENT_TICKETS:
+			names = first_names(query.run(), excluding)
+		return names[:limit]
+
+
+def first_names(tickets, excluding: str | None) -> list[str]:
+	"""Each guest's name on their first ticket in the list."""
+	names = {}
+	for guest, name in tickets:
+		if guest != excluding:
+			names.setdefault(guest, name or "")
+	return list(names.values())
