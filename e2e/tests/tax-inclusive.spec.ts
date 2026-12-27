@@ -52,10 +52,11 @@ test.describe("Tax Inclusive Pricing", () => {
 		expect(noteText).toContain("GST")
 		expect(noteText).toContain("18%")
 
-		// Verify the total shows the ticket price (unchanged by tax)
+		// Verify the total shows the ticket price (unchanged by tax). Read as accessible text:
+		// rolling figures repeat their digits in textContent.
 		const totalHeading = page.locator("aside dt", { hasText: /^Total$/ })
 		const totalContainer = totalHeading.locator("..")
-		const totalText = await totalContainer.textContent()
+		const totalText = await totalContainer.ariaSnapshot()
 		const totalMatch = totalText?.match(/[\d,]+/)
 		expect(totalMatch).toBeTruthy()
 		expect(totalMatch![0]).toBe("500")
@@ -98,10 +99,10 @@ test.describe("Tax Inclusive Pricing", () => {
 		// For exclusive tax: total should be greater than subtotal
 		const totalHeading = page.locator("aside dt", { hasText: /^Total$/ })
 		const totalContainer = totalHeading.locator("..")
-		const totalText = await totalContainer.textContent()
+		const totalText = await totalContainer.ariaSnapshot()
 
 		const subtotalContainer = page.locator("aside dt", { hasText: "Subtotal" }).locator("..")
-		const subtotalText = await subtotalContainer.textContent()
+		const subtotalText = await subtotalContainer.ariaSnapshot()
 
 		const subtotalMatch = subtotalText?.match(/[\d,]+/)
 		const totalMatch = totalText?.match(/[\d,]+/)

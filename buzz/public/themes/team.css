@@ -123,7 +123,6 @@
 	display: contents;
 }
 
-[data-card-layout="cover"] .team-day::before,
 [data-card-layout="cover"] .team-day::after {
 	content: none;
 }
@@ -172,41 +171,60 @@
 	font-weight: 500;
 }
 
-/* The dashboard timeline's rail: a dot at each day, a line fading down past its cards. */
+/* The dashboard timeline's rail: a line fading down past each day's cards. */
 .team-day {
 	position: relative;
 	padding: 0 0 28px 24px;
 }
 
-.team-day::before {
-	content: "";
-	position: absolute;
-	top: 7px;
-	left: 0;
-	width: 8px;
-	height: 8px;
-	border-radius: 50%;
-	background: var(--surface-gray-4);
-}
-
 .team-day::after {
 	content: "";
 	position: absolute;
-	top: 21px;
+	top: 31px;
 	bottom: 0;
 	left: 3.5px;
 	width: 1px;
 	background: linear-gradient(to bottom, var(--outline-gray-2) 75%, transparent);
 }
 
+/* Sticks under the site header while its day scrolls by, above the cards' own actions */
 .team-day-heading {
+	position: sticky;
+	top: 64px;
+	z-index: 3;
 	display: flex;
 	align-items: baseline;
 	gap: 8px;
-	margin-bottom: 12px;
+	margin: -10px 0 12px;
+	padding: 10px 0 0;
+	background: var(--page-bg);
 	color: var(--ink-gray-8);
 	font-size: 15px;
 	font-weight: 600;
+}
+
+/* The rail's dot travels with the date */
+.team-day-heading::before {
+	content: "";
+	position: absolute;
+	top: 17px;
+	left: -24px;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--surface-gray-4);
+}
+
+/* Cards scrolling under it fade out instead of cutting off at its edge */
+.team-day-heading::after {
+	content: "";
+	position: absolute;
+	top: 100%;
+	right: 0;
+	left: 0;
+	height: 12px;
+	background: linear-gradient(var(--page-bg), transparent);
+	pointer-events: none;
 }
 
 .team-day-heading span {

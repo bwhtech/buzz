@@ -6,6 +6,7 @@ from frappe.utils import add_days, today
 from frappe.website.utils import cleanup_page_name
 
 from buzz.events.doctype.buzz_team.buzz_team import create_personal_team_for
+from buzz.events.doctype.buzz_team.team_page import TeamPage
 from buzz.events.doctype.event_venue.city_page import city_routes
 from buzz.tests.factories import (
 	AdditionalEventPageFactory,
@@ -14,6 +15,8 @@ from buzz.tests.factories import (
 	BuzzScheduleFactory,
 	BuzzScheduleTrackFactory,
 	BuzzTeamFactory,
+	CommunityEventRequestFactory,
+	CommunityFollowerFactory,
 	EventHostFactory,
 	EventTalkFactory,
 	EventTopicFactory,
@@ -22,6 +25,7 @@ from buzz.tests.factories import (
 	UserFactory,
 )
 from buzz.www.event.date_range import format_day, join_parts
+from buzz.www.event.host_cards import BIO_LENGTH, HostCards
 from buzz.www.event.index import EventPage
 from buzz.www.event.registration import RegistrationCard
 
@@ -129,6 +133,26 @@ class TestEventPage(IntegrationTestCase):
 
 		username = frappe.db.get_value("User", user, "username")
 		self.assertEqual((host.label, host.logo, host.url), ("Mira Host", "/files/mira.png", f"/@{username}"))
+
+	def test_disabled_owner_of_a_personal_team_is_not_linked(self):
+		user = UserFactory.create().name
+		event = BuzzEventFactory.create(team=create_personal_team_for(user).name)
+		frappe.db.set_value("User", user, "enabled", 0)
+
+		with self.change_settings("Buzz Settings", enable_personal_teams=1):
+			host = EventPage(event.route).as_context()["hosts"][0]
+
+		self.assertIsNone(host.url)
+
+	def test_personal_team_whose_owner_was_deleted_keeps_its_own_name(self):
+		user = UserFactory.create().name
+		team = create_personal_team_for(user)
+		event = BuzzEventFactory.create(team=team.name)
+		frappe.db.delete("User", {"name": user})
+
+		host = EventPage(event.route).as_context()["hosts"][0]
+
+		self.assertEqual((host.label, host.url), (team.team_name, None))
 
 	def test_personal_host_is_not_linked_while_personal_teams_are_off(self):
 		team = create_personal_team_for(UserFactory.create().name).name
@@ -268,6 +292,129 @@ def save_schedule(event, row: dict, **schedule_values):
 		schedule = BuzzScheduleFactory.create(event=str(event.name), **{"is_published": 1, **schedule_values})
 	schedule.append("items", {"date": event.start_date, "all_tracks": 1, **row})
 	schedule.save()
+
+
+class TestHostCards(IntegrationTestCase):
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.owner = UserFactory.create_once("host-cards-owner@example.com").name
+
+	def setUp(self):
+		# A new team per test, as each counts the team's events
+		self.team = self.create_team(short_description="Meetups  for\neveryone")
+
+	def test_counts_and_cities_come_from_published_events_only(self):
+		for city in ("Pune", "Pune", "Delhi"):
+			self.create_event_in(city)
+		self.create_event_in("Secret City", is_published=0)
+		self.create_event_in("Online City", medium="Online")
+
+		card = self.cards(self.create_event_in("Pune"))["hosts"][0]
+
+		self.assertEqual(card["bio"], "Meetups for everyone")
+		self.assertEqual(card["events"], "5 events")
+		self.assertEqual(card["cities"], "Pune and Delhi")
+
+	def test_event_count_matches_the_community_page(self):
+		event = self.create_event_in("Pune")
+		CommunityEventRequestFactory.create("approved", community=self.team)
+		CommunityEventRequestFactory.create(community=self.team)
+
+		page = TeamPage(frappe.get_doc("Buzz Team", self.team))
+
+		self.assertEqual(page.hosted_count, 2)
+		self.assertEqual(self.cards(event)["hosts"][0]["events"], "2 events")
+
+	def test_names_three_cities_and_counts_the_rest(self):
+		for city in ("Agra", "Bhopal", "Cochin"):
+			event = self.create_event_in(city)
+		self.assertEqual(self.cards(event)["hosts"][0]["cities"], "Agra, Bhopal, and Cochin")
+
+		event = self.create_event_in("Delhi")
+		self.assertEqual(self.cards(event)["hosts"][0]["cities"], "Agra, Bhopal, and 2 more")
+
+	def test_a_long_bio_is_trimmed_on_the_server(self):
+		# No spaces to break at, as in Chinese or Japanese
+		self.set_team({"short_description": "語" * 400})
+		bio = self.cards(self.create_event_in("Pune"))["hosts"][0]["bio"]
+		self.assertEqual((len(bio), bio[-1]), (BIO_LENGTH, "…"))
+
+	def test_an_unpublished_team_has_no_card(self):
+		self.set_team({"is_published": 0})
+		self.assertIsNone(self.cards(self.create_event_in("Pune")))
+
+	def test_a_typed_in_host_shows_its_by_line_and_no_card(self):
+		event = self.create_event_in("Pune")
+		host = EventHostFactory.create(team=self.team, host_name="Workbench", by_line="Venue partner")
+		event = frappe.get_doc("Buzz Event", event.name)
+		event.append("co_hosts", {"host": host.name})
+		event.save()
+
+		self.assertEqual(EventPage(event.route).hosts()[1].by_line, "Venue partner")
+		self.assertIsNone(self.cards(event)["hosts"][1])
+
+	def test_a_personal_team_shows_its_owners_bio_and_cannot_be_followed(self):
+		self.enterContext(self.change_settings("Buzz Settings", enable_personal_teams=1))
+		user = UserFactory.create(bio="Runs design").name
+		event = BuzzEventFactory.create(team=create_personal_team_for(user).name)
+
+		self.assertEqual(
+			self.cards(event)["hosts"][0], {"bio": "Runs design", "events": "1 event", "cities": ""}
+		)
+
+		frappe.db.set_value("User", user, "enabled", 0)
+		self.assertIsNone(self.cards(event))
+
+	def test_a_followed_team_is_marked_for_its_follower_only(self):
+		follower = CommunityFollowerFactory.create(team=self.team).user
+		event = self.create_event_in("Pune")
+
+		with self.set_user(follower):
+			self.assertEqual(self.follow_state(event), (False, 1, True))
+		with self.set_user("Guest"):
+			self.assertEqual(self.follow_state(event), (True, 1, False))
+
+	def test_query_count_does_not_grow_with_the_hosts(self):
+		self.enterContext(self.change_settings("Buzz Settings", enable_personal_teams=1))
+		small, large = (self.create_event_with_co_hosts(pairs) for pairs in (1, 2))
+
+		self.assertEqual(self.count_queries(small), self.count_queries(large))
+
+	def create_event_with_co_hosts(self, pairs: int):
+		"""A community and a person per pair, so each kind of lookup runs at every size."""
+		event = frappe.get_doc("Buzz Event", self.create_event_in("Pune").name)
+		for _ in range(pairs):
+			for team in (self.create_team(), create_personal_team_for(UserFactory.create().name).name):
+				event.append("co_hosts", {"team": team, "status": "Accepted"})
+		event.save()
+		return event
+
+	def count_queries(self, event) -> int:
+		self.cards(event)  # the first read also fills the document cache
+		with patch.object(frappe.db, "sql", wraps=frappe.db.sql) as sql:
+			cards = self.cards(event)
+		self.assertTrue(all(cards["hosts"]))
+		return sql.call_count
+
+	def cards(self, event) -> dict | None:
+		return HostCards(EventPage(event.route).hosts()).as_context()
+
+	def follow_state(self, event) -> tuple:
+		cards = self.cards(event)
+		host = cards["hosts"][0]
+		self.assertEqual(host["team"], self.team)
+		return cards["is_guest"], host["followers"], host["following"]
+
+	def create_team(self, **values) -> str:
+		return BuzzTeamFactory.create_owned_by(self.owner, "community", **values).name
+
+	def set_team(self, values: dict):
+		frappe.db.set_value("Buzz Team", self.team, values)
+
+	def create_event_in(self, city: str, **values):
+		venue = EventVenueFactory.create(team=self.team, city=city).name
+		return BuzzEventFactory.create(team=self.team, **{"medium": "In Person", "venue": venue, **values})
 
 
 class TestBookedTicketsLink(IntegrationTestCase):

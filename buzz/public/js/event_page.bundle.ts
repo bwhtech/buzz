@@ -1,5 +1,6 @@
 import { bannerPattern } from "./event_banner"
 import { EventCountdown } from "./event_countdown"
+import { mountHostCards } from "./event_host_card"
 import { mountEventMobile } from "./event_mobile"
 import { EventSchedule } from "./event_schedule"
 import { mountVenueMaps, mountVenuePinMap } from "./venue_map"
@@ -33,6 +34,7 @@ if (!customElements.get("event-schedule")) customElements.define("event-schedule
 mountVenueMaps()
 mountVenuePinMap()
 mountEventMobile()
+mountHostCards()
 
 // Tabs follow the URL hash, so #speakers links straight to that tab.
 const tabs = [...document.querySelectorAll<HTMLInputElement>('input.tab-input[name="tab"]')]
