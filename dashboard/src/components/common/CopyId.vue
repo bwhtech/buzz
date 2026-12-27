@@ -20,7 +20,6 @@ const copy = useCopyToClipboard()
 
 <style scoped>
 .copy-id {
-	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 	transition:
 		color 160ms var(--ease-out),
 		transform 160ms var(--ease-out);

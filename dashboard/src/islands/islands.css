@@ -1,6 +1,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* As in index.css, for pages that load no theme. */
+:root {
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
 /* The slice of preflight frappe-ui relies on, kept inside islands. */
 .buzz-island *,
 .buzz-island ::before,

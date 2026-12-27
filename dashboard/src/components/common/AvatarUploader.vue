@@ -32,7 +32,7 @@ const image = defineModel<string | null>({ required: true })
 			<div class="flex items-center gap-4">
 				<button
 					type="button"
-					class="group relative shrink-0 overflow-hidden bg-surface-gray-3 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
+					class="group relative shrink-0 overflow-hidden bg-surface-gray-3 transition-transform duration-150 ease-out-quint active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100"
 					:class="[
 						shape === 'circle' ? 'rounded-full' : 'rounded-6',
 						size === 'lg' ? 'size-24' : 'size-16',
@@ -44,7 +44,7 @@ const image = defineModel<string | null>({ required: true })
 					<!-- Over an image the scrim is a hover affordance; over the empty
 					     shape the icon is the only click cue. -->
 					<span
-						class="absolute inset-0 flex items-center justify-center transition-opacity duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
+						class="absolute inset-0 flex items-center justify-center transition-opacity duration-150 ease-out-quint"
 						:class="
 							image
 								? 'bg-black/40 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'

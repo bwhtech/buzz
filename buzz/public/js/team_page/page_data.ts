@@ -12,12 +12,14 @@ export interface EventCard {
 
 export interface PageData {
 	upcoming: EventCard[]
-	past: EventCard[]
+	// Only their days are marked on the calendar; the list itself is in the markup
+	past: { date: string }[]
 	today: string
 	time_zone_countries: Record<string, string>
 }
 
 export const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)")
+export const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)"
 
 const dayFormat = new Intl.DateTimeFormat(undefined, {
 	weekday: "short",

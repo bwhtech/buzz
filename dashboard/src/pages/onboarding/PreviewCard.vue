@@ -134,7 +134,7 @@ const group = computed(() => {
 /* Upcoming events fan out from behind the profile card, one after the other. */
 .fan {
 	transform-origin: bottom center;
-	animation: fan-out 420ms cubic-bezier(0.23, 1, 0.32, 1) both;
+	animation: fan-out 420ms var(--ease-out) both;
 	animation-delay: calc(120ms + var(--index) * 70ms);
 	--angle: calc(-7deg + var(--index) * 14deg);
 	transform: translateY(-58px) rotate(var(--angle));
@@ -146,7 +146,7 @@ const group = computed(() => {
 	}
 }
 .member {
-	animation: member-in 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+	animation: member-in 260ms var(--ease-out) both;
 	animation-delay: calc(140ms + var(--index) * 45ms);
 }
 @keyframes member-in {
@@ -156,7 +156,7 @@ const group = computed(() => {
 	}
 }
 .stack-behind {
-	animation: stack-in 320ms cubic-bezier(0.23, 1, 0.32, 1) 120ms both;
+	animation: stack-in 320ms var(--ease-out) 120ms both;
 	transform: translateY(8px) scale(0.96);
 }
 @keyframes stack-in {

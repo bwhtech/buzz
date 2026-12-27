@@ -30,7 +30,7 @@ import { flow, steps } from "./useOnboarding"
 <style scoped>
 .progress-dot {
 	transition:
-		width 220ms cubic-bezier(0.23, 1, 0.32, 1),
+		width 220ms var(--ease-out),
 		background-color 200ms ease;
 }
 @media (prefers-reduced-motion: reduce) {

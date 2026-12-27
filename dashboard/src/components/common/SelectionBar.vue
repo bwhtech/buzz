@@ -36,7 +36,7 @@ defineEmits<{ clear: [] }>()
 /* Opacity alone: the bar stays pinned while the rows move, so it has nowhere to slide from. */
 .bar-enter-active,
 .bar-leave-active {
-	transition: opacity 150ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: opacity 150ms var(--ease-out);
 }
 
 .bar-enter-from,

@@ -20,7 +20,7 @@ defineEmits<{ discard: []; save: [] }>()
 
 <style scoped>
 .save-bar {
-	animation: save-bar-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
+	animation: save-bar-in 200ms var(--ease-out);
 }
 
 @keyframes save-bar-in {

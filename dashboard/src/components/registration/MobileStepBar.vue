@@ -24,7 +24,7 @@
 				class="h-[3px] flex-1 overflow-hidden rounded-full bg-surface-gray-3"
 			>
 				<div
-					class="h-full origin-left rounded-full bg-surface-gray-9 transition-transform duration-[420ms] ease-[cubic-bezier(0.23,1,0.32,1)]"
+					class="h-full origin-left rounded-full bg-surface-gray-9 transition-transform duration-[420ms] ease-out-quint"
 					:class="index <= current ? 'scale-x-100' : 'scale-x-0'"
 				/>
 			</div>

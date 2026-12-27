@@ -57,7 +57,7 @@ const isMobile = useIsMobile()
 .header-create {
 	transition:
 		opacity 160ms ease-out,
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+		transform 160ms var(--ease-out);
 }
 .header-create[data-hidden] {
 	opacity: 0;

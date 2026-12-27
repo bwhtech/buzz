@@ -71,7 +71,7 @@ const teamRoute = computed(() =>
 
 <style scoped>
 .header-actions {
-	transition: opacity 150ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: opacity 150ms var(--ease-out);
 }
 @starting-style {
 	.header-actions {

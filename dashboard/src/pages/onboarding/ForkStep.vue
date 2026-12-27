@@ -111,7 +111,7 @@ defineExpose({
 <style scoped>
 .fork-card {
 	transition:
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 160ms var(--ease-out),
 		border-color 150ms ease,
 		box-shadow 150ms ease;
 }

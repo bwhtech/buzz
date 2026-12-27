@@ -53,7 +53,7 @@ watch([about, focused], () => nextTick().then(measure))
 		>
 			<!-- Fades in rather than popping, since it pushes the text down as it appears. -->
 			<Transition
-				enter-active-class="transition-opacity duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
+				enter-active-class="transition-opacity duration-150 ease-out-quint"
 				enter-from-class="opacity-0"
 			>
 				<EditorFixedMenu
@@ -63,7 +63,7 @@ watch([about, focused], () => nextTick().then(measure))
 				/>
 			</Transition>
 			<EditorContent
-				class="prose-sm min-h-30 max-w-none p-3 text-ink-gray-8 transition-[max-height] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] focus:outline-none motion-reduce:transition-none"
+				class="prose-sm min-h-30 max-w-none p-3 text-ink-gray-8 transition-[max-height] duration-200 ease-out-quint focus:outline-none motion-reduce:transition-none"
 				:class="[
 					focused ? 'max-h-[30rem] overflow-y-auto' : 'max-h-52 overflow-hidden',
 					{

@@ -60,3 +60,23 @@ class TestTeamMap(IntegrationTestCase):
 		context = TeamPage(team).as_context()
 
 		self.assertFalse(context["has_pins"])
+
+	def test_page_data_carries_only_what_the_scripts_read(self):
+		card = self.context()["page_data"]["upcoming"][0]
+
+		self.assertEqual(
+			set(card),
+			{
+				"route",
+				"date",
+				"title",
+				"url",
+				"time",
+				"city",
+				"country",
+				"latitude",
+				"longitude",
+				"place",
+				"is_live",
+			},
+		)

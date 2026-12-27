@@ -71,13 +71,14 @@
 
 {% macro chevron(path) %}{% autoescape true %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ path }}"/></svg>{% endautoescape %}{% endmacro %}
 
-{# The month is laid out here so the grid has its final height before team_page.bundle.ts fills in the event dots. #}
+{# The month is laid out here so the grid has its final height before team_page.bundle.ts turns its days into buttons. #}
 {% macro month_calendar() %}{% autoescape true %}
 {% set first_day = frappe.utils.get_first_day(page_data.today) %}
 {% set day_count = frappe.utils.get_last_day(page_data.today).day %}
-<section class="team-about team-calendar" data-calendar>
+<section class="team-about team-calendar" data-calendar data-day-none="{{ _('{0}, no events') }}" data-day-one="{{ _('{0}, 1 event') }}" data-day-many="{{ _('{0}, {1} events') }}" data-clear="{{ _('Clear date, {0}') }}">
 	<div class="calendar-header">
-		<h2 class="calendar-title" data-calendar-title>{{ first_day.strftime("%B %Y") }}</h2>
+		<h2 class="calendar-title" data-calendar-title aria-live="polite">{{ first_day.strftime("%B %Y") }}</h2>
+		<button type="button" class="es-button" data-variant="ghost" data-size="xs" data-calendar-today hidden>{{ _("Today") }}</button>
 		<span class="calendar-nav">
 			<button type="button" class="es-button" data-icon-button="true" data-variant="ghost" data-size="xs" data-calendar-step="-1" aria-label="{{ _('Previous month') }}">{{ chevron("m15 18-6-6 6-6") }}</button>
 			<button type="button" class="es-button" data-icon-button="true" data-variant="ghost" data-size="xs" data-calendar-step="1" aria-label="{{ _('Next month') }}">{{ chevron("m9 18 6-6-6-6") }}</button>

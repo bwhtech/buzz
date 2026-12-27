@@ -4,9 +4,9 @@
 
 {% block meta_block %}{% autoescape true %}
 	{{ super() }}
-	<link rel="stylesheet" href="/assets/buzz/themes/team.css">
-	<link rel="stylesheet" href="/assets/buzz/themes/event_card.css">
-	<link rel="stylesheet" href="/assets/buzz/themes/team_map.css">
+	<link rel="stylesheet" href="/assets/buzz/themes/team.css?v={{ build_version }}">
+	<link rel="stylesheet" href="/assets/buzz/themes/event_card.css?v={{ build_version }}">
+	<link rel="stylesheet" href="/assets/buzz/themes/team_map.css?v={{ build_version }}">
 {% endautoescape %}{% endblock %}
 
 {% block content %}{% autoescape true %}

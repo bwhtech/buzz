@@ -58,7 +58,7 @@ const open = ref(true)
 .setup-toggle {
 	transition:
 		background-color 150ms ease,
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+		transform 160ms var(--ease-out);
 }
 .setup-toggle:active {
 	transform: scale(0.98);
@@ -70,20 +70,20 @@ const open = ref(true)
 }
 .setup-chevron {
 	transform: rotate(-90deg);
-	transition: transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 220ms var(--ease-out);
 }
 .setup-chevron[data-open] {
 	transform: none;
 }
 .setup-progress {
-	transition: transform 300ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 300ms var(--ease-out);
 }
 /* Rows 0fr to 1fr: the body folds to its own height without measuring it. */
 .setup-body {
 	grid-template-rows: 0fr;
 	opacity: 0;
 	transition:
-		grid-template-rows 260ms cubic-bezier(0.23, 1, 0.32, 1),
+		grid-template-rows 260ms var(--ease-out),
 		opacity 180ms ease;
 }
 .setup-body[data-open] {

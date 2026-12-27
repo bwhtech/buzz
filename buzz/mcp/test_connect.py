@@ -11,7 +11,7 @@ from frappe.utils import get_test_client, set_request
 
 from buzz.mcp import registry
 from buzz.mcp.connect import access_summary, role_note, tool_labels
-from buzz.mcp.known_apps import describe_app
+from buzz.mcp.known_apps import KNOWN_APPS, describe_app
 from buzz.tests.base_test_cases import TeamPermissionTestCase
 from buzz.tests.factories import (
 	BuzzEventCollaboratorFactory,
@@ -195,7 +195,15 @@ class TestKnownApps(IntegrationTestCase):
 	def test_local_app_keeps_its_name(self):
 		app = describe_app("Claude Code (buzz)", "http://localhost:60107/callback")
 		self.assertEqual((app["name"], app["site"]), ("Claude Code (buzz)", None))
-		self.assertTrue(app["logo"])
+		self.assertTrue(app["logo"].endswith("/claude_code.svg"))
+		self.assertFalse(app["is_proven"])
+
+	def test_every_logo_is_a_file_that_ships(self):
+		for app in KNOWN_APPS:
+			with self.subTest(app=app.name):
+				file = frappe.get_app_path("buzz", "public", "images", "mcp_apps", f"{app.logo}.svg")
+				with open(file) as svg:
+					self.assertEqual("currentColor" in svg.read(), app.single_color)
 
 
 class TestAccessSummary(IntegrationTestCase):

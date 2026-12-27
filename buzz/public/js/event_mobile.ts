@@ -1,7 +1,7 @@
 // The event page's phone layout: bottom sheets, the bottom bar, read more on a long About,
 // and the share and calendar actions.
 
-const PHONE = "(max-width: 720px)"
+export const PHONE = "(max-width: 720px)"
 const LONG_ABOUT_HEIGHT = 480
 const SHEET_CLOSE_MS = 220
 

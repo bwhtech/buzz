@@ -7,7 +7,7 @@ import { openingTeam } from "@/composables/useWorkspaceOpening"
 	<!-- Covers the page while the shell swaps into the workspace, so the change of context reads.
 	     No fade in: the page mounts underneath at once and its skeletons would show through. -->
 	<Transition
-		leave-active-class="transition-opacity duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+		leave-active-class="transition-opacity duration-150 ease-out-quint motion-reduce:transition-none"
 		leave-to-class="opacity-0"
 	>
 		<div
