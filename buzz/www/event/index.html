@@ -334,11 +334,12 @@
 				<ul class="host-list">
 					{% for host in hosts %}
 					<li>
-						{% if host.url %}<a class="link-row" href="{{ host.url }}" data-sheet-open="hosts">{{ host_identity(host) }}</a>
+						{% if host.url %}<a class="link-row" href="{{ host.url }}">{{ host_identity(host) }}</a>
 						{% else %}<span class="host-row">{{ host_identity(host) }}</span>{% endif %}
 					</li>
 					{% endfor %}
 				</ul>
+				{% if host_cards %}<script type="application/json" data-host-cards>{{ host_cards | tojson }}</script>{% endif %}
 			</section>
 			{% endif %}
 

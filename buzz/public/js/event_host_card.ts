@@ -1,5 +1,5 @@
-// What a host's card and the phone's "Hosted by" sheet show: short bio, counts, cities and Follow.
-// The page carries it as JSON, so opening either asks the server for nothing. Closures rather than
+// A host's card on hover or focus: short bio, counts, cities and Follow. Phones have none.
+// The page carries it as JSON, so opening one asks the server for nothing. Closures rather than
 // classes: the event page loads this on every visit, and only local names are minified.
 
 import { PHONE } from "./event_mobile"
@@ -61,7 +61,7 @@ async function sendFollow(team: string, action: string, retry = true): Promise<n
 	return sendFollow(team, action, false)
 }
 
-function hostFollows({ hosts, labels, is_guest }: HostCards, sheet?: DocumentFragment) {
+function hostFollows({ hosts, labels, is_guest }: HostCards) {
 	const paintPlace = (place: ParentNode, host: Host) => {
 		const find = (name: string) => place.querySelector(`.host-${name}`) as HTMLElement
 		const counts = [host.events]
@@ -82,12 +82,10 @@ function hostFollows({ hosts, labels, is_guest }: HostCards, sheet?: DocumentFra
 		find("counts").textContent = counts.filter(Boolean).join(" · ")
 	}
 
-	// Every place that shows the host: the card, the open sheet, and the sheet still to be opened
+	// The card may show another host by the time an answer arrives
 	const paint = (index: number) => {
-		for (const root of [document, sheet])
-			root
-				?.querySelectorAll(`[data-host="${index}"]`)
-				.forEach((place) => paintPlace(place, hosts[index] as Host))
+		const place = document.querySelector(`[data-host="${index}"]`)
+		if (place) paintPlace(place, hosts[index] as Host)
 	}
 
 	const toggle = async (index: number) => {
@@ -326,22 +324,16 @@ function followAfterLogin({ hosts, is_guest }: HostCards, { toggle }: Follows, i
 	const index = hosts.findIndex((host) => host?.team === team)
 	if (index < 0 || is_guest) return
 	if (!hosts[index]?.following) toggle(index)
-	// Opens the card, or the sheet on a phone, to show it
-	const row = items[index].querySelector("a")
-	if (matchMedia(PHONE).matches) row?.click()
-	else row?.focus()
+	// Opens the card to show it
+	items[index].querySelector("a")?.focus()
 }
 
 export function mountHostCards() {
 	const script = document.querySelector("[data-host-cards]")
-	if (!script) return
+	if (!script || matchMedia(PHONE).matches) return
 	const data = JSON.parse(script.textContent || "") as HostCards
 	for (const host of data.hosts) if (host) host.wanted = host.following
-	const sheet = document.querySelector<HTMLTemplateElement>('template[data-sheet="hosts"]')?.content
-	const follows = hostFollows(data, sheet)
-	sheet?.querySelectorAll("li").forEach((item, index) => {
-		follows.addDetails(item, index, item.querySelector(".sheet-host-name")?.textContent ?? "")
-	})
+	const follows = hostFollows(data)
 	const items = [...document.querySelectorAll(`${ROWS} li`)]
 	const rows = new Map<HTMLElement, number>()
 	items.forEach((item, index) => {

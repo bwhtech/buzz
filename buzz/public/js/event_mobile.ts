@@ -183,8 +183,7 @@ export function mountEventMobile() {
 			return actions[action.dataset.action](action)
 		}
 		const opener = target.closest<HTMLElement>("[data-sheet-open]")
-		// The sheet is laid out for phones only; on a wider screen a host's link goes to its page
-		if (opener && (opener.tagName !== "A" || matchMedia(PHONE).matches)) {
+		if (opener) {
 			event.preventDefault()
 			sheet.open(opener.dataset.sheetOpen || "")
 		}

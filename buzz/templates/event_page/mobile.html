@@ -19,12 +19,12 @@
 {# App icons from Wikimedia Commons (public domain). #}
 {% macro calendar_logo(name) %}{% autoescape true %}<img class="calendar-logo" src="/assets/buzz/images/calendars/{{ name }}.svg" alt="">{% endautoescape %}{% endmacro %}
 
-{% macro host_avatar(host) %}{% autoescape true %}{% if host.logo %}<img class="host-avatar" src="{{ host.logo }}" alt="" width="32" height="32" loading="lazy" decoding="async">{% else %}<span class="host-avatar" aria-hidden="true">{{ host.label[:1] | upper }}</span>{% endif %}{% endautoescape %}{% endmacro %}
+{% macro host_avatar(host) %}{% autoescape true %}{% if host.logo %}<img class="host-avatar" src="{{ host.logo }}" alt="">{% else %}<span class="host-avatar">{{ host.label[:1] | upper }}</span>{% endif %}{% endautoescape %}{% endmacro %}
 
 {% macro host_line() %}{% autoescape true %}{% if hosts %}
 {% set many = hosts | length > 1 %}
-{% set tag = "a" if many or host_cards else "span" %}
-<{{ tag }} class="host-line"{% if tag == "a" %} href="{{ hosts[0].url or '#' }}" data-sheet-open="hosts" aria-haspopup="dialog"{% endif %}>
+{% set tag = "a" if many or hosts[0].url else "span" %}
+<{{ tag }} class="host-line"{% if tag == "a" %} href="{{ hosts[0].url or '#' }}"{% endif %}{% if many %} data-sheet-open="hosts" aria-haspopup="dialog"{% endif %}>
 	<span class="avatar-group">{% for host in hosts[:4] %}{{ host_avatar(host) }}{% endfor %}</span>
 	<span class="host-line-text">{{ _("Hosted by") }}&nbsp;<strong class="host-line-names">{{ hosts[0].label }}
 		{%- if hosts | length == 2 %} &amp; {{ hosts[1].label }}{% endif %}</strong>
@@ -157,14 +157,13 @@
 		{% if calendar_links %}<button type="button" class="sheet-menu-row" data-sheet-open="calendar">{{ icon("calendar") }}{{ _("Add to calendar") }}</button>{% endif %}
 	</div>
 </template>
-{% if host_cards %}<script type="application/json" data-host-cards>{{ host_cards | tojson }}</script>{% endif %}
-{% if host_cards or hosts | length > 1 %}
+{% if hosts | length > 1 %}
 <template data-sheet="hosts" data-title="{{ _('Hosted by') }}">
 	<ul class="sheet-hosts">
 		{% for host in hosts %}
 		<li>
 			{% set tag = "a" if host.url else "div" %}
-			<{{ tag }} class="sheet-host"{% if host.url %} href="{{ host.url }}"{% endif %}>{{ host_avatar(host) }}<span class="sheet-host-name">{{ host.label }}{% if host.by_line %}<span class="host-by-line">{{ host.by_line }}</span>{% endif %}</span>{% if host.url %}{{ icon("chevron") }}{% endif %}</{{ tag }}>
+			<{{ tag }} class="sheet-host"{% if host.url %} href="{{ host.url }}"{% endif %}>{{ host_avatar(host) }}<span class="sheet-host-name">{{ host.label }}</span>{% if host.url %}{{ icon("chevron") }}{% endif %}</{{ tag }}>
 		</li>
 		{% endfor %}
 	</ul>

@@ -1663,8 +1663,7 @@ summary.schedule-summary:focus-visible {
 
 /* A row and its card share one corner system: the outer corner is the page's, and the logo
    inside takes that corner less the row's padding. Follow keeps the page's button corner. */
-.hosts,
-.sheet-hosts {
+.hosts {
 	--host-padding: 4px;
 	--host-inner-radius: max(0px, calc(var(--radius) - var(--host-padding)));
 }
