@@ -144,14 +144,17 @@ const taxLine = computed(() => `${__(props.taxLabel)} (${props.taxPercentage}%)`
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.row-enter-active,
-	.row-leave-active {
+	.row-enter-active {
 		transition-property: opacity;
 	}
 
-	.row-enter-from,
-	.row-leave-to {
+	.row-enter-from {
 		grid-template-rows: 1fr;
+	}
+
+	/* A line that stayed to fade would hold its space, then drop it with a jump */
+	.row-leave-active {
+		transition: none;
 	}
 }
 </style>

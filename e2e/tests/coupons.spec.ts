@@ -22,7 +22,7 @@ const automaticDiscount = (page: Page) =>
 // The figures roll, so their textContent repeats the digits; assert the accessible text.
 const expectDiscount = (page: Page, amount: number) =>
 	expect(summary(page).locator('dt:has-text("Discount ·") + dd')).toMatchAriaSnapshot(
-		`- definition: /₹ ?${amount}$/`,
+		`- definition: /₹${amount}$/`,
 	)
 
 async function applyCode(page: Page, code: string) {
