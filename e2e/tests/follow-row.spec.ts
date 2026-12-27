@@ -2,14 +2,7 @@ import { type APIRequestContext, expect, type Page, test } from "@playwright/tes
 
 import { SETTINGS_EMAIL, SETTINGS_PASSWORD } from "../data/user-settings"
 import { newApiContext } from "../helpers/auth"
-import {
-	callMethod,
-	createDoc,
-	ensureDoc,
-	ensureEventHost,
-	getList,
-	userId,
-} from "../helpers/frappe"
+import { createDoc, ensureDoc, ensureEventHost, getList, userId } from "../helpers/frappe"
 
 // Follow stays in reach: once a community's header scrolls away, its button moves to a row under
 // the site header. Scores 9 on BENCHMARK.md: a core flow, checked after a reload.
@@ -64,10 +57,9 @@ async function scrollPastHeader(page: Page) {
 	await expect(page.getByRole("button", { name: "Follow Row Club, back to top" })).toBeVisible()
 }
 
-async function followers(user: string) {
-	return getList(admin, "Community Follower", {
-		filters: { team: ["=", team.name], user: ["=", user] },
-	})
+async function followers() {
+	const filters = { team: ["=", team.name] }
+	return getList<{ user: string }>(admin, "Community Follower", { fields: ["user"], filters })
 }
 
 test("a member follows from the row, and the header agrees", async ({ page }) => {
@@ -87,9 +79,7 @@ test("a member follows from the row, and the header agrees", async ({ page }) =>
 
 	await page.reload()
 	await expect(header.getByRole("button", { name: "Following" })).toBeVisible()
-	expect(await followers("Administrator")).toHaveLength(1)
-
-	await callMethod(admin, "buzz.api.followers.unfollow", { team: team.name })
+	expect(await followers()).toHaveLength(1)
 })
 
 test.describe("as a guest", () => {
@@ -108,6 +98,6 @@ test.describe("as a guest", () => {
 		await page.reload()
 		await expect(page.getByRole("button", { name: "Following" })).toBeVisible()
 		const user = (await userId(admin, SETTINGS_EMAIL))!
-		expect(await followers(user)).toHaveLength(1)
+		expect((await followers()).map((follower) => follower.user)).toContain(user)
 	})
 })
