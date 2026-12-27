@@ -118,6 +118,17 @@ async function save() {
 				:disabled="!canEdit"
 			/>
 
+			<Switch
+				v-model="form.show_support_email"
+				label="Show this email on event pages"
+				:description="
+					form.support_email.trim()
+						? 'Adds a “Questions? Email us” link to your event pages. Anyone visiting can get this address.'
+						: 'Add an email address above to use this.'
+				"
+				:disabled="!canEdit || !form.support_email.trim()"
+			/>
+
 			<div v-if="canEdit" class="flex gap-2">
 				<Button
 					type="submit"

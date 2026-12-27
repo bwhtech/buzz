@@ -1,6 +1,7 @@
 import json
 import re
 from unittest.mock import patch
+from urllib.parse import unquote
 
 import frappe
 from frappe.tests import IntegrationTestCase
@@ -182,6 +183,41 @@ class TestEventPageRender(IntegrationTestCase):
 		self.assertIn("+1 more locations", page)
 		self.assertIn('class="event-fact" data-venue-map', page)
 		self.assertIn('id="venue-locations"', page)
+
+	def test_contact_email_shows_only_when_the_team_turned_it_on(self):
+		self.addCleanup(
+			BuzzTeamFactory.set_settings, self.team, {"support_email": None, "show_support_email": 0}
+		)
+		for email, show in (("ask@example.com", 0), (None, 1)):
+			BuzzTeamFactory.set_settings(self.team, {"support_email": email, "show_support_email": show})
+			html = render(self.route)
+			self.assertNotIn("ask@example.com", html)
+			self.assertNotIn("mailto:", html)
+			self.assertNotIn("ask@example.com", render(self.route, ".md"))
+
+		BuzzTeamFactory.set_settings(self.team, {"support_email": "ask@example.com", "show_support_email": 1})
+		html = render(self.route)
+		self.assertIn('href="mailto:ask@example.com?subject=', html)
+		self.assertIn('data-email="ask@example.com"', html)
+		self.assertNotIn(">ask@example.com<", html)
+		self.assertNotIn("ask@example.com", json.dumps(structured_data(html)))
+
+	def test_contact_email_subject_survives_any_title(self):
+		self.addCleanup(
+			BuzzTeamFactory.set_settings, self.team, {"support_email": None, "show_support_email": 0}
+		)
+		BuzzTeamFactory.set_settings(self.team, {"support_email": "a+b@example.com", "show_support_email": 1})
+		title = 'Q&A? #1 "Live"\nमुंबई'
+		frappe.db.set_value("Buzz Event", self.event, "title", title)
+		frappe.clear_document_cache("Buzz Event", self.event)
+
+		href = re.search(r'href="(mailto:[^"]*)"', render(self.route)).group(1)
+
+		address, query = href.removeprefix("mailto:").split("?")
+		self.assertEqual(unquote(address), "a+b@example.com")
+		self.assertNotIn("&", query)
+		self.assertNotIn("#", query)
+		self.assertEqual(unquote(query.removeprefix("subject=")), 'Question about Q&A? #1 "Live" मुंबई')
 
 	def set_event(self, values: dict):
 		frappe.db.set_value("Buzz Event", self.event, values)

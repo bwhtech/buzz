@@ -1675,6 +1675,111 @@ summary.schedule-summary:focus-visible {
 	color: var(--ink-muted);
 }
 
+.host-contact {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	margin-top: 12px;
+}
+
+.host-contact-link {
+	display: inline-flex;
+	align-items: center;
+	color: var(--ink-strong);
+	font-size: 14px;
+	font-weight: 500;
+	text-decoration: underline;
+	text-decoration-color: var(--border);
+	text-underline-offset: 4px;
+	transition:
+		transform 160ms var(--ease-out),
+		text-decoration-color 150ms ease-out;
+}
+
+.host-contact-link:active {
+	transform: scale(0.97);
+}
+
+/* Both icons share one cell, so the swap moves nothing */
+.es-button.host-contact-copy {
+	display: inline-grid;
+	place-items: center;
+	color: var(--ink-muted);
+	cursor: pointer;
+}
+
+.host-contact-copy .icon {
+	grid-area: 1 / 1;
+	width: 14px;
+	height: 14px;
+	transition:
+		opacity 100ms var(--ease-out),
+		transform 100ms var(--ease-out);
+}
+
+.host-contact-copy .icon:last-child,
+.host-contact-copy[data-copied] .icon:first-child {
+	opacity: 0;
+	transform: scale(0.8);
+}
+
+.host-contact-copy[data-copied] .icon {
+	transition-duration: 150ms;
+}
+
+.host-contact-copy[data-copied] .icon:last-child {
+	opacity: 1;
+	transform: none;
+}
+
+.host-contact-copy:focus-visible .icon {
+	transition: none;
+}
+
+.host-contact-status:not([data-failed]) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.host-contact-status[data-failed] {
+	flex-basis: 100%;
+	color: var(--ink-muted);
+	font-size: 13px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.host-contact-link:hover {
+		text-decoration-color: currentColor;
+	}
+}
+
+@media (pointer: coarse) {
+	.host-contact-link {
+		min-height: 40px;
+	}
+
+	.es-button.host-contact-copy {
+		width: 40px;
+		height: 40px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.host-contact-link:active {
+		transform: none;
+	}
+
+	.host-contact-copy .icon {
+		transform: none !important;
+	}
+}
+
 /* Listing */
 
 .listing-filters {
