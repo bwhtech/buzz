@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useTimeoutFn } from "@vueuse/core"
+import { Button } from "frappe-ui"
 
 /** A destructive button that acts once held for a second. Letting go early cancels. */
 const props = defineProps<{ label: string; busy: boolean }>()
@@ -30,8 +31,10 @@ function clickWithoutPress(event: MouseEvent) {
 </script>
 
 <template>
-	<button
-		class="hold relative h-7 shrink-0 select-none overflow-hidden rounded-4 bg-surface-gray-2 px-2.5 text-base font-medium text-ink-red-7 focus-visible:outline-none focus-visible:focus-ring"
+	<Button
+		class="hold relative select-none overflow-hidden"
+		theme="red"
+		:label="label"
 		:data-holding="holding || busy ? '' : undefined"
 		:aria-disabled="busy"
 		@pointerdown.left="holdPointer"
@@ -44,20 +47,23 @@ function clickWithoutPress(event: MouseEvent) {
 		@blur="release"
 		@click="clickWithoutPress"
 	>
-		{{ label }}
-		<span
-			class="fill absolute inset-0 grid place-items-center bg-surface-red-6 text-white"
-			:style="{ '--hold': `${HOLD_MS}ms` }"
-			aria-hidden="true"
-		>
-			{{ label }}
-		</span>
-	</button>
+		<template #suffix>
+			<span
+				class="fill absolute inset-0 grid place-items-center bg-surface-red-7 text-ink-base dark:text-ink-red-9"
+				:style="{ '--hold': `${HOLD_MS}ms` }"
+				aria-hidden="true"
+			>
+				{{ label }}
+			</span>
+		</template>
+	</Button>
 </template>
 
 <style scoped>
 .hold {
-	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition:
+		transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+		background-color 150ms;
 }
 .hold[data-holding] {
 	transform: scale(0.97);
