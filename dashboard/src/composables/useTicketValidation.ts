@@ -112,7 +112,7 @@ const validateTicketResource = useCall<ValidationResult, { ticket_id: string; zo
 		const ticket = pendingTicketId
 		pendingTicketId = null
 		if (ticket && isNetworkError(error) && hasRoster()) return validateOffline(ticket)
-		refuse(serverErrorMessage(error) || __("Error validating ticket"))
+		refuse(serverErrorMessage(error) || __("Could not check this ticket. Try again."))
 	},
 })
 

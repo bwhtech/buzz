@@ -75,12 +75,7 @@ const downloadUrl = computed(() =>
 				:href="details.data.zoom_join_url"
 			/>
 		</div>
-		<Alert
-			v-if="addOnWindowClosed"
-			theme="amber"
-			title="Add-on preference changes are no longer available"
-			description="The change window has closed as the event is approaching."
-		/>
+		<Alert v-if="addOnWindowClosed" theme="amber" title="Add-ons can't be changed now" />
 		<PrintedTicket :ticket="ticket" class="-rotate-1" static />
 		<TicketBookingDetails v-if="showReceipt" :booking="ticket.booking!" :is-booker="isBooker" />
 

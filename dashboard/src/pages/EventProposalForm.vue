@@ -21,10 +21,7 @@
 			</div>
 		</div>
 
-		<LoginRequired
-			v-else-if="login_required"
-			:message="__('Please log in to submit a proposal.')"
-		/>
+		<LoginRequired v-else-if="login_required" :message="__('Log in to submit a proposal.')" />
 
 		<div v-else-if="form_data">
 			<form
@@ -57,7 +54,7 @@
 						:loading="submit_resource.loading"
 						type="submit"
 					>
-						{{ __("Submit") }}
+						{{ __("Submit proposal") }}
 					</Button>
 				</div>
 			</form>
@@ -141,7 +138,7 @@ const submit_resource = useCall<unknown, { data: Record<string, unknown> }>({
 		submitted.value = true
 	},
 	onError: (err) => {
-		toast.error(serverErrorMessage(err) || __("Failed to submit proposal"))
+		toast.error(serverErrorMessage(err) || __("Could not submit your proposal. Try again."))
 	},
 })
 

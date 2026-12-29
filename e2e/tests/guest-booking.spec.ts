@@ -59,7 +59,7 @@ test.describe("Guest Booking", () => {
 		await expect(page.getByText("Verify your email")).toBeVisible({ timeout: 10000 })
 
 		await page.locator('input[placeholder="123456"]').fill(otp!)
-		await page.getByRole("button", { name: "Verify & Book" }).click()
+		await page.getByRole("button", { name: "Verify and continue" }).click()
 
 		await expect(page.getByText("You're going to")).toBeVisible({ timeout: 30000 })
 	})
@@ -90,7 +90,7 @@ test.describe("Guest Booking", () => {
 		await expect(page.getByText("Verify your phone")).toBeVisible({ timeout: 10000 })
 
 		await page.locator('input[placeholder="123456"]').fill(otp!)
-		await page.getByRole("button", { name: "Verify & Book" }).click()
+		await page.getByRole("button", { name: "Verify and continue" }).click()
 
 		await expect(page.getByText("You're going to")).toBeVisible({ timeout: 30000 })
 	})

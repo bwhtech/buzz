@@ -21,11 +21,11 @@ const view = ref<LoginView>("login")
 
 const view_title = computed(() => {
 	const titles = {
-		login: __("Login to Continue"),
+		login: __("Log In to Continue"),
 		signup: __("Create Account"),
 		"forgot-password": __("Forgot Password"),
-		"email-link": __("Login with Email Link"),
+		"email-link": __("Log In with Email Link"),
 	}
-	return titles[view.value] || __("Login")
+	return titles[view.value] || __("Log In")
 })
 </script>

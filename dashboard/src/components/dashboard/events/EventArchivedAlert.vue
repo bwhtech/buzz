@@ -27,14 +27,13 @@ const visible = computed(() => archived.value && isMobile.value === props.banner
 		:class="{ 'rounded-none': banner }"
 	>
 		<template #description>
-			{{ __("The event page is offline and its forms are no longer accepting responses.") }}
+			{{ __("The event page is offline, and its forms and registrations are closed.") }}
 			<RouterLink
 				:to="`/manage/events/${event}/settings`"
 				class="font-medium underline underline-offset-2"
 			>
-				{{ __("Unarchive the event") }}
+				{{ __("Unarchive it in Settings") }}
 			</RouterLink>
-			{{ __("to make the event page live.") }}
 		</template>
 	</Alert>
 </template>

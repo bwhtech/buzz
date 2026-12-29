@@ -66,7 +66,7 @@ export function useBookingSubmit(inputs: SubmitInputs) {
 
 	function verifyOtp() {
 		if (!otp.code.value.trim()) {
-			otp.error.value = __("Please enter the verification code")
+			otp.error.value = __("Enter the verification code")
 			return
 		}
 		pay({ ...pendingPayload.value, otp: otp.code.value.trim() }, true)

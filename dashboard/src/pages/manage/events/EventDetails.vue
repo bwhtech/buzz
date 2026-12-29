@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useEventListener, useTextareaAutosize } from "@vueuse/core"
-import { Alert, Button, ErrorMessage, Textarea, toast } from "frappe-ui"
+import { Alert, Button, ErrorMessage, Textarea, dayjs, toast } from "frappe-ui"
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import { useRoute } from "vue-router"
 
@@ -33,6 +33,13 @@ const eventId = route.params.eventId as string
 const event = eventDetail(eventId)
 // Details View opens this page with every field locked; the server refuses the writes anyway.
 const canWrite = computed(() => !!event.data?.can_write)
+
+// The server emails ticket holders about a new date, time or venue until the event is over.
+const changesEmailGuests = computed(() => {
+	const lastDay = event.data?.end_date || event.data?.start_date
+	const isOver = Boolean(lastDay) && dayjs(lastDay).isBefore(dayjs(), "day")
+	return canWrite.value && Boolean(event.data?.is_published) && !isOver
+})
 
 // Saved on its own by the sidebar switch, outside the form and its Save.
 const showCountdown = ref(false)
@@ -333,6 +340,10 @@ async function save() {
 						v-model:end-time="form.end_time"
 						v-model:time-zone="form.time_zone"
 					/>
+
+					<p v-if="changesEmailGuests" class="px-4 text-p-sm text-ink-gray-5">
+						{{ __("Changing the date, time or venue emails everyone with a ticket.") }}
+					</p>
 
 					<EventTopics v-model="form.topics" class="p-4 md:rounded-6" />
 

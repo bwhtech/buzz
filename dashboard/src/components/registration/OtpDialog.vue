@@ -38,7 +38,7 @@
 			<div class="flex justify-end gap-3">
 				<Button variant="ghost" @click="emit('cancel')">{{ __("Cancel") }}</Button>
 				<Button variant="solid" :loading="verifying" @click="emit('verify')">{{
-					__("Verify & Book")
+					__("Verify and continue")
 				}}</Button>
 			</div>
 		</template>
