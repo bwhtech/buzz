@@ -55,7 +55,7 @@ const model = defineModel<T>({ required: true })
 	transition:
 		border-color 150ms ease,
 		box-shadow 150ms ease,
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+		transform 160ms var(--ease-out);
 }
 .option-card:not([data-disabled]):active {
 	transform: scale(0.98);

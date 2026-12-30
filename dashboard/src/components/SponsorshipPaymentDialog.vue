@@ -1,10 +1,5 @@
 <template>
-	<Dialog
-		v-model="isOpen"
-		:title="__('Select Sponsorship Tier')"
-		size="xl"
-		:message="__('Choose your preferred sponsorship tier and proceed to payment')"
-	>
+	<Dialog v-model="isOpen" :title="__('Select Sponsorship Tier')" size="xl">
 		<div v-if="!props.eventId" class="text-center py-8">
 			<p class="text-ink-gray-5">{{ __("Loading event information...") }}</p>
 		</div>
@@ -16,11 +11,7 @@
 		<div v-else-if="tiers.data && tiers.data.length > 0" class="space-y-6">
 			<p
 				class="text-ink-gray-7"
-				v-html="
-					__('Select a sponsorship tier for <strong>{0}</strong> and proceed to payment.', [
-						eventTitle || __('this event'),
-					])
-				"
+				v-html="__('Sponsoring <strong>{0}</strong>', [eventTitle || __('this event')])"
 			></p>
 
 			<!-- Tier Selection -->
@@ -94,27 +85,6 @@
 					</div>
 				</div>
 			</div>
-
-			<!-- Selected Summary -->
-			<div
-				v-if="selectedTier"
-				class="p-4 bg-surface-green-1 border border-outline-green-1 rounded-6"
-			>
-				<div class="flex items-center justify-between">
-					<div>
-						<h4 class="font-semibold text-ink-green-6">
-							{{ __("Selected Tier") }}
-						</h4>
-						<p class="text-ink-green-6">{{ selectedTier.title }}</p>
-					</div>
-					<div class="text-right">
-						<p class="text-sm text-ink-green-6">{{ __("Total Amount") }}</p>
-						<p class="text-2xl-bold text-ink-green-6">
-							{{ formatPrice(priceIn(selectedTier)) }}
-						</p>
-					</div>
-				</div>
-			</div>
 		</div>
 
 		<div v-else-if="tiers.error" class="text-center py-8">
@@ -137,7 +107,7 @@
 					:loading="paymentLink.loading"
 					@click="proceedToPayment"
 				>
-					{{ __("Proceed to Pay") }}
+					{{ selectedTier ? __("Pay {0}", [formatPrice(priceIn(selectedTier))]) : __("Pay") }}
 				</Button>
 			</div>
 		</template>

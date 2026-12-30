@@ -1625,6 +1625,77 @@ summary.schedule-summary:focus-visible {
 	border-radius: var(--radius);
 }
 
+/* Avatars, overlapping when grouped */
+
+.event-avatar {
+	display: inline-grid;
+	flex-shrink: 0;
+	place-items: center;
+	background: var(--surface-raised);
+	color: var(--ink-strong);
+	font-weight: 600;
+	object-fit: cover;
+}
+
+.avatar-group {
+	display: inline-flex;
+	flex-shrink: 0;
+}
+
+.avatar-group .event-avatar {
+	width: 22px;
+	height: 22px;
+	border-radius: 999px;
+	/* The ring keeps overlapping avatars apart, in either mode */
+	box-shadow: 0 0 0 2px var(--page-bg);
+	font-size: 10px;
+}
+
+.avatar-group .event-avatar + .event-avatar {
+	margin-inline-start: -6px;
+}
+
+/* Who's going, on the ticket card */
+
+.going {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	color: var(--ink-muted);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+
+.side-card-action + .going {
+	margin-top: 16px;
+}
+
+.going strong {
+	color: var(--ink-strong);
+	font-weight: 600;
+}
+
+.going .event-avatar {
+	width: 24px;
+	height: 24px;
+	/* Mixed from the card's own colour: the raised surface barely shows on it */
+	background: color-mix(in srgb, var(--ink-strong) 10%, var(--surface));
+	box-shadow: 0 0 0 2px var(--surface);
+	font-size: 9px;
+	letter-spacing: 0;
+}
+
+.going .event-avatar + .event-avatar {
+	/* Any more overlap, plus the ring, cuts off the second initial */
+	margin-inline-start: -3px;
+}
+
+.going .event-avatar .icon {
+	width: 13px;
+	height: 13px;
+}
+
 .host-list {
 	display: flex;
 	flex-direction: column;
@@ -1654,6 +1725,149 @@ summary.schedule-summary:focus-visible {
 	gap: 2px;
 }
 
+.host-by-line {
+	display: block;
+	color: var(--ink-muted);
+	font-size: 13px;
+	font-weight: 400;
+}
+
+/* A row and its card share one corner system: the outer corner is the page's, and the logo
+   inside takes that corner less the row's padding. Follow keeps the page's button corner. */
+.hosts {
+	--host-padding: 4px;
+	--host-inner-radius: max(0px, calc(var(--radius) - var(--host-padding)));
+}
+
+.hosts :is(.link-row, .host-row) {
+	margin-inline: calc(var(--host-padding) * -1);
+	padding: var(--host-padding);
+}
+
+.hosts .host-list {
+	gap: 4px;
+}
+
+.hosts .host-logo {
+	border-radius: var(--host-inner-radius);
+	object-fit: cover;
+}
+
+.hosts .aside-value {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.hosts .link-row[aria-expanded="true"] {
+	background: var(--surface-raised);
+}
+
+.host-card {
+	position: fixed;
+	top: 0;
+	left: 0;
+	z-index: 20;
+	contain: layout style;
+	width: 280px;
+	padding: 16px;
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--surface);
+	box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
+	color: var(--ink-body);
+	opacity: 0;
+	visibility: hidden;
+	scale: 0.96;
+	transition:
+		opacity 120ms var(--ease-out),
+		scale 120ms var(--ease-out),
+		visibility 0s 120ms;
+}
+
+.host-card[data-open] {
+	opacity: 1;
+	visibility: visible;
+	scale: 1;
+	transition:
+		opacity 160ms var(--ease-out),
+		scale 160ms var(--ease-out);
+}
+
+.host-card[data-open][data-moving] {
+	transition: translate 220ms var(--ease-out);
+}
+
+.host-card[data-moving] > * {
+	animation: page-fade-in 160ms ease-out;
+}
+
+.host-card[data-instant],
+.host-card[data-instant] > * {
+	animation: none;
+	transition: none !important;
+}
+
+.host-card .host-logo {
+	width: 48px;
+	height: 48px;
+	margin-bottom: 10px;
+	font-size: 20px;
+	font-weight: 600;
+}
+
+.host-card-name {
+	display: inline-block;
+	color: var(--ink-strong);
+	font-weight: 600;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.host-bio,
+.host-counts,
+.host-cities {
+	margin-top: 4px;
+	font-size: 13px;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+	text-wrap: pretty;
+}
+
+.host-counts {
+	color: var(--ink-strong);
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+}
+
+.host-cities {
+	color: var(--ink-muted);
+}
+
+:is(.host-bio, .host-counts, .host-cities):empty {
+	display: none;
+}
+
+.host-follow {
+	min-width: 96px;
+	font-family: inherit;
+}
+
+.host-card .host-follow {
+	margin-top: 12px;
+}
+
+.host-follow[data-failed] {
+	--bt-fg: var(--ink-red-7);
+}
+
+.host-status {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
 .link-row {
 	margin-inline: -6px;
 	padding: 6px;
@@ -1673,6 +1887,117 @@ summary.schedule-summary:focus-visible {
 	height: 14px;
 	margin-left: auto;
 	color: var(--ink-muted);
+}
+
+.host-contact {
+	position: relative;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 8px;
+	margin-top: 12px;
+}
+
+.host-contact-link {
+	display: inline-flex;
+	align-items: center;
+	color: var(--ink-strong);
+	font-size: 14px;
+	font-weight: 500;
+	text-decoration: underline;
+	text-decoration-color: var(--border);
+	text-underline-offset: 4px;
+	transition:
+		transform 160ms var(--ease-out),
+		text-decoration-color 150ms ease-out;
+}
+
+.host-contact-link:active {
+	transform: scale(0.97);
+}
+
+/* Both icons share one cell, so the swap moves nothing */
+.es-button.host-contact-copy {
+	display: inline-grid;
+	place-items: center;
+	color: var(--ink-muted);
+	cursor: pointer;
+}
+
+.host-contact-copy .icon {
+	grid-area: 1 / 1;
+	width: 14px;
+	height: 14px;
+	transition:
+		opacity 100ms var(--ease-out),
+		transform 100ms var(--ease-out);
+}
+
+.host-contact-copy .icon:last-child,
+.host-contact-copy[data-copied] .icon:first-child {
+	opacity: 0;
+	transform: scale(0.8);
+}
+
+.host-contact-copy[data-copied] .icon {
+	transition-duration: 150ms;
+}
+
+.host-contact-copy[data-copied] .icon:last-child {
+	opacity: 1;
+	transform: none;
+}
+
+.host-contact-copy:focus-visible .icon {
+	transition: none;
+}
+
+.host-contact-status:not([data-failed]) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.host-contact-status[data-failed] {
+	flex-basis: 100%;
+	color: var(--ink-muted);
+	font-size: 13px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.host-contact-link:hover {
+		text-decoration-color: currentColor;
+	}
+}
+
+@media (scripting: none) {
+	.es-button.host-contact-copy {
+		display: none;
+	}
+}
+
+@media (pointer: coarse) {
+	.host-contact-link {
+		min-height: 40px;
+	}
+
+	.es-button.host-contact-copy {
+		width: 40px;
+		height: 40px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.host-contact-link:active {
+		transform: none;
+	}
+
+	.host-contact-copy .icon {
+		transform: none !important;
+	}
 }
 
 /* Listing */
@@ -1919,6 +2244,10 @@ summary:focus-visible {
 		background: var(--surface-raised);
 	}
 
+	.host-card-name:hover {
+		text-decoration: underline;
+	}
+
 	.link-row:hover .host-logo {
 		background: var(--border);
 	}
@@ -1976,6 +2305,14 @@ summary:focus-visible {
 	}
 
 	.schedule-card {
+		transition: none;
+	}
+
+	.host-card {
+		scale: 1;
+	}
+
+	.host-card[data-open][data-moving] {
 		transition: none;
 	}
 }

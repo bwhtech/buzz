@@ -25,16 +25,16 @@ test.describe("Offline Payment Flow", () => {
 
 		// Submit offline payment (no file upload required in test setup)
 		const placed = page.waitForResponse((response) => response.url().includes("process_booking"))
-		await page.getByRole("button", { name: "Submit" }).click()
+		await page.getByRole("button", { name: "Submit payment details" }).click()
 		const bookingName = (await (await placed).json()).data.booking_name
 
 		// The booker lands on the booking in the event drawer, awaiting verification.
 		await expect(page).toHaveURL(/\/b\/manage\/events/, { timeout: 30000 })
-		await expect(page.getByText("Payment Confirmation Pending")).toBeVisible({ timeout: 30000 })
+		await expect(page.getByText("Payment not verified yet")).toBeVisible({ timeout: 30000 })
 
 		// A fresh booking link opens the same drawer.
 		await page.goto(`/b/manage/events?booking=${bookingName}`)
-		await expect(page.getByText("Payment Confirmation Pending")).toBeVisible({ timeout: 30000 })
+		await expect(page.getByText("Payment not verified yet")).toBeVisible({ timeout: 30000 })
 	})
 
 	test("offline payment dialog shows amount", async ({ page }) => {

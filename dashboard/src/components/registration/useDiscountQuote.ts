@@ -66,14 +66,15 @@ export function useDiscountQuote(inputs: PricingInputs, netAmount: Ref<number>) 
 	async function apply() {
 		const normalized = code.value.trim().toUpperCase()
 		if (!normalized) {
-			error.value = __("Please enter a coupon code")
+			error.value = __("Enter a discount code")
 			return
 		}
 		code.value = normalized
 		error.value = ""
 		const result = await fetchQuote(normalized)
 		if (!result) {
-			error.value = serverErrorMessage(quoteCall.error) || __("Failed to validate coupon")
+			error.value =
+				serverErrorMessage(quoteCall.error) || __("Could not check this code. Try again.")
 			return
 		}
 		if (result.error) {
@@ -101,7 +102,7 @@ export function useDiscountQuote(inputs: PricingInputs, netAmount: Ref<number>) 
 		const result = await fetchQuote(appliedCode.value)
 		if (result?.error) {
 			remove()
-			toast.warning(__("Coupon removed: {0}", [result.error]))
+			toast.warning(__("Discount code removed: {0}", [result.error]))
 			return
 		}
 		quote.value = result ?? quote.value

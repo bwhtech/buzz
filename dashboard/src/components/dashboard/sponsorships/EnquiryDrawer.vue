@@ -305,11 +305,11 @@ const updatedAt = computed(() => (loaded.value ? dayjsLocal(loaded.value.modifie
 }
 
 .answer[data-state="open"] {
-	animation: answer-open 200ms cubic-bezier(0.23, 1, 0.32, 1);
+	animation: answer-open 200ms var(--ease-out);
 }
 
 .answer[data-state="closed"] {
-	animation: answer-close 150ms cubic-bezier(0.23, 1, 0.32, 1);
+	animation: answer-close 150ms var(--ease-out);
 }
 
 @keyframes answer-open {

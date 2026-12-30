@@ -31,7 +31,7 @@
 			</div>
 		</div>
 
-		<LoginRequired v-else-if="loginRequired" :message="__('Please log in to submit this form.')" />
+		<LoginRequired v-else-if="loginRequired" :message="__('Log in to submit this form.')" />
 
 		<div v-else-if="formData?.closed" class="text-center">
 			<div class="bg-surface-amber-1 border border-outline-amber-1 rounded-6 p-8">
@@ -356,7 +356,7 @@ const submitResource = useCall<string | null, Record<string, any>>({
 	},
 	onError: (error: Error) => {
 		const err = error as FrappeError
-		const msg = err.message || __("Failed to submit form")
+		const msg = err.message || __("Could not submit the form. Try again.")
 		toast.error(msg.replace(/<[^>]*>/g, ""))
 	},
 })

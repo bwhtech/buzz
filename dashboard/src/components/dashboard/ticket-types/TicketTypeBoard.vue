@@ -82,7 +82,7 @@ const edgeMask = computed(() => {
 			</header>
 
 			<TransitionGroup
-				enter-active-class="transition duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+				enter-active-class="transition duration-200 ease-out-quint motion-reduce:transition-none"
 				enter-from-class="-translate-y-1 opacity-0"
 			>
 				<button
@@ -137,7 +137,7 @@ const edgeMask = computed(() => {
 			<button
 				v-if="!group.ticketTypes.length && canWrite && !organizer.dragging.value"
 				type="button"
-				class="flex h-[4.5rem] items-center justify-center gap-1.5 rounded-4 border border-dashed border-outline-gray-3 text-sm text-ink-gray-6 transition-[border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] [@media(hover:hover)]:hover:border-outline-gray-4 [@media(hover:hover)]:hover:text-ink-gray-8 active:scale-[0.98] motion-reduce:transform-none"
+				class="flex h-[4.5rem] items-center justify-center gap-1.5 rounded-4 border border-dashed border-outline-gray-3 text-sm text-ink-gray-6 transition-[border-color,color,transform] duration-150 ease-out-quint [@media(hover:hover)]:hover:border-outline-gray-4 [@media(hover:hover)]:hover:text-ink-gray-8 active:scale-[0.98] motion-reduce:transform-none"
 				@click="$emit('add', group.key)"
 			>
 				<Icon icon="lucide-plus" class="size-4" aria-hidden="true" />

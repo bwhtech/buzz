@@ -243,6 +243,16 @@ export interface TeamInvite {
 	team_role: string
 }
 
+/** What the invite page shows before the person answers. */
+export interface TeamInviteDetails {
+	team_name: string
+	team_logo: string | null
+	team_role: string
+	inviter: string
+	email: string
+	needs_login: boolean
+}
+
 export interface TeamOverview {
 	name: string
 	team_name: string
@@ -612,6 +622,9 @@ export interface EventDetail {
 	meeting_link: string | null
 	is_published: boolean
 	show_countdown: boolean
+	show_guest_count: boolean
+	guest_count: number | null
+	external_registration_page: boolean
 	// Null once the event is over.
 	countdown: { starts_at: string; ends_at: string } | null
 	primary_host: EventHostRef | null

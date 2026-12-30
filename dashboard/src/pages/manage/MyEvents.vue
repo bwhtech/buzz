@@ -118,7 +118,7 @@ const emptyDescription = computed(() =>
 				class="[&_[data-slot=prefix]]:size-7"
 				:description="
 					__(
-						'Your calendar brings together every event your community hosts and every event it features. When you approve an event submitted by another organizer, it shows up here and on your community page.',
+						'Events your community hosts or features show up here. Events you approve from other organizers show up here and on your community page.',
 					)
 				"
 			>

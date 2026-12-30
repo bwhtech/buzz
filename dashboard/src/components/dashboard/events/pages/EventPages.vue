@@ -112,6 +112,11 @@ const confirmingDelete = computed({
 	get: () => pendingDelete.value !== null,
 	set: (open) => !open && (pendingDelete.value = null),
 })
+// Kept after the page is cleared, so the title does not change while the dialog closes.
+const pendingDeleteTitle = ref("")
+watch(pendingDelete, (page) => {
+	if (page) pendingDeleteTitle.value = page.title ?? ""
+})
 
 // The drawer hides everything outside it from assistive tech, the confirmation included.
 function confirmDeleteFromDrawer() {
@@ -177,9 +182,9 @@ async function remove() {
 					? 'transition-transform duration-200 ease-[cubic-bezier(0.77,0,0.175,1)] motion-reduce:transition-none'
 					: ''
 			"
-			enter-active-class="transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+			enter-active-class="transition-[opacity,transform] duration-200 ease-out-quint motion-reduce:transition-none"
 			enter-from-class="translate-y-1 opacity-0 motion-reduce:translate-y-0"
-			leave-active-class="absolute inset-x-1 transition-opacity duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
+			leave-active-class="absolute inset-x-1 transition-opacity duration-150 ease-out-quint"
 			leave-to-class="opacity-0"
 		>
 			<ItemListRow
@@ -248,10 +253,14 @@ async function remove() {
 			@delete="confirmDeleteFromDrawer"
 		/>
 
-		<Dialog v-model:open="confirmingDelete" :title="__('Delete page')" size="md">
+		<Dialog
+			v-model:open="confirmingDelete"
+			:title="__('Delete {0}?', [pendingDeleteTitle])"
+			size="md"
+		>
 			<div class="space-y-3">
 				<p class="text-p-base text-ink-gray-7">
-					{{ __("Removes this tab from the event page.") }}
+					{{ __("Its content is deleted too. To keep the content, hide the page instead.") }}
 				</p>
 				<ErrorMessage :message="serverErrorMessage(pages.delete.error)" />
 			</div>

@@ -32,7 +32,7 @@ const copy = () => copyText(url.value)
 .copy-button {
 	transition:
 		background-color 150ms ease,
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+		transform 160ms var(--ease-out);
 }
 .copy-button:active {
 	transform: scale(0.96);
@@ -47,7 +47,7 @@ const copy = () => copyText(url.value)
 	transition:
 		opacity 200ms ease,
 		filter 200ms ease,
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+		transform 200ms var(--ease-out);
 }
 .copy-done,
 [data-copied] .copy-label {

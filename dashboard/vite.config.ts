@@ -69,6 +69,6 @@ export default defineConfig({
 	server: {
 		allowedHosts: true,
 		// @framework/ui is linked from the bench's frappe app and served from source.
-		fs: { allow: [".", "../buzz/public/js", "../../frappe/ui"] },
+		fs: { allow: [".", "../buzz/public/js", "../buzz/public/images/mcp_apps", "../../frappe/ui"] },
 	},
 })

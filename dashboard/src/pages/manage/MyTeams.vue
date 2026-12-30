@@ -36,13 +36,13 @@ const otherTeams = computed(() => teams.value.filter((team) => !team.is_personal
 			<PersonalTeamCard
 				v-if="personalTeamsEnabled || personalTeam"
 				:team="personalTeam"
-				class="fade-up-in [animation-duration:200ms] [animation-timing-function:cubic-bezier(0.23,1,0.32,1)]"
+				class="fade-up-in [animation-duration:200ms] [animation-timing-function:var(--ease-out)]"
 			/>
 			<TeamCard
 				v-for="(team, index) in otherTeams"
 				:key="team.name"
 				:team="team"
-				class="fade-up-in [animation-duration:200ms] [animation-timing-function:cubic-bezier(0.23,1,0.32,1)]"
+				class="fade-up-in [animation-duration:200ms] [animation-timing-function:var(--ease-out)]"
 				:class="{ 'col-start-1': index === 0 }"
 				:style="{ animationDelay: `${(index + 1) * 40}ms` }"
 			/>

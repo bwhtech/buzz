@@ -29,7 +29,7 @@ function tileFor(choice: Choice): Tile {
 		return {
 			value: choice,
 			title: __("Create a community"),
-			line: __("Create a team and add members to host events together."),
+			line: __("Add members and host events together."),
 		}
 	return {
 		value: choice,
@@ -111,7 +111,7 @@ defineExpose({
 <style scoped>
 .fork-card {
 	transition:
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 160ms var(--ease-out),
 		border-color 150ms ease,
 		box-shadow 150ms ease;
 }

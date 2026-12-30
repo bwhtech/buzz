@@ -36,7 +36,7 @@ test("guest requests a free ticket, the organizer approves it, and the booking i
 	await bookingPage.submit()
 
 	await expect(guestPage).toHaveURL(/\/booking-success\/.+/)
-	await expect(guestPage.getByText("You have already registered").first()).toBeVisible({
+	await expect(guestPage.getByText("Waiting for approval").first()).toBeVisible({
 		timeout: 30000,
 	})
 	const successUrl = guestPage.url()
@@ -44,7 +44,7 @@ test("guest requests a free ticket, the organizer approves it, and the booking i
 	// The request holds no ticket, yet its event is in the guest's feed with the same notice.
 	const booking = new URL(successUrl).pathname.split("/").pop()
 	await guestPage.goto(`/b/manage/events?booking=${booking}`)
-	await expect(guestPage.getByRole("dialog").getByText("You have already registered")).toBeVisible({
+	await expect(guestPage.getByRole("dialog").getByText("Waiting for approval")).toBeVisible({
 		timeout: 15000,
 	})
 	await guestPage.goto(successUrl)
@@ -61,7 +61,7 @@ test("guest requests a free ticket, the organizer approves it, and the booking i
 		await guestPage.reload()
 		await expect(guestPage.getByText("Add to calendar").first()).toBeVisible({ timeout: 2000 })
 	}).toPass({ timeout: 20000 })
-	await expect(guestPage.getByText("You have already registered")).toHaveCount(0)
+	await expect(guestPage.getByText("Waiting for approval")).toHaveCount(0)
 	await guestContext.close()
 })
 

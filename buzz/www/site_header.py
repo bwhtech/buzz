@@ -1,6 +1,6 @@
 import frappe
 from frappe import _
-from frappe.utils import get_user_display_id
+from frappe.utils import get_build_version, get_user_display_id
 from frappe.utils.user import get_fullname_and_avatar
 from frappe.website.doctype.website_settings.website_settings import (
 	get_website_settings,
@@ -18,6 +18,8 @@ DEFAULT_FAVICON = "/assets/buzz/dashboard/favicon.png"
 def apply_site_context(context, preferred_theme: str | None = None):
 	context.update(get_website_settings(context))
 	context.update(SiteHeader().as_context())
+	# Versions stylesheet URLs; TemplatePage sets it for www pages, but no other renderer does.
+	context.build_version = get_build_version()
 	# Event pages skip frappe-web.bundle.js, which other apps' web scripts expect
 	context.update(body_class="event-page", web_include_js=["website_script.js"], web_include_icons=[])
 	context.needs_frappe_website_assets = needs_frappe_website_assets(

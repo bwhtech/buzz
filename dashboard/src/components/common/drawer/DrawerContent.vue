@@ -93,7 +93,6 @@ function keepOpenOnOutsideClick(event: Event) {
 	--drawer-inset: 0.5rem;
 	--drawer-width: 28rem;
 	--drawer-height: calc(100dvh - 12rem);
-	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /* Never switched off while swiping: the name coming back on release would replay the
@@ -184,7 +183,6 @@ function keepOpenOnOutsideClick(event: Event) {
 
 /* Settled before the panel lands rather than racing it. */
 .drawer-overlay {
-	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 .drawer-overlay[data-state="open"] {
 	animation: drawer-overlay-in 240ms var(--ease-out);

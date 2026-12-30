@@ -231,7 +231,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		class="pointer-events-none fixed inset-x-4 bottom-20 z-20 flex justify-end"
 	>
 		<Button
-			class="pointer-events-auto shadow-lg transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:transition-none"
+			class="pointer-events-auto shadow-lg transition-transform duration-150 ease-out-quint active:scale-[0.97] motion-reduce:transition-none"
 			variant="solid"
 			size="lg"
 			icon-left="lucide-plus"

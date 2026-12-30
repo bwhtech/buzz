@@ -1,10 +1,10 @@
 <template>
-	<Dialog v-model="show" :title="__('Update Add-on Preferences')" size="lg">
+	<Dialog
+		v-model="show"
+		:title="__('Change add-ons for {0}', [ticket.attendee_name || __('this ticket')])"
+		size="lg"
+	>
 		<div class="space-y-4">
-			<p class="text-ink-gray-8">
-				Update your add-on preferences for <strong>{{ ticket.attendee_name }}</strong>
-			</p>
-
 			<div v-if="addOnsWithOptions.length === 0" class="text-center py-4">
 				<p class="text-ink-gray-6">No customizable add-ons found for this ticket.</p>
 			</div>
@@ -33,7 +33,7 @@
 					:disabled="!hasChanges || addOnsWithOptions.length === 0"
 					@click="handleSave"
 				>
-					Save Preferences
+					Save
 				</Button>
 				<Button variant="outline" @click="close">Cancel</Button>
 			</div>
@@ -115,18 +115,16 @@ const savePreferences = useCall<unknown, { add_on_id?: string; new_value: string
 	method: "POST",
 	immediate: false,
 	onSuccess: () => {
-		toast.success("Add-on preferences updated successfully!")
+		toast.success("Add-ons updated")
 		emit("success")
 		show.value = false
 	},
 	onError: (error) => {
 		// Check if this is the specific error about change window closing
 		if (error.message.includes("change window has closed")) {
-			toast.error(
-				"Add-on changes are not allowed at this time - the change window has closed as the event is approaching.",
-			)
+			toast.error("Add-ons can't be changed now")
 		} else {
-			toast.error("Failed to update preferences")
+			toast.error("Could not update your add-ons. Try again.")
 		}
 		console.error("Error updating add-on preferences:", error)
 	},

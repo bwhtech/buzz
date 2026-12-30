@@ -188,8 +188,8 @@ function save(content: string) {
 
 .entry[data-fresh] {
 	transition:
-		opacity 220ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 220ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 220ms var(--ease-out),
+		transform 220ms var(--ease-out);
 }
 
 /* A freshly posted note settles in rather than appearing. */

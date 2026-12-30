@@ -35,6 +35,14 @@ class NoPendingInvite(BuzzAPIError):
 	message = _lt("There is no pending invitation for {email}.")
 
 
+class InvalidTeamInvite(BuzzAPIError):
+	title = _lt("Invitation Not Valid")
+	message = _lt(
+		"This invitation link has expired or has already been used. If you have already joined, log in. "
+		"If you never set a password, use Forgot Password. If you have not joined, ask for a new invitation."
+	)
+
+
 class InvalidTeamSlug(BuzzAPIError):
 	title = _lt("Invalid URL")
 	message = _lt("Use letters, numbers and hyphens for the team's URL.")

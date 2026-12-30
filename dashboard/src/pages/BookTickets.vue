@@ -8,9 +8,11 @@
 					{{ __("Event Not Found") }}
 				</h2>
 				<p class="text-ink-gray-6 mb-6">
-					{{ __("The event you are looking for does not exist or may have been removed.") }}
+					{{ __("The link may be wrong, or the event was removed.") }}
 				</p>
-				<Button variant="solid" size="lg" @click="$router.push('/')">{{ __("Go to Home") }}</Button>
+				<Button variant="solid" size="lg" @click="$router.push('/')">{{
+					__("Go to dashboard")
+				}}</Button>
 			</div>
 		</div>
 		<div
@@ -24,12 +26,9 @@
 					:alt="eventBookingData.eventDetails?.title"
 					class="w-full rounded-6 mb-6 object-cover max-h-48"
 				/>
-				<h2 class="text-2xl-semibold text-ink-gray-8 mb-2">
+				<h2 class="text-2xl-semibold text-ink-gray-8 mb-6">
 					{{ __("Registrations Closed") }}
 				</h2>
-				<p class="text-ink-gray-6 mb-6">
-					{{ __("Registrations for this event are closed.") }}
-				</p>
 				<Button variant="solid" size="lg" @click="goToHome">{{ __("Browse Other Events") }}</Button>
 			</div>
 		</div>

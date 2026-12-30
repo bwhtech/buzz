@@ -28,7 +28,7 @@ const headingVisible = useElementVisibility(heading, { initialValue: true })
 	<div class="min-h-full bg-surface-elevation-1">
 		<EventPageHeader :title="summary.title" section="Overview" :hide-crumbs="headingVisible" />
 
-		<main class="overview-page mx-auto flex max-w-[800px] flex-col gap-10 px-4 pb-40 pt-4">
+		<div class="overview-page mx-auto flex max-w-[800px] flex-col gap-10 px-4 pb-40 pt-4">
 			<EventArchivedAlert :event="eventId" />
 			<h1
 				ref="heading"
@@ -47,7 +47,7 @@ const headingVisible = useElementVisibility(heading, { initialValue: true })
 			<OverviewSkeleton v-if="!stepsLoaded" part="steps" />
 			<SetupSteps v-if="steps.length" class="overview-section" :steps="steps" :summary="summary" />
 			<OverviewStats v-if="metricsLoaded" class="overview-section" :metrics="metrics" />
-		</main>
+		</div>
 	</div>
 </template>
 

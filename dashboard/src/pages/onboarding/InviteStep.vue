@@ -109,7 +109,7 @@ defineExpose({ canContinue: () => true, save: savePersonalTeam })
 
 <style scoped>
 .byline {
-	animation: byline-rise 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+	animation: byline-rise 260ms var(--ease-out) both;
 }
 @keyframes byline-rise {
 	from {

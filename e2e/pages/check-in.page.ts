@@ -54,6 +54,25 @@ export class CheckInPage {
 		await expect(this.ticketModal.getByText(attendeeName)).toBeVisible()
 	}
 
+	async expectReadInFull(text: string): Promise<void> {
+		const line = this.ticketModal.getByText(text)
+		await expect(line).toBeVisible()
+		const clippedBy = await line.evaluate((element) => {
+			const range = document.createRange()
+			range.selectNodeContents(element)
+			const content = range.getBoundingClientRect()
+			const cutting: string[] = []
+			for (let box: Element | null = element; box; box = box.parentElement) {
+				if (getComputedStyle(box).overflow === "visible") continue
+				const edge = box.getBoundingClientRect()
+				if (content.right > edge.right + 0.5 || content.bottom > edge.bottom + 0.5)
+					cutting.push(box.className)
+			}
+			return cutting
+		})
+		expect(clippedBy).toEqual([])
+	}
+
 	async expectToast(message: string | RegExp): Promise<void> {
 		await expect(this.page.getByText(message).first()).toBeVisible({ timeout: 15000 })
 	}

@@ -44,6 +44,7 @@ export interface AutomationSettings {
 	auto_notify_approved_events: boolean
 	auto_remind_before_days: number
 	event_digest_frequency: DigestFrequency
+	show_support_email: boolean
 }
 
 export type CommunityTrigger =

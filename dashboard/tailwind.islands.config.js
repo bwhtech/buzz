@@ -11,6 +11,7 @@ export default {
 	// Utilities apply only inside islands, and preflight stays off, so the page keeps its styles.
 	important: ".buzz-island",
 	corePlugins: { preflight: false },
+	theme: { extend: { transitionTimingFunction: { "out-quint": "var(--ease-out)" } } },
 	// Event pages switch theme on data-mode, not data-theme.
 	darkMode: ["selector", '[data-mode="dark"]'],
 	content: [

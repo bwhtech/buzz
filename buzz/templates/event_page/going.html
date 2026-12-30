@@ -1,0 +1,7 @@
+{% autoescape true %}
+{% from "buzz/templates/event_page/avatar.html" import avatar %}
+<div class="going">
+	<p>{{ guests.label }}</p>
+	<span class="avatar-group" aria-hidden="true">{% for initials in guests.initials %}{{ avatar(initials) }}{% endfor %}</span>
+</div>
+{% endautoescape %}

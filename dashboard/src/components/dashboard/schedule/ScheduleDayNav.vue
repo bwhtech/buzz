@@ -34,7 +34,9 @@ function menuFor(day: ScheduleDay) {
 
 function confirmRemove(day: ScheduleDay) {
 	const count = countOf(day.date)
-	const message = count ? `Delete ${day.label} and its ${count} items?` : `Delete ${day.label}?`
+	const message = count
+		? `Delete ${day.label} and its ${count} ${count === 1 ? "item" : "items"}? Talks go back to Unscheduled.`
+		: `Delete ${day.label}?`
 	if (window.confirm(message)) builder.removeDay(day.date)
 }
 

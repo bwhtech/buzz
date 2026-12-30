@@ -19,7 +19,8 @@
 {# App icons from Wikimedia Commons (public domain). #}
 {% macro calendar_logo(name) %}{% autoescape true %}<img class="calendar-logo" src="/assets/buzz/images/calendars/{{ name }}.svg" alt="">{% endautoescape %}{% endmacro %}
 
-{% macro host_avatar(host) %}{% autoescape true %}{% if host.logo %}<img class="host-avatar" src="{{ host.logo }}" alt="">{% else %}<span class="host-avatar">{{ host.label[:1] | upper }}</span>{% endif %}{% endautoescape %}{% endmacro %}
+{% from "buzz/templates/event_page/avatar.html" import avatar %}
+{% macro host_avatar(host) %}{{ avatar(host.label[:1] | upper, host.logo) }}{% endmacro %}
 
 {% macro host_line() %}{% autoescape true %}{% if hosts %}
 {% set many = hosts | length > 1 %}
@@ -113,8 +114,10 @@
 	{% endif %}
 	<div class="dock-bar">
 		<p class="dock-summary">
-			<span class="dock-price">{{ bar.price if bar else (registration.subtitle or registration.title) }}</span>
-			{% if bar and bar.spots %}<span class="dock-spots">{{ bar.spots }}</span>{% endif %}
+			{# The guest count takes the end of the line, so the spots join the price #}
+			<span class="dock-price">{{ bar.price if bar and not guests else (registration.subtitle or registration.title) }}</span>
+			{% set note = guests.label if guests else (bar and bar.spots) %}
+			{% if note %}<span class="dock-spots">{{ note }}</span>{% endif %}
 		</p>
 		<a class="es-button dock-button" data-variant="solid" data-size="lg" href="{{ registration.action_url }}">{{ registration.action_label }}</a>
 	</div>
@@ -167,6 +170,7 @@
 		</li>
 		{% endfor %}
 	</ul>
+	{% if host_contact %}{% include "buzz/templates/event_page/host_contact.html" %}{% endif %}
 </template>
 {% endif %}
 <div class="event-toast" role="status" aria-live="polite"></div>

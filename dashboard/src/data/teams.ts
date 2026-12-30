@@ -1,7 +1,7 @@
 import { toast, useCall } from "frappe-ui"
 import { computed, ref } from "vue"
 
-import type { InviteOutcome, TeamOption, TeamOverview } from "@/types"
+import type { InviteOutcome, TeamInviteDetails, TeamOption, TeamOverview } from "@/types"
 
 const STORAGE_KEY = "buzz:current-team"
 
@@ -141,6 +141,21 @@ export async function selectPersonalTeam() {
 export function useResendInvite() {
 	return useCall<null, InviteAction>({
 		url: "/api/v2/method/buzz.api.teams.resend_invite",
+		method: "POST",
+		immediate: false,
+	})
+}
+
+export function useTeamInvite(key: string) {
+	return useCall<TeamInviteDetails, { key: string }>({
+		url: "/api/v2/method/buzz.api.teams.invite_links.get_team_invite",
+		params: { key },
+	})
+}
+
+export function useAcceptTeamInvite() {
+	return useCall<{ redirect_to: string }, { key: string }>({
+		url: "/api/v2/method/buzz.api.teams.invite_links.accept_team_invite",
 		method: "POST",
 		immediate: false,
 	})

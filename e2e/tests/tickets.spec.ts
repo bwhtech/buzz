@@ -67,12 +67,11 @@ test.describe("Event drawer tickets", () => {
 		await openTicketLink(page, ticket)
 
 		await drawer(page, ADD_ON_EVENT_TITLE).getByRole("button", { name: "Add-ons" }).click()
-		const dialog = page.getByRole("dialog").filter({ hasText: "Update Add-on Preferences" })
+		const dialog = page.getByRole("dialog").filter({ hasText: "Change add-ons for" })
 		await dialog.getByRole("combobox").click()
 		await page.getByRole("option", { name: "Non-veg" }).click()
-		await dialog.getByRole("button", { name: "Save Preferences" }).click()
+		await dialog.getByRole("button", { name: "Save" }).click()
 
-		await expect(page.getByText("Add-on preferences updated successfully!")).toBeVisible()
 		await expect(dialog).toBeHidden()
 		const saved = await asAdministrator(baseURL!, (admin) =>
 			getDoc<any>(admin, "Event Ticket", ticket),
@@ -86,11 +85,11 @@ test.describe("Event drawer tickets", () => {
 
 		await drawer(page, TRANSFER_EVENT_TITLE).getByRole("button", { name: "Transfer" }).click()
 		const dialog = page.getByRole("dialog").filter({ hasText: "New Attendee Email" })
-		await dialog.getByPlaceholder("Enter first name").fill("Recipient")
-		await dialog.getByPlaceholder("Enter email address").fill(TRANSFER_RECIPIENT_EMAIL)
+		await dialog.getByLabel("First Name").fill("Recipient")
+		await dialog.getByLabel("New Attendee Email").fill(TRANSFER_RECIPIENT_EMAIL)
 		await dialog.getByRole("button", { name: "Transfer Ticket" }).click()
 
-		await expect(page.getByText("Ticket transferred successfully!")).toBeVisible()
+		await expect(dialog).toBeHidden()
 		const transferred = await asAdministrator(baseURL!, (admin) =>
 			getDoc<any>(admin, "Event Ticket", ticket),
 		)
@@ -105,8 +104,8 @@ test.describe("Event drawer tickets", () => {
 		const cancellationDrawer = drawer(page, CANCELLATION_EVENT_TITLE)
 		await cancellationDrawer.getByRole("button", { name: "Request Cancellation" }).click()
 		const dialog = page.getByRole("dialog").filter({ hasText: "Request Ticket Cancellation" })
-		await dialog.getByText("Select All Available Tickets").click()
-		await dialog.getByRole("button", { name: "Submit Cancellation Request" }).click()
+		await dialog.getByText("Select your ticket").click()
+		await dialog.getByRole("button", { name: "Request to cancel 1 ticket" }).click()
 
 		await expect(cancellationDrawer.getByText("Cancellation Requested")).toBeVisible()
 		await expect(

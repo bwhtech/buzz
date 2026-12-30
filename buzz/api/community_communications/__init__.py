@@ -51,6 +51,7 @@ def update_automation_settings(
 	auto_remind_before_days: int | None = None,
 	event_digest_frequency: str | None = None,
 	support_email: str | None = None,
+	show_support_email: bool | None = None,
 ) -> AutomationSettings:
 	"""Owner/Admin only. Fields left out keep their value."""
 	return services.update_automation_settings(
@@ -60,6 +61,7 @@ def update_automation_settings(
 			"auto_notify_approved_events": auto_notify_approved_events,
 			"auto_remind_before_days": auto_remind_before_days,
 			"event_digest_frequency": event_digest_frequency,
+			"show_support_email": show_support_email,
 		},
 		support_email=support_email,
 	)

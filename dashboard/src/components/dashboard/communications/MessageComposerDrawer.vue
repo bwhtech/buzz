@@ -158,7 +158,6 @@ function send() {
 .schedule-field,
 .mode-enter-active,
 .mode-leave-active {
-	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 :slotted(.reach) {

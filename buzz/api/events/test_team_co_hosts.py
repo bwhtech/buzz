@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -118,6 +120,20 @@ class TestTeamCoHosts(IntegrationTestCase):
 
 		with self.assertRaises(CoHostAlreadyAdded):
 			add_team_co_host(self.event, self.own_team)
+
+	def test_co_hosts_are_read_in_the_same_queries_however_many_there_are(self):
+		add_team_co_host(self.event, self.own_team)
+		co_hosts_of(self.event)
+		with patch.object(frappe.db, "sql", wraps=frappe.db.sql) as sql:
+			co_hosts_of(self.event)
+		queries = sql.call_count
+
+		with self.set_user("Administrator"):
+			teams = [BuzzTeamFactory.create_owned_by(self.organiser).name for _ in range(3)]
+		for team in teams:
+			add_team_co_host(self.event, team)
+		with self.assertQueryCount(queries):
+			self.assertEqual(len(co_hosts_of(self.event)), 4)
 
 	def test_only_host_admins_add_or_remove_linked_co_hosts(self):
 		add_team_co_host(self.event, self.own_team)
