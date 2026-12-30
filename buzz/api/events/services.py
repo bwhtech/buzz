@@ -66,6 +66,7 @@ from buzz.permissions import (
 )
 from buzz.users import email_of
 from buzz.utils import is_app_installed
+from buzz.www.event.guest_summary import Guests
 
 
 def my_events(filters: MyEventFilters | None = None) -> MyEventsResponse:
@@ -214,6 +215,8 @@ DETAIL_FIELDS = (
 	"meeting_link",
 	"is_published",
 	"show_countdown",
+	"show_guest_count",
+	"external_registration_page",
 )
 
 
@@ -247,6 +250,7 @@ def event_detail(event: str) -> EventDetail:
 			],
 			"topics": [topic.topic for topic in doc.topics],
 			"countdown": event_countdown(doc),
+			"guest_count": Guests(str(doc.name)).count() if doc.show_guest_count else None,
 			# Details View opens the same page with its fields locked.
 			"can_write": perms["can_write"],
 		}
@@ -773,6 +777,7 @@ EDITABLE_EVENT_FIELDS = (
 	"meeting_link",
 	"is_published",
 	"show_countdown",
+	"show_guest_count",
 )
 
 
