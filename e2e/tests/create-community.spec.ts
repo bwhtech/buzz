@@ -55,7 +55,7 @@ test.describe("as a guest", () => {
 	test("signs in from /community and lands on the create page", async ({ page }) => {
 		await page.goto("/community")
 		await page.getByRole("link", { name: "Create a community" }).first().click()
-		await expect(page.getByText("Log In to Continue")).toBeVisible()
+		await expect(page.getByRole("heading", { name: "Log In to Continue" })).toBeVisible()
 		await expect(page).toHaveURL(/\/b\/communities\/new$/)
 
 		await page.keyboard.press("Escape")

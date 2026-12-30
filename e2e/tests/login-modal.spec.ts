@@ -11,7 +11,7 @@ test.describe("Login Modal", () => {
 		await page.waitForLoadState("networkidle")
 		await page.getByRole("button", { name: "Log In" }).first().click()
 		await expect(page.getByRole("dialog")).toBeVisible()
-		await expect(page.getByText("Log In to Continue")).toBeVisible()
+		await expect(page.getByRole("heading", { name: "Log In to Continue" })).toBeVisible()
 		await page.getByLabel("Email").fill(FRAPPE_USER)
 		await page.getByRole("textbox", { name: "Password" }).fill(FRAPPE_PASSWORD)
 		await page.getByRole("dialog").getByRole("button", { name: "Log In", exact: true }).click()
