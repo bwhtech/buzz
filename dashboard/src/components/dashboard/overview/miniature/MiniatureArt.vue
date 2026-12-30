@@ -37,7 +37,7 @@ defineProps<{ step: StepKey; done: boolean; event: StepEvent }>()
 	width: 248px;
 	scale: 0.94;
 	transform-origin: top left;
-	transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 200ms var(--ease-out);
 }
 .miniature[data-step="page"] > :deep(*) {
 	left: 50%;

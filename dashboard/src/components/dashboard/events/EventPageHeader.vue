@@ -68,8 +68,8 @@ const items = computed(() => [{ label: props.title || "Event" }, { label: props.
 /* Entering is slower than leaving: the eye is looking for it on the way in. */
 .header-crumb {
 	transition:
-		opacity 240ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 240ms var(--ease-out),
+		transform 240ms var(--ease-out);
 }
 .header-crumb[data-hidden] {
 	opacity: 0;

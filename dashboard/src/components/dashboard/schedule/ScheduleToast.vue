@@ -26,8 +26,8 @@ const builder = useBuilder()
 <style scoped>
 .schedule-toast-enter-active {
 	transition:
-		opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 200ms var(--ease-out),
+		transform 200ms var(--ease-out);
 }
 .schedule-toast-leave-active {
 	transition: opacity 120ms ease-out;

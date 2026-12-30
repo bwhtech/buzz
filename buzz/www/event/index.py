@@ -1,5 +1,5 @@
 from functools import cached_property
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 import frappe
 from frappe import _
@@ -17,6 +17,7 @@ from buzz.api.events.co_hosts import co_hosts_of, primary_host_of
 from buzz.api.events.services import registration_link
 from buzz.events.countdown import event_countdown
 from buzz.events.doctype.buzz_team.buzz_team import host_page_url
+from buzz.events.doctype.buzz_team_settings.buzz_team_settings import get_team_settings
 from buzz.events.doctype.event_venue.details import VenueLocation, venue_details
 from buzz.events.doctype.sponsorship_tier.sponsorship_tier import default_price
 from buzz.events.online_meeting import OnlineMeeting
@@ -32,6 +33,7 @@ from buzz.www.event.date_range import (
 )
 from buzz.www.event.dot_map import DotMap
 from buzz.www.event.guest_summary import guest_summary
+from buzz.www.event.host_cards import HostCards
 from buzz.www.event.link_icons import LINK_ICON_PATHS
 from buzz.www.event.meta import EventMeta, event_time_zone
 from buzz.www.event.public_schedule import PublicSchedule, speaker_summary
@@ -47,6 +49,7 @@ def get_context(context):
 	apply_site_context(context, page.event.theme)
 	vary_on_accept()
 	context.update(page.as_context())
+	context.host_cards = HostCards(context.hosts).as_context()
 
 
 def web_url(url: str | None) -> str | None:
@@ -94,6 +97,7 @@ class EventPage:
 			"pages": self.pages(),
 			"tabs": self.tabs(),
 			"hosts": self.hosts(),
+			"host_contact": self.host_contact(),
 			"links": self.links(),
 			"speakers": self.speakers,
 			"sponsor_tiers": self.sponsor_tiers,
@@ -188,6 +192,19 @@ class EventPage:
 		primary = primary_host_of(self.event.team)
 		hosts = [frappe._dict(primary.__json__(), url=host_page_url(self.event.team))] if primary else []
 		return hosts + [frappe._dict(host.__json__()) for host in co_hosts_of(self.event.name, public=True)]
+
+	def host_contact(self) -> dict | None:
+		"""The hosting team's address, only once the team chose to show it."""
+		settings = self.event.team and get_team_settings(self.event.team)
+		if not (settings and settings.show_support_email and settings.support_email):
+			return None
+		# A line break in a mail subject starts a new header in some mail apps
+		subject = " ".join(_("Question about {0}").format(self.event.title).split())
+		address = quote(settings.support_email, safe="@+")
+		return {
+			"email": settings.support_email,
+			"url": f"mailto:{address}?subject={quote(subject, safe='')}",
+		}
 
 	def links(self) -> list[dict]:
 		return public_links(self.event.external_links)

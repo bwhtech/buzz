@@ -65,6 +65,27 @@ test.describe("Check-in scanner", () => {
 		await checkInPage.expectTicketModal(CHECK_IN_ATTENDEE_NAME)
 	})
 
+	test("a long add-on name reads in full on a phone", async ({ page }) => {
+		const title = "Conference dinner, vegan and gluten-free, with airport shuttle"
+		const addOn = await createDoc<NamedDoc>(admin, "Ticket Add-on", { event: eventName, title })
+		const ticket = await createDoc<NamedDoc>(admin, "Event Ticket", {
+			event: eventName,
+			ticket_type: ticketType,
+			attendee_name: CHECK_IN_ATTENDEE_NAME,
+			attendee_email: CHECK_IN_ATTENDEE_EMAIL,
+			add_ons: [{ add_on: addOn.name, value: "Yes", price: 0, currency: "INR" }],
+		})
+
+		await page.setViewportSize({ width: 390, height: 844 })
+		const checkInPage = new CheckInPage(page)
+		await checkInPage.goto(eventName)
+		await checkInPage.expectScannerVisible()
+		await checkInPage.submitTicketId(ticket.name)
+		await checkInPage.expectTicketModal(CHECK_IN_ATTENDEE_NAME)
+
+		await checkInPage.expectReadInFull(title)
+	})
+
 	test("an unknown ticket surfaces the server message", async ({ page }) => {
 		const checkInPage = new CheckInPage(page)
 		await checkInPage.goto(eventName)

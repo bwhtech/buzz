@@ -35,6 +35,14 @@ class TestTeamPageRender(IntegrationTestCase):
 		self.assertIn("Rendered Meetup", html)
 		self.assertIn("es-tab-buttons", html)
 
+	def test_stylesheet_urls_carry_the_build_version(self):
+		team = self.published_team("Versioned Builders")
+
+		html = get_response_content(f"/{team.route}")
+
+		self.assertRegex(html, r"themes/team\.css\?v=\w")
+		self.assertNotIn("build_version", html)
+
 	def test_an_external_event_opens_its_own_site_in_a_new_tab(self):
 		team = self.published_team("Linking Builders", accept_community_submissions=1)
 		frappe.set_user("Administrator")

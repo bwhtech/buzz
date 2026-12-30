@@ -235,6 +235,9 @@ for _doctype in commentable_doctypes:
 		"buzz.subscriptions.delete_record_subscriptions"
 	)
 doc_events["Communication"] = {"after_insert": "buzz.comments.notify_team_of_email"}
+doc_events["User Invitation"] = {
+	"before_insert": "buzz.events.doctype.buzz_team_membership.buzz_team_membership.validate_invitation_before_mailing"
+}
 doc_events["OAuth Client"] = {"before_validate": "buzz.mcp.token_scope.open_to_every_user"}
 doc_events["Email Queue"] = {
 	"after_insert": ["buzz.email_log.log_queued_email", "buzz.playground.inbox.capture_email"]
@@ -526,6 +529,10 @@ override_whitelisted_methods = {
 }
 # AI apps connecting over MCP see Buzz's screen instead of Frappe's.
 override_whitelisted_methods["frappe.integrations.oauth2.authorize"] = "buzz.mcp.connect.authorize"
+# Frappe's invitation link joins on the first open. Buzz's opens a page that asks first.
+override_whitelisted_methods["frappe.core.api.user_invitation.accept_invitation"] = (
+	"buzz.api.teams.invite_links.open_invitation"
+)
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,

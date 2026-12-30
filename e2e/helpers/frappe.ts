@@ -300,6 +300,21 @@ export async function ensureTestTeam(request: APIRequestContext): Promise<string
 	return team.name
 }
 
+/** Put a user on a team, unless they are on it already. Manager and front-desk pages need it. */
+export async function ensureTeamMembership(
+	request: APIRequestContext,
+	team: string,
+	user: string,
+	teamRole: string,
+): Promise<void> {
+	const [membership] = await getList(request, "Buzz Team Membership", {
+		filters: { team: ["=", team], user: ["=", user] },
+		limit: 1,
+	})
+	if (membership) return
+	await createDoc(request, "Buzz Team Membership", { team, user, team_role: teamRole, enabled: 1 })
+}
+
 /**
  * Return the Event Host a fixture links its event to, creating it on first run.
  *

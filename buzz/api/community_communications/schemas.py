@@ -23,6 +23,7 @@ class AutomationSettings(APIResponse):
 	auto_notify_approved_events: bool
 	auto_remind_before_days: int
 	event_digest_frequency: str
+	show_support_email: bool
 
 
 class CommunityCommunicationsResponse(APIResponse):

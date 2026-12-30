@@ -44,14 +44,14 @@ const questions = computed(() =>
 		 target over the whole card. -->
 	<div
 		v-if="doc.doc"
-		class="group relative overflow-hidden rounded-5 border border-outline-gray-2 bg-surface-white transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.98] motion-reduce:transition-none [@media(hover:hover)]:hover:bg-surface-gray-1"
+		class="group relative overflow-hidden rounded-5 border border-outline-gray-2 bg-surface-white transition-[transform,background-color] duration-150 ease-out-quint active:scale-[0.98] motion-reduce:transition-none [@media(hover:hover)]:hover:bg-surface-gray-1"
 	>
 		<div
 			class="h-32 overflow-hidden bg-surface-gray-1 px-5 pt-4 [mask-image:linear-gradient(to_bottom,black_65%,transparent)]"
 			aria-hidden="true"
 		>
 			<div
-				class="space-y-2 rounded-t-4 border border-b-0 border-outline-gray-2 bg-surface-white p-3 shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none [@media(hover:hover)]:group-hover:-translate-y-1"
+				class="space-y-2 rounded-t-4 border border-b-0 border-outline-gray-2 bg-surface-white p-3 shadow-sm transition-transform duration-200 ease-out-quint motion-reduce:transition-none [@media(hover:hover)]:group-hover:-translate-y-1"
 			>
 				<p class="truncate text-xs font-semibold text-ink-gray-9">{{ doc.doc.title }}</p>
 				<div v-for="question in questions" :key="question.fieldname" class="space-y-1">

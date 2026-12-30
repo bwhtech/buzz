@@ -280,7 +280,7 @@ function selectStep(step: ChecklistStep) {
 	transform: scale(0.6);
 	transition:
 		opacity 150ms ease-out,
-		transform 250ms cubic-bezier(0.23, 1, 0.32, 1);
+		transform 250ms var(--ease-out);
 }
 
 .checklist-check-done {
@@ -292,7 +292,7 @@ function selectStep(step: ChecklistStep) {
 .checklist-title {
 	background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 1px;
 	transition:
-		background-size 300ms cubic-bezier(0.23, 1, 0.32, 1) 100ms,
+		background-size 300ms var(--ease-out) 100ms,
 		color 200ms ease;
 }
 

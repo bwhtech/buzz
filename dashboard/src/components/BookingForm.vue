@@ -878,8 +878,8 @@ watch(
 .step-rise-enter-active,
 .step-slide-enter-active {
 	transition:
-		opacity 280ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 280ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 280ms var(--ease-out),
+		transform 280ms var(--ease-out);
 }
 .step-rise-leave-active,
 .step-slide-leave-active {

@@ -45,7 +45,7 @@ const phase = defineModel<Phase>({ default: "start" })
 .tab {
 	box-shadow: inset 0 0 0 1px var(--outline-gray-1);
 	transition:
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 160ms var(--ease-out),
 		background-color 150ms ease,
 		box-shadow 150ms ease;
 }

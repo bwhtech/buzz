@@ -39,7 +39,7 @@ const LINES = ["100%", "92%", "100%", "64%"]
 	background:
 		repeating-linear-gradient(135deg, transparent 0 7px, var(--outline-gray-2) 7px 8px),
 		linear-gradient(160deg, var(--surface-gray-2), var(--surface-gray-4));
-	transition: background-position 600ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: background-position 600ms var(--ease-out);
 }
 :global(.setup-card:is(:hover, :focus-within)) .mini-banner {
 	background-position:

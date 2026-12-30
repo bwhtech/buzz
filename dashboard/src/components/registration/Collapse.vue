@@ -1,7 +1,7 @@
 <!-- Animates height from 0 to auto with grid rows, so content needs no measuring. -->
 <template>
 	<div
-		class="grid transition-[grid-template-rows] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+		class="grid transition-[grid-template-rows] duration-300 ease-out-quint motion-reduce:transition-none"
 		:class="open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'"
 		:inert="!open"
 	>

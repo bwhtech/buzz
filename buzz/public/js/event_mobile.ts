@@ -1,7 +1,7 @@
 // The event page's phone layout: bottom sheets, the bottom bar, read more on a long About,
 // and the share and calendar actions.
 
-const PHONE = "(max-width: 720px)"
+export const PHONE = "(max-width: 720px)"
 const LONG_ABOUT_HEIGHT = 480
 const SHEET_CLOSE_MS = 220
 
@@ -107,6 +107,33 @@ class EventToast {
 	}
 }
 
+const COPIED_MS = 1600
+const copiedTimers = new WeakMap<HTMLElement, number>()
+
+// The status sits after the button: heard when copied, also seen when copying fails.
+function copyEmail(button: HTMLElement) {
+	const status = button.nextElementSibling as HTMLElement
+	const reset = () => {
+		clearTimeout(copiedTimers.get(button))
+		button.removeAttribute("data-copied")
+		status.removeAttribute("data-failed")
+		status.textContent = ""
+	}
+	reset()
+	// Inside then(), so a browser without a clipboard lands in the same failure
+	Promise.resolve()
+		.then(() => navigator.clipboard.writeText(button.dataset.email || ""))
+		.then(() => {
+			button.setAttribute("data-copied", "")
+			status.textContent = button.dataset.doneLabel || ""
+			copiedTimers.set(button, window.setTimeout(reset, COPIED_MS))
+		})
+		.catch(() => {
+			status.setAttribute("data-failed", "")
+			status.textContent = button.dataset.failedLabel || ""
+		})
+}
+
 function escapeIcsText(value: string): string {
 	return value
 		.replace(/\\/g, "\\\\")
@@ -164,6 +191,7 @@ export function mountEventMobile() {
 			.writeText(location.href)
 			.then(() => toast.show(button.dataset.doneLabel || ""))
 	const actions: Record<string, (button: HTMLElement) => void> = {
+		"copy-email": copyEmail,
 		"close-sheet": () => sheet.close(),
 		share: (button) => {
 			if (!navigator.share) return void copyLink(button)
