@@ -11,10 +11,10 @@ test.describe("Login Modal", () => {
 		await page.waitForLoadState("networkidle")
 		await page.getByRole("button", { name: "Log In" }).first().click()
 		await expect(page.getByRole("dialog")).toBeVisible()
-		await expect(page.getByText("Login to Continue")).toBeVisible()
+		await expect(page.getByRole("heading", { name: "Log In to Continue" })).toBeVisible()
 		await page.getByLabel("Email").fill(FRAPPE_USER)
 		await page.getByRole("textbox", { name: "Password" }).fill(FRAPPE_PASSWORD)
-		await page.getByRole("button", { name: "Login", exact: true }).click()
+		await page.getByRole("dialog").getByRole("button", { name: "Log In", exact: true }).click()
 		await expect(page.getByRole("dialog")).not.toBeVisible({ timeout: 10000 })
 		await expect(page.getByRole("button", { name: "Log In" })).not.toBeVisible()
 	})
@@ -28,7 +28,7 @@ test.describe("Login Modal", () => {
 
 		await page.getByLabel("Email").fill("wrong@example.com")
 		await page.getByRole("textbox", { name: "Password" }).fill("wrongpassword")
-		await page.getByRole("button", { name: "Login", exact: true }).click()
+		await page.getByRole("dialog").getByRole("button", { name: "Log In", exact: true }).click()
 		await expect(page.getByRole("dialog")).toBeVisible()
 		await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible()
 	})
@@ -54,7 +54,7 @@ test.describe("Login Modal", () => {
 		await expect(page.getByRole("dialog")).toBeVisible()
 		await page.getByLabel("Email").fill(FRAPPE_USER)
 		await page.getByRole("textbox", { name: "Password" }).fill(FRAPPE_PASSWORD)
-		await page.getByRole("button", { name: "Login", exact: true }).click()
+		await page.getByRole("dialog").getByRole("button", { name: "Log In", exact: true }).click()
 		await fellBack()
 
 		// Positive control: a safe same-origin target is honoured.

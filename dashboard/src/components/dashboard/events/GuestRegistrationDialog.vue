@@ -120,8 +120,8 @@ const actions = computed<DialogAction[]>(() => [
 				label="Require Login to Register"
 				:description="
 					loginRequired
-						? 'Turn off to let people register without requiring account creation.'
-						: 'Turn on to require account creation and login for registration.'
+						? 'People need a Buzz account to register.'
+						: 'Anyone can register without an account.'
 				"
 			/>
 

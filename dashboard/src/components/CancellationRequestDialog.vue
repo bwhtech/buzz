@@ -4,7 +4,7 @@
 			<p class="text-ink-gray-7">
 				{{
 					__(
-						"Select the tickets you would like to cancel. Please note that cancellation requests are subject to approval and refund policies.",
+						"The organizer reviews your request and decides any refund. Your tickets stay valid until they accept.",
 					)
 				}}
 			</p>
@@ -47,12 +47,8 @@
 					/>
 					<div>
 						<h3 class="font-semibold text-ink-gray-9">
-							{{ __("Select All Available Tickets") }}
+							{{ selectAllLabel }}
 						</h3>
-						<p class="text-sm text-ink-gray-6">
-							{{ __("Cancel all") }}
-							{{ pluralize(availableTickets.length, __("remaining ticket")) }}
-						</p>
 					</div>
 				</div>
 			</div>
@@ -129,39 +125,14 @@
 
 			<!-- Warning if no tickets selected -->
 			<div v-if="selectedTickets.length === 0" class="text-center py-4">
-				<ErrorMessage :message="__('Please select at least one ticket to cancel.')" />
-			</div>
-
-			<!-- Summary -->
-			<div
-				v-if="selectedTickets.length > 0"
-				class="p-4 bg-surface-blue-1 border border-outline-blue-1 rounded-6"
-			>
-				<div class="flex items-center justify-between">
-					<div>
-						<h4 class="font-semibold text-ink-blue-5">
-							{{ __("Cancellation Summary") }}
-						</h4>
-						<p class="text-ink-blue-5">
-							{{ pluralize(selectedTickets.length, __("ticket")) }}
-							{{ __("selected for cancellation") }}
-							<span v-if="isAllSelected" class="font-medium">{{ __("(Full booking)") }}</span>
-						</p>
-					</div>
-					<div class="text-right">
-						<p class="text-sm text-ink-blue-5">{{ __("Request Type") }}</p>
-						<p class="font-medium text-ink-blue-5">
-							{{ isAllSelected ? __("Full Cancellation") : __("Partial Cancellation") }}
-						</p>
-					</div>
-				</div>
+				<ErrorMessage :message="__('Select at least one ticket.')" />
 			</div>
 		</div>
 
 		<template #actions>
 			<div class="flex justify-end space-x-3">
 				<Button variant="ghost" @click="closeDialog" :loading="submitting">
-					{{ __("Cancel") }}
+					{{ __("Keep tickets") }}
 				</Button>
 				<Button
 					variant="solid"
@@ -169,7 +140,7 @@
 					:disabled="selectedTickets.length === 0"
 					:loading="submitting"
 				>
-					{{ __("Submit Cancellation Request") }}
+					{{ submitLabel }}
 				</Button>
 			</div>
 		</template>
@@ -239,6 +210,18 @@ const isAllSelected = computed({
 	},
 })
 
+const selectAllLabel = computed(() =>
+	availableTickets.value.length === 1
+		? __("Select your ticket")
+		: __("Select all {0}", [pluralize(availableTickets.value.length, __("ticket"))]),
+)
+
+const submitLabel = computed(() =>
+	selectedTickets.value.length
+		? __("Request to cancel {0}", [pluralize(selectedTickets.value.length, __("ticket"))])
+		: __("Request cancellation"),
+)
+
 const toggleSelectAll = () => {
 	isAllSelected.value = !isAllSelected.value
 }
@@ -264,21 +247,14 @@ const createCancellationRequest = useCall<unknown, { booking_id: string; ticket_
 	onSuccess: (data) => {
 		submitting.value = false
 		const ticketCount = selectedTickets.value.length
-		const isFullCancellation = isAllSelected.value
 
-		toast.success(
-			isFullCancellation
-				? __("Full booking cancellation request submitted successfully!")
-				: `${__("Cancellation request submitted for")} ${pluralize(ticketCount, __("ticket"))}!`,
-		)
+		toast.success(__("Cancellation requested for {0}", [pluralize(ticketCount, __("ticket"))]))
 		emit("success", data)
 		closeDialog()
 	},
 	onError: (error) => {
 		submitting.value = false
-		toast.error(
-			serverErrorMessage(error) || __("Failed to submit cancellation request. Please try again."),
-		)
+		toast.error(serverErrorMessage(error) || __("Could not send your request. Try again."))
 	},
 })
 

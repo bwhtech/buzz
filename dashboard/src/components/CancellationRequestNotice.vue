@@ -8,14 +8,18 @@
 						{{ __("Cancellation Requested") }}
 					</h3>
 					<p class="text-ink-blue-5">
-						<span v-if="cancellationRequest.cancel_full_booking">
-							{{ __("Full booking cancellation has been requested.") }}
-						</span>
-						<span v-else>
-							{{ __("Partial cancellation has been requested for selected tickets.") }}
-						</span>
-						{{ __("Request submitted on") }}
-						{{ formatDate(cancellationRequest.creation) }}.
+						{{
+							cancellationRequest.cancel_full_booking
+								? __("You asked to cancel the whole booking on {0}.", [
+										formatDate(cancellationRequest.creation),
+									])
+								: __("You asked to cancel some of your tickets on {0}.", [
+										formatDate(cancellationRequest.creation),
+									])
+						}}
+						<template v-if="cancellationRequest.status === 'In Review'">
+							{{ __("Your tickets stay valid until the organizer accepts.") }}
+						</template>
 					</p>
 				</div>
 			</div>

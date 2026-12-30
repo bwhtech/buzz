@@ -36,7 +36,13 @@ const removeCoHost = useRemoveCoHost()
 function confirmRemove(host: EventHostRef) {
 	dialog.confirm({
 		title: __("Remove Host"),
-		message: __("{0} will no longer be listed as a host of this event.", [host.label]),
+		message:
+			host.kind === "manual"
+				? __("{0} will no longer be listed as a host of this event.", [host.label])
+				: __(
+						"{0} will no longer be listed as a host of this event, and loses any access this gave them.",
+						[host.label],
+					),
 		theme: "red",
 		confirmLabel: __("Remove"),
 		onConfirm: async () => {

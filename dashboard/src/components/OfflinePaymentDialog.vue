@@ -54,7 +54,7 @@
 								</button>
 							</div>
 							<Button v-else @click="openFileSelector" :loading="uploading" variant="outline">
-								{{ uploading ? __("Uploading {0}%", [progress]) : __("Upload File") }}
+								{{ uploading ? __("Uploading {0}%", [progress]) : __("Upload image") }}
 							</Button>
 						</template>
 					</FileUploader>
@@ -72,7 +72,7 @@
 					:loading="loading"
 					:disabled="isSubmitDisabled"
 				>
-					{{ __("Submit") }}
+					{{ __("Submit payment details") }}
 				</Button>
 			</div>
 		</div>

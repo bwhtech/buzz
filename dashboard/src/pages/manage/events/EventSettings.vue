@@ -58,14 +58,16 @@ function archiveSetting(): Setting {
 		return {
 			name: "archive",
 			title: __("Unarchive event"),
-			description: __("Puts the event page back online."),
+			description: __(
+				"Puts the event page back online. Its forms and registrations stay closed until you reopen them.",
+			),
 			action: { label: __("Unarchive"), onClick: unarchive },
 		}
 
 	return {
 		name: "archive",
 		title: __("Archive event"),
-		description: __("Takes the event page offline. Its forms will stop accepting responses."),
+		description: __("Takes the event page offline and closes its forms and registrations."),
 		action: { label: __("Archive"), theme: "red", onClick: confirmArchive },
 	}
 }

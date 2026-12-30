@@ -133,15 +133,18 @@ export function actionMessage(action: RequestAction, subject: MessageSubject): s
 		case "approve_anyway":
 			if (waitlist) {
 				if (count > 1) return `Let in ${count} people from the waitlist`
-				return price ? `Invited ${first} · payment link sent` : `Let in ${first} · ticket emailed`
+				return price
+					? `Invited ${first} · we'll email the payment link`
+					: `Let in ${first} · we'll email the ticket`
 			}
 			if (count > 1) return `Approved ${count} requests`
 			return price
-				? `Approved ${first} · ${price} payment link sent`
-				: `Approved ${first} · ticket emailed`
+				? `Approved ${first} · we'll email the ${price} payment link`
+				: `Approved ${first} · we'll email the ticket`
 		case "decline":
-			if (waitlist) return `Removed ${count > 1 ? count : first} from the waitlist`
-			return count > 1 ? `Declined ${count} requests` : `Declined ${first}`
+			if (waitlist)
+				return `Removed ${count > 1 ? `${count} people` : first} from the waitlist · we'll email them`
+			return `${count > 1 ? `Declined ${count} requests` : `Declined ${first}`} · we'll email them`
 		case "resend":
 			return count > 1
 				? `Payment links resent to ${count} people`

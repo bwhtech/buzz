@@ -89,7 +89,10 @@ function holdStatus(name: string, next: string, previous: string) {
 	const restore = () => props.proposal?.name === name && (status.value = previous)
 	status.value = next
 	heldStatus.hold({
-		message: `Marked ${next.toLowerCase()}`,
+		message:
+			next === "Rejected"
+				? "Marked rejected · we'll email the speakers"
+				: `Marked ${next.toLowerCase()}`,
 		write: () => saveStatus(name, next),
 		undo: restore,
 		revert: () => {
@@ -197,7 +200,7 @@ const lastUpdated = computed(() => (props.proposal ? dayjsLocal(props.proposal.m
 				<Dialog
 					v-model:open="confirmingAcceptance"
 					title="Accept this talk?"
-					message="This puts the talk on the event's programme. Any speaker without a Buzz account gets one."
+					message="This puts the talk on the event's programme and emails its speakers. Any speaker without a Buzz account gets one."
 					size="md"
 				>
 					<template #actions>

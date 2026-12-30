@@ -55,7 +55,7 @@ test.describe("as a guest", () => {
 	test("signs in from /community and lands on the create page", async ({ page }) => {
 		await page.goto("/community")
 		await page.getByRole("link", { name: "Create a community" }).first().click()
-		await expect(page.getByText("Login to Continue")).toBeVisible()
+		await expect(page.getByRole("heading", { name: "Log In to Continue" })).toBeVisible()
 		await expect(page).toHaveURL(/\/b\/communities\/new$/)
 
 		await page.keyboard.press("Escape")
@@ -64,7 +64,7 @@ test.describe("as a guest", () => {
 		await page.getByRole("link", { name: "Create a community" }).first().click()
 		await page.getByLabel("Email").fill(SETTINGS_EMAIL)
 		await page.getByRole("textbox", { name: "Password" }).fill(SETTINGS_PASSWORD)
-		await page.getByRole("button", { name: "Login", exact: true }).click()
+		await page.getByRole("dialog").getByRole("button", { name: "Log In", exact: true }).click()
 		await expect(page.getByRole("heading", { name: "Set up your community" })).toBeVisible()
 	})
 })

@@ -29,7 +29,7 @@ function tileFor(choice: Choice): Tile {
 		return {
 			value: choice,
 			title: __("Create a community"),
-			line: __("Create a team and add members to host events together."),
+			line: __("Add members and host events together."),
 		}
 	return {
 		value: choice,

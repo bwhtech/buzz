@@ -22,7 +22,7 @@ withDefaults(
 		message?: string
 	}>(),
 	{
-		message: "Please log in to continue.",
+		message: "Log in to continue.",
 	},
 )
 

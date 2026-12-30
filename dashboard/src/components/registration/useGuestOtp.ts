@@ -28,7 +28,8 @@ export function useGuestOtp(event: () => string, isPhone: () => boolean, identif
 			)
 		},
 		onError: (sendError) => {
-			const message = serverErrorMessage(sendError) || __("Failed to send verification code")
+			const message =
+				serverErrorMessage(sendError) || __("Could not send the verification code. Try again.")
 			// Under the phone field, not in a toast the person has to remember while retyping.
 			if (isPhone()) phoneError.value = message
 			else toast.error(message)

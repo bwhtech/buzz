@@ -40,8 +40,7 @@ const FALLBACK_ICON = "lucide-squircle-dashed"
 // What the state means for the submitter. A status the site added itself gets the
 // fallback: say nothing about a workflow we do not know.
 const STATUS_MESSAGES: Record<string, string> = {
-	"Review Pending":
-		"Your proposal has been submitted and is under review. You can still edit it while it's pending.",
+	"Review Pending": "The organisers are reviewing your proposal. You can still edit it.",
 	Shortlisted: "Your proposal has been shortlisted and is under final consideration.",
 	Accepted: "Congratulations! Your talk proposal has been accepted for the event.",
 	Rejected:

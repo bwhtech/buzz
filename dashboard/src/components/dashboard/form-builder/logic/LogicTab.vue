@@ -111,8 +111,8 @@ function remove(index: number) {
 				<template v-else>
 					<p class="text-p-base font-medium text-ink-gray-8">Logic needs a question you add</p>
 					<p class="max-w-[340px] text-p-sm text-ink-gray-5">
-						This form only has standard fields, and those are always asked, so no rule can change
-						them. Add a question in Questions to show, hide or require it based on answers.
+						Standard fields are always asked. Add a question of your own, then set when it is shown,
+						hidden or required.
 					</p>
 					<Button
 						class="mt-2"

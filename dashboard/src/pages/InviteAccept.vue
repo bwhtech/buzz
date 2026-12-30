@@ -92,7 +92,7 @@ async function declineInvite() {
 			</header>
 
 			<p v-if="invite.data.status === 'Confirmed'" class="text-p-base text-ink-gray-7">
-				{{ __("You've accepted this invite. You're on the guest list.") }}
+				{{ __("You're on the guest list.") }}
 			</p>
 			<p v-else-if="invite.data.status === 'Rejected'" class="text-p-base text-ink-gray-7">
 				{{ __("You declined this invite. The organizer has been told.") }}
