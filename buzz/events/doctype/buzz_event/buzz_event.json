@@ -37,6 +37,7 @@
   "is_published",
   "is_featured",
   "show_countdown",
+  "show_guest_count",
   "route",
   "column_break_ndtl",
   "meta_image",
@@ -260,6 +261,13 @@
    "fieldname": "show_countdown",
    "fieldtype": "Check",
    "label": "Show Event Countdown"
+  },
+  {
+   "default": "0",
+   "description": "Shows initials of up to 4 guests and how many are coming on the event page, once there are 5.",
+   "fieldname": "show_guest_count",
+   "fieldtype": "Check",
+   "label": "Show Who's Going"
   },
   {
    "fieldname": "tab_2_tab",
@@ -714,7 +722,7 @@
    "link_fieldname": "event"
   }
  ],
- "modified": "2026-12-18 12:00:00.000000",
+ "modified": "2026-12-30 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Event",

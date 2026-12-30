@@ -42,6 +42,13 @@ watch(
 	{ immediate: true },
 )
 
+const showGuestCount = ref(false)
+watch(
+	() => event.data?.show_guest_count,
+	(show) => (showGuestCount.value = !!show),
+	{ immediate: true },
+)
+
 type EventForm = ReturnType<typeof blank>
 
 // The form the page edits, and the copy it is compared against to know it is dirty.
@@ -364,7 +371,11 @@ async function save() {
 				<fieldset :disabled="!canWrite" class="min-w-0">
 					<EventDetailsActions
 						v-model:show-countdown="showCountdown"
+						v-model:show-guest-count="showGuestCount"
 						:event="eventId"
+						:external="event.data?.external_registration_page"
+						:guest-count="event.data?.guest_count"
+						:over="!!event.data?.start_date && !event.data.countdown"
 						@changed="event.reload()"
 					/>
 				</fieldset>

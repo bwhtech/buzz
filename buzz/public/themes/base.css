@@ -1625,6 +1625,62 @@ summary.schedule-summary:focus-visible {
 	border-radius: var(--radius);
 }
 
+/* Who's going */
+
+.going-line {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.going-faces {
+	display: flex;
+	flex-shrink: 0;
+}
+
+.going-face {
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	background: var(--surface-raised);
+	/* The ring keeps overlapping faces apart, in either mode */
+	box-shadow: 0 0 0 2px var(--page-bg);
+	color: var(--ink-strong);
+	font-size: 9px;
+	font-weight: 600;
+	letter-spacing: 0;
+	line-height: 1;
+}
+
+.going-face + .going-face {
+	/* Any more overlap, plus the ring, cuts off the second initial */
+	margin-inline-start: -4px;
+}
+
+.going-face .icon {
+	width: 13px;
+	height: 13px;
+}
+
+.going-text {
+	min-width: 0;
+	color: var(--ink-muted);
+	font-size: 14px;
+	font-variant-numeric: tabular-nums;
+	text-wrap: pretty;
+}
+
+.going-spoken {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
 .host-list {
 	display: flex;
 	flex-direction: column;

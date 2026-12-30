@@ -622,6 +622,9 @@ export interface EventDetail {
 	meeting_link: string | null
 	is_published: boolean
 	show_countdown: boolean
+	show_guest_count: boolean
+	guest_count: number | null
+	external_registration_page: boolean
 	// Null once the event is over.
 	countdown: { starts_at: string; ends_at: string } | null
 	primary_host: EventHostRef | null
