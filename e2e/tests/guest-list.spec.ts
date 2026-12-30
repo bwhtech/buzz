@@ -69,7 +69,7 @@ test.describe("Who's going", () => {
 	}) => {
 		const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] } })
 		const eventPage = await visitor.newPage()
-		const going = eventPage.getByRole("complementary").getByText("and 1 more is going")
+		const going = eventPage.getByRole("complementary").getByText("5 going", { exact: true })
 
 		await page.goto(`/b/manage/events/${eventId}/details`)
 		const toggle = page.getByRole("switch", { name: "Show who's going" })

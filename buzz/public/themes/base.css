@@ -1625,60 +1625,75 @@ summary.schedule-summary:focus-visible {
 	border-radius: var(--radius);
 }
 
-/* Who's going */
+/* Avatars, overlapping when grouped */
 
-.going-line {
-	display: flex;
-	align-items: center;
-	gap: 10px;
+.event-avatar {
+	display: inline-grid;
+	flex-shrink: 0;
+	place-items: center;
+	background: var(--surface-raised);
+	color: var(--ink-strong);
+	font-weight: 600;
+	object-fit: cover;
 }
 
-.going-faces {
-	display: flex;
+.avatar-group {
+	display: inline-flex;
 	flex-shrink: 0;
 }
 
-.going-face {
-	display: grid;
-	place-items: center;
+.avatar-group .event-avatar {
+	width: 22px;
+	height: 22px;
+	border-radius: 999px;
+	/* The ring keeps overlapping avatars apart, in either mode */
+	box-shadow: 0 0 0 2px var(--page-bg);
+	font-size: 10px;
+}
+
+.avatar-group .event-avatar + .event-avatar {
+	margin-inline-start: -6px;
+}
+
+/* Who's going, on the ticket card */
+
+.going {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	color: var(--ink-muted);
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+
+.side-card-action + .going {
+	margin-top: 16px;
+}
+
+.going strong {
+	color: var(--ink-strong);
+	font-weight: 600;
+}
+
+.going .event-avatar {
 	width: 24px;
 	height: 24px;
-	border-radius: 50%;
-	background: var(--surface-raised);
-	/* The ring keeps overlapping faces apart, in either mode */
-	box-shadow: 0 0 0 2px var(--page-bg);
-	color: var(--ink-strong);
+	/* Mixed from the card's own colour: the raised surface barely shows on it */
+	background: color-mix(in srgb, var(--ink-strong) 10%, var(--surface));
+	box-shadow: 0 0 0 2px var(--surface);
 	font-size: 9px;
-	font-weight: 600;
 	letter-spacing: 0;
-	line-height: 1;
 }
 
-.going-face + .going-face {
+.going .event-avatar + .event-avatar {
 	/* Any more overlap, plus the ring, cuts off the second initial */
-	margin-inline-start: -4px;
+	margin-inline-start: -3px;
 }
 
-.going-face .icon {
+.going .event-avatar .icon {
 	width: 13px;
 	height: 13px;
-}
-
-.going-text {
-	min-width: 0;
-	color: var(--ink-muted);
-	font-size: 14px;
-	font-variant-numeric: tabular-nums;
-	text-wrap: pretty;
-}
-
-.going-spoken {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
 }
 
 .host-list {
