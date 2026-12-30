@@ -11,6 +11,8 @@ from buzz.events.countdown import event_countdown
 from buzz.users import email_of
 
 FACES = 4
+# With fewer guests, initials can give away who is coming. Above FACES, so some are always left to count.
+MINIMUM_GUESTS = 5
 # Newest tickets read first; enough for four different people unless one buyer holds dozens
 RECENT_TICKETS = 50
 
@@ -21,7 +23,7 @@ def guest_summary(event) -> dict | None:
 		return None
 	guests = Guests(str(event.name))
 	total = guests.count()
-	if not total:
+	if total < MINIMUM_GUESTS:
 		return None
 
 	email = (email_of(frappe.session.user) or "").lower()
@@ -30,9 +32,7 @@ def guest_summary(event) -> dict | None:
 	over = bool(event.start_date) and not event_countdown(event)
 
 	names = [your_name] if includes_you else []
-	# A lone guest who is not you is a count, not a face
-	if total > 1:
-		names += guests.newest_names(FACES - len(names), excluding=email if includes_you else None)
+	names += guests.newest_names(FACES - len(names), excluding=email if includes_you else None)
 
 	label = guest_line(total, includes_you, over)
 	going = _("{0} went") if over else _("{0} going")
@@ -41,18 +41,14 @@ def guest_summary(event) -> dict | None:
 		"heading": _("Went") if over else _("Going"),
 		"label": label,
 		# "and 82 more" means nothing without the faces, which screen readers skip
-		"spoken": going.format(f"{total:,}") if total > FACES and not includes_you else None,
+		"spoken": going.format(f"{total:,}") if not includes_you else None,
 	}
 
 
 def guest_line(total: int, includes_you: bool, over: bool) -> str:
 	if includes_you:
-		if total == 1:
-			return _("You went") if over else _("You're going")
 		line = _("You and {0} more went") if over else _("You and {0} more are going")
 		return line.format(f"{total - 1:,}")
-	if total <= FACES:
-		return (_("{0} went") if over else _("{0} going")).format(total)
 	rest = total - FACES
 	if over:
 		return _("and {0} more went").format(f"{rest:,}")

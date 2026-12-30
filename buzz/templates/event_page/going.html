@@ -3,13 +3,11 @@
 <section class="aside-block going">
 	<h2 class="label">{{ guests.heading }}</h2>
 	<div class="going-line">
-		{% if guests.initials %}
 		<span class="going-faces" aria-hidden="true">
 			{% for initials in guests.initials %}
 			<span class="going-face">{% if initials %}{{ initials }}{% else %}<svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>{% endif %}</span>
 			{% endfor %}
 		</span>
-		{% endif %}
 		{% if guests.spoken %}
 		<p class="going-text" aria-hidden="true">{{ guests.label }}</p>
 		<p class="going-spoken">{{ guests.spoken }}</p>

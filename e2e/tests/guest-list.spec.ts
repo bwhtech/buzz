@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { type APIRequestContext, expect, test } from "@playwright/test"
 
 import {
 	callMethod,
@@ -35,18 +35,22 @@ test.describe("Who's going", () => {
 			title: "Guest List",
 		})
 		ticketType = String(type.name)
-		for (const first_name of ["Zephyrine", "Barnaby"]) {
-			const ticket = await createDoc<{ name: string }>(request, "Event Ticket", {
-				event: eventId,
-				ticket_type: ticketType,
-				first_name,
-				last_name: "Quillfeather",
-				attendee_email: `${first_name.toLowerCase()}-${Date.now()}@guests.test`,
-				docstatus: 1,
-			})
-			tickets.push(String(ticket.name))
+		for (const firstName of ["Zephyrine", "Barnaby", "Cosima", "Leopold"]) {
+			await book(request, firstName)
 		}
 	})
+
+	async function book(request: APIRequestContext, first_name: string) {
+		const ticket = await createDoc<{ name: string }>(request, "Event Ticket", {
+			event: eventId,
+			ticket_type: ticketType,
+			first_name,
+			last_name: "Quillfeather",
+			attendee_email: `${first_name.toLowerCase()}-${Date.now()}@guests.test`,
+			docstatus: 1,
+		})
+		tickets.push(String(ticket.name))
+	}
 
 	test.afterEach(async ({ request }) => {
 		for (const ticket of tickets.splice(0)) {
@@ -58,25 +62,32 @@ test.describe("Who's going", () => {
 		await deleteDoc(request, "Buzz Event", eventId).catch(() => {})
 	})
 
-	test("shows visitors a count and no names, only while the organizer has it on", async ({
+	test("shows visitors a count and no names, from five guests and only while it is on", async ({
 		page,
 		browser,
+		request,
 	}) => {
 		const visitor = await browser.newContext({ storageState: { cookies: [], origins: [] } })
 		const eventPage = await visitor.newPage()
-		const going = eventPage.getByRole("complementary").getByText("2 going")
+		const going = eventPage.getByRole("complementary").getByText("and 1 more is going")
 
 		await page.goto(`/b/manage/events/${eventId}/details`)
 		const toggle = page.getByRole("switch", { name: "Show who's going" })
 		await expect(toggle).not.toBeChecked({ timeout: 15000 })
 		await toggle.click()
 		// The preview reads the saved event back, so the save has landed once it shows
-		await expect(page.getByText("2 going")).toBeVisible()
+		await expect(page.getByText("4 going. Hidden below 5 guests.")).toBeVisible()
 
 		await eventPage.goto(`/events/${route}`)
+		await expect(eventPage.getByRole("heading", { name: "About" })).toBeVisible()
+		await expect(going).toHaveCount(0)
+
+		await book(request, "Marguerite")
+		await eventPage.reload()
 		await expect(going).toBeVisible()
 		const html = await eventPage.content()
-		for (const secret of ["Zephyrine", "Barnaby", "Quillfeather", "@guests.test"]) {
+		const names = ["Zephyrine", "Barnaby", "Cosima", "Leopold", "Marguerite", "Quillfeather"]
+		for (const secret of [...names, "@guests.test"]) {
 			expect(html).not.toContain(secret)
 		}
 

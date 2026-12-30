@@ -22,11 +22,15 @@ const errorMessage = computed(() =>
 	serverErrorMessage(setShowCountdown.error || setShowGuestCount.error),
 )
 
+// The event page hides the line below this many guests: MINIMUM_GUESTS in guest_summary.py.
+const MINIMUM_GUESTS = 5
+
 const guestPreview = computed(() => {
 	if (!showGuestCount.value || props.guestCount == null) return ""
-	if (!props.guestCount) return __("Shows up once someone registers.")
 	const count = props.guestCount.toLocaleString()
-	return props.over ? __("{0} went", [count]) : __("{0} going", [count])
+	const line = props.over ? __("{0} went", [count]) : __("{0} going", [count])
+	if (props.guestCount >= MINIMUM_GUESTS) return line
+	return `${line}. ${__("Hidden below {0} guests.", [MINIMUM_GUESTS])}`
 })
 
 const switches = {
@@ -60,7 +64,9 @@ async function save(field: keyof typeof switches, show: boolean) {
 				:model-value="showGuestCount"
 				:label="__('Show who\'s going')"
 				:description="
-					__('Shows initials of up to 4 guests and how many are coming on the event page.')
+					__(
+						'Shows initials of up to 4 guests and how many are coming on the event page, once there are 5.',
+					)
 				"
 				padded
 				:disabled="setShowGuestCount.loading"

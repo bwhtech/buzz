@@ -50,7 +50,7 @@ class TestGuestSummary(IntegrationTestCase):
 		self.assertNotIn('class="aside-block going"', self.render())
 
 	def test_hidden_when_registration_is_elsewhere(self):
-		self.book("Asha Rao", "asha@guests.test")
+		self.book_crowd(5)
 		self.set_event(external_registration_page=1, registration_url="https://example.com/r")
 		self.assertIsNone(self.summary())
 
@@ -73,13 +73,10 @@ class TestGuestSummary(IntegrationTestCase):
 		)
 		self.assertEqual(Guests(self.event).count(), 1)
 
-	def test_one_guest_is_a_count_without_a_face(self):
-		self.book("Asha Rao", "asha@guests.test")
-		self.assert_line("1 going", faces=[])
-
-	def test_up_to_four_guests_show_their_faces(self):
-		self.book_crowd(3)
-		self.assert_line("3 going", faces=["GC", "GB", "GA"])
+	def test_hidden_below_five_guests(self):
+		self.book_crowd(4)
+		self.assertIsNone(self.summary())
+		self.assertNotIn('class="aside-block going"', self.render())
 
 	def test_five_guests_show_the_four_newest_and_the_rest(self):
 		self.book_crowd(5)
@@ -91,11 +88,12 @@ class TestGuestSummary(IntegrationTestCase):
 		self.assert_line("and 3 more are going", faces=["GG", "GF", "GE", "GD"])
 
 	def test_a_face_takes_the_name_on_the_newest_ticket(self):
+		self.book_crowd(3)
 		older = self.book("Zed Young", "asha@guests.test")
 		older.db_set("creation", get_datetime(older.creation) - timedelta(days=1))
 		self.book("Asha Rao", "asha@guests.test")
 		self.book("Ben Roy", "ben@guests.test")
-		self.assert_line("2 going", faces=["BR", "AR"])
+		self.assert_line("and 1 more is going", faces=["BR", "AR", "GC", "GB"])
 
 	def test_you_come_first(self):
 		self.book("Yuvi Singh", OWNER_EMAIL.upper())
@@ -104,21 +102,22 @@ class TestGuestSummary(IntegrationTestCase):
 		self.assert_line("You and 5 more are going", faces=["YS", "GE", "GD", "GC"])
 
 	def test_one_buyer_with_many_tickets_does_not_hide_the_others(self):
-		self.book("Asha Rao", "asha@guests.test")
-		self.book("Ben Roy", "ben@guests.test")
+		self.book_crowd(4)
 		self.book("Bulk Buyer", "bulk@guests.test")
 		with patch("buzz.www.event.guest_summary.RECENT_TICKETS", 1):
-			self.assert_line("3 going", faces=["BB", "BR", "AR"])
+			self.assert_line("and 1 more is going", faces=["BB", "GD", "GC", "GB"])
 
-	def test_only_you(self):
+	def test_you_do_not_lift_the_minimum(self):
 		self.book("Yuvi Singh", OWNER_EMAIL)
+		self.book_crowd(3)
 		frappe.set_user(self.owner)
-		self.assert_line("You're going", faces=["YS"])
+		self.assertIsNone(self.summary())
 
 	def test_a_visitor_is_never_you(self):
 		self.book("Yuvi Singh", OWNER_EMAIL)
+		self.book_crowd(4)
 		frappe.set_user("Guest")
-		self.assertEqual(self.summary()["label"], "1 going")
+		self.assertEqual(self.summary()["label"], "and 1 more is going")
 
 	def test_past_event_says_went(self):
 		self.book_crowd(6)
@@ -145,6 +144,7 @@ class TestGuestSummary(IntegrationTestCase):
 	def test_names_and_addresses_never_leave_the_server(self):
 		self.book("Zephyrine Quillfeather", "zephyrine@secret.test")
 		self.book("Barnaby Thistlewood", "barnaby@secret.test")
+		self.book_crowd(3)
 		update_event(self.event, is_published=1)
 
 		outputs = {
