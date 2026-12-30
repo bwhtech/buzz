@@ -3,12 +3,13 @@ from unittest.mock import patch
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import add_days, get_datetime, today
+from frappe.utils import add_days, get_datetime, strip_html, today
 
 from buzz.api.discovery.services import PublicEvent
 from buzz.api.events.services import event_detail, update_event
 from buzz.tests.factories import (
 	BuzzEventFactory,
+	BuzzFormFactory,
 	BuzzTeamFactory,
 	EventTicketFactory,
 	EventTicketTypeFactory,
@@ -47,7 +48,7 @@ class TestGuestSummary(IntegrationTestCase):
 
 	def test_hidden_without_guests(self):
 		self.assertIsNone(self.summary())
-		self.assertNotIn('class="aside-block going"', self.render())
+		self.assertNotIn('class="going"', self.render())
 
 	def test_hidden_when_registration_is_elsewhere(self):
 		self.book_crowd(5)
@@ -76,36 +77,34 @@ class TestGuestSummary(IntegrationTestCase):
 	def test_hidden_below_five_guests(self):
 		self.book_crowd(4)
 		self.assertIsNone(self.summary())
-		self.assertNotIn('class="aside-block going"', self.render())
+		self.assertNotIn('class="going"', self.render())
 
-	def test_five_guests_show_the_four_newest_and_the_rest(self):
+	def test_five_guests_show_the_four_newest_and_the_count(self):
 		self.book_crowd(5)
-		summary = self.assert_line("and 1 more is going", faces=["GE", "GD", "GC", "GB"])
-		self.assertEqual(summary["spoken"], "5 going")
+		self.assert_line("5 going", faces=["GE", "GD", "GC", "GB"])
 
 	def test_many_guests(self):
 		self.book_crowd(7)
-		self.assert_line("and 3 more are going", faces=["GG", "GF", "GE", "GD"])
+		self.assert_line("7 going", faces=["GG", "GF", "GE", "GD"])
 
 	def test_a_face_takes_the_name_on_the_newest_ticket(self):
 		self.book_crowd(3)
-		older = self.book("Zed Young", "asha@guests.test")
-		older.db_set("creation", get_datetime(older.creation) - timedelta(days=1))
+		self.book_yesterday("Zed Young", "asha@guests.test")
 		self.book("Asha Rao", "asha@guests.test")
 		self.book("Ben Roy", "ben@guests.test")
-		self.assert_line("and 1 more is going", faces=["BR", "AR", "GC", "GB"])
+		self.assert_line("5 going", faces=["BR", "AR", "GC", "GB"])
 
 	def test_you_come_first(self):
-		self.book("Yuvi Singh", OWNER_EMAIL.upper())
+		self.book_yesterday("Yuvi Singh", OWNER_EMAIL.upper())
 		self.book_crowd(5)
 		frappe.set_user(self.owner)
-		self.assert_line("You and 5 more are going", faces=["YS", "GE", "GD", "GC"])
+		self.assert_line("6 going", faces=["YS", "GE", "GD", "GC"])
 
 	def test_one_buyer_with_many_tickets_does_not_hide_the_others(self):
 		self.book_crowd(4)
 		self.book("Bulk Buyer", "bulk@guests.test")
 		with patch("buzz.www.event.guest_summary.RECENT_TICKETS", 1):
-			self.assert_line("and 1 more is going", faces=["BB", "GD", "GC", "GB"])
+			self.assert_line("5 going", faces=["BB", "GD", "GC", "GB"])
 
 	def test_you_do_not_lift_the_minimum(self):
 		self.book("Yuvi Singh", OWNER_EMAIL)
@@ -114,17 +113,16 @@ class TestGuestSummary(IntegrationTestCase):
 		self.assertIsNone(self.summary())
 
 	def test_a_visitor_is_never_you(self):
-		self.book("Yuvi Singh", OWNER_EMAIL)
+		self.book_yesterday("Yuvi Singh", OWNER_EMAIL)
 		self.book_crowd(4)
 		frappe.set_user("Guest")
-		self.assertEqual(self.summary()["label"], "and 1 more is going")
+		self.assert_line("5 going", faces=["GD", "GC", "GB", "GA"])
 
 	def test_past_event_says_went(self):
 		self.book_crowd(6)
 		past = add_days(today(), -3)
 		self.set_event(start_date=past, end_date=past)
-		summary = self.assert_line("and 2 more went", faces=["GF", "GE", "GD", "GC"])
-		self.assertEqual((summary["heading"], summary["spoken"]), ("Went", "6 went"))
+		self.assert_line("6 went", faces=["GF", "GE", "GD", "GC"])
 
 	def test_initials(self):
 		cases = {
@@ -141,6 +139,25 @@ class TestGuestSummary(IntegrationTestCase):
 		for name, initials in cases.items():
 			self.assertEqual(initials_of(name), initials, name)
 
+	def test_the_count_shows_while_registration_is_closed(self):
+		self.book_crowd(5)
+		html = self.render()
+		self.assertIn('data-state="closed"', html)
+		self.assertIn("<p><strong>5</strong> going</p>", html)
+
+	def test_the_phone_bar_keeps_the_spots_beside_the_count(self):
+		# The event's own default type would add its spots to the total
+		frappe.db.set_value("Event Ticket Type", {"event": self.event}, "is_published", 0)
+		frappe.db.set_value(
+			"Event Ticket Type", self.ticket_type, {"is_published": 1, "max_tickets_available": 47}
+		)
+		self.book_crowd(5)
+		BuzzFormFactory.set_registration_cutoff(self.event, None)
+		html = self.render()
+		self.assertIn("<p><strong>5</strong> going</p>", html)
+		self.assertIn('<span class="dock-price">Free · 42 spots left</span>', html)
+		self.assertIn('<span class="dock-spots"><strong>5</strong> going</span>', html)
+
 	def test_names_and_addresses_never_leave_the_server(self):
 		self.book("Zephyrine Quillfeather", "zephyrine@secret.test")
 		self.book("Barnaby Thistlewood", "barnaby@secret.test")
@@ -154,7 +171,7 @@ class TestGuestSummary(IntegrationTestCase):
 			"manage api and mcp": event_detail(self.event).model_dump_json(),
 		}
 
-		self.assertIn('class="aside-block going"', outputs["html"])
+		self.assertIn('class="going"', outputs["html"])
 		for surface, output in outputs.items():
 			for secret in ("Zephyrine", "Quillfeather", "Barnaby", "Thistlewood", "@secret.test"):
 				self.assertNotIn(secret.lower(), output.lower(), f"{secret} leaked into {surface}")
@@ -180,6 +197,10 @@ class TestGuestSummary(IntegrationTestCase):
 			ticket.db_set("attendee_email", None)
 		return ticket
 
+	def book_yesterday(self, name: str, email: str):
+		ticket = self.book(name, email)
+		ticket.db_set("creation", get_datetime(ticket.creation) - timedelta(days=1))
+
 	def book_crowd(self, count: int):
 		for letter in "ABCDEFG"[:count]:
 			ticket = self.book(f"Guest {letter}son", f"guest-{letter}@guests.test")
@@ -188,10 +209,9 @@ class TestGuestSummary(IntegrationTestCase):
 				"creation", get_datetime(ticket.creation) - timedelta(minutes=10 - ord(letter) + ord("A"))
 			)
 
-	def assert_line(self, label: str, faces: list[str]) -> dict:
+	def assert_line(self, label: str, faces: list[str]):
 		summary = self.summary()
-		self.assertEqual((summary["label"], summary["initials"]), (label, faces))
-		return summary
+		self.assertEqual((strip_html(summary["label"]), summary["initials"]), (label, faces))
 
 	def summary(self):
 		return guest_summary(frappe.get_doc("Buzz Event", self.event))

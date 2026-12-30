@@ -1,17 +1,18 @@
-"""The page's "Going" section: a count and a few initials, never a name or an address."""
+"""Who's going, on the page's ticket card: a count and a few initials, never a name or an address."""
 
 import frappe
 from frappe import _
 from frappe.query_builder import Order
 from frappe.query_builder.functions import Coalesce, Count
 from frappe.utils import get_abbr
+from markupsafe import Markup, escape
 from pypika.functions import Lower, NullIf, Trim
 
 from buzz.events.countdown import event_countdown
 from buzz.users import email_of
 
 FACES = 4
-# With fewer guests, initials can give away who is coming. Above FACES, so some are always left to count.
+# With fewer guests, initials can give away who is coming.
 MINIMUM_GUESTS = 5
 # Newest tickets read first; enough for four different people unless one buyer holds dozens
 RECENT_TICKETS = 50
@@ -34,27 +35,11 @@ def guest_summary(event) -> dict | None:
 	names = [your_name] if includes_you else []
 	names += guests.newest_names(FACES - len(names), excluding=email if includes_you else None)
 
-	label = guest_line(total, includes_you, over)
-	going = _("{0} went") if over else _("{0} going")
+	line = escape(_("{0} went") if over else _("{0} going"))
 	return {
 		"initials": [initials_of(name) for name in names],
-		"heading": _("Went") if over else _("Going"),
-		"label": label,
-		# "and 82 more" means nothing without the faces, which screen readers skip
-		"spoken": going.format(f"{total:,}") if not includes_you else None,
+		"label": line.format(Markup("<strong>{0}</strong>").format(f"{total:,}")),
 	}
-
-
-def guest_line(total: int, includes_you: bool, over: bool) -> str:
-	if includes_you:
-		line = _("You and {0} more went") if over else _("You and {0} more are going")
-		return line.format(f"{total - 1:,}")
-	rest = total - FACES
-	if over:
-		return _("and {0} more went").format(f"{rest:,}")
-	if rest == 1:
-		return _("and 1 more is going")
-	return _("and {0} more are going").format(f"{rest:,}")
 
 
 def initials_of(name: str | None) -> str:

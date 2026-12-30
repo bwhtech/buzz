@@ -81,12 +81,6 @@
 		order: 8;
 	}
 
-	/* After the venue: same order, later in the markup */
-	.event-aside > .going {
-		display: block;
-		order: 8;
-	}
-
 	.event-aside > .hosts {
 		display: block;
 		order: 9;
@@ -316,34 +310,6 @@
 		flex-shrink: 0;
 	}
 
-	.avatar-group {
-		display: inline-flex;
-		flex-shrink: 0;
-	}
-
-	.avatar-group .host-avatar {
-		width: 22px;
-		height: 22px;
-		margin-left: -6px;
-		border-radius: 999px;
-		box-shadow: 0 0 0 2px var(--page-bg);
-		font-size: 10px;
-	}
-
-	.avatar-group .host-avatar:first-child {
-		margin-left: 0;
-	}
-
-	.host-avatar {
-		display: inline-grid;
-		flex-shrink: 0;
-		place-items: center;
-		background: var(--surface-raised);
-		color: var(--ink-strong);
-		font-weight: 600;
-		object-fit: cover;
-	}
-
 	/* Detail rows: when, where and the schedule */
 	.event-facts {
 		display: flex;
@@ -501,6 +467,10 @@
 	.dock-spots {
 		flex-shrink: 0;
 		color: var(--ink-muted);
+	}
+
+	.dock-spots strong {
+		font-weight: inherit;
 	}
 
 	.dock-button {
@@ -705,7 +675,7 @@
 		background: var(--surface-raised);
 	}
 
-	.sheet-host .host-avatar {
+	.sheet-host .event-avatar {
 		width: 32px;
 		height: 32px;
 		border-radius: 6px;
