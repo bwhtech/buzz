@@ -6,16 +6,22 @@ import { useRoute } from "vue-router"
 import MobileMoreSheet from "@/components/dashboard/MobileMoreSheet.vue"
 import WorkspaceOpening from "@/components/dashboard/WorkspaceOpening.vue"
 import UserMenu from "@/components/UserMenu.vue"
-import { discoverEvents, openDiscoverEvents, type ManagerNavItem } from "@/utils/managerNavigation"
+import {
+	discoverEvents,
+	mobileNavigation,
+	openDiscoverEvents,
+	type ManagerNavItem,
+} from "@/utils/managerNavigation"
 
 const props = defineProps<{ items: ManagerNavItem[]; showDiscover?: boolean }>()
 
 // A phone fits five tabs; past that, the fifth opens a sheet holding the rest.
 const MAX_TABS = 5
+const ordered = computed(() => mobileNavigation(props.items))
 const tabs = computed(() =>
-	props.items.length > MAX_TABS ? props.items.slice(0, MAX_TABS - 1) : props.items,
+	ordered.value.length > MAX_TABS ? ordered.value.slice(0, MAX_TABS - 1) : ordered.value,
 )
-const overflow = computed(() => props.items.slice(tabs.value.length))
+const overflow = computed(() => ordered.value.slice(tabs.value.length))
 
 const moreOpen = ref(false)
 const accountOpen = ref(false)
