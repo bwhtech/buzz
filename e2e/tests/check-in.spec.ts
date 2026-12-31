@@ -66,7 +66,8 @@ test.describe("Check-in scanner", () => {
 	})
 
 	test("a long add-on name reads in full on a phone", async ({ page }) => {
-		const title = "Conference dinner, vegan and gluten-free, with airport shuttle"
+		// Add-on titles are unique per event, so a fixed one would fail every retry.
+		const title = `Conference dinner, vegan and gluten-free, with airport shuttle ${Date.now()}`
 		const addOn = await createDoc<NamedDoc>(admin, "Ticket Add-on", { event: eventName, title })
 		const ticket = await createDoc<NamedDoc>(admin, "Event Ticket", {
 			event: eventName,
