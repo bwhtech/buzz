@@ -44,6 +44,8 @@ const summary = useCall<TransactionSummary, { event: string }>({
 	params: () => ({ event: props.event }),
 })
 
+defineExpose({ reload: () => summary.reload() })
+
 const currencies = computed(() => (summary.data ? currenciesByVolume(summary.data) : []))
 const picked = ref<string | null>(null)
 // An event with no paid bookings has no currency yet; its cards read zero.

@@ -20,7 +20,8 @@
    "in_list_view": 1,
    "label": "Booking",
    "options": "Event Booking",
-   "reqd": 1
+   "reqd": 1,
+   "search_index": 1
   },
   {
    "default": "0",
@@ -68,7 +69,7 @@
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2025-11-11 14:24:24.302960",
+ "modified": "2026-12-31 22:00:00.000000",
  "modified_by": "Administrator",
  "module": "Ticketing",
  "name": "Ticket Cancellation Request",

@@ -1345,6 +1345,42 @@ export interface TransactionAnswer {
 	fieldtype?: string | null
 }
 
+export interface RefundableTicket {
+	ticket: string
+	attendee: string | null
+	ticket_type: string | null
+	amount: number
+}
+
+export interface OpenCancellationRequest {
+	name: string
+	asked_on: string
+	full_booking: boolean
+	// Empty for a full-booking request.
+	tickets: string[]
+	refund_in_progress: boolean
+}
+
+export interface TransactionRefunding {
+	can_refund: boolean
+	reason: string | null
+	remaining: number
+	refund_by: string | null
+	tickets: RefundableTicket[]
+	cancellation_request: OpenCancellationRequest | null
+}
+
+export interface RefundResult {
+	status: string
+}
+
+export interface CancellationAnswer {
+	name: string
+	outcome: "declined" | "refunded" | "cancelled"
+	amount: number
+	refund_status: string | null
+}
+
 export interface TransactionDetail {
 	name: string
 	created_at: string
@@ -1363,6 +1399,8 @@ export interface TransactionDetail {
 	tickets: TransactionTicket[]
 	utm: { utm_name: string | null; value: string | null }[]
 	answers: TransactionAnswer[]
+	// Null for those who may not refund.
+	refunding: TransactionRefunding | null
 }
 
 export interface CurrencySummary {

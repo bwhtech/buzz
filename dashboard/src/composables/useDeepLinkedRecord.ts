@@ -18,6 +18,8 @@ export function useDeepLinkedRecord<T extends Row>(options: {
 	fetchOne: (name: string) => Promise<T | null>
 	notFound: string
 	entryParam?: string
+	// Keeps the record open when a reload of the rows no longer includes it.
+	keepOpen?: boolean
 }) {
 	const route = useRoute()
 	const router = useRouter()
@@ -58,11 +60,13 @@ export function useDeepLinkedRecord<T extends Row>(options: {
 		{ immediate: true },
 	)
 
-	const selected = computed(
-		() =>
+	const selected = computed<T | null>((previous) => {
+		const found =
 			options.rows.value.find((row) => row.name === selectedId.value) ??
-			(fetched.value?.name === selectedId.value ? fetched.value : null),
-	)
+			(fetched.value?.name === selectedId.value ? fetched.value : null)
+		if (found || !options.keepOpen || previous?.name !== selectedId.value) return found
+		return previous
+	})
 
 	return { selectedId, selected, linkedEntry }
 }

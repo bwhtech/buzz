@@ -4,7 +4,8 @@ from frappe.utils import flt, get_user_display_id
 
 from buzz.api.booking.details import coupon_code_of
 from buzz.api.events.services import titles_of
-from buzz.api.transactions.exceptions import TransactionNotFound
+from buzz.api.transactions.eligibility import may_refund, refunds_offered
+from buzz.api.transactions.refunds import refunding_details
 from buzz.api.transactions.schemas import (
 	TransactionAddOn,
 	TransactionAmounts,
@@ -13,13 +14,14 @@ from buzz.api.transactions.schemas import (
 	TransactionLineItem,
 	TransactionPayment,
 	TransactionRefund,
+	TransactionRefunding,
 	TransactionTicket,
 	TransactionUTM,
 )
 from buzz.api.transactions.services import (
-	VERIFICATION_PENDING,
 	ensure_transactions_access,
 	payment_method_of,
+	transaction_booking,
 )
 
 PAYMENT_FIELDS = (
@@ -74,19 +76,7 @@ class TransactionDetailBuilder:
 
 	def __init__(self, event: str, booking: str):
 		ensure_transactions_access(event)
-		try:
-			doc = frappe.get_doc("Event Booking", booking)
-		except frappe.DoesNotExistError:
-			frappe.clear_last_message()
-			TransactionNotFound.throw()
-		if (
-			str(doc.event) != str(event)
-			or flt(doc.total_amount) <= 0
-			or doc.docstatus == 2
-			or (doc.docstatus != 1 and doc.payment_status != VERIFICATION_PENDING)
-		):
-			TransactionNotFound.throw()
-		self.booking = doc
+		self.booking = transaction_booking(event, booking)
 
 	def detail(self) -> TransactionDetail:
 		booking = self.booking
@@ -115,7 +105,12 @@ class TransactionDetailBuilder:
 			tickets=self.tickets(ticket_rows, ticket_type_titles),
 			utm=[TransactionUTM(utm_name=row.utm_name, value=row.value) for row in booking.utm_parameters],
 			answers=[row.as_dict(no_default_fields=True) for row in booking.additional_fields],
+			refunding=self.refunding(),
 		)
+
+	def refunding(self) -> TransactionRefunding | None:
+		if may_refund(self.booking.event) and refunds_offered(self.booking):
+			return refunding_details(self.booking)
 
 	def buyer(self) -> TransactionBuyer:
 		booking = self.booking
