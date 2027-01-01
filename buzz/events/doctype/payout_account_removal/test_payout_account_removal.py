@@ -53,8 +53,8 @@ from buzz.tests.factories import (
 	UserFactory,
 )
 
-SCHEDULED_AT = "2026-12-25 15:00:00"
-REMOVE_AT = "2027-01-02 01:00:00"
+SCHEDULED_AT = "2025-12-25 15:00:00"
+REMOVE_AT = "2026-01-02 01:00:00"
 
 
 class RemovalTestCase(PayoutApiTestCase):
@@ -98,7 +98,7 @@ class RemovalTestCase(PayoutApiTestCase):
 			return booking
 
 	def release_money(self, booking):
-		with self.set_user("Administrator"), self.freeze_time("2026-12-29 12:00:00"):
+		with self.set_user("Administrator"), self.freeze_time("2025-12-29 12:00:00"):
 			frappe.get_doc("Gateway Payment Request", self.last_request(booking).name).update_splits()
 
 	def ask_to_cancel(self, booking) -> str:
@@ -134,12 +134,12 @@ class RemovalTestCase(PayoutApiTestCase):
 class TestRemovalTime(RemovalTestCase):
 	def test_first_one_am_at_least_seven_full_days_away(self):
 		cases = (
-			("2026-12-25 15:00:00", "2027-01-02 01:00:00"),
-			("2026-12-25 00:59:59", "2027-01-01 01:00:00"),
-			("2026-12-25 01:00:00", "2027-01-01 01:00:00"),
-			("2026-12-25 01:00:01", "2027-01-02 01:00:00"),
-			("2026-12-25 23:59:59", "2027-01-02 01:00:00"),
-			("2026-12-26 00:00:00", "2027-01-02 01:00:00"),
+			("2025-12-25 15:00:00", "2026-01-02 01:00:00"),
+			("2025-12-25 00:59:59", "2026-01-01 01:00:00"),
+			("2025-12-25 01:00:00", "2026-01-01 01:00:00"),
+			("2025-12-25 01:00:01", "2026-01-02 01:00:00"),
+			("2025-12-25 23:59:59", "2026-01-02 01:00:00"),
+			("2025-12-26 00:00:00", "2026-01-02 01:00:00"),
 		)
 		for scheduled_at, removed_at in cases:
 			with self.subTest(scheduled_at):
@@ -159,7 +159,7 @@ class TestScheduling(RemovalTestCase):
 		opted_out = self.create_event()
 		self.sell(opted_out)
 		frappe.db.set_value("Buzz Event", opted_out, "disable_split_payments", 1)
-		ended = self.create_event(start_date="2026-12-01", end_date="2026-12-01")
+		ended = self.create_event(start_date="2025-12-01", end_date="2025-12-01")
 		self.sell(ended)
 
 		removal = schedule_removal(self.team)
@@ -176,7 +176,7 @@ class TestScheduling(RemovalTestCase):
 		modified = frappe.db.get_value("Buzz Event", self.paid_event, "modified")
 
 		for call in (schedule_removal, cancel_removal):
-			with self.subTest(call.__name__), self.freeze_time("2026-12-25 16:00:00"):
+			with self.subTest(call.__name__), self.freeze_time("2025-12-25 16:00:00"):
 				call(self.team)
 
 				self.assertEqual(frappe.db.get_value("Buzz Event", self.paid_event, "modified"), modified)
@@ -268,7 +268,7 @@ class TestScheduling(RemovalTestCase):
 
 		self.assertEqual(self.subjects(), ["Payout account removal scheduled"])
 		message = self.sendmail.call_args.kwargs["args"]["message"]
-		for expected in ("&lt;b&gt;Asha&lt;/b&gt;", "2 January 2027, 1:00 AM", "Registration is now closed"):
+		for expected in ("&lt;b&gt;Asha&lt;/b&gt;", "2 January 2026, 1:00 AM", "Registration is now closed"):
 			self.assertIn(expected, message)
 
 	def test_only_an_owner_may(self):
@@ -297,7 +297,7 @@ class TestRemovalFigures(RemovalTestCase):
 		(event,) = preview.events
 		self.assertEqual((event.name, event.tickets_sold, event.open_requests), (self.paid_event, 1, 1))
 		self.assertEqual([(m.currency, m.amount) for m in event.money_on_hold], [("INR", 900)])
-		self.assertEqual(event.hold_until, datetime(2026, 12, 27, 15))
+		self.assertEqual(event.hold_until, datetime(2025, 12, 27, 15))
 		self.assertEqual(preview.money_on_hold, event.money_on_hold)
 		self.assertEqual((preview.open_requests, preview.other_events), (1, []))
 		self.assertEqual(preview.remove_at, get_datetime(REMOVE_AT))
@@ -347,7 +347,7 @@ class TestCancelling(RemovalTestCase):
 	def test_reopens_only_what_the_removal_closed(self):
 		closed_by_team = self.create_event()
 		self.sell(closed_by_team)
-		BuzzFormFactory.set_registration_cutoff(closed_by_team, "2026-12-01 00:00:00")
+		BuzzFormFactory.set_registration_cutoff(closed_by_team, "2025-12-01 00:00:00")
 		schedule_removal(self.team)
 
 		self.assertIsNone(cancel_removal(self.team))
@@ -377,7 +377,7 @@ class TestNightlyRemoval(RemovalTestCase):
 	def test_not_before_it_is_due(self):
 		removal = schedule_removal(self.team)
 
-		self.run_nightly("2027-01-01 01:00:00")
+		self.run_nightly("2026-01-01 01:00:00")
 
 		self.assertEqual(self.status_of(removal.name), "Scheduled")
 
@@ -398,13 +398,13 @@ class TestNightlyRemoval(RemovalTestCase):
 		removal = schedule_removal(self.team)
 
 		self.run_nightly()
-		self.run_nightly("2027-01-03 01:00:00")
+		self.run_nightly("2026-01-03 01:00:00")
 
 		self.assertEqual(self.status_of(removal.name), "Scheduled")
 		self.assertEqual(self.subjects().count("Payout account removal delayed"), 1)
 
 		self.release_money(booking)
-		self.run_nightly("2027-01-04 01:00:00")
+		self.run_nightly("2026-01-04 01:00:00")
 
 		self.assertEqual(self.status_of(removal.name), "Removed")
 
@@ -722,7 +722,7 @@ class TestEventsThatStopSelling(RemovalTestCase):
 		self.assertEqual(self.closed_by(self.paid_event), removal.name)
 
 	def test_an_ended_event_is_not_closed(self):
-		ended = self.create_event(start_date="2026-12-01", end_date="2026-12-01")
+		ended = self.create_event(start_date="2025-12-01", end_date="2025-12-01")
 		self.sell(ended)
 		schedule_removal(self.team)
 
@@ -768,7 +768,7 @@ class TestEventsThatStopSelling(RemovalTestCase):
 
 	def test_a_ticket_type_unpublished_by_date_reopens(self):
 		schedule_removal(self.team)
-		frappe.db.set_value("Event Ticket Type", self.paid_ticket, "auto_unpublish_after", "2026-12-01")
+		frappe.db.set_value("Event Ticket Type", self.paid_ticket, "auto_unpublish_after", "2025-12-01")
 
 		with self.set_user("Administrator"):
 			unpublish_ticket_types_after_last_date()
