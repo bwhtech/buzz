@@ -73,11 +73,13 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 					v-if="page.data.payouts.can_manage"
 					:team="page.data.payouts.team"
 					:gateway="page.data.payouts.gateway"
+					@changed="page.reload()"
 				/>
 				<PayoutMemberSection
 					v-else
 					:gateway="page.data.payouts.gateway"
 					:status="page.data.payouts.status"
+					:removal="page.data.payouts.removal"
 				/>
 			</template>
 

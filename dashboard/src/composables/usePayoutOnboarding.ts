@@ -252,4 +252,7 @@ export function usePayoutOnboarding(
 
 export type PayoutOnboarding = ReturnType<typeof usePayoutOnboarding>
 export const payoutOnboardingKey: InjectionKey<PayoutOnboarding> = Symbol("payout-onboarding")
+/** What the email field says while a new account replaces an old one. */
+export const payoutEmailHintKey: InjectionKey<() => string | undefined> =
+	Symbol("payout-email-hint")
 export const useInjectedPayoutOnboarding = () => inject(payoutOnboardingKey) as PayoutOnboarding

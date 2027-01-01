@@ -1,6 +1,10 @@
 import frappe
 from bwh_payments import api as payments
 
+from buzz.emails import notify_by_email
+from buzz.users import email_of
+
+PAYEE_DOCTYPE = "Buzz Team"
 ACCOUNT_FIELDS = (
 	"name",
 	"gateway",
@@ -17,12 +21,65 @@ def split_payments_enabled() -> bool:
 
 
 def get_team_payout_account(team: str, gateway: str) -> frappe._dict | None:
-	name = payments.get_linked_account(gateway, "Buzz Team", team) or get_suspended_account(team, gateway)
+	name = current_account_name(team, gateway) or get_suspended_account(team, gateway)
 	if not name:
 		return None
 	account = frappe.db.get_value("Gateway Linked Account", name, ACCOUNT_FIELDS, as_dict=True)
 	account.status = payout_status(account)
 	return account
+
+
+def current_account_name(team: str, gateway: str) -> str | None:
+	"""While a removal waits, the account being removed, not the one in review to replace it."""
+	if removal := scheduled_removal(team, gateway):
+		return removal.account
+	return payments.get_linked_account(gateway, PAYEE_DOCTYPE, team)
+
+
+def next_account_name(team: str, gateway: str, removing: str) -> str | None:
+	return payments.get_linked_account(gateway, PAYEE_DOCTYPE, team, exclude=removing)
+
+
+def scheduled_removal(team: str, gateway: str) -> frappe._dict | None:
+	return frappe.db.get_value(
+		"Payout Account Removal",
+		{"team": team, "gateway": gateway, "status": "Scheduled"},
+		["name", "account"],
+		as_dict=True,
+	)
+
+
+def shown_removal(team: str, gateway: str) -> frappe._dict | None:
+	"""The Scheduled removal, or the last one carried out while no new account is Active."""
+	removal = frappe.db.get_value(
+		"Payout Account Removal",
+		{"team": team, "gateway": gateway, "status": ("!=", "Cancelled")},
+		["name", "account", "status", "remove_at"],
+		as_dict=True,
+		order_by="creation desc",
+	)
+	if not removal or removal.status == "Scheduled":
+		return removal
+	payee = {"gateway": gateway, "ref_doctype": PAYEE_DOCTYPE, "ref_docname": team, "status": "Active"}
+	if removal.status == "Removed" and not frappe.db.exists("Gateway Linked Account", payee):
+		return removal
+	return None
+
+
+def has_usable_account(team: str, gateway: str) -> bool:
+	"""An Active account that is not on its way out."""
+	payee = {"gateway": gateway, "ref_doctype": PAYEE_DOCTYPE, "ref_docname": team, "status": "Active"}
+	account = frappe.db.get_value("Gateway Linked Account", payee)
+	removing = {"account": account, "status": "Scheduled"}
+	return bool(account) and not frappe.db.exists("Payout Account Removal", removing)
+
+
+def email_team_owners(team: str, title: str, message: str) -> None:
+	owners = frappe.get_all(
+		"Buzz Team Membership", {"team": team, "enabled": 1, "team_role": "Owner"}, pluck="user"
+	)
+	recipients = [email for user in owners if (email := email_of(user))]
+	notify_by_email(title=title, message=message, recipients=recipients)
 
 
 def get_suspended_account(team: str, gateway: str) -> str | None:

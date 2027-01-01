@@ -8,6 +8,8 @@ from buzz.api.payouts.schemas import (
 	PayoutAccount,
 	PayoutDetails,
 	PayoutGateway,
+	PayoutRemoval,
+	RemovalPreview,
 )
 from buzz.api.payouts.services import PayoutService
 
@@ -40,6 +42,36 @@ def refresh_payout_account(team: str, gateway: str | None = None) -> PayoutAccou
 @rate_limit(limit=60, seconds=3600)
 def get_payout_details(team: str, gateway: str | None = None) -> PayoutDetails | None:
 	return PayoutService(team, gateway).details()
+
+
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60)
+def get_removal_preview(team: str, gateway: str | None = None) -> RemovalPreview:
+	return PayoutService(team, gateway).removal_preview()
+
+
+@frappe.whitelist(methods=["GET"])
+@rate_limit(limit=60, seconds=60)
+def get_payout_removal(team: str, gateway: str | None = None) -> PayoutRemoval | None:
+	return PayoutService(team, gateway).removal()
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=10, seconds=3600)
+def schedule_removal(team: str, gateway: str | None = None) -> PayoutRemoval:
+	return PayoutService(team, gateway).schedule_removal()
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=10, seconds=3600)
+def cancel_removal(team: str, gateway: str | None = None) -> PayoutRemoval | None:
+	return PayoutService(team, gateway).cancel_removal()
+
+
+@frappe.whitelist(methods=["POST"])
+@rate_limit(limit=10, seconds=3600)
+def remove_now(team: str, gateway: str | None = None) -> PayoutRemoval | None:
+	return PayoutService(team, gateway).remove_now()
 
 
 @frappe.whitelist(methods=["GET"])

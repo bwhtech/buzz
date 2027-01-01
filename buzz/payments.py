@@ -1,10 +1,11 @@
 import frappe
 from bwh_payments import api as payments
-from frappe import _
-from frappe.utils import get_email_address
+from frappe import _, _lt
+from frappe.utils import flt, get_email_address
 from frappe.utils.caching import redis_cache
 
-from buzz.payouts import get_payout_splits
+from buzz.api.exceptions import BuzzAPIError
+from buzz.payouts import get_payout_splits, has_usable_account, shown_removal, split_payments_enabled
 
 # Their checkout needs the shopper's phone number.
 GATEWAYS_NEEDING_PHONE = ("PayU Gateway Settings",)
@@ -35,6 +36,36 @@ def get_payment_gateways_for_event(event: str | int, event_doc=None) -> list[str
 	return [gateway for gateway in gateways if gateway in enabled]
 
 
+class PayoutsNotSetUp(BuzzAPIError):
+	title = _lt("Set Up Payouts")
+	message = _lt("Set up payouts before you sell paid tickets.")
+
+
+def paid_tickets_blocked(event_doc) -> bool:
+	"""Whether a split gateway of the event has no account to pay the team's share into."""
+	if not split_payments_enabled() or event_doc.disable_split_payments or not event_doc.team:
+		return False
+	split_gateways = payments.get_split_gateways()
+	gateways = get_payment_gateways_for_event(str(event_doc.name), event_doc=event_doc)
+	return any(
+		not has_usable_account(event_doc.team, gateway) for gateway in gateways if gateway in split_gateways
+	)
+
+
+def payouts_removed(event: str | int) -> bool:
+	"""Whether a gateway of the event no longer has an account to pay the team into. Also true once the
+	event stops selling, as a guest approved earlier may still hold a payment link."""
+	team, opted_out = frappe.db.get_value("Buzz Event", event, ["team", "disable_split_payments"])
+	if not split_payments_enabled() or opted_out or not team:
+		return False
+	removals = (shown_removal(team, gateway) for gateway in get_payment_gateways_for_event(str(event)))
+	return any(removal and removal.status == "Removed" for removal in removals)
+
+
+def is_paid(prices: list) -> bool:
+	return any(flt(row.price) > 0 for row in prices)
+
+
 @redis_cache(ttl=3600)
 def get_gateways_needing_phone() -> list[str]:
 	return frappe.get_all(
@@ -62,6 +93,11 @@ def get_payment_link_for_booking(
 	booking_id: str, redirect_to: str = "/events", payment_gateway: str | None = None
 ) -> str:
 	booking_doc = frappe.get_cached_doc("Event Booking", booking_id)
+	if payouts_removed(booking_doc.event):
+		# Imported here: the booking API imports this module.
+		from buzz.api.booking.exceptions import PaymentsClosed
+
+		PaymentsClosed.throw()
 	payment_gateway = resolve_payment_gateway(booking_doc.event, payment_gateway)
 	return get_payment_link(
 		"Event Booking",

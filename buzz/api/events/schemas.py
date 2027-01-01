@@ -341,6 +341,14 @@ class AddOnItem(APIResponse):
 	ticket_types: list[str]
 
 
+class EventRemoval(APIResponse):
+	# Scheduled or Removed.
+	status: str
+	remove_at: datetime
+	# Whether this event's registration is closed by it.
+	closes_event: bool
+
+
 class EventPayouts(APIResponse):
 	team: str
 	# The gateway this event splits payments through. A team has one account on each.
@@ -349,6 +357,10 @@ class EventPayouts(APIResponse):
 	can_manage: bool
 	# Unset until the team submits its details. The bank account itself is for Owners: `get_payout_account`.
 	status: str | None
+	# A paid ticket type cannot go on sale until payouts are set up.
+	paid_tickets_blocked: bool
+	# The team's payout account being removed, or already removed with no new one Active.
+	removal: EventRemoval | None
 
 
 class EventTicketTypes(APIResponse):

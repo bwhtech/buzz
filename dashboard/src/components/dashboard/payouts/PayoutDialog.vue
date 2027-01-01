@@ -7,11 +7,16 @@ import PayoutDiscard from "@/components/dashboard/payouts/PayoutDiscard.vue"
 import PayoutDone from "@/components/dashboard/payouts/PayoutDone.vue"
 import PayoutStepFields from "@/components/dashboard/payouts/PayoutStepFields.vue"
 import PayoutStepRail from "@/components/dashboard/payouts/PayoutStepRail.vue"
-import { type PayoutOnboarding, payoutOnboardingKey } from "@/composables/usePayoutOnboarding"
+import {
+	payoutEmailHintKey,
+	type PayoutOnboarding,
+	payoutOnboardingKey,
+} from "@/composables/usePayoutOnboarding"
 import { focusPayoutStep, scrollToPayoutError } from "@/utils/payoutFocus"
 
-const props = defineProps<{ flow: PayoutOnboarding }>()
+const props = defineProps<{ flow: PayoutOnboarding; emailHint?: string }>()
 provide(payoutOnboardingKey, props.flow)
+provide(payoutEmailHintKey, () => props.emailHint)
 
 const description = computed(() => {
 	const { again, refused, index } = props.flow.state

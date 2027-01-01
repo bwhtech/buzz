@@ -68,6 +68,7 @@ const closesIn = computed(() => {
 				locked-message="This price has sales, so it can't change. To charge differently, disable this ticket type and add a new one."
 				:disabled="disabled"
 			/>
+			<slot name="under-price" />
 			<FormControl
 				:model-value="values.max_tickets_available || ''"
 				type="number"

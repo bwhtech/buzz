@@ -294,7 +294,14 @@ class TestPayoutPrivacy(PayoutApiTestCase):
 
 		self.assertEqual(
 			payload.payouts.model_dump(),
-			{"team": self.team, "gateway": self.gateway, "can_manage": False, "status": "Active"},
+			{
+				"team": self.team,
+				"gateway": self.gateway,
+				"can_manage": False,
+				"status": "Active",
+				"paid_tickets_blocked": False,
+				"removal": None,
+			},
 		)
 
 	def test_a_failed_submit_logs_no_details(self):

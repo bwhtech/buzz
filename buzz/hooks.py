@@ -135,6 +135,9 @@ scheduler_events = {
 	],
 	"cron": {
 		"*/5 * * * *": ["buzz.api.community_communications.dispatcher.dispatch_due_communications"],
+		"0 1 * * *": [
+			"buzz.events.doctype.payout_account_removal.payout_account_removal.remove_due_accounts"
+		],
 	},
 }
 
@@ -211,6 +214,19 @@ for _doctype in booking_metadata_doctypes:
 		doc_events.setdefault(_doctype, {}).setdefault(_event, []).append(
 			"buzz.api.booking.cache.invalidate_for_event_child"
 		)
+
+# A payout account removal closes events that sell something paid through its gateway.
+doc_events["Buzz Event"]["on_update"].append(
+	"buzz.events.doctype.payout_account_removal.closing.settle_saved_event"
+)
+for _doctype in ("Event Ticket Type", "Ticket Add-on"):
+	for _event in ("on_update", "after_delete"):
+		doc_events[_doctype].setdefault(_event, []).append(
+			"buzz.events.doctype.payout_account_removal.closing.settle_sold_event"
+		)
+doc_events["Gateway Linked Account"] = {
+	"on_update": "buzz.events.doctype.payout_account_removal.payout_account_removal.on_linked_account_update"
+}
 
 # Records a Buzz Tag can be applied to; deleting one also removes its tags.
 taggable_doctypes = [

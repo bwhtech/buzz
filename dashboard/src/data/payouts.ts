@@ -5,6 +5,8 @@ import type {
 	PayoutAccount,
 	PayoutDetails,
 	PayoutGateway,
+	PayoutRemoval,
+	RemovalPreview,
 	SavedPayoutDetails,
 } from "@/types"
 
@@ -53,3 +55,31 @@ export function useSavedPayoutDetails(team: string, gateway: string) {
 		params: { team, gateway },
 	})
 }
+
+type TeamGateway = { team: string; gateway: string }
+
+export function useRemovalPreview(team: string, gateway: string) {
+	return useCall<RemovalPreview, TeamGateway>({
+		url: "/api/v2/method/buzz.api.payouts.get_removal_preview",
+		params: { team, gateway },
+	})
+}
+
+export function usePayoutRemoval(team: string, gateway: string) {
+	return useCall<PayoutRemoval | null, TeamGateway>({
+		url: "/api/v2/method/buzz.api.payouts.get_payout_removal",
+		params: { team, gateway },
+	})
+}
+
+function useRemovalAction(method: "schedule_removal" | "cancel_removal" | "remove_now") {
+	return useCall<PayoutRemoval | null, TeamGateway>({
+		url: `/api/v2/method/buzz.api.payouts.${method}`,
+		method: "POST",
+		immediate: false,
+	})
+}
+
+export const useScheduleRemoval = () => useRemovalAction("schedule_removal")
+export const useCancelRemoval = () => useRemovalAction("cancel_removal")
+export const useRemoveNow = () => useRemovalAction("remove_now")

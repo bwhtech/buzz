@@ -4,6 +4,7 @@ import { computed } from "vue"
 
 import DrawerSection from "@/components/dashboard/DrawerSection.vue"
 import EnabledAlert from "@/components/dashboard/EnabledAlert.vue"
+import PayoutsNeeded from "@/components/dashboard/payouts/PayoutsNeeded.vue"
 import TicketTypeRequestsLink from "@/components/dashboard/requests/TicketTypeRequestsLink.vue"
 import DrawerSaveBar from "@/components/dashboard/sponsorships/DrawerSaveBar.vue"
 import { keepLastValue } from "@/components/dashboard/sponsorships/helpers"
@@ -12,10 +13,11 @@ import TicketTypeFields from "@/components/dashboard/ticket-types/TicketTypeFiel
 import TicketTypeGuests from "@/components/dashboard/ticket-types/TicketTypeGuests.vue"
 import { useDrawerEdits } from "@/composables/useDrawerEdits"
 import { useSetTicketTypeAccess } from "@/data/ticketTypes"
-import type { TicketCategoryItem, TicketTypeItem } from "@/types"
+import type { EventPayouts, TicketCategoryItem, TicketTypeItem } from "@/types"
 import { type TicketTypeAccess, accessChanged, withEventAccess } from "@/utils/approvalMode"
 import { formatWholePriceOrFree } from "@/utils/currency"
 import {
+	needsPayouts,
 	type TicketTypeValues,
 	ticketTypeDocValues,
 	ticketTypeError,
@@ -28,6 +30,7 @@ const props = defineProps<{
 	categories: TicketCategoryItem[]
 	canWrite: boolean
 	access: TicketTypeAccess
+	payouts?: EventPayouts | null
 }>()
 const open = defineModel<boolean>("open", { required: true })
 const emit = defineEmits<{ changed: [] }>()
@@ -65,7 +68,15 @@ const { draft, hasChanges, discardChanges, confirmAndSave } = useDrawerEdits<Tic
 	() => props.ticketType && `ticket-type:${props.ticketType.name}`,
 )
 
-const isInvalid = computed(() => !!ticketTypeError(draft.value))
+const isGuarded = computed(() =>
+	needsPayouts(
+		Boolean(props.payouts?.paid_tickets_blocked),
+		draft.value,
+		Boolean(props.ticketType?.is_published),
+		savedValues.value,
+	),
+)
+const isInvalid = computed(() => !!ticketTypeError(draft.value) || isGuarded.value)
 
 // A price stops being editable once tickets sell in its currency.
 const soldCurrencies = computed(() =>
@@ -114,7 +125,11 @@ async function save(values: TicketTypeValues) {
 			:locked-currencies="soldCurrencies"
 			:disabled="!canWrite"
 			@category-created="emit('changed')"
-		/>
+		>
+			<template #under-price>
+				<PayoutsNeeded v-if="isGuarded" :payouts="payouts!" :event-id="event" />
+			</template>
+		</TicketTypeFields>
 
 		<DrawerSection title="Guests">
 			<TicketTypeRequestsLink v-if="canWrite" :event="event" :ticket-type="shownTicketType.title" />

@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { FormControl } from "frappe-ui"
-import { computed, useId } from "vue"
+import { computed, inject, useId } from "vue"
 
 import PayoutChoiceCards from "@/components/dashboard/payouts/PayoutChoiceCards.vue"
 import PhoneInput from "@/components/PhoneInput.vue"
-import { useInjectedPayoutOnboarding } from "@/composables/usePayoutOnboarding"
+import { payoutEmailHintKey, useInjectedPayoutOnboarding } from "@/composables/usePayoutOnboarding"
 import { indianStates, payoutBusinessTypes, payoutCategories } from "@/utils/payoutChoices"
 import { cleanPayoutText, type PayoutFieldKey, payoutFields } from "@/utils/payoutForm"
 
 const props = defineProps<{ field: PayoutFieldKey }>()
 const flow = useInjectedPayoutOnboarding()
+const emailHint = inject(payoutEmailHintKey, () => undefined)
 const id = useId()
 
 const definition = computed(() => payoutFields[props.field])
@@ -21,7 +22,11 @@ const cards = computed(() => {
 	return props.field === "category" ? payoutCategories() : undefined
 })
 const branch = computed(() => (props.field === "ifsc" && !error.value ? flow.state.branch : null))
-const help = computed(() => (branch.value ? "" : definition.value.help?.(flow.state.form)))
+const help = computed(() => {
+	if (branch.value) return ""
+	const hint = props.field === "email" ? emailHint() : undefined
+	return hint ?? definition.value.help?.(flow.state.form)
+})
 const inputMode = computed(() => {
 	if (props.field === "email") return "email"
 	return definition.value.accepts === "digits" ? "numeric" : undefined

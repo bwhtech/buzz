@@ -1,3 +1,6 @@
+from datetime import date, datetime
+
+from buzz.api.events.schemas import CurrencyAmount
 from buzz.api.schemas import APIResponse
 
 
@@ -36,3 +39,38 @@ class PayoutDetails(APIResponse):
 class BankBranch(APIResponse):
 	bank: str
 	branch: str
+
+
+class RemovalEvent(APIResponse):
+	name: str
+	title: str
+	is_published: bool
+	start_date: date | None
+	tickets_sold: int
+	# Still to be paid out to the account, and when the first of it goes.
+	money_on_hold: list[CurrencyAmount]
+	hold_until: datetime | None
+	open_requests: int
+
+
+class RemovalImpact(APIResponse):
+	# The events the removal closes.
+	events: list[RemovalEvent]
+	# Events it leaves open that still hold money or an open request.
+	other_events: list[RemovalEvent]
+	money_on_hold: list[CurrencyAmount]
+	open_requests: int
+
+
+class RemovalPreview(RemovalImpact):
+	remove_at: datetime
+
+
+class PayoutRemoval(RemovalImpact):
+	name: str
+	# Scheduled or Removed.
+	status: str
+	remove_at: datetime
+	account: PayoutAccount
+	# A new account in review, which replaces `account` once Active.
+	next_account: PayoutAccount | None

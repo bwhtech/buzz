@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button } from "frappe-ui"
+import { Button, Dropdown } from "frappe-ui"
 import { computed } from "vue"
 
 import PayoutAccountCard from "@/components/dashboard/payouts/PayoutAccountCard.vue"
@@ -8,8 +8,12 @@ import type { PayoutAccount } from "@/types"
 import { payoutFixes, type PayoutStepId } from "@/utils/payoutRequirements"
 import { ownerPayoutText } from "@/utils/payoutViews"
 
-const props = defineProps<{ account: PayoutAccount; checking?: boolean }>()
-const emit = defineEmits<{ fix: [step?: PayoutStepId]; review: []; check: [] }>()
+const props = defineProps<{ account: PayoutAccount; checking?: boolean; removable?: boolean }>()
+const emit = defineEmits<{ fix: [step?: PayoutStepId]; review: []; check: []; remove: [] }>()
+
+const menu = [
+	{ label: __("Remove Account"), icon: "lucide-trash-2", onClick: () => emit("remove") },
+]
 
 const fixes = computed(() => payoutFixes(props.account))
 const text = computed(() =>
@@ -24,13 +28,19 @@ const canCheck = computed(() => inReview.value || fixes.value.length > 0)
 <template>
 	<PayoutAccountCard
 		v-if="account.status === 'Active'"
+		class="account"
 		:status="account.status"
 		:gateway="account.gateway"
 		:text="text"
 		:bank="account.bank_name"
 		:last-four="account.bank_account_last4"
 	>
-		<Button :label="__('Review Details')" @click="emit('review')" />
+		<div class="flex gap-2">
+			<Button :label="__('Review Details')" @click="emit('review')" />
+			<Dropdown v-if="removable" :options="menu">
+				<Button variant="ghost" icon="lucide-ellipsis" :aria-label="__('Account actions')" />
+			</Dropdown>
+		</div>
 	</PayoutAccountCard>
 
 	<div v-else class="overflow-hidden rounded-5 border border-outline-gray-2">
@@ -94,3 +104,21 @@ const canCheck = computed(() => inReview.value || fixes.value.length > 0)
 		</ul>
 	</div>
 </template>
+
+<style scoped>
+/* The bank card slides up into its tray, so a new account is seen to arrive. */
+.account :deep(.art) {
+	animation: rise 420ms cubic-bezier(0.23, 1, 0.32, 1) 80ms backwards;
+}
+@keyframes rise {
+	from {
+		opacity: 0;
+		transform: translateY(40px);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.account :deep(.art) {
+		animation: none;
+	}
+}
+</style>

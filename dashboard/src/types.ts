@@ -1015,6 +1015,58 @@ export interface EventPayouts {
 	can_manage: boolean
 	// Null until the team submits its details.
 	status: PayoutStatus | null
+	// A paid ticket type cannot go on sale.
+	paid_tickets_blocked: boolean
+	// The team's payout account being removed, or already removed with no new one active.
+	removal: EventRemoval | null
+}
+
+export type RemovalStatus = "Scheduled" | "Removed"
+
+export interface EventRemoval {
+	status: RemovalStatus
+	remove_at: string
+	// Whether this event's registration is closed by it.
+	closes_event: boolean
+}
+
+export interface CurrencyAmount {
+	currency: string
+	amount: number
+}
+
+export interface RemovalEvent {
+	name: string
+	title: string
+	is_published: boolean
+	start_date: string | null
+	tickets_sold: number
+	money_on_hold: CurrencyAmount[]
+	// When the first of the money goes.
+	hold_until: string | null
+	open_requests: number
+}
+
+export interface RemovalImpact {
+	// The events the removal closes.
+	events: RemovalEvent[]
+	// Events it leaves open that still hold money or an open request.
+	other_events: RemovalEvent[]
+	money_on_hold: CurrencyAmount[]
+	open_requests: number
+}
+
+export interface RemovalPreview extends RemovalImpact {
+	remove_at: string
+}
+
+export interface PayoutRemoval extends RemovalImpact {
+	name: string
+	status: RemovalStatus
+	remove_at: string
+	account: PayoutAccount
+	// A new account, which replaces `account` once active.
+	next_account: PayoutAccount | null
 }
 
 export interface PayoutGateway {

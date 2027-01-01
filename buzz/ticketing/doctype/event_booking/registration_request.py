@@ -4,8 +4,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_to_date, cint, get_url, now_datetime
 
-from buzz.api.booking.exceptions import RequestAlreadyOpen, RequestNotOpen
-from buzz.payments import get_payment_link_for_booking
+from buzz.api.booking.exceptions import PayoutsRequiredToApprove, RequestAlreadyOpen, RequestNotOpen
+from buzz.payments import get_payment_link_for_booking, payouts_removed
 from buzz.permissions import can_add_guests_directly
 from buzz.ticketing.doctype.event_ticket_type.event_ticket_type import (
 	remaining_for,
@@ -105,6 +105,7 @@ class RegistrationRequest:
 			self.booking.status = "Confirmed"
 			self.booking.submit()
 			return
+		self.validate_payouts()
 		self.booking.status = "Payment Pending"
 		self.booking.save()
 		self.booking.hold_draft_tickets()
@@ -121,12 +122,18 @@ class RegistrationRequest:
 	def resend(self) -> None:
 		"""Email the payment link again. A lapsed offer is held again first, past capacity if need be."""
 		self.validate_is_payment_pending()
+		self.validate_payouts()
 		if not live_hold_expiry(self.booking.hold_token):
 			self.booking.flags.organizer_override = True
 			self.booking.flags.ignore_permissions = True
 			self.booking.save()
 			self.booking.hold_draft_tickets()
 		self.send_approved_email()
+
+	def validate_payouts(self) -> None:
+		"""No email goes out with a link that cannot be paid."""
+		if payouts_removed(self.booking.event):
+			PayoutsRequiredToApprove.throw()
 
 	def revoke(self) -> None:
 		"""Take back an approval the guest has not paid for; their seats go back on sale."""

@@ -95,6 +95,7 @@ class BuzzEvent(Document):
 		offline_acknowledgement_email_template: DF.Link | None
 		og_image: DF.AttachImage | None
 		payment_gateways: DF.Table[EventPaymentGateway]
+		payout_removal: DF.Link | None
 		payment_offer_hours: DF.Literal["24", "48", "72"]
 		proposal: DF.Link | None
 		registration_url: DF.Data | None
@@ -148,6 +149,7 @@ class BuzzEvent(Document):
 		self.validate_external_links()
 		self.validate_topics()
 		self.validate_split_opt_out()
+		self.keep_payout_removal()
 		self.set_time_zone_label()
 
 	def clear_unused_location(self):
@@ -241,6 +243,15 @@ class BuzzEvent(Document):
 			frappe.throw(
 				_("Only a System Manager can change Disable Split Payments."), frappe.PermissionError
 			)
+
+	def keep_payout_removal(self):
+		"""Only a payout account removal closes or opens sales, so a save cannot."""
+		# Locked, so a schedule or cancel running now is not overwritten with the old link.
+		self.payout_removal = (
+			None
+			if self.is_new()
+			else frappe.db.get_value("Buzz Event", self.name, "payout_removal", for_update=True)
+		)
 
 	def validate_dates(self):
 		self.validate_from_to_dates("start_date", "end_date")
@@ -560,6 +571,9 @@ def create_from_template(template_name: str, options: str, additional_fields: st
 			ticket_type.is_published = tt.is_published
 			ticket_type.max_tickets_available = tt.max_tickets_available
 			ticket_type.auto_unpublish_after = tt.auto_unpublish_after
+			# Better created off sale than not at all.
+			if ticket_type.starts_selling_paid() and ticket_type.lacks_payout_account():
+				ticket_type.is_published = 0
 			ticket_type.insert()
 
 	if options.get("add_ons"):

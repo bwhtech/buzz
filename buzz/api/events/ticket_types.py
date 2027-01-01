@@ -10,6 +10,7 @@ from buzz.api.events.schemas import (
 	AddOnItem,
 	CurrencyRevenue,
 	EventPayouts,
+	EventRemoval,
 	EventTicketTypes,
 	PaymentProviderItem,
 	TicketCategoryItem,
@@ -19,8 +20,8 @@ from buzz.api.events.schemas import (
 from buzz.api.events.services import get_event_doc, manageable_event, registration_link
 from buzz.api.events.taxes import team_tax_details
 from buzz.events.doctype.buzz_form.form_types import REGISTRATION_FORM_DOCTYPE, is_registration_closed
-from buzz.payments import get_payment_gateways_for_event
-from buzz.payouts import get_team_payout_account, split_payments_enabled
+from buzz.payments import get_payment_gateways_for_event, paid_tickets_blocked
+from buzz.payouts import get_team_payout_account, shown_removal, split_payments_enabled
 from buzz.permissions import can_view_transactions, event_section_permissions, team_role_of
 from buzz.ticketing.doctype.event_ticket_category.event_ticket_category import get_ordered_categories
 from buzz.ticketing.doctype.event_ticket_type.event_ticket_type import tickets_sold_by_currency
@@ -160,6 +161,17 @@ def event_payouts(event_doc) -> EventPayouts | None:
 		gateway=gateway,
 		can_manage=team_role_of(frappe.session.user, event_doc.team) == "Owner",
 		status=account and account.status,
+		paid_tickets_blocked=paid_tickets_blocked(event_doc),
+		removal=event_removal(event_doc, gateway),
+	)
+
+
+def event_removal(event_doc, gateway: str) -> EventRemoval | None:
+	removal = shown_removal(event_doc.team, gateway)
+	return removal and EventRemoval(
+		status=removal.status,
+		remove_at=removal.remove_at,
+		closes_event=event_doc.payout_removal == removal.name,
 	)
 
 

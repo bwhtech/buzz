@@ -2,15 +2,17 @@
 import { Button, ErrorMessage, toast, useNewDoc } from "frappe-ui"
 import { computed, ref, watch } from "vue"
 
+import PayoutsNeeded from "@/components/dashboard/payouts/PayoutsNeeded.vue"
 import SponsorshipDrawer from "@/components/dashboard/sponsorships/SponsorshipDrawer.vue"
 import { useEnabledCurrencies } from "@/data/currencies"
 import { useSetTicketTypeAccess } from "@/data/ticketTypes"
-import type { TicketCategoryItem } from "@/types"
+import type { EventPayouts, TicketCategoryItem } from "@/types"
 import { type TicketTypeAccess, accessChanged, withEventAccess } from "@/utils/approvalMode"
 import { serverErrorMessage } from "@/utils/serverError"
 import {
 	type TicketTypeValues,
 	blankTicketTypeValues,
+	needsPayouts,
 	ticketTypeDocValues,
 	ticketTypeError,
 } from "@/utils/ticketTypeForm"
@@ -25,6 +27,7 @@ const props = defineProps<{
 	category: string
 	categories: TicketCategoryItem[]
 	access: TicketTypeAccess
+	payouts?: EventPayouts | null
 }>()
 const open = defineModel<boolean>("open", { required: true })
 const emit = defineEmits<{ created: []; categoryCreated: [] }>()
@@ -36,7 +39,15 @@ const enabledCurrencies = useEnabledCurrencies()
 const blankValues = (category: string, currency: string) =>
 	withEventAccess(blankTicketTypeValues(category, currency), props.access)
 const draft = ref<TicketTypeValues>(blankValues("", DEFAULT_CURRENCY))
-const validationError = computed(() => ticketTypeError(draft.value))
+// A new ticket type goes on sale at once.
+const isGuarded = computed(() =>
+	needsPayouts(Boolean(props.payouts?.paid_tickets_blocked), draft.value, true),
+)
+const validationError = computed(
+	() =>
+		ticketTypeError(draft.value) ??
+		(isGuarded.value ? __("You can’t set a price yet. Enter 0 to make it free.") : null),
+)
 // Shown only after a create attempt, then live until the drawer reopens.
 const showValidationError = ref(false)
 
@@ -86,7 +97,11 @@ async function create() {
 			:categories="categories"
 			hideable
 			@category-created="emit('categoryCreated')"
-		/>
+		>
+			<template #under-price>
+				<PayoutsNeeded v-if="isGuarded" :payouts="payouts!" :event-id="event" />
+			</template>
+		</TicketTypeFields>
 
 		<template #footer>
 			<div class="flex w-full flex-wrap items-center justify-end gap-x-4 gap-y-2">
