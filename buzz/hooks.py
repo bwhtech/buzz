@@ -132,9 +132,13 @@ scheduler_events = {
 		"buzz.events.city_og_image.enqueue_all_cities",
 		"buzz.api.community_communications.automations.schedule_event_reminders",
 		"buzz.api.community_communications.automations.schedule_event_digests",
+		"buzz.email_log.keep_scheduled_emails",
 	],
 	"cron": {
-		"*/5 * * * *": ["buzz.api.community_communications.dispatcher.dispatch_due_communications"],
+		"*/5 * * * *": [
+			"buzz.api.community_communications.dispatcher.dispatch_due_communications",
+			"buzz.email_log.sync_statuses",
+		],
 		"0 1 * * *": [
 			"buzz.events.doctype.payout_account_removal.payout_account_removal.remove_due_accounts"
 		],
@@ -247,8 +251,13 @@ for _doctype in commentable_doctypes:
 		"buzz.subscriptions.delete_record_subscriptions"
 	)
 doc_events["Communication"] = {"after_insert": "buzz.comments.notify_team_of_email"}
+doc_events["User Invitation"] = {
+	"before_insert": "buzz.events.doctype.buzz_team_membership.buzz_team_membership.validate_invitation_before_mailing"
+}
 doc_events["OAuth Client"] = {"before_validate": "buzz.mcp.token_scope.open_to_every_user"}
-doc_events["Email Queue"] = {"after_insert": "buzz.playground.inbox.capture_email"}
+doc_events["Email Queue"] = {
+	"after_insert": ["buzz.email_log.log_queued_email", "buzz.playground.inbox.capture_email"]
+}
 doc_events.setdefault("Buzz Team", {})["after_insert"] = "buzz.playground.demo_data.seed_community_requests"
 doc_events["Buzz Team"]["on_trash"] = [
 	"buzz.events.doctype.community_follower.community_follower.delete_team_followers"
@@ -300,6 +309,7 @@ ignore_links_on_delete = [
 	"Buzz Notification Subscription",
 	"Buzz Notification Rule",
 	"Community Follower",
+	"Buzz Email Log",
 ]
 
 after_app_install = "buzz.install.after_app_install"
@@ -378,6 +388,7 @@ jinja = {
 		"buzz.islands.island_script",
 		"buzz.playground.playground_boot",
 		"buzz.www.site_header.buzz_navbar",
+		"buzz.www.discover.footer_cities",
 	],
 }
 
@@ -434,6 +445,7 @@ permission_query_conditions = {
 	"Buzz Team Settings": "buzz.permissions.team_query_conditions",
 	"Community Follower": "buzz.permissions.team_query_conditions",
 	"Community Communication": "buzz.permissions.team_query_conditions",
+	"Buzz Email Log": "buzz.events.doctype.buzz_email_log.buzz_email_log.get_permission_query_conditions",
 	"Additional Event Page": "buzz.permissions.derived_query_conditions",
 	"Buzz Coupon Code": "buzz.permissions.derived_query_conditions",
 	"Buzz Custom Field": "buzz.permissions.derived_query_conditions",
@@ -483,6 +495,7 @@ has_permission = {
 	"Hosted Payout": "buzz.permissions.team_has_permission",
 	"Community Follower": "buzz.permissions.team_has_permission",
 	"Community Communication": "buzz.permissions.team_has_permission",
+	"Buzz Email Log": "buzz.events.doctype.buzz_email_log.buzz_email_log.has_permission",
 	"Buzz Team Settings": "buzz.permissions.team_admin_has_permission",
 	"Additional Event Page": "buzz.permissions.derived_has_permission",
 	"Buzz Coupon Code": "buzz.permissions.derived_has_permission",
@@ -530,6 +543,12 @@ override_whitelisted_methods = {
 	f"frappe.desk.doctype.tag.tag.{_method}": f"buzz.api.tags.desk.{_method}"
 	for _method in ("add_tag", "add_tags", "remove_tag", "get_tags")
 }
+# AI apps connecting over MCP see Buzz's screen instead of Frappe's.
+override_whitelisted_methods["frappe.integrations.oauth2.authorize"] = "buzz.mcp.connect.authorize"
+# Frappe's invitation link joins on the first open. Buzz's opens a page that asks first.
+override_whitelisted_methods["frappe.core.api.user_invitation.accept_invitation"] = (
+	"buzz.api.teams.invite_links.open_invitation"
+)
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
@@ -588,6 +607,4 @@ auth_hooks = ["buzz.mcp.token_scope.confine_mcp_tokens"]
 
 # Automatically update python controller files with type annotations for this app.
 
-# default_log_clearing_doctypes = {
-# 	"Logging DocType Name": 30  # days to retain logs
-# }
+default_log_clearing_doctypes = {"Buzz Email Log": 90}

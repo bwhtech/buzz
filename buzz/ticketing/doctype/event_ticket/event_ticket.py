@@ -221,6 +221,8 @@ class EventTicket(Document):
 			recipients=self.attendee_email,
 			subject=f"Your ticket to {event.title} is cancelled.",
 			retry=2,
+			reference_doctype=self.doctype,
+			reference_name=self.name,
 		)
 
 

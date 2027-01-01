@@ -51,6 +51,9 @@ def create_personal_team_on_signup(doc, event=None):
 		"Buzz Settings", "create_personal_team_on_signup"
 	):
 		create_personal_team_for(doc.name)
+		# Owning the team writes the user's roles and username through another copy of this document.
+		# Frappe's sign-up and invitation accept save this one again, which fails while it is stale.
+		doc.reload()
 
 
 def personal_team_of(user: str) -> str | None:
@@ -59,8 +62,28 @@ def personal_team_of(user: str) -> str | None:
 
 
 def personal_team_owner(team: str) -> frappe._dict | None:
-	user = frappe.db.get_value("Buzz Team Membership", {"team": team, "team_role": "Owner"}, "user")
-	return frappe.db.get_value("User", user, ["full_name", "user_image", "username", "bio"], as_dict=True)
+	return personal_team_owners([team]).get(team)
+
+
+def personal_team_owners(teams: list[str]) -> dict[str, frappe._dict]:
+	"""Each personal team's owner, in one query however many teams there are."""
+	if not teams:
+		return {}
+	rows = frappe.get_all(
+		"Buzz Team Membership",
+		filters={"team": ["in", teams], "team_role": "Owner"},
+		fields=[
+			"team",
+			"user.full_name",
+			"user.user_image",
+			"user.username",
+			"user.bio",
+			"user.enabled",
+		],
+		order_by="creation asc",
+	)
+	# Newest last, so it wins when a team has two owners. A deleted user leaves a row with no name.
+	return {row.team: row for row in rows if row.full_name}
 
 
 def host_page_url(team: str | None) -> str | None:
@@ -70,10 +93,15 @@ def host_page_url(team: str | None) -> str | None:
 	row = frappe.db.get_value("Buzz Team", team, ["is_personal", "is_published", "route"], as_dict=True)
 	if not row:
 		return None
-	if row.is_personal:
-		owner = personal_team_owner(team)
-		return f"/@{owner.username}" if owner and owner.username and personal_teams_enabled() else None
-	return f"/{row.route}" if row.is_published and row.route else None
+	return team_page_url(row, personal_team_owner(team) if row.is_personal else None)
+
+
+def team_page_url(team: frappe._dict, owner: frappe._dict | None) -> str | None:
+	if team.is_personal:
+		# A disabled user has no profile page
+		has_profile = owner and owner.enabled and owner.username and personal_teams_enabled()
+		return f"/@{owner.username}" if has_profile else None
+	return f"/{team.route}" if team.is_published and team.route else None
 
 
 def fill_blank_username(user: str):

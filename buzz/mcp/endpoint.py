@@ -10,10 +10,10 @@ from werkzeug.exceptions import NotFound
 from werkzeug.wrappers import Request, Response
 
 from buzz.mcp.server import McpServer
-from buzz.mcp.token_scope import METHOD_PREFIXES
+from buzz.mcp.token_scope import MCP_ENDPOINT, METHOD_PREFIXES
 
 NO_LIMIT = 10**9
-HANDLE_PATHS = {f"{prefix}/buzz.mcp.endpoint.handle" for prefix in METHOD_PREFIXES}
+HANDLE_PATHS = {f"{prefix}/{MCP_ENDPOINT}" for prefix in METHOD_PREFIXES}
 
 
 def requests_per_minute() -> int:
@@ -23,7 +23,7 @@ def requests_per_minute() -> int:
 # Guests must reach the endpoint to get the 401 that starts an MCP client's OAuth flow.
 # nosemgrep: guest-whitelisted-method
 @frappe.whitelist(allow_guest=True, methods=["GET", "POST", "DELETE"])
-@rate_limit(endpoint="buzz.mcp.endpoint.handle", limit=requests_per_minute, seconds=60, user_based=True)
+@rate_limit(endpoint=MCP_ENDPOINT, limit=requests_per_minute, seconds=60, user_based=True)
 def handle() -> Response:
 	if not frappe.get_system_settings("enable_mcp"):
 		raise NotFound
@@ -33,7 +33,7 @@ def handle() -> Response:
 
 # MCP clients read this before signing in, to find where to authorize.
 # nosemgrep: guest-whitelisted-method
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 def resource_metadata() -> Response:
 	"""Frappe's protected resource metadata, with `resource` set to this endpoint as clients require."""
 	if not frappe.get_system_settings("enable_mcp") or not is_oauth_metadata_enabled("resource"):

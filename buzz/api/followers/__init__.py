@@ -109,7 +109,10 @@ def get_community_followers(
 	return services.community_followers(team, search, sort, page, page_length)
 
 
-@frappe.whitelist(allow_guest=True, methods=["GET", "POST"])  # nosemgrep: guest-whitelisted-method
+# No rate limit: mail providers send every reader's one-click POST from a few shared IPs, and the
+# signature is checked first.
+# nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET", "POST"], rate_limit=None)
 def email_unsubscribe(
 	team: str,
 	email: str | None = None,

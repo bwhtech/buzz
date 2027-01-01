@@ -61,6 +61,8 @@ class EventHostRef(APIResponse):
 	kind: Literal["manual", "team", "person", "email"] = "team"
 	status: Literal["Accepted", "Pending", "Declined"] = "Accepted"
 	url: str | None = None
+	# A manual co-host's own line, such as "Venue partner"
+	by_line: str | None = None
 	# Section -> View | Edit | None for a linked co-host; left empty on public pages.
 	access: dict[str, str | None] = Field(default_factory=dict)
 
@@ -131,6 +133,10 @@ class EventDetail(APIResponse):
 	meeting_link: str | None = None
 	is_published: bool
 	show_countdown: bool = False
+	show_guest_count: bool = False
+	# Only counted while the switch is on, for its preview line.
+	guest_count: int | None = None
+	external_registration_page: bool = False
 	# None once the event is over.
 	countdown: EventCountdown | None = None
 	primary_host: EventHostRef | None = None

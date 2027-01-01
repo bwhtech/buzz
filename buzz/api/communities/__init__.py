@@ -86,7 +86,7 @@ def submit_external_event(community: str, event: ExternalEvent) -> None:
 
 
 # nosemgrep: guest-whitelisted-method
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET"])
 @rate_limit(limit=60, seconds=60)
 def check_community_slug(slug: str) -> RouteAvailability:
 	return creation.slug_availability(slug)

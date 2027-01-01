@@ -1,0 +1,5 @@
+{# A small avatar: an image, else initials, else a person icon. Several overlap inside an .avatar-group. #}
+{% macro avatar(initials, image=None) %}{% autoescape true %}
+{%- if image %}<img class="event-avatar" src="{{ image }}" alt="">
+{%- else %}<span class="event-avatar">{% if initials %}{{ initials }}{% else %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>{% endif %}</span>
+{%- endif %}{% endautoescape %}{% endmacro %}

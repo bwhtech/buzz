@@ -289,6 +289,15 @@ class TestUpdateSupportEmail(CommunicationsTestCase):
 			frappe.db.get_value("Buzz Team Settings", self.team, "support_email"), "reply@example.com"
 		)
 
+	def test_clearing_it_stops_showing_it_on_event_pages(self):
+		BuzzTeamFactory.set_settings(
+			self.team, {"support_email": "reply@example.com", "show_support_email": 1}
+		)
+		with self.set_user(self.owner):
+			update_support_email(self.event, "")
+
+		self.assertFalse(frappe.db.get_value("Buzz Team Settings", self.team, "show_support_email"))
+
 	def test_a_manager_cannot(self):
 		with self.set_user(self.manager), self.assertRaises(CannotEditTeam):
 			update_support_email(self.event, "reply@example.com")

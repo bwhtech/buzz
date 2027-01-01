@@ -29,9 +29,22 @@ MANAGED_FRAPPE_ROLES = set(TEAM_ROLE_TO_FRAPPE_ROLE.values())
 def on_invitation_accepted(invitation: "UserInvitation", user: "User", user_inserted: bool) -> None:
 	"""Turn an accepted `User Invitation` into a team membership.
 
-	Every accepted invitation routes through here, whoever created it, so the inviter's
-	authority is checked here rather than at invite time.
+	Checked again here: the inviter may have lost their authority since they sent it.
 	"""
+	validate_team_invitation(invitation)
+	upsert_membership(invitation.buzz_team, user.name, invitation.buzz_team_role)
+
+
+def validate_invitation_before_mailing(invitation: "UserInvitation", event: str | None = None) -> None:
+	"""A new invitation is inserted before it is mailed, whether it comes from the dashboard, Desk or the API.
+
+	One that could not be accepted is refused here, so nobody is mailed a link that only shows an error.
+	"""
+	if invitation.app_name == "buzz":
+		validate_team_invitation(invitation)
+
+
+def validate_team_invitation(invitation: "UserInvitation") -> None:
 	team, team_role = invitation.buzz_team, invitation.buzz_team_role
 	if not team or not team_role:
 		frappe.throw(_("This invitation is not linked to a team."))
@@ -42,13 +55,13 @@ def on_invitation_accepted(invitation: "UserInvitation", user: "User", user_inse
 	if team_role == INTEGRATION_ROLE:
 		frappe.throw(_("An invitation cannot grant the Integration role."))
 
-	# Same rule as invite time, so a System Manager's invitation can be accepted too.
+	if frappe.db.get_value("Buzz Team", team, "is_personal"):
+		frappe.throw(_("A personal team has only its owner as a member."))
+
 	if not can_manage_members(team, invitation.invited_by):
 		frappe.throw(
 			_("{0} cannot invite members to this team.").format(get_user_display_id(invitation.invited_by))
 		)
-
-	upsert_membership(team, user.name, team_role)
 
 
 def upsert_membership(team: str, user: str, team_role: str) -> bool:

@@ -3,6 +3,7 @@ from frappe import _
 from frappe.desk.notifications import extract_mentions
 from frappe.utils import flt, get_email_addresses, get_fullname, get_url, strip_html
 
+from buzz.email_log import without_email_log
 from buzz.permissions import has_team_access, team_members
 from buzz.subscriptions import Subscriptions, notify_users
 
@@ -151,16 +152,17 @@ def notify_mentioned_members(comment, members: list[str] | None = None) -> set[s
 	)
 	# Administrator is on teams too, but its address is a placeholder.
 	if recipients := sorted(get_email_addresses(set(email_users) - set(frappe.STANDARD_USERS))):
-		frappe.sendmail(
-			recipients=recipients,
-			subject=subject,
-			template="comment_mention",
-			args={**args, "button_url": link, "button_label": _("Open in Buzz")},
-			raw_html=True,
-			add_css=False,
-			reference_doctype=comment.reference_doctype,
-			reference_name=comment.reference_name,
-		)
+		with without_email_log():
+			frappe.sendmail(
+				recipients=recipients,
+				subject=subject,
+				template="comment_mention",
+				args={**args, "button_url": link, "button_label": _("Open in Buzz")},
+				raw_html=True,
+				add_css=False,
+				reference_doctype=comment.reference_doctype,
+				reference_name=comment.reference_name,
+			)
 	return mentioned
 
 

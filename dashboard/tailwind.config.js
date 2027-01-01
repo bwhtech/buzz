@@ -15,6 +15,7 @@ export default {
 	],
 	theme: {
 		extend: {
+			transitionTimingFunction: { "out-quint": "var(--ease-out)" },
 			fontFamily: {
 				display: ['"League Gothic"', '"Arial Narrow"', "sans-serif"],
 			},

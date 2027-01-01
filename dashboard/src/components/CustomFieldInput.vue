@@ -280,7 +280,7 @@ const linkFieldOptions = computed(() => {
 function validateImageFile(file: File) {
 	const validTypes = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/svg+xml"]
 	if (!validTypes.includes(file.type)) {
-		return __("Please upload a valid image file (JPEG, PNG, GIF, WebP, SVG)")
+		return __("Upload a JPEG, PNG, GIF, WebP or SVG image")
 	}
 }
 </script>

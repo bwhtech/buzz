@@ -99,7 +99,7 @@ function onDuration() {
 			/>
 			<!-- Stays in the tab order while playing, so the keyboard can pause; shows on focus. -->
 			<button
-				class="absolute inset-0 m-auto flex size-12 items-center justify-center rounded-full bg-surface-gray-9/70 text-ink-white transition-[transform,opacity] duration-150 ease-out active:scale-95 focus-visible:outline-none focus-visible:focus-ring"
+				class="absolute inset-0 m-auto flex size-12 items-center justify-center rounded-full bg-surface-gray-9/70 text-ink-base transition-[transform,opacity] duration-150 ease-out active:scale-95 focus-visible:outline-none focus-visible:focus-ring"
 				:class="{ 'opacity-0 focus-visible:opacity-100': !paused }"
 				:aria-label="paused ? (ended ? __('Replay') : __('Play')) : __('Pause')"
 				@click="toggle"

@@ -8,10 +8,10 @@
 			<div class="bg-surface-green-1 border border-outline-green-1 rounded-6 p-8">
 				<LucideCheckCircle class="w-16 h-16 text-ink-green-6 mx-auto mb-4" />
 				<h2 class="text-ink-green-6 text-2xl-semibold mb-2">
-					{{ __("Thank you for your interest!") }}
+					{{ __("Interest registered") }}
 				</h2>
 				<p class="text-ink-green-6">
-					{{ __("We have registered your interest and will be in touch soon.") }}
+					{{ __("The organizer has your name and email.") }}
 				</p>
 			</div>
 		</div>
@@ -33,7 +33,7 @@
 				:loading="registerResource.loading"
 				@click="registerInterest"
 			>
-				{{ __("Register") }}
+				{{ __("Register interest") }}
 			</Button>
 
 			<ErrorMessage v-if="errorMessage" class="mt-4 text-center" :message="errorMessage" />
@@ -105,7 +105,8 @@ const registerResource = useCall<unknown, { campaign: string }>({
 		errorMessage.value = null
 	},
 	onError: (err) => {
-		errorMessage.value = serverErrorMessage(err) || __("Failed to register interest")
+		errorMessage.value =
+			serverErrorMessage(err) || __("Could not register your interest. Try again.")
 	},
 })
 

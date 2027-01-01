@@ -11,7 +11,7 @@
 	{% from "buzz/templates/event_page/discover_card.html" import discover_card with context %}
 	{% from "buzz/templates/event_page/community_card.html" import community_card with context %}
 
-	{% macro event_count(count) %}{% if count == 1 %}{{ _("1 event") }}{% else %}{{ _("{0} events").format(count) }}{% endif %}{% endmacro %}
+	{% from "buzz/templates/event_page/event_count.html" import event_count with context %}
 
 	{% macro section_header(heading, url=None) %}
 	<div class="section-header">

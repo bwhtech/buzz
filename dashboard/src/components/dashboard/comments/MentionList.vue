@@ -73,8 +73,8 @@ defineExpose({ onKeyDown })
 .mention-list {
 	transform-origin: bottom left;
 	transition:
-		opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 150ms var(--ease-out),
+		transform 150ms var(--ease-out);
 }
 
 @starting-style {

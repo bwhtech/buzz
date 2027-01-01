@@ -62,7 +62,7 @@ const paused = computed(
 						<span
 							v-for="(item, position) in whatsNewEntries"
 							:key="item.id"
-							class="relative h-1 overflow-hidden rounded-full bg-surface-gray-4 transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
+							class="relative h-1 overflow-hidden rounded-full bg-surface-gray-4 transition-[width] duration-200 ease-out-quint"
 							:class="position === index ? 'w-3' : 'w-1'"
 						>
 							<span
@@ -101,7 +101,7 @@ const paused = computed(
 <style scoped>
 .whats-new-card {
 	transition:
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 160ms var(--ease-out),
 		background-color 150ms ease;
 }
 .whats-new-card:active {
@@ -109,7 +109,7 @@ const paused = computed(
 }
 .dismiss {
 	transition:
-		transform 120ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 120ms var(--ease-out),
 		background-color 150ms ease,
 		color 150ms ease;
 }
@@ -129,8 +129,8 @@ const paused = computed(
 /* Arrives a beat after the sidebar, so it doesn't land with the page; leaves faster. */
 .card-enter-active {
 	transition:
-		opacity 300ms cubic-bezier(0.23, 1, 0.32, 1) 300ms,
-		transform 300ms cubic-bezier(0.23, 1, 0.32, 1) 300ms;
+		opacity 300ms var(--ease-out) 300ms,
+		transform 300ms var(--ease-out) 300ms;
 }
 .card-leave-active {
 	transition:
@@ -154,9 +154,9 @@ const paused = computed(
 }
 .swap-enter-active {
 	transition:
-		opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
-		filter 200ms cubic-bezier(0.23, 1, 0.32, 1);
+		opacity 200ms var(--ease-out),
+		transform 200ms var(--ease-out),
+		filter 200ms var(--ease-out);
 }
 .swap-leave-to {
 	opacity: 0;

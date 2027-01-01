@@ -2,8 +2,9 @@ import frappe
 from frappe import _
 from frappe.permissions import ALL_USER_ROLE
 
+MCP_ENDPOINT = "buzz.mcp.endpoint.handle"
 MCP_METHODS = {
-	"buzz.mcp.endpoint.handle",
+	MCP_ENDPOINT,
 	"buzz.mcp.endpoint.resource_metadata",
 	"frappe.integrations.oauth2.openid_profile",
 }

@@ -25,7 +25,10 @@
 				</div>
 			</RadioGroup>
 		</template>
-		<p class="flex items-center gap-1.5 pt-1.5 text-xs text-ink-gray-5">
+		<p
+			v-if="!selected || !offlineGateways.includes(selected)"
+			class="flex items-center gap-1.5 pt-1.5 text-xs text-ink-gray-5"
+		>
 			<LucideLock class="size-3" />
 			{{ __("Payments are encrypted and handled by the payment provider.") }}
 		</p>

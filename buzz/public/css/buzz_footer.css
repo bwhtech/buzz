@@ -1,43 +1,55 @@
 /* The Buzz Footer web template. Any website page can render it, and Frappe's own pages carry
    none of the Buzz theme tokens, so each token falls back to a light value. */
 .buzz-footer {
-	--footer-ink: var(--ink-muted, #7c7c7c);
-	--footer-ink-strong: var(--ink-strong, #171717);
+	--footer-ground: var(--page-bg, #ffffff);
+	--footer-ink-strong: var(--ink-title, #171717);
+	--footer-ink: color-mix(in oklab, var(--footer-ink-strong) 72%, var(--footer-ground));
+	--footer-wash: color-mix(in oklab, var(--footer-ink-strong) 7%, transparent);
+	--footer-gap: 64px;
+	--footer-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--footer-arrow: "→";
+	--footer-forward: 1;
 
-	display: flex;
-	flex-direction: column;
-	gap: 64px;
-	width: min(var(--page-width, 1024px), 100% - 32px);
-	margin: 32px auto 0;
-	padding: 32px 8px 24px;
-	border-top: 1px solid var(--border, #ededed);
+	width: 100%;
+	background: var(--footer-ground);
 	color: var(--footer-ink);
-	font-size: 13px;
-	line-height: 1.57;
+	font-size: 14px;
+	line-height: 1.5;
+	letter-spacing: normal;
 }
 
-.buzz-footer-main {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-	gap: 32px;
+[dir="rtl"] .buzz-footer {
+	--footer-arrow: "←";
+	--footer-forward: -1;
+}
+
+.buzz-footer-content {
+	display: flex;
+	flex-direction: column;
+	gap: var(--footer-gap);
+	max-width: 1240px;
+	margin-inline: auto;
+	padding: 80px clamp(16px, 4vw, 40px) 20px;
 }
 
 .buzz-footer-about {
 	display: flex;
 	flex-direction: column;
-	align-items: flex-start;
-	gap: 12px;
+	align-items: center;
+	gap: 10px;
+	text-align: center;
 }
 
 .buzz-footer-logo {
+	display: block;
 	width: auto;
-	height: 24px;
+	height: 32px;
 }
 
-/* The bundled wordmark as a shape, in the footer's muted ink. */
+/* The bundled wordmark as a shape, in the footer's strong ink. */
 span.buzz-footer-logo {
 	aspect-ratio: 313 / 244;
-	background-color: currentColor;
+	background-color: var(--footer-ink-strong);
 	mask: url("/assets/buzz/images/buzz-logo-no-bg.svg") center / contain no-repeat;
 }
 
@@ -50,26 +62,29 @@ span.buzz-footer-logo {
 .buzz-footer-address {
 	max-width: 28ch;
 	margin: 0;
+	text-wrap: balance;
 	white-space: pre-line;
 }
 
 .buzz-footer-groups {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-	gap: 24px;
+	grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+	gap: 28px 20px;
 }
 
 .buzz-footer-group-label {
-	margin: 0 0 10px;
+	margin: 0 0 12px;
 	color: var(--footer-ink-strong);
 	font-size: 13px;
 	font-weight: 500;
+	line-height: 1.5;
 }
 
 .buzz-footer-groups ul {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
+	align-items: flex-start;
+	gap: 14px;
 	margin: 0;
 	padding: 0;
 	list-style: none;
@@ -80,15 +95,17 @@ span.buzz-footer-logo {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: 4px 16px;
+	gap: 8px 16px;
+	font-size: 13px;
 }
 
 .buzz-footer-end {
-	margin-left: auto;
+	margin-inline-start: auto;
 }
 
-.buzz-footer a {
+.buzz-footer-content a {
 	display: flex;
+	align-items: center;
 	color: inherit;
 	text-decoration: none;
 	transition: color 150ms ease;
@@ -105,40 +122,115 @@ span.buzz-footer-logo {
 	stroke-linejoin: round;
 }
 
-.buzz-footer-back-to-top {
-	align-items: center;
-	gap: 6px;
+/* An arrow slides in and nudges the label along */
+.buzz-footer-groups a::before {
+	content: var(--footer-arrow) / "";
+	width: 0;
+	opacity: 0;
+	transform: translateX(calc(-6px * var(--footer-forward)));
+	transition:
+		opacity 160ms ease,
+		transform 220ms var(--footer-ease-out);
 }
 
-.buzz-footer-back-to-top svg {
+.buzz-footer-groups a span {
+	transition: transform 220ms var(--footer-ease-out);
+}
+
+.buzz-footer-theme {
+	display: flex;
+	gap: 2px;
+	padding: 2px;
+	border-radius: 999px;
+	background: var(--footer-wash);
+}
+
+.buzz-footer-theme button {
+	display: grid;
+	place-items: center;
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	background: none;
+	color: inherit;
+	cursor: pointer;
+}
+
+.buzz-footer-theme button[aria-pressed="true"] {
+	background: var(--footer-ink-strong);
+	color: var(--footer-ground);
+}
+
+.buzz-footer :is(.buzz-footer-theme, .buzz-footer-back-to-top) svg {
 	width: 14px;
 	height: 14px;
 }
 
+.buzz-footer-back-to-top {
+	gap: 5px;
+}
+
+.buzz-footer-back-to-top svg {
+	transition: transform 200ms var(--footer-ease-out);
+}
+
+.buzz-footer-content :is(a, button):focus-visible {
+	border-radius: 4px;
+	outline: 2px solid var(--footer-ink-strong);
+	outline-offset: 3px;
+}
+
 @media (max-width: 640px) {
-	.buzz-footer-main {
-		grid-template-columns: 1fr;
+	.buzz-footer-content {
+		padding-top: 36px;
 	}
 
 	.buzz-footer-end {
-		margin-left: 0;
+		margin-inline-start: 0;
 	}
 }
 
 @media (pointer: coarse) {
-	.buzz-footer a {
+	.buzz-footer-content a {
 		min-height: 44px;
-		align-items: center;
 	}
 
 	.buzz-footer-groups ul {
 		gap: 0;
 	}
+
+	.buzz-footer-theme button {
+		width: 36px;
+		height: 36px;
+	}
 }
 
 /* Touch devices fire hover on tap, so hover styles only apply to real pointers. */
 @media (hover: hover) and (pointer: fine) {
-	.buzz-footer a:hover {
+	.buzz-footer-content a:hover {
 		color: var(--footer-ink-strong);
+	}
+
+	.buzz-footer-groups a:hover::before {
+		opacity: 1;
+		transform: none;
+	}
+
+	.buzz-footer-groups a:hover span {
+		transform: translateX(calc(1.25em * var(--footer-forward)));
+	}
+
+	.buzz-footer-back-to-top:hover svg {
+		transform: translateY(-3px);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.buzz-footer-groups a::before,
+	.buzz-footer-groups a span,
+	.buzz-footer-back-to-top svg {
+		transition: none;
 	}
 }

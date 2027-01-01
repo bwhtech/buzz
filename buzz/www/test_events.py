@@ -230,6 +230,22 @@ class TestDiscoverSections(IntegrationTestCase):
 		self.assertIn(self.event, {card["route"] for card in cards})
 		self.assertTrue(all(title.lower() in card["title"].lower() for card in cards))
 
+	def test_all_events_lists_an_event_without_a_team(self):
+		title = f"Hostless {frappe.generate_hash(length=8)}"
+		event = BuzzEventFactory.create(title=title, start_date=add_days(today(), 7))
+		# Team is mandatory now, so only events from before that can lack one.
+		event.db_set("team", None)
+
+		context = AllEvents(query=title).as_context()
+		cards = [card for day in context["upcoming_days"] for card in day["events"]]
+		html = frappe.render_template(
+			"{% from 'buzz/templates/event_page/timeline.html' import event_card %}{{ event_card(event) }}",
+			{"event": cards[0]},
+		)
+
+		self.assertEqual([(card["title"], card["host_names"]) for card in cards], [(title, "")])
+		self.assertNotIn("buzz-event-card-host", html)
+
 	def test_all_events_pages_link_to_each_other(self):
 		with patch.object(AllEvents, "rows", [frappe._dict()] * (PAGE_LENGTH + 1)):
 			self.assertTrue(AllEvents(query="x", page=2).has_next)

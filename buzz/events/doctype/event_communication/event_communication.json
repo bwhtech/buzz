@@ -11,6 +11,7 @@
   "column_break_recipients",
   "filters",
   "recipient_count",
+  "email_stats",
   "message_section",
   "subject",
   "message",
@@ -56,6 +57,15 @@
    "read_only": 1
   },
   {
+   "description": "Totals of the email logs already deleted.",
+   "fieldname": "email_stats",
+   "fieldtype": "JSON",
+   "hidden": 1,
+   "label": "Email Stats",
+   "no_copy": 1,
+   "read_only": 1
+  },
+  {
    "fieldname": "message_section",
    "fieldtype": "Section Break",
    "label": "Message"
@@ -87,7 +97,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-05 12:00:00.000000",
+ "modified": "2026-12-24 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Event Communication",

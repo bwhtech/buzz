@@ -10,7 +10,9 @@ export class EventProposalPage {
 	constructor(page: Page) {
 		this.page = page
 		this.form = page.locator("form")
-		this.submitButton = page.locator('button[type="submit"]').filter({ hasText: /^Submit$/ })
+		this.submitButton = page
+			.locator('button[type="submit"]')
+			.filter({ hasText: /^Submit proposal$/ })
 		this.successBanner = page.locator(".bg-surface-green-1")
 		this.notFoundBanner = page.locator(".bg-surface-amber-1")
 	}
@@ -74,7 +76,7 @@ export class EventProposalPage {
 		await expect(this.page.getByRole("heading", { name: "Login Required" })).toBeVisible({
 			timeout: 15000,
 		})
-		await expect(this.page.getByText("Please log in to submit a proposal.")).toBeVisible()
+		await expect(this.page.getByText("Log in to submit a proposal.")).toBeVisible()
 	}
 
 	async submit(): Promise<void> {

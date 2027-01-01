@@ -142,7 +142,7 @@ watch(
 const onScanSuccess = (decodedText: string) => {
 	const ticketId = extractTicketId(decodedText)
 	if (!ticketId) {
-		toast.error(__("Invalid QR code format"))
+		toast.error(__("This isn't a ticket QR code"))
 		return
 	}
 

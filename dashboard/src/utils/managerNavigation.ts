@@ -14,6 +14,8 @@ export type ManagerNavItem = {
 	// A count beside the label, and a dot when it needs attention.
 	count?: number
 	dot?: boolean
+	// Place in the phone's bottom bar; items without one follow in sidebar order.
+	mobileOrder?: number
 }
 
 // /discover is a site page outside the dashboard router; it opens in a new tab so the dashboard stays put.
@@ -74,15 +76,28 @@ function eventItems(
 ): ManagerNavItem[] {
 	const event = `/manage/events/${eventId}`
 	const items: ManagerNavItem[] = [
-		{ label: "Overview", icon: "lucide-house", to: `${event}/overview`, section: "details" },
+		{
+			label: "Overview",
+			icon: "lucide-house",
+			to: `${event}/overview`,
+			section: "details",
+			mobileOrder: 1,
+		},
 		// View opens the details page with its fields locked.
-		{ label: "Details", icon: "lucide-receipt-text", to: `${event}/details`, section: "details" },
+		{
+			label: "Details",
+			icon: "lucide-receipt-text",
+			to: `${event}/details`,
+			section: "details",
+			mobileOrder: 2,
+		},
 		{
 			label: "Tickets",
 			icon: "lucide-ticket",
 			to: `${event}/tickets`,
 			section: "ticketing",
 			group: "Registration",
+			mobileOrder: 4,
 		},
 		{
 			label: "Payments",
@@ -111,6 +126,7 @@ function eventItems(
 			to: `${event}/guests`,
 			section: "guests",
 			group: "Attendees",
+			mobileOrder: 3,
 		},
 		{
 			label: "Approvals",
@@ -212,6 +228,12 @@ export function navigationGroups(items: ManagerNavItem[]): ManagerNavGroup[] {
 		else groups.push({ label: item.group, items: [item] })
 	}
 	return groups
+}
+
+/** The items in bottom bar order: the ones a phone puts first, then the rest as they were. */
+export function mobileNavigation(items: ManagerNavItem[]): ManagerNavItem[] {
+	const order = (item: ManagerNavItem) => item.mobileOrder ?? Number.MAX_SAFE_INTEGER
+	return items.toSorted((a, b) => order(a) - order(b))
 }
 
 export function managerNavigation(context: NavigationContext): ManagerNavItem[] {

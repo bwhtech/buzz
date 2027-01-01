@@ -207,7 +207,9 @@ class EventTimeline:
 			"url": f"/events/{event.route}",
 			"image": event.card_image or event.banner_image,
 			"time": format_time(event.start_time),
-			"host_names": ", ".join([event.host_name, *self.co_host_names.get(str(event.name), [])]),
+			"host_names": ", ".join(
+				name for name in [event.host_name, *self.co_host_names.get(str(event.name), [])] if name
+			),
 			"host_logo": event.host_logo,
 			"place": _("Online") if is_online else event.venue_name or _("Venue to be announced"),
 			"is_online": is_online,

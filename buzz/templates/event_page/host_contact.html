@@ -1,0 +1,11 @@
+{# The hosting team's address, as a link and a copy button. Never shown as text. #}
+{% autoescape true %}
+<div class="host-contact">
+	<a class="host-contact-link" href="{{ host_contact.url }}" aria-label="{{ _('Questions? Email us') }}, {{ hosts[0].label }}">{{ _("Questions? Email us") }}</a>
+	<button type="button" class="es-button host-contact-copy" data-variant="ghost" data-size="sm" data-icon-button="true" data-action="copy-email" data-email="{{ host_contact.email }}" data-done-label="{{ _('Copied') }}" data-failed-label="{{ _('Could not copy. Use the email link instead.') }}" aria-label="{{ _('Copy the email address of {0}').format(hosts[0].label) }}">
+		<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+		<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+	</button>
+	<span class="host-contact-status" role="status"></span>
+</div>
+{% endautoescape %}

@@ -56,7 +56,7 @@
 					</button>
 				</div>
 				<Button variant="solid" class="w-full" type="submit" :loading="session.login.loading">
-					{{ __("Login") }}
+					{{ __("Log In") }}
 				</Button>
 			</template>
 
@@ -71,7 +71,7 @@
 
 				<template v-if="login_context?.login_with_email_link">
 					<Button variant="subtle" class="w-full" type="button" @click="switchView('email-link')">
-						{{ __("Login with Email Link") }}
+						{{ __("Log In with Email Link") }}
 					</Button>
 				</template>
 			</template>
@@ -124,7 +124,7 @@
 					class="font-medium text-ink-gray-7 hover:text-ink-gray-9"
 					@click="switchView('login')"
 				>
-					{{ __("Login") }}
+					{{ __("Log In") }}
 				</button>
 			</div>
 		</form>
@@ -135,7 +135,7 @@
 			@submit.prevent="handleForgotPassword"
 		>
 			<p class="text-sm text-ink-gray-5">
-				{{ __("Enter your email address and we'll send you a link to reset your password.") }}
+				{{ __("We'll email you a link to set a new password.") }}
 			</p>
 			<FormControl
 				type="email"
@@ -150,7 +150,7 @@
 				type="submit"
 				:loading="forgot_password_resource.loading"
 			>
-				{{ __("Reset Password") }}
+				{{ __("Send Reset Link") }}
 			</Button>
 			<div class="text-center">
 				<button
@@ -169,7 +169,7 @@
 			@submit.prevent="handleEmailLink"
 		>
 			<p class="text-sm text-ink-gray-5">
-				{{ __("We'll send you a one-time login link to your email address.") }}
+				{{ __("We'll email you a one-time login link.") }}
 			</p>
 			<FormControl
 				type="email"

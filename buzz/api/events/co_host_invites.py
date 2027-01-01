@@ -51,7 +51,7 @@ def invite_co_host(event: str, email: str, sections: dict) -> EventHostRef:
 
 
 # nosemgrep: guest-whitelisted-method
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist(allow_guest=True, methods=["GET"])
 @rate_limit(limit=20, seconds=60)
 def get_co_host_invite(key: str) -> CoHostInvite:
 	return invitation_details(key)

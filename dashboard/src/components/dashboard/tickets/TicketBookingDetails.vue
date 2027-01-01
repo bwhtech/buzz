@@ -19,9 +19,9 @@ const accordionItems = [{ value: "booking", title: "Booking Details" }]
 
 const OFFLINE_PENDING_NOTICE = {
 	theme: "amber",
-	title: "Payment Confirmation Pending",
+	title: "Payment not verified yet",
 	description:
-		"Your booking is confirmed subject to verifying the offline payment details. You will be notified once payment is verified.",
+		"The organizer is checking your offline payment. We'll email you when your booking is confirmed.",
 } as const
 
 // A registration request's state, with Pay now once a paid request is approved.

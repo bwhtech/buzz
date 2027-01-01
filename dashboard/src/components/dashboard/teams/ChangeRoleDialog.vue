@@ -21,12 +21,10 @@ const only = computed(() => (props.members.length === 1 ? props.members[0] : nul
 
 const name = computed(() => only.value?.full_name || only.value?.email || only.value?.user || "")
 
-const description = computed(() =>
+const title = computed(() =>
 	only.value
-		? __("{0} keeps their place on the team, with a different set of permissions.", [name.value])
-		: __("All {0} keep their place on the team, with a different set of permissions.", [
-				props.members.length,
-			]),
+		? __("Change role for {0}", [name.value])
+		: __("Change role for {0} members", [props.members.length]),
 )
 
 // The panel's role legend explains the roles; this only guards a pointless save.
@@ -72,10 +70,8 @@ async function submit() {
 </script>
 
 <template>
-	<Dialog v-model="isOpen" :title="__('Change role')">
+	<Dialog v-model="isOpen" :title="title">
 		<div class="space-y-3">
-			<p class="text-base text-ink-gray-5">{{ description }}</p>
-
 			<FormControl
 				v-model="role"
 				type="select"
@@ -90,7 +86,7 @@ async function submit() {
 			<div class="flex gap-2">
 				<Button
 					variant="solid"
-					:label="__('Save')"
+					:label="__('Change role')"
 					:loading="changeRoles.loading"
 					:disabled="unchanged"
 					@click="submit"

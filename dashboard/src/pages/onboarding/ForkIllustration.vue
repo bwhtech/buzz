@@ -45,7 +45,7 @@ const crowd = ["A", "B", "C", "D"]
 
 <style scoped>
 .lift {
-	transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: transform 240ms var(--ease-out);
 }
 .illustration[data-active] .lift {
 	transform: translateY(-3px) scale(1.04);

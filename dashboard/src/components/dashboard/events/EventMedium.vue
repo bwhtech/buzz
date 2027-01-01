@@ -128,7 +128,10 @@ const copyLink = () => copyToClipboard(meetingLink.value, "Meeting link copied")
 
 		<Dialog v-model="isDialogOpen" title="Convert to a virtual event" :actions="actions">
 			<div class="space-y-3">
-				<p class="text-p-base text-ink-gray-7">Guests join online, and the venue is removed.</p>
+				<p class="text-p-base text-ink-gray-7">
+					Guests join online, and the venue is removed. If the event is published and not over yet,
+					everyone with a ticket gets an email about the change.
+				</p>
 				<VirtualMeetingOptions
 					v-if="zoomAvailable"
 					v-model:choice="choice"

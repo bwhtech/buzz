@@ -4,7 +4,7 @@ import frappe
 from frappe.apps import get_default_path
 from frappe.tests import IntegrationTestCase
 
-from buzz.api.teams import get_team_overview, invite_members, resend_invite, retract_invite
+from buzz.api.teams import change_roles, get_team_overview, invite_members, resend_invite, retract_invite
 from buzz.api.teams.exceptions import (
 	CannotGrantOwnership,
 	CannotManageMembers,
@@ -208,6 +208,21 @@ class TestInviteActions(InvitationTestCase):
 		self.assertEqual(after.status, "Pending")
 		# The plaintext key only ever exists in the mail, so a new hash is the proof.
 		self.assertNotEqual(after.key, before.key)
+
+	def test_a_resent_invitation_works_after_the_first_inviter_is_demoted(self):
+		team, owner = self.create_team_and_owner("resend-owner2@example.com")
+		admin = self.create_user("resend-admin@example.com")
+		self.add_member(team, admin, "Admin")
+		with self.set_user(admin):
+			invite_members(team, [{"email": "resend-me2@example.com", "team_role": "Viewer"}])
+		change_roles(team, [admin], "Manager")
+
+		with self.set_user(owner):
+			resend_invite(team, "resend-me2@example.com")
+		invitation = frappe.get_last_doc("User Invitation", {"email": "resend-me2@example.com"})
+		invitation.accept(ignore_permissions=True)
+
+		self.assertTrue(frappe.db.exists("Buzz Team Membership", {"team": team, "user": invitation.user}))
 
 	def test_retracting_cancels_the_invitation_and_drops_it_from_the_overview(self):
 		team, owner = self.create_team_with_invite("retract-owner@example.com", "retract-me@example.com")

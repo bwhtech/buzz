@@ -18,15 +18,13 @@ const submitter = () => props.request?.submitter_name || __("The submitter")
 	<Dialog v-model="isOpen" :title="__('Reject {0}?', [request?.event_title || ''])">
 		<div class="space-y-3">
 			<p class="text-base text-ink-gray-5">
-				{{ __("It stays off your calendar. {0} gets an email with your reason.", [submitter()]) }}
+				{{
+					__("It stays off your calendar. {0} gets an email, with your reason if you add one.", [
+						submitter(),
+					])
+				}}
 			</p>
-			<Textarea
-				v-model="reason"
-				:label="__('Reason')"
-				:placeholder="__('Write your reason for rejection')"
-				:rows="3"
-				maxlength="500"
-			/>
+			<Textarea v-model="reason" :label="__('Reason (optional)')" :rows="3" maxlength="500" />
 		</div>
 
 		<template #actions="{ close }">

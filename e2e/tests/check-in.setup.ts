@@ -17,6 +17,7 @@ import {
 	deleteDoc,
 	docExists,
 	ensureEventHost,
+	ensureTeamMembership,
 	ensureTestTeam,
 	getList,
 	openRegistrations,
@@ -25,17 +26,6 @@ import {
 
 interface NamedDoc {
 	name: string
-}
-
-// Front-desk access is scoped to the event's team, so the seeded user needs a membership.
-async function ensureTeamMembership(request, team: string, user: string, teamRole: string) {
-	const existing = await getList<NamedDoc>(request, "Buzz Team Membership", {
-		filters: { team: ["=", team], user: ["=", user] },
-	})
-
-	if (existing.length === 0) {
-		await createDoc(request, "Buzz Team Membership", { team, user, team_role: teamRole })
-	}
 }
 
 const CATEGORY = "E2E Check-in Category"
@@ -121,6 +111,7 @@ setup("seed check-in event, ticket type and front-desk users", async ({ request,
 
 	const frontdeskId = (await userId(request, FRONTDESK_EMAIL))!
 
+	// Front-desk access is scoped to the event's team, so the seeded user needs a membership.
 	await ensureTeamMembership(request, team, frontdeskId, "Frontdesk")
 
 	await saveLoginState(baseURL!, {

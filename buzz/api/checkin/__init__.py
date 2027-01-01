@@ -45,7 +45,7 @@ def get_checkin_guests(
 
 
 # nosemgrep: guest-whitelisted-method
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 def service_worker() -> Response:
 	"""The check-in app's service worker. A worker controls only the paths under where it is
 	served, so /assets cannot reach /b/check-in; this header lets it."""

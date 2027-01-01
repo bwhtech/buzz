@@ -2,6 +2,10 @@ import { reducedMotion } from "./page_data"
 
 const pills = [...document.querySelectorAll<HTMLButtonElement>("[data-tab-buttons] .es-pill")]
 
+export function activePanel(): string {
+	return pills.find((pill) => pill.dataset.state === "active")?.dataset.tab || "upcoming"
+}
+
 export function showPanel(name: string) {
 	for (const pill of pills) {
 		const active = pill.dataset.tab === name
@@ -14,19 +18,25 @@ export function showPanel(name: string) {
 	}
 }
 
-// Arrow keys move within the group, as a radiogroup expects.
+// Arrow keys move within the group they started in, as a radiogroup expects.
 function moveFocus(from: HTMLButtonElement, offset: number) {
-	const next = pills[(pills.indexOf(from) + offset + pills.length) % pills.length]
+	const group = pills.filter((pill) => pill.parentElement === from.parentElement)
+	const next = group[(group.indexOf(from) + offset + group.length) % group.length]
 	showPanel(next.dataset.tab || "")
 	next.focus()
 }
 
-export function wireTabs() {
+// `onChoose` runs only when the viewer picks a tab, not when the page switches one itself.
+export function wireTabs(onChoose?: () => void) {
 	for (const pill of pills) {
-		pill.addEventListener("click", () => showPanel(pill.dataset.tab || ""))
+		pill.addEventListener("click", () => {
+			showPanel(pill.dataset.tab || "")
+			onChoose?.()
+		})
 		pill.addEventListener("keydown", (event) => {
-			if (event.key === "ArrowRight") moveFocus(pill, 1)
-			if (event.key === "ArrowLeft") moveFocus(pill, -1)
+			if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return
+			moveFocus(pill, event.key === "ArrowRight" ? 1 : -1)
+			onChoose?.()
 		})
 	}
 }
@@ -35,9 +45,11 @@ export function findEventCard(route: string): HTMLElement | null {
 	return document.querySelector<HTMLElement>(`[data-event-route="${CSS.escape(route)}"]`)
 }
 
-// A brief ring, so the eye lands on what a calendar day or a pin pointed at.
+// A brief ring, so the eye lands on what a pin pointed at.
 export function scrollAndHighlight(element: HTMLElement) {
 	element.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "center" })
 	element.classList.remove("is-highlighted")
-	requestAnimationFrame(() => element.classList.add("is-highlighted"))
+	// Reading a size flushes styles, so adding the class again restarts the ring.
+	void element.offsetWidth
+	element.classList.add("is-highlighted")
 }

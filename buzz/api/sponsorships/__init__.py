@@ -22,7 +22,7 @@ from buzz.api.sponsorships.sponsors import event_sponsors
 
 
 # nosemgrep: guest-whitelisted-method
-@frappe.whitelist(allow_guest=True, methods=["GET"])
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)
 def get_enquiry_form(event_route: str, form_route: str = "enquire-sponsorship") -> CustomFormResponse:
 	return SponsorFormService(event_route, form_route).form_data()
 

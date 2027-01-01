@@ -45,7 +45,7 @@ class TopicPage(EventTimeline):
 		if not events:
 			return []
 		cities = len({event.city for event in events if event.city})
-		hosts = len({event.host_name for event in events})
+		hosts = len({event.host_name for event in events if event.host_name})
 		return [
 			{"value": len(events), "label": _("upcoming")},
 			{"value": cities, "label": _("city") if cities == 1 else _("cities")},

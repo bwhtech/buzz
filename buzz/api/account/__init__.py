@@ -25,7 +25,7 @@ def clear_enabled_languages_cache(*args, **kwargs) -> None:
 	_cached_enabled_languages.clear_cache()
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)  # nosemgrep: guest-whitelisted-method
 def get_user_info() -> UserInfoResponse | GuestInfoResponse:
 	header = SiteHeader()
 	if frappe.session.user == "Guest":
@@ -58,7 +58,7 @@ def get_user_info() -> UserInfoResponse | GuestInfoResponse:
 	)
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)  # nosemgrep: guest-whitelisted-method
 def get_enabled_languages() -> list[LanguageOption]:
 	return [LanguageOption(**language) for language in _cached_enabled_languages()]
 
@@ -101,7 +101,7 @@ def mark_whats_new_seen(release: str) -> None:
 		frappe.db.set_value("User", frappe.session.user, "buzz_whats_new_seen", release)
 
 
-@frappe.whitelist(allow_guest=True)  # nosemgrep: guest-whitelisted-method
+@frappe.whitelist(allow_guest=True, methods=["GET"], rate_limit=None)  # nosemgrep: guest-whitelisted-method
 def get_translations() -> dict:
 	return get_all_translations(get_request_language())
 

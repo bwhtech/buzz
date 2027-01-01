@@ -59,6 +59,9 @@ class TestCityPage(IntegrationTestCase):
 		card = self.context()["upcoming_days"][0]["events"][0]
 		self.assertEqual(card["end_date"], card["date"])
 		self.assertEqual(card["end_time"], "18:00")
+		embedded = self.context()["page_data"]["upcoming"][0]
+		self.assertEqual(embedded["end_time"], "18:00")
+		self.assertEqual(embedded["end_date"], embedded["date"])
 
 	def test_centre_is_the_median_venue_so_one_far_venue_does_not_pull_it(self):
 		self.assertEqual(self.context()["center"], [77.60, 12.98])

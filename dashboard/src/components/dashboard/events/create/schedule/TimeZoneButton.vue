@@ -70,7 +70,7 @@ const detail = computed(() =>
 <style scoped>
 .zone {
 	transition:
-		transform 160ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 160ms var(--ease-out),
 		background-color 150ms ease;
 }
 .zone:not(:disabled):active {

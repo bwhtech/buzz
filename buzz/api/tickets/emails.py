@@ -22,6 +22,8 @@ def send_ticket_transfer_emails(ticket_id: str, old_name: str, old_email: str, n
 			recipients=[old_email],
 			subject=_("Your ticket for {0} has been transferred").format(event.title),
 			delayed=False,
+			reference_doctype=ticket.doctype,
+			reference_name=ticket.name,
 		)
 		send_message_email(
 			title=_("A ticket was transferred to you"),
@@ -34,6 +36,8 @@ def send_ticket_transfer_emails(ticket_id: str, old_name: str, old_email: str, n
 			recipients=[new_email],
 			subject=_("Welcome! Your ticket for {0}").format(event.title),
 			delayed=False,
+			reference_doctype=ticket.doctype,
+			reference_name=ticket.name,
 		)
 	except Exception as e:
 		frappe.log_error(f"Failed to send ticket transfer emails for ticket {ticket_id}: {e!s}")

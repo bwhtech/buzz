@@ -60,8 +60,8 @@ watch(open, async (isOpen) => {
 /* Slides out from behind the sidebar edge; leaves faster than it arrives. */
 .panel-enter-active {
 	transition:
-		transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
-		opacity 200ms cubic-bezier(0.23, 1, 0.32, 1);
+		transform 200ms var(--ease-out),
+		opacity 200ms var(--ease-out);
 }
 .panel-leave-active {
 	transition:

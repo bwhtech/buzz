@@ -6,31 +6,24 @@
 		<div class="space-y-4">
 			<p class="text-ink-gray-7">
 				{{
-					__(
-						"Transfer this ticket to a new attendee. The new attendee will receive the updated ticket information.",
-					)
+					__("The ticket moves to the new attendee right away. We'll email them and {0}.", [
+						ticket?.attendee_name || ticket?.attendee_email || __("the current attendee"),
+					])
 				}}
 			</p>
 
 			<FormControl
 				type="text"
 				:label="__('First Name')"
-				:placeholder="__('Enter first name')"
 				v-model="transferForm.first_name"
 				:required="true"
 			/>
 
-			<FormControl
-				type="text"
-				:label="__('Last Name')"
-				:placeholder="__('Enter last name')"
-				v-model="transferForm.last_name"
-			/>
+			<FormControl type="text" :label="__('Last Name')" v-model="transferForm.last_name" />
 
 			<FormControl
 				type="email"
 				:label="__('New Attendee Email')"
-				:placeholder="__('Enter email address')"
 				v-model="transferForm.email"
 				:required="true"
 			/>
@@ -87,13 +80,13 @@ const transferResource = useCall<unknown, Record<string, string>>({
 	method: "POST",
 	immediate: false,
 	onSuccess: () => {
-		toast.success(__("Ticket transferred successfully!"))
+		toast.success(__("Ticket transferred to {0}", [transferForm.value.email]))
 		isOpen.value = false
 		resetTransferForm()
 		emit("success")
 	},
 	onError: (error) => {
-		toast.error(`${__("Failed to transfer ticket")}: ${serverErrorMessage(error)}`)
+		toast.error(`${__("Could not transfer the ticket")}: ${serverErrorMessage(error)}`)
 	},
 })
 

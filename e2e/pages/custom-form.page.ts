@@ -96,7 +96,7 @@ export class CustomFormPage {
 
 	async expectLoginRequired(): Promise<void> {
 		await expect(this.loginRequiredHeading).toBeVisible({ timeout: 15000 })
-		await expect(this.page.getByText("Please log in to submit this form.")).toBeVisible()
+		await expect(this.page.getByText("Log in to submit this form.")).toBeVisible()
 	}
 
 	async getFieldLabels(): Promise<string[]> {

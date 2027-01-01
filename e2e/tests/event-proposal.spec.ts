@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test"
 
 import { newApiContext } from "../helpers/auth"
-import { callMethod, deleteDoc, getList, updateDoc } from "../helpers/frappe"
+import { deleteDoc, getList, updateDoc } from "../helpers/frappe"
 import { EventProposalPage } from "../pages"
 
 test.describe("Event proposals", () => {
@@ -69,10 +69,11 @@ test.describe("Event proposals", () => {
 	})
 
 	test("does not expose internal fields in the form data", async ({ request }) => {
-		const data = await callMethod<{ form_fields: { fieldname: string }[] }>(
-			request,
-			"buzz.api.forms.get_event_proposal_form_data",
-		)
+		const response = await request.get("/api/v2/method/buzz.api.forms.get_event_proposal_form_data")
+		expect(response.ok()).toBe(true)
+		const { data } = (await response.json()) as {
+			data: { form_fields: { fieldname: string }[] }
+		}
 
 		const fieldnames = data.form_fields.map((field) => field.fieldname)
 		expect(fieldnames).toContain("title")

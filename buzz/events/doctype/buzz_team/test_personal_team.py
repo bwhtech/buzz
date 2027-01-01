@@ -87,6 +87,18 @@ class TestPersonalTeam(IntegrationTestCase):
 
 		self.assertTrue(personal_team_of(user))
 
+	def test_new_user_can_be_saved_again_after_signup_creates_a_personal_team(self):
+		# Frappe's sign-up and invitation accept both insert the user, then save the same document.
+		with self.change_settings(
+			"Buzz Settings", enable_onboarding=0, enable_personal_teams=1, create_personal_team_on_signup=1
+		):
+			user = UserFactory.create()
+
+		user.save(ignore_permissions=True)
+
+		self.assertIn("Event Manager", frappe.get_roles(user.name))
+		self.assertTrue(frappe.db.get_value("User", user.name, "username"))
+
 	def test_new_user_gets_no_personal_team_when_signup_creation_is_off(self):
 		with self.change_settings("Buzz Settings", enable_personal_teams=1, create_personal_team_on_signup=0):
 			user = UserFactory.create().name

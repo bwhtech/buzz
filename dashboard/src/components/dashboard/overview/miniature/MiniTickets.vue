@@ -56,7 +56,7 @@ const tickets = computed<TicketWithEvent[]>(() =>
 	scale: 0.6;
 	transform-origin: 0 0;
 	translate: calc(var(--layer) * 16px) calc(16px - var(--layer) * 14px);
-	transition: translate 300ms cubic-bezier(0.23, 1, 0.32, 1);
+	transition: translate 300ms var(--ease-out);
 	transition-delay: calc(var(--layer) * 30ms);
 	pointer-events: none;
 }

@@ -17,10 +17,12 @@
 		</p>
 		<h3 class="buzz-event-card-title" title="{{ event.title }}" dir="auto">{{ event.title }}</h3>
 		<p class="buzz-event-card-meta">
+			{% if event.host_names %}
 			<span class="buzz-event-card-meta-item buzz-event-card-host">
 				{% if event.host_logo %}<img class="buzz-event-card-avatar" src="{{ event.host_logo }}" alt="">{% else %}<span class="buzz-event-card-avatar" aria-hidden="true">{{ event.host_names[:1] | upper }}</span>{% endif %}
 				<span class="buzz-event-card-truncate" title="{{ event.host_names }}" dir="auto">{{ event.host_names }}</span>
 			</span>
+			{% endif %}
 			{% if event.place %}
 			<span class="buzz-event-card-meta-item">
 				<svg class="buzz-event-card-icon" viewBox="0 0 24 24" aria-hidden="true">{% if event.is_online %}<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>{% else %}<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>{% endif %}</svg>
@@ -71,13 +73,14 @@
 
 {% macro chevron(path) %}{% autoescape true %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{{ path }}"/></svg>{% endautoescape %}{% endmacro %}
 
-{# The month is laid out here so the grid has its final height before team_page.bundle.ts fills in the event dots. #}
+{# The month is laid out here so the grid has its final height before team_page.bundle.ts turns its days into buttons. #}
 {% macro month_calendar() %}{% autoescape true %}
 {% set first_day = frappe.utils.get_first_day(page_data.today) %}
 {% set day_count = frappe.utils.get_last_day(page_data.today).day %}
-<section class="team-about team-calendar" data-calendar>
+<section class="team-about team-calendar" data-calendar data-day-none="{{ _('{0}, no events') }}" data-day-one="{{ _('{0}, 1 event') }}" data-day-many="{{ _('{0}, {1} events') }}" data-clear="{{ _('Clear date, {0}') }}">
 	<div class="calendar-header">
-		<h2 class="calendar-title" data-calendar-title>{{ first_day.strftime("%B %Y") }}</h2>
+		<h2 class="calendar-title" data-calendar-title aria-live="polite">{{ first_day.strftime("%B %Y") }}</h2>
+		<button type="button" class="es-button" data-variant="ghost" data-size="xs" data-calendar-today hidden>{{ _("Today") }}</button>
 		<span class="calendar-nav">
 			<button type="button" class="es-button" data-icon-button="true" data-variant="ghost" data-size="xs" data-calendar-step="-1" aria-label="{{ _('Previous month') }}">{{ chevron("m15 18-6-6 6-6") }}</button>
 			<button type="button" class="es-button" data-icon-button="true" data-variant="ghost" data-size="xs" data-calendar-step="1" aria-label="{{ _('Next month') }}">{{ chevron("m9 18 6-6-6-6") }}</button>

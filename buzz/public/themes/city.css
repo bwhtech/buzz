@@ -202,7 +202,7 @@ html:has(.city-page) {
 
 .city-pin-card {
 	position: absolute;
-	z-index: 3;
+	z-index: 4;
 	display: flex;
 	flex-direction: column;
 	gap: 2px;
@@ -350,27 +350,6 @@ html:has(.city-page) {
 
 .city-page .timeline-controls {
 	flex-wrap: nowrap;
-}
-
-.city-page .team-day-heading {
-	position: sticky;
-	top: 64px;
-	z-index: 2;
-	margin: -6px 0 6px;
-	padding: 6px 0;
-	background: var(--page-bg);
-}
-
-/* Cards scrolling under the sticky date fade out instead of cutting off at its edge */
-.city-page .team-day-heading::after {
-	content: "";
-	position: absolute;
-	top: 100%;
-	right: 0;
-	left: 0;
-	height: 20px;
-	background: linear-gradient(var(--page-bg), transparent);
-	pointer-events: none;
 }
 
 .city-search {

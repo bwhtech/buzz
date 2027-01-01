@@ -88,7 +88,9 @@ function confirmRemove() {
 	if (!sponsor) return
 	dialog.confirm({
 		title: "Remove this sponsor?",
-		message: `Sponsor ${sponsor.company_name} will be removed from the website.`,
+		message: sponsor.enquiry
+			? `${sponsor.company_name} comes off the event page, and its enquiry is marked Cancelled. This does not refund a payment.`
+			: `${sponsor.company_name} comes off the event page.`,
 		theme: "red",
 		confirmLabel: "Remove",
 		onConfirm: async () => {

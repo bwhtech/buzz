@@ -252,10 +252,16 @@ def queue_bulk_emails(
 	auto_submitted: str | None = None,
 	unsubscribe_method: str | None = None,
 	unsubscribe_params: dict | None = None,
+	log_event: str | None = None,
 	deliver_now: bool = False,
 ) -> None:
-	"""Queue one Email Queue row per recipient so each gets a unique Message-Id and RFC 8058 headers."""
+	"""Queue one Email Queue row per recipient so each gets a unique Message-Id and RFC 8058 headers.
+
+	`log_event` logs emails that must go out without a reference as being about that event.
+	"""
 	from frappe.email.queue import get_unsubcribed_url
+
+	from buzz.email_log import log_email
 
 	queue_names: list[str] = []
 	for email in recipients:
@@ -286,7 +292,11 @@ def queue_bulk_emails(
 			add_unsubscribe_link=0,
 			auto_submitted=auto_submitted,
 			email_headers=headers,
+			# Every recipient's row holds the whole body, and the sent email needs it no more.
+			redact_message_after_send=True,
 		)
+		if queued and log_event:
+			log_email(queued, "Buzz Event", log_event)
 		if queued and getattr(queued, "name", None):
 			queue_names.append(queued.name)
 
@@ -309,6 +319,7 @@ def send_bulk_emails(
 	auto_submitted: str | None = None,
 	unsubscribe_method: str | None = None,
 	unsubscribe_params: dict | None = None,
+	log_event: str | None = None,
 ) -> int:
 	"""Deduplicate recipients and queue individualized bulk emails. Returns queued count."""
 	deliverable = _dedupe_recipients(recipients)
@@ -327,6 +338,7 @@ def send_bulk_emails(
 		"auto_submitted": auto_submitted,
 		"unsubscribe_method": unsubscribe_method,
 		"unsubscribe_params": unsubscribe_params,
+		"log_event": log_event,
 	}
 	if frappe.in_test:
 		queue_bulk_emails(recipients=deliverable, deliver_now=False, **common_kwargs)

@@ -26,7 +26,7 @@ function rename(track: ScheduleTrack, event: Event) {
 }
 
 function remove(track: ScheduleTrack) {
-	const message = `Delete ${track.title}? Its items on every day are deleted with it.`
+	const message = `Delete ${track.title}? Its talks go back to Unscheduled, and its other items are deleted on every day. This saves right away and can't be undone.`
 	if (window.confirm(message)) withErrorToast(builder.removeTrack(track.name))
 }
 </script>
