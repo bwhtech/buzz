@@ -5,22 +5,24 @@ import { useRoute } from "vue-router"
 
 // The only part of the sidebar that scrolls. An edge fades only while rows sit past it, so
 // a list that fits shows no fade.
-const EDGE_ROOM = 40
+const FADE = 40
 
 const route = useRoute()
 const scroller = useTemplateRef<HTMLElement>("scroller")
 const content = useTemplateRef<HTMLElement>("content")
-const hasAbove = ref(false)
-const hasBelow = ref(false)
+const fadeAbove = ref(0)
+const fadeBelow = ref(0)
 // Once someone scrolls the list, it stays where they left it until they open another page.
 let scrolledByHand = false
 
 function updateEdges() {
 	const view = scroller.value
 	if (!view || !content.value) return
-	hasAbove.value = view.scrollTop > 1
 	// Not scrollHeight: it still counts the old list while that slides out.
-	hasBelow.value = content.value.offsetHeight - view.scrollTop - view.clientHeight > 1
+	const below = content.value.offsetHeight - view.scrollTop - view.clientHeight
+	// Each fade grows with the distance scrolled, so it never pops in.
+	fadeAbove.value = Math.min(Math.max(view.scrollTop, 0), FADE)
+	fadeBelow.value = Math.min(Math.max(below, 0), FADE)
 }
 
 // Not scrollIntoView: it would also scroll sideways while the list slides in.
@@ -29,8 +31,8 @@ function revealCurrentPage() {
 	const row = view?.querySelector(`a[href$="${route.path}"]`)?.getBoundingClientRect()
 	if (!view || !row) return
 	const { top, bottom } = view.getBoundingClientRect()
-	if (row.top < top) view.scrollTop -= top - row.top + EDGE_ROOM
-	else if (row.bottom > bottom - EDGE_ROOM) view.scrollTop += row.bottom - bottom + EDGE_ROOM
+	if (row.top < top + FADE) view.scrollTop -= top + FADE - row.top
+	else if (row.bottom > bottom - FADE) view.scrollTop += row.bottom - bottom + FADE
 }
 
 function update() {
@@ -53,9 +55,8 @@ watch(() => route.path, onPageChange, { flush: "post" })
 	<!-- min-h-28: when even the footer barely fits, the whole sidebar scrolls instead. -->
 	<div
 		ref="scroller"
-		class="sidebar-nav min-h-28 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-		:class="{ 'has-above': hasAbove, 'has-below': hasBelow }"
-		data-testid="sidebar-nav"
+		class="sidebar-nav min-h-28 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+		:style="{ '--fade-above': `${fadeAbove}px`, '--fade-below': `${fadeBelow}px` }"
 		@scroll.passive="updateEdges"
 		@wheel.passive="onHandScroll"
 		@touchmove.passive="onHandScroll"
@@ -64,20 +65,6 @@ watch(() => route.path, onPageChange, { flush: "post" })
 		<div ref="content" class="p-2"><slot /></div>
 	</div>
 </template>
-
-<style>
-/* Registered so the fades can transition; they are global, not per component. */
-@property --fade-above {
-	syntax: "<length>";
-	inherits: false;
-	initial-value: 0px;
-}
-@property --fade-below {
-	syntax: "<length>";
-	inherits: false;
-	initial-value: 0px;
-}
-</style>
 
 <style scoped>
 .sidebar-nav {
@@ -90,19 +77,5 @@ watch(() => route.path, onPageChange, { flush: "post" })
 		#000 calc(100% - var(--fade-below)),
 		transparent
 	);
-	transition:
-		--fade-above 150ms ease-out,
-		--fade-below 150ms ease-out;
-}
-.has-above {
-	--fade-above: 24px;
-}
-.has-below {
-	--fade-below: 40px;
-}
-@media (prefers-reduced-motion: reduce) {
-	.sidebar-nav {
-		transition: none;
-	}
 }
 </style>
