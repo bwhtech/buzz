@@ -6,7 +6,7 @@ import MetricCard from "./MetricCard.vue"
 import type { Metric } from "./overviewMetrics"
 
 // Registrations over time lead, with their split by ticket beside them; any other metric
-// with numbers sits underneath as a card. Nothing yet: one line says why.
+// with numbers sits underneath as a card.
 const props = defineProps<{ metrics: Metric[] }>()
 
 const lead = computed(() => props.metrics.find((metric) => metric.key === "registrations"))
@@ -16,11 +16,7 @@ const restColumns = computed(() => (rest.value.length > 1 ? "sm:grid-cols-2" : "
 
 <template>
 	<section class="space-y-3">
-		<h2 class="flex h-7 items-center text-lg font-semibold text-ink-gray-9">At a glance</h2>
-
-		<p v-if="!metrics.length" class="text-p-base text-ink-gray-5">
-			Numbers show up here after the first registration. Share the link to get it.
-		</p>
+		<h2 class="flex h-7 items-center text-lg font-semibold text-ink-gray-9">Stats</h2>
 
 		<div v-if="lead" class="grid gap-3 sm:grid-cols-3">
 			<div class="rounded-5 border border-outline-gray-2 bg-surface-elevation-1 p-4 sm:col-span-2">
