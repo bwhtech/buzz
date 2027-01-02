@@ -17,6 +17,7 @@ import CommandPaletteDialog from "@/components/dashboard/command-palette/Command
 import { paletteOpen } from "@/components/dashboard/command-palette/paletteOpen"
 import ManagerSidebarHeader from "@/components/dashboard/ManagerSidebarHeader.vue"
 import NotificationsPanel from "@/components/dashboard/notifications/NotificationsPanel.vue"
+import SidebarNav from "@/components/dashboard/SidebarNav.vue"
 import WhatsNewCard from "@/components/dashboard/whats-new/WhatsNewCard.vue"
 import WorkspaceOpening from "@/components/dashboard/WorkspaceOpening.vue"
 import UserMenu from "@/components/UserMenu.vue"
@@ -92,7 +93,7 @@ watch(headerKey, (key, previous) => {
 					</Transition>
 				</div>
 
-				<div class="mx-2 mt-2">
+				<div class="mx-2 mt-2 shrink-0">
 					<SidebarItem :label="__('Search')" icon="lucide-search" :on-click="openPalette">
 						<template #suffix>
 							<KeyboardShortcut combo="Mod+K" class="mr-1" />
@@ -100,67 +101,71 @@ watch(headerKey, (key, previous) => {
 					</SidebarItem>
 				</div>
 
-				<!-- One block, not per row: absolute rows would all collapse onto the
-				     container's corner. my-2, not py-2: the leaving list anchors to the
-				     padding box, so padding here would lift it out of line. -->
-				<div class="nav-stage relative mx-2 my-2">
-					<Transition :name="`nav-${direction}`">
-						<div :key="headerKey" class="nav-list flex flex-col gap-0.5">
-							<!-- Stands in for the workspace destinations while it opens. -->
-							<template v-if="openingTeam">
-								<div
-									v-for="row in WORKSPACE_ITEM_COUNT"
-									:key="row"
-									class="flex h-7 items-center gap-2 px-2"
-									aria-hidden="true"
-								>
-									<Skeleton class="size-4 rounded-2" />
-									<Skeleton class="h-3 w-24 rounded-2" />
-								</div>
-							</template>
-							<SidebarSection
-								v-for="(group, index) in groups"
-								v-else
-								:key="index"
-								:label="group.label && __(group.label)"
-								class="first:mt-0"
-							>
-								<template v-for="item in group.items" :key="item.label">
-									<Divider v-if="item.startsGroup" class="my-1.5" />
-									<SidebarItem
-										:label="item.label"
-										:icon="item.icon"
-										:route="item.to"
-										:active="isActive(item.to)"
+				<SidebarNav>
+					<!-- One block, not per row: absolute rows would all collapse onto the
+					     container's corner. No padding here: the leaving list anchors to the
+					     padding box, so it would be lifted out of line. -->
+					<div class="nav-stage relative">
+						<Transition :name="`nav-${direction}`">
+							<div :key="headerKey" class="nav-list flex flex-col gap-0.5">
+								<!-- Stands in for the workspace destinations while it opens. -->
+								<template v-if="openingTeam">
+									<div
+										v-for="row in WORKSPACE_ITEM_COUNT"
+										:key="row"
+										class="flex h-7 items-center gap-2 px-2"
+										aria-hidden="true"
 									>
-										<template v-if="item.count" #suffix>
-											<span
-												class="mr-2 flex items-center gap-1.5 text-sm text-ink-gray-5 tabular-nums"
-											>
-												<span v-if="item.dot" class="size-1.5 rounded-full bg-surface-amber-6" />
-												{{ item.count }}
-											</span>
-										</template>
-									</SidebarItem>
+										<Skeleton class="size-4 rounded-2" />
+										<Skeleton class="h-3 w-24 rounded-2" />
+									</div>
 								</template>
-							</SidebarSection>
-						</div>
-					</Transition>
-				</div>
+								<SidebarSection
+									v-for="(group, index) in groups"
+									v-else
+									:key="index"
+									:label="group.label && __(group.label)"
+									class="first:mt-0"
+								>
+									<template v-for="item in group.items" :key="item.label">
+										<Divider v-if="item.startsGroup" class="my-1.5" />
+										<SidebarItem
+											:label="item.label"
+											:icon="item.icon"
+											:route="item.to"
+											:active="isActive(item.to)"
+										>
+											<template v-if="item.count" #suffix>
+												<span
+													class="mr-2 flex items-center gap-1.5 text-sm text-ink-gray-5 tabular-nums"
+												>
+													<span v-if="item.dot" class="size-1.5 rounded-full bg-surface-amber-6" />
+													{{ item.count }}
+												</span>
+											</template>
+										</SidebarItem>
+									</template>
+								</SidebarSection>
+							</div>
+						</Transition>
+					</div>
+				</SidebarNav>
 
-				<div class="mt-auto flex flex-col gap-2 px-2 py-2">
+				<div class="flex shrink-0 flex-col gap-2 px-2 pb-2 pt-1">
 					<WhatsNewCard />
 					<AgentsButton />
-					<NotificationsPanel />
-					<SidebarItem
-						:label="discoverEvents.label"
-						:icon="discoverEvents.icon"
-						:on-click="openDiscoverEvents"
-					>
-						<template #suffix>
-							<span class="lucide-arrow-up-right mr-2 size-3.5 text-ink-gray-4" />
-						</template>
-					</SidebarItem>
+					<div class="flex flex-col gap-0.5">
+						<NotificationsPanel />
+						<SidebarItem
+							:label="discoverEvents.label"
+							:icon="discoverEvents.icon"
+							:on-click="openDiscoverEvents"
+						>
+							<template #suffix>
+								<span class="lucide-arrow-up-right mr-2 size-3.5 text-ink-gray-4" />
+							</template>
+						</SidebarItem>
+					</div>
 					<UserMenu />
 				</div>
 			</Sidebar>
