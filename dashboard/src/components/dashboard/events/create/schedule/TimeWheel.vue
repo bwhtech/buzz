@@ -131,7 +131,7 @@ function commitTyped() {
 					type="button"
 					role="option"
 					tabindex="-1"
-					class="wheel-row flex w-full snap-center items-center justify-between gap-2 px-3 text-sm tabular-nums"
+					class="wheel-row flex w-full snap-center items-center justify-between gap-2 whitespace-nowrap px-3 text-sm tabular-nums"
 					:style="{ height: `${rowHeight}px` }"
 					:aria-selected="slot === time"
 					:aria-disabled="isBlocked(slot) || undefined"
