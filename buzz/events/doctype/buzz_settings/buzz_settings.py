@@ -66,6 +66,7 @@ class BuzzSettings(Document):
 		mcp_requests_per_minute: DF.Int
 		payout_hold_days: DF.Int
 		platform_fee_percent: DF.Percent
+		privacy_policy_url: DF.Data | None
 		show_hosting_banner: DF.Check
 		support_email: DF.Data | None
 	# end: auto-generated types

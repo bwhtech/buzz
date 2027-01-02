@@ -31,7 +31,8 @@ CARD_FIELDS = [
 	"card_image",
 	"banner_image",
 ]
-TIME_FIELDS = ["start_time", "end_date", "end_time", "time_zone"]
+# `payout_removal` closes registration, which every card with these fields may show.
+TIME_FIELDS = ["start_time", "end_date", "end_time", "time_zone", "payout_removal"]
 
 
 def get_context(context):

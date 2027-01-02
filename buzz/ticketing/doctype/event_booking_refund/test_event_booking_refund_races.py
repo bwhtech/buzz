@@ -8,11 +8,12 @@ from buzz.payments import get_payment_link_for_booking
 from buzz.tests.base_test_cases import make_payment_gateway
 from buzz.tests.factories import BuzzEventFactory, EventBookingFactory, EventTicketTypeFactory
 from buzz.tests.sessions import Session, SnapshotIsolation, in_session, overlap, run_again
+from buzz.ticketing.doctype.event_booking import event_booking
 from buzz.ticketing.doctype.event_booking_refund.event_booking_refund import EventBookingRefund
 
 
-def refund(booking: str, amount: float) -> str:
-	return frappe.get_doc("Event Booking", booking).refund(amount=amount)
+def refund(booking: str, amount: float, tickets: list[str] | None = None) -> str:
+	return frappe.get_doc("Event Booking", booking).refund(amount=amount, tickets=tickets)
 
 
 def sync_refunds(booking: str):
@@ -71,6 +72,23 @@ class TestOverlappingBookingRefunds(SnapshotIsolation, IntegrationTestCase):
 				"Event Booking Refund", {"booking": self.booking}, ["amount", "status"], order_by="amount"
 			)
 		)
+
+	def test_one_ticket_is_not_refunded_twice(self):
+		ticket = in_session(lambda: frappe.db.get_value("Event Ticket", {"booking": self.booking}))
+		payment_testing.set_next_refund_status("Pending")
+		gateway = patch.object(event_booking.payments, "refund", wraps=event_booking.payments.refund)
+		inner = Session(lambda: refund(self.booking, 500, [ticket]))
+		outer = Session(lambda: refund(self.booking, 500, [ticket]))
+
+		with gateway as sent:
+			overlap(outer, EventBookingRefund, "on_update", inner)
+			if self.snapshot_isolated:
+				self.assertIsInstance(inner.error, frappe.QueryDeadlockError)
+				inner = run_again(inner)
+
+		self.assertIsNone(outer.error)
+		self.assertRegex(str(inner.error), "cannot be refunded")
+		self.assertEqual(sent.call_count, 1)
 
 	def test_two_overlapping_refunds_both_go_through(self):
 		inner = Session(lambda: refund(self.booking, 200))

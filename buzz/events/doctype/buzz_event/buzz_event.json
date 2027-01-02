@@ -75,6 +75,7 @@
   "section_break_owtc",
   "payment_gateways",
   "disable_split_payments",
+  "payout_removal",
   "tax_settings_section",
   "apply_tax",
   "tax_inclusive",
@@ -491,6 +492,16 @@
    "permlevel": 1
   },
   {
+   "description": "Registration is closed while this is set.",
+   "fieldname": "payout_removal",
+   "fieldtype": "Link",
+   "label": "Payout Account Removal",
+   "no_copy": 1,
+   "options": "Payout Account Removal",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
    "fieldname": "tax_settings_section",
    "fieldtype": "Section Break",
    "label": "Tax Settings"
@@ -722,7 +733,7 @@
    "link_fieldname": "event"
   }
  ],
- "modified": "2026-12-30 12:00:00.000000",
+ "modified": "2027-01-01 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Event",

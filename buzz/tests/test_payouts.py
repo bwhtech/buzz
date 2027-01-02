@@ -33,10 +33,10 @@ class SplitPaymentsTestCase(IntegrationTestCase):
 		# Refunds and webhooks commit; held here so the class rollback still undoes them.
 		cls.held_commits = payment_testing.without_commits()
 		cls.held_commits.__enter__()
-		cls.gateway = payment_testing.configure_split_test_gateway()
+		cls.gateway = cls.configure_split_gateway()
 		cls.owner = UserFactory.create_once("payout-owner@example.com").name
 		cls.team = BuzzTeamFactory.create_owned_by(cls.owner).name
-		cls.other_gateway = make_payment_gateway()
+		cls.other_gateway = cls.configure_other_gateway()
 		cls.event = BuzzEventFactory.create(
 			team=cls.team,
 			payment_gateways=[{"payment_gateway": cls.gateway}, {"payment_gateway": cls.other_gateway}],
@@ -44,6 +44,15 @@ class SplitPaymentsTestCase(IntegrationTestCase):
 		cls.ticket_type = EventTicketTypeFactory.create(
 			event=cls.event, prices=[{"currency": "INR", "price": TICKET_PRICE}]
 		).name
+
+	@classmethod
+	def configure_split_gateway(cls) -> str:
+		return payment_testing.configure_split_test_gateway()
+
+	@classmethod
+	def configure_other_gateway(cls) -> str:
+		"""A gateway that cannot split."""
+		return make_payment_gateway()
 
 	@classmethod
 	def tearDownClass(cls):
@@ -88,7 +97,7 @@ class SplitPaymentsTestCase(IntegrationTestCase):
 		payment_testing.send_refund_webhook(refund.gateway_refund, status)
 
 	def create_active_account(self) -> str:
-		account = payment_testing.create_test_linked_account("Buzz Team", self.team)
+		account = payment_testing.create_test_linked_account("Buzz Team", self.team, self.gateway)
 		# Frappe version-16 rolls back only after the whole class, and a team has one Active account.
 		self.addCleanup(frappe.db.delete, "Gateway Linked Account", {"name": account})
 		return account
@@ -366,3 +375,43 @@ class TestPayoutSplits(SplitPaymentsTestCase):
 
 		self.assertEqual([split.status for split in self.splits_of(released_request)], ["Settled"])
 		self.assertEqual(self.given_back(refunded_request), 900)
+
+
+class TestRoutePayoutSplits(TestPayoutSplits):
+	"""The same payouts on Razorpay Route: a team is paid the same way on either gateway."""
+
+	@classmethod
+	def configure_split_gateway(cls) -> str:
+		return payment_testing.configure_route_test_gateway()
+
+	@classmethod
+	def configure_other_gateway(cls) -> str:
+		# Both in-memory Razorpay gateways share one settings record, so PayU stands in, with splits off.
+		gateway = payment_testing.configure_split_test_gateway()
+		frappe.db.set_single_value("PayU Gateway Settings", "enable_splits", 0)
+		frappe.clear_document_cache("PayU Gateway Settings")
+		return gateway
+
+	def test_the_checkout_names_the_teams_account_and_share(self):
+		booking = self.create_booking()
+
+		self.check_out(booking)
+
+		(transfer,) = payment_testing.StubRazorpayClient.created_links[-1]["options"]["order"]["transfers"]
+		self.assertEqual(
+			(transfer["account"], transfer["amount"], transfer["on_hold"]),
+			(frappe.db.get_value("Gateway Linked Account", self.account, "account_id"), 90000, True),
+		)
+
+	def test_a_refund_takes_the_teams_share_back_from_its_account(self):
+		booking = self.create_booking()
+		self.pay_for_booking(booking)
+
+		self.refund_booking(booking.reload(), 300)
+
+		reversals = payment_testing.StubRazorpayClient.created_reversals
+		self.assertEqual([reversal["amount"] for reversal in reversals], [27000])
+
+	def test_a_share_under_the_gateways_minimum_is_collected_in_full(self):
+		self.assertEqual(get_payout_splits(self.event, 1, "INR", self.gateway), [])
+		self.assertEqual(len(get_payout_splits(self.event, 1.2, "INR", self.gateway)), 1)

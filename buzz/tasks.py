@@ -6,6 +6,7 @@ from frappe.utils import add_days, escape_html, formatdate, get_url, today
 from buzz.api.booking.cache import invalidate_event_booking_cache
 from buzz.api.communications.services import EVENT_UNSUBSCRIBE_METHOD
 from buzz.emails import bulk_email_sender, send_bulk_emails
+from buzz.events.doctype.payout_account_removal.closing import settle_event
 
 
 def unpublish_ticket_types_after_last_date():
@@ -31,6 +32,7 @@ def unpublish_ticket_types_after_last_date():
 		note_sales_closed(row)
 	for event_id in {str(row.event) for row in rows if row.event}:
 		invalidate_event_booking_cache(event_id)
+		settle_event(event_id)
 
 
 def note_sales_closed(row) -> None:

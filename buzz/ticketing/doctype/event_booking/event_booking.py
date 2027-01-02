@@ -684,9 +684,14 @@ class EventBooking(Document):
 		self.cancel_all_tickets()
 
 	def cancel_all_tickets(self):
-		tickets = frappe.db.get_all("Event Ticket", filters={"booking": self.name}, pluck="name")
-		for ticket in tickets:
-			frappe.get_cached_doc("Event Ticket", ticket).cancel()
+		tickets = frappe.db.get_all(
+			"Event Ticket", filters={"booking": self.name, "docstatus": 1}, pluck="name"
+		)
+		for name in tickets:
+			ticket = frappe.get_doc("Event Ticket", name)
+			# A team answering a cancellation request holds no permission on the tickets.
+			ticket.flags.ignore_permissions = self.flags.ignore_permissions
+			ticket.cancel()
 
 	@frappe.whitelist()
 	def get_refund_summary(self) -> dict:
@@ -698,17 +703,22 @@ class EventBooking(Document):
 		    remaining: booking total minus the committed amount, the most a new refund may be
 		    tickets: tickets no committed refund has claimed, from `get_refundable_tickets`
 		"""
+		return self.refund_summary()
+
+	def refund_summary(self, for_update: bool = False) -> dict:
+		"""`get_refund_summary`, with locking reads for whoever is about to act on the figures."""
 		# Read by both the refund dialog and `refund`, so what an operator is
 		# offered cannot drift from what the server accepts.
-		committed = sum(flt(refund.amount) for refund in get_committed_refunds(self.name))
+		refunds = get_committed_refunds(self.name, for_update)
+		committed = sum(flt(refund.amount) for refund in refunds)
 
 		return {
 			"committed": committed,
-			"remaining": flt(self.total_amount) - committed,
-			"tickets": self.get_refundable_tickets(),
+			"remaining": flt(flt(self.total_amount) - committed, self.precision("total_amount")),
+			"tickets": self.get_refundable_tickets(for_update),
 		}
 
-	def get_refundable_tickets(self) -> list[dict]:
+	def get_refundable_tickets(self, for_update: bool = False) -> list[dict]:
 		"""
 		Get the tickets neither a committed refund nor the front desk has claimed,
 		one row per ticket.
@@ -719,20 +729,22 @@ class EventBooking(Document):
 		    ticket_type: the attendee's ticket type
 		    amount: the ticket's share of what the buyer was charged
 		"""
-		claimed = get_committed_tickets(self.name)
+		claimed = get_committed_tickets(self.name, for_update)
 		attendee_totals = [flt(attendee.amount) + flt(attendee.add_on_total) for attendee in self.attendees]
 		booked = sum(attendee_totals)
 
 		# Attendee amounts are pre-tax and pre-discount, so scale them to what was charged.
 		charged_share = (flt(self.total_amount) / booked) if booked else 0
 
-		booked_tickets = frappe.get_all(
+		booked_tickets = frappe.db.get_values(
 			"Event Ticket",
-			filters={"booking": self.name, "docstatus": 1},
-			fields=["name", "attendee_email", "ticket_type"],
+			{"booking": self.name, "docstatus": 1},
+			["name", "attendee_email", "ticket_type"],
+			as_dict=True,
 			order_by="creation asc",
+			for_update=for_update,
 		)
-		used = get_checked_in_tickets([ticket.name for ticket in booked_tickets])
+		used = get_checked_in_tickets([ticket.name for ticket in booked_tickets], for_update)
 
 		tickets_by_attendee = {}
 		for ticket in booked_tickets:
@@ -766,7 +778,13 @@ class EventBooking(Document):
 	def refund(self, amount: float, tickets: list[str] | None = None) -> str:
 		"""Refund `amount` against this booking's payment and return the refund's status."""
 		frappe.only_for("System Manager")
+		return self.issue_refund(amount, tickets)
 
+	def issue_refund(
+		self, amount: float, tickets: list[str] | None = None, cancellation_request: str | None = None
+	) -> str:
+		"""`refund` without its role check: the caller decides who may. `cancellation_request` is the
+		buyer's request this refund answers."""
 		payment = self.get_received_payment()
 		self.lock_for_refund(payment.payment_request)
 		tickets = frappe.parse_json(tickets) if isinstance(tickets, str) else tickets
@@ -784,8 +802,9 @@ class EventBooking(Document):
 				"amount": flt(amount),
 				"currency": self.currency,
 				"tickets": [{"ticket": ticket} for ticket in tickets or []],
+				"cancellation_request": cancellation_request,
 			}
-		).insert()
+		).insert(ignore_permissions=True)
 		try:
 			gateway_refund = payments.refund(payment.payment_request, flt(amount), reference=refund.name)
 		except payments.SplitAlreadySettledError:
@@ -814,12 +833,13 @@ class EventBooking(Document):
 		}
 
 	def validate_refund(self, amount: float, tickets: list[str] | None = None) -> None:
-		summary = self.get_refund_summary()
+		# Locking reads: a plain one can miss a refund another worker has just committed.
+		summary = self.refund_summary(for_update=True)
 
 		if amount <= 0:
 			frappe.throw(_("Refund amount must be greater than 0"))
 
-		if amount > summary["remaining"]:
+		if flt(amount, self.precision("total_amount")) > summary["remaining"]:
 			frappe.throw(
 				_("Only {0} is left to refund on this booking").format(
 					frappe.format_value(
@@ -828,7 +848,7 @@ class EventBooking(Document):
 				)
 			)
 
-		if get_checked_in_tickets(tickets or []):
+		if get_checked_in_tickets(tickets or [], for_update=True):
 			# The attendee has been through the door, so the ticket has been used.
 			frappe.throw(_("A ticket that has been checked in cannot be refunded"))
 
@@ -849,7 +869,8 @@ class EventBooking(Document):
 			as_dict=True,
 			for_update=True,
 		)
-		self.refunded_amount = sum(flt(refund.amount) for refund in refunds if refund.status == "Processed")
+		processed = sum(flt(refund.amount) for refund in refunds if refund.status == "Processed")
+		self.refunded_amount = flt(processed, self.precision("total_amount"))
 
 		if self.refunded_amount >= flt(self.total_amount):
 			status = "Refunded"
@@ -863,6 +884,13 @@ class EventBooking(Document):
 		self.db_set({"refunded_amount": self.refunded_amount, "refund_status": status}, notify=True)
 
 	def get_received_payment(self):
+		payment = self.find_received_payment()
+		if not payment:
+			frappe.throw(_("No received payment found for this booking"))
+		return payment
+
+	def find_received_payment(self) -> frappe._dict | None:
+		"""The latest payment a refund can go back through."""
 		payment = frappe.get_all(
 			"Event Payment",
 			filters={
@@ -875,10 +903,7 @@ class EventBooking(Document):
 			limit=1,
 		)
 
-		if not payment or not payment[0].payment_request:
-			frappe.throw(_("No received payment found for this booking"))
-
-		return payment[0]
+		return payment[0] if payment and payment[0].payment_request else None
 
 	@frappe.whitelist(methods=["POST"])
 	def approve_booking(self):
@@ -951,13 +976,18 @@ def send_booking_confirmation_email_job(booking_name: str) -> None:
 	booking.send_confirmation_email_safely()
 
 
-def get_checked_in_tickets(tickets: list[str]) -> set[str]:
+def get_checked_in_tickets(tickets: list[str], for_update: bool = False) -> set[str]:
 	"""Of the tickets given, the ones whose attendee has already been through the door."""
 	if not tickets:
 		return set()
-
 	return set(
-		frappe.get_all("Event Check In", filters={"ticket": ("in", tickets), "docstatus": 1}, pluck="ticket")
+		frappe.db.get_values(
+			"Event Check In",
+			{"ticket": ("in", tickets), "docstatus": 1},
+			"ticket",
+			for_update=for_update,
+			pluck=True,
+		)
 	)
 
 

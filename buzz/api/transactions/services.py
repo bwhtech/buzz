@@ -1,12 +1,14 @@
 import frappe
 from frappe.query_builder import Order
 from frappe.query_builder.functions import Count
+from frappe.utils import flt
 
 from buzz.api.booking.services import OFFLINE_PAYMENT_METHOD
 from buzz.api.events.exceptions import CannotManageEvent
 from buzz.api.events.services import get_event_doc
 from buzz.api.filters.exceptions import InvalidFilter
 from buzz.api.filters.pagination import clamp_page, matched_count
+from buzz.api.transactions.exceptions import TransactionNotFound
 from buzz.api.transactions.filters import TransactionConditions, transaction_filter_fields
 from buzz.api.transactions.schemas import TransactionRow, TransactionsPage
 from buzz.permissions import can_view_transactions
@@ -30,6 +32,23 @@ def ensure_transactions_access(event: str):
 	doc = get_event_doc(event)
 	if not can_view_transactions(event, team=doc.team or ""):
 		CannotManageEvent.throw()
+	return doc
+
+
+def transaction_booking(event: str, booking: str):
+	"""The booking, if it is one of the event's transactions. Check access to the event first."""
+	try:
+		doc = frappe.get_doc("Event Booking", booking)
+	except frappe.DoesNotExistError:
+		frappe.clear_last_message()
+		TransactionNotFound.throw()
+	if (
+		str(doc.event) != str(event)
+		or flt(doc.total_amount) <= 0
+		or doc.docstatus == 2
+		or (doc.docstatus != 1 and doc.payment_status != VERIFICATION_PENDING)
+	):
+		TransactionNotFound.throw()
 	return doc
 
 

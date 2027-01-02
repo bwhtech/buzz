@@ -56,7 +56,7 @@ class EventBookingRefund(Document):
 		self.flags.ignore_permissions = True
 		self.save()
 
-		if self.status == "Processed" and self.tickets and not self.cancellation_request:
+		if self.status == "Processed" and self.tickets:
 			self.cancel_refunded_tickets()
 
 	def cancel_refunded_tickets(self) -> None:
@@ -64,6 +64,26 @@ class EventBookingRefund(Document):
 		# Cancelled here and not when the refund went out: a refund can still
 		# fail, and a ticket cancelled against one leaves the customer with
 		# neither money nor a seat. What the gateway settled needs no approval.
+		request = self.get_cancellation_request()
+		if request.docstatus != 0:
+			return
+
+		# The refund is already recorded, so a cancellation that cannot go through
+		# is undone whole and left in review rather than taking the refund with it.
+		with savepoint(catch=Exception):
+			request.limit_to(self.ticket_names())
+			request.status = "Accepted"
+			request.flags.ignore_permissions = True
+			request.submit()
+
+		if frappe.db.get_value("Ticket Cancellation Request", request.name, "docstatus") == 0:
+			frappe.log_error(f"Cancelling tickets after refund {self.name} failed")
+
+	def get_cancellation_request(self):
+		"""The buyer's request this refund answers, or else a new one for its tickets."""
+		if self.cancellation_request:
+			return frappe.get_doc("Ticket Cancellation Request", self.cancellation_request)
+
 		request = frappe.get_doc(
 			{
 				"doctype": "Ticket Cancellation Request",
@@ -76,15 +96,10 @@ class EventBookingRefund(Document):
 		request.flags.from_refund = True
 		request.insert()
 		self.db_set("cancellation_request", request.name)
+		return request
 
-		# The refund is already recorded, so a cancellation that cannot go through
-		# is undone whole and left in review rather than taking the refund with it.
-		with savepoint(catch=Exception):
-			request.status = "Accepted"
-			request.submit()
-
-		if frappe.db.get_value("Ticket Cancellation Request", request.name, "docstatus") == 0:
-			frappe.log_error(f"Cancelling tickets after refund {self.name} failed")
+	def ticket_names(self) -> list[str]:
+		return [row.ticket for row in self.tickets]
 
 	def on_update(self):
 		booking = frappe.get_doc("Event Booking", self.booking)
@@ -176,7 +191,7 @@ def tickets_a_refund_covers(booking: str, amount: float) -> list[str]:
 	# Read before the refund is recorded: `remaining` is already net of every
 	# refund the booking holds, so a refund counts itself out once it is stored.
 	doc = frappe.get_doc("Event Booking", booking)
-	summary = doc.get_refund_summary()
+	summary = doc.refund_summary(for_update=True)
 	precision = doc.precision("total_amount")
 
 	if flt(amount, precision) < flt(summary["remaining"], precision):
@@ -185,23 +200,27 @@ def tickets_a_refund_covers(booking: str, amount: float) -> list[str]:
 	return [ticket["ticket"] for ticket in summary["tickets"]]
 
 
-def get_committed_refunds(booking: str) -> list[frappe._dict]:
+def get_committed_refunds(booking: str, for_update: bool = False) -> list[frappe._dict]:
 	"""Get the refunds still holding money against a booking."""
-	return frappe.get_all(
+	return frappe.db.get_values(
 		"Event Booking Refund",
-		filters={"booking": booking, "status": ("in", COMMITTED_STATUSES)},
-		fields=["name", "amount"],
+		{"booking": booking, "status": ("in", COMMITTED_STATUSES)},
+		["name", "amount"],
+		as_dict=True,
+		for_update=for_update,
 	)
 
 
-def get_committed_tickets(booking: str) -> set[str]:
+def get_committed_tickets(booking: str, for_update: bool = False) -> set[str]:
+	refunds = [refund.name for refund in get_committed_refunds(booking, for_update)]
+	if not refunds:
+		return set()
 	return set(
-		frappe.get_all(
+		frappe.db.get_values(
 			"Event Booking Refund Ticket",
-			filters={
-				"parenttype": "Event Booking Refund",
-				"parent": ("in", [refund.name for refund in get_committed_refunds(booking)] or [""]),
-			},
-			pluck="ticket",
+			{"parenttype": "Event Booking Refund", "parent": ("in", refunds)},
+			"ticket",
+			for_update=for_update,
+			pluck=True,
 		)
 	)

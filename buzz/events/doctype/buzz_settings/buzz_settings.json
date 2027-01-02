@@ -7,6 +7,7 @@
  "field_order": [
   "general_section",
   "support_email",
+  "privacy_policy_url",
   "communities_section",
   "enable_communities",
   "personal_teams_section",
@@ -241,6 +242,13 @@
    "fieldtype": "Data",
    "label": "Support Email",
    "options": "Email"
+  },
+  {
+   "description": "Linked where Buzz asks organizers for their bank details. Say there what this site collects and who gets it.",
+   "fieldname": "privacy_policy_url",
+   "fieldtype": "Data",
+   "label": "Privacy Policy URL",
+   "options": "URL"
   },
   {
    "description": "Replaces the Buzz logo on public pages and the dashboard. Upload both logos or neither.",
@@ -597,7 +605,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-22 12:00:00.000000",
+ "modified": "2026-12-24 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Events",
  "name": "Buzz Settings",

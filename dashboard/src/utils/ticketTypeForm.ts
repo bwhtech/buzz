@@ -48,6 +48,18 @@ export function ticketTypeError(values: TicketTypeValues) {
 	return null
 }
 
+const isPaid = (values: TicketTypeValues) => values.prices.some((row) => row.price > 0)
+
+/** A paid ticket type can't go on sale without payouts. One already on sale at a price can be edited. */
+export function needsPayouts(
+	blocked: boolean,
+	values: TicketTypeValues,
+	published: boolean,
+	saved?: TicketTypeValues | null,
+) {
+	return blocked && published && isPaid(values) && !(saved && isPaid(saved))
+}
+
 /** The values as the doctype stores them. */
 export function ticketTypeDocValues(values: TicketTypeValues) {
 	// Approval and waitlist save apart, through set_ticket_type_access: they can change the event.

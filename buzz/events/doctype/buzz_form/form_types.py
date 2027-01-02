@@ -50,7 +50,10 @@ def is_form_closed(publish, auto_close_at, time_zone: str | None) -> bool:
 
 
 def is_registration_closed(form, event) -> bool:
-	"""No form takes no registrations; without a cutoff, they close once the event has ended."""
+	"""No form takes no registrations; without a cutoff, they close once the event has ended.
+	A payout account removal closes them too, so `event` needs its `payout_removal`."""
+	if event.get("payout_removal"):
+		return True
 	if not form or is_form_closed(form.publish, form.auto_close_at, event.time_zone):
 		return True
 	return (

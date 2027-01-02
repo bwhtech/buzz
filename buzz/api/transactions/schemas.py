@@ -1,5 +1,5 @@
 from datetime import date, datetime
-from typing import Any
+from typing import Any, Literal
 
 from buzz.api.events.schemas import CurrencyRevenue
 from buzz.api.filters.schemas import FilterField
@@ -105,6 +105,42 @@ class TransactionUTM(APIResponse):
 	value: str | None = None
 
 
+class RefundableTicket(APIResponse):
+	ticket: str
+	attendee: str | None = None
+	ticket_type: str | None = None
+	amount: float
+
+
+class OpenCancellationRequest(APIResponse):
+	name: str
+	asked_on: datetime
+	full_booking: bool
+	# Empty for a full-booking request.
+	tickets: list[str]
+	refund_in_progress: bool
+
+
+class TransactionRefunding(APIResponse):
+	can_refund: bool
+	reason: str | None = None
+	remaining: float
+	refund_by: datetime | None = None
+	tickets: list[RefundableTicket]
+	cancellation_request: OpenCancellationRequest | None = None
+
+
+class RefundResult(APIResponse):
+	status: str
+
+
+class CancellationAnswer(APIResponse):
+	name: str
+	outcome: Literal["declined", "refunded", "cancelled"]
+	amount: float
+	refund_status: str | None = None
+
+
 class TransactionDetail(APIResponse):
 	name: str
 	created_at: datetime
@@ -124,6 +160,8 @@ class TransactionDetail(APIResponse):
 	utm: list[TransactionUTM]
 	# Additional Field rows as saved, whose shape follows each event's form.
 	answers: list[Any]
+	# Only for those who may refund.
+	refunding: TransactionRefunding | None = None
 
 
 class CurrencySummary(CurrencyRevenue):

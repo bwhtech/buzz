@@ -9,6 +9,8 @@ import EventArchivedAlert from "@/components/dashboard/events/EventArchivedAlert
 import EventPageHeader from "@/components/dashboard/events/EventPageHeader.vue"
 import QuickActionsSkeleton from "@/components/dashboard/events/QuickActionsSkeleton.vue"
 import RegistrationActions from "@/components/dashboard/events/RegistrationActions.vue"
+import PayoutsNeeded from "@/components/dashboard/payouts/PayoutsNeeded.vue"
+import RegistrationClosedByPayouts from "@/components/dashboard/payouts/RegistrationClosedByPayouts.vue"
 import NewTicketTypeDrawer from "@/components/dashboard/ticket-types/NewTicketTypeDrawer.vue"
 import TicketCategoryDialog from "@/components/dashboard/ticket-types/TicketCategoryDialog.vue"
 import TicketTypeDrawer from "@/components/dashboard/ticket-types/TicketTypeDrawer.vue"
@@ -91,6 +93,17 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		<ErrorMessage v-else-if="page.error" :message="message(page.error)" />
 
 		<div v-else-if="page.data" class="space-y-10">
+			<RegistrationClosedByPayouts
+				v-if="page.data.payouts?.removal?.closes_event"
+				:payouts="page.data.payouts"
+				:event-id="eventId"
+			/>
+			<PayoutsNeeded
+				v-else-if="page.data.payouts?.paid_tickets_blocked"
+				:payouts="page.data.payouts"
+				:event-id="eventId"
+			/>
+
 			<TicketTypesSection
 				:page="page.data"
 				:organizer="organizer"
@@ -125,6 +138,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		:categories="page.data?.categories ?? []"
 		:can-write="!!page.data?.can_write"
 		:access="access"
+		:payouts="page.data?.payouts"
 		@changed="page.reload()"
 	/>
 
@@ -149,6 +163,7 @@ const message = (error: unknown) => (error as FrappeError | null)?.message
 		:category="addToCategory"
 		:categories="page.data?.categories ?? []"
 		:access="access"
+		:payouts="page.data?.payouts"
 		@created="page.reload()"
 		@category-created="page.reload()"
 	/>

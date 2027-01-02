@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ErrorMessage, Skeleton, dayjsLocal, useCall } from "frappe-ui"
-import { computed, watch } from "vue"
+import { computed, ref, watch } from "vue"
 
 import CopyId from "@/components/common/CopyId.vue"
 import {
@@ -11,8 +11,10 @@ import {
 	DrawerTitle,
 } from "@/components/common/drawer"
 import BookingActivity from "@/components/dashboard/transactions/BookingActivity.vue"
+import CancellationRequestSection from "@/components/dashboard/transactions/CancellationRequestSection.vue"
 import TransactionAmountsSection from "@/components/dashboard/transactions/TransactionAmountsSection.vue"
 import TransactionProperties from "@/components/dashboard/transactions/TransactionProperties.vue"
+import TransactionRefundAction from "@/components/dashboard/transactions/TransactionRefundAction.vue"
 import TransactionRefundsSection from "@/components/dashboard/transactions/TransactionRefundsSection.vue"
 import TransactionTicketsSection from "@/components/dashboard/transactions/TransactionTicketsSection.vue"
 import { useMoney } from "@/composables/useMoney"
@@ -31,7 +33,8 @@ const props = defineProps<{
 
 const open = defineModel<boolean>("open", { required: true })
 
-const emit = defineEmits<{ previous: []; next: [] }>()
+// `changed`: money or tickets may have moved. `gone`: the booking is no longer a transaction.
+const emit = defineEmits<{ previous: []; next: []; changed: []; gone: [] }>()
 
 const detail = useCall<TransactionDetail, { event: string; booking: string }>({
 	url: "/api/v2/method/buzz.api.transactions.get_transaction",
@@ -44,6 +47,26 @@ watch(
 	(booking) => booking && detail.submit({ event: props.event, booking }).catch(() => {}),
 	{ immediate: true },
 )
+
+// A booking cancelled in full stops being a transaction; that is not an error to show.
+const gone = ref(false)
+watch(
+	() => props.booking,
+	(booking) => booking && (gone.value = false),
+)
+
+async function reload() {
+	const booking = props.booking
+	if (!booking) return
+	emit("changed")
+	try {
+		await detail.submit({ event: props.event, booking })
+	} catch (error) {
+		if ((error as { type?: string } | null)?.type !== "TransactionNotFound") return
+		gone.value = true
+		emit("gone")
+	}
+}
 
 // Stepping keeps the previous booking's answer until the next one lands; it is not shown.
 const transaction = computed(() =>
@@ -98,7 +121,7 @@ const invoiceUrl = computed(() =>
 			</DrawerNavBar>
 
 			<ErrorMessage
-				v-if="detail.error && !detail.loading"
+				v-if="detail.error && !detail.loading && !gone"
 				class="mx-6 mt-5"
 				:message="serverErrorMessage(detail.error)"
 			/>
@@ -134,6 +157,14 @@ const invoiceUrl = computed(() =>
 					</DrawerDescription>
 				</header>
 
+				<CancellationRequestSection
+					v-if="transaction.refunding?.cancellation_request"
+					:event="event"
+					:transaction="transaction"
+					:refunding="transaction.refunding"
+					:request="transaction.refunding.cancellation_request"
+					@changed="reload"
+				/>
 				<TransactionProperties :transaction="transaction" :invoice-url="invoiceUrl" />
 				<TransactionTicketsSection
 					v-if="transaction.tickets.length"
@@ -142,6 +173,13 @@ const invoiceUrl = computed(() =>
 					:can-download-all="canDownloadInvoice"
 				/>
 				<TransactionAmountsSection :transaction="transaction" />
+				<TransactionRefundAction
+					v-if="transaction.refunding"
+					:event="event"
+					:transaction="transaction"
+					:refunding="transaction.refunding"
+					@changed="reload"
+				/>
 				<TransactionRefundsSection v-if="transaction.refunds.length" :transaction="transaction" />
 			</BookingActivity>
 		</DrawerContent>

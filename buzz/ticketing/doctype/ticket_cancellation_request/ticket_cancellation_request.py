@@ -43,6 +43,14 @@ class TicketCancellationRequest(Document):
 				),
 			)
 
+	def limit_to(self, tickets: list[str]) -> None:
+		"""Cancel `tickets` only. A full-booking request stays one when they are all that is left."""
+		live = frappe.get_all("Event Ticket", {"booking": self.booking, "docstatus": 1}, pluck="name")
+		if self.cancel_full_booking and set(live) <= set(tickets):
+			return
+		self.cancel_full_booking = 0
+		self.set("tickets", [{"ticket": ticket} for ticket in tickets])
+
 	def on_submit(self):
 		if self.status != "Accepted":
 			frappe.throw(frappe._("You must accept the request in order to submit it!"))

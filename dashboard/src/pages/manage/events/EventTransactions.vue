@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useRouteQuery } from "@vueuse/router"
 import { ErrorMessage, TabButtons } from "frappe-ui"
-import { computed } from "vue"
+import { computed, useTemplateRef } from "vue"
 import { useRoute } from "vue-router"
 
 import EmptyState from "@/components/common/EmptyState.vue"
@@ -53,6 +53,7 @@ const { selectedId, selected } = useDeepLinkedRecord({
 	rows: transactions,
 	fetchOne,
 	notFound: __("This transaction isn't available"),
+	keepOpen: true,
 })
 
 const selectedIndex = computed(() =>
@@ -68,6 +69,12 @@ const step = (by: number) => {
 	const next = transactions.value[selectedIndex.value + by]
 	if (next) selectedId.value = next.name
 }
+
+const summaryCards = useTemplateRef("summaryCards")
+const reloadMoney = () => {
+	list.reload()
+	summaryCards.value?.reload()
+}
 </script>
 
 <template>
@@ -79,7 +86,11 @@ const step = (by: number) => {
 		<ErrorMessage v-if="list.error && !list.data" :message="serverErrorMessage(list.error)" />
 
 		<template v-else>
-			<TransactionSummaryCards :event="eventId" @review-pending="status = 'pending'" />
+			<TransactionSummaryCards
+				ref="summaryCards"
+				:event="eventId"
+				@review-pending="status = 'pending'"
+			/>
 
 			<section class="space-y-3">
 				<div class="flex items-center justify-between gap-3">
@@ -154,5 +165,7 @@ const step = (by: number) => {
 		:can-download-invoice="Boolean(access.data?.guests)"
 		@previous="step(-1)"
 		@next="step(1)"
+		@changed="reloadMoney"
+		@gone="selectedId = null"
 	/>
 </template>

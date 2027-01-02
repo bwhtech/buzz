@@ -26,6 +26,16 @@ class RegistrationsClosed(Conflict):
 	message = _lt("Registrations for this event are closed")
 
 
+class PaymentsClosed(Conflict):
+	title = _lt("Registration Closed")
+	message = _lt("Registration is closed. Contact the organiser.")
+
+
+class PayoutsRequiredToApprove(Conflict):
+	title = _lt("Set Up Payouts")
+	message = _lt("Set up payouts before you approve paid tickets.")
+
+
 class AddOnNotForEvent(BuzzAPIError):
 	title = _lt("Add-on Unavailable")
 	message = _lt("This add-on is not available for this event.")

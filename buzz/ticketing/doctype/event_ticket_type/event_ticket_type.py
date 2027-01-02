@@ -8,6 +8,7 @@ from frappe.query_builder.functions import Count
 from frappe.utils import cstr
 
 from buzz.events.doctype.buzz_price.buzz_price import validate_unique_currencies
+from buzz.payments import PayoutsNotSetUp, is_paid, paid_tickets_blocked
 from buzz.ticketing.doctype.ticket_hold.ticket_hold import held_quantities
 
 
@@ -118,6 +119,23 @@ class EventTicketType(Document):
 		self.validate_category_event()
 		self.validate_active_ticket_type_remains()
 		self.validate_public_ticket_type_remains()
+		self.validate_payout_account()
+
+	def validate_payout_account(self):
+		if self.starts_selling_paid() and self.lacks_payout_account():
+			PayoutsNotSetUp.throw()
+
+	def starts_selling_paid(self) -> bool:
+		"""Put on sale at a price now. An edit to one already on sale at a price is not."""
+		before = self.get_doc_before_save()
+		was_selling = bool(before and before.is_published and is_paid(before.prices))
+		return bool(self.is_published) and is_paid(self.prices) and not was_selling
+
+	def lacks_payout_account(self) -> bool:
+		# The playground's demo tickets take no real money.
+		if frappe.flags.seeding_playground:
+			return False
+		return paid_tickets_blocked(frappe.get_cached_doc("Buzz Event", str(self.event)))
 
 	def validate_category_event(self):
 		filters = {"name": self.category, "event": self.event}
