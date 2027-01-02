@@ -66,10 +66,11 @@ export function useOrderPricing(inputs: PricingInputs) {
 	const taxAmount = computed(() => {
 		const { apply, percentage, inclusive } = tax.value
 		if (!apply) return 0
+		// Rounded to cents like the server, so the total shown is the total charged.
 		// An inclusive price already holds the tax, so it's backed out of the amount.
 		if (inclusive)
 			return Math.round(((amountAfterDiscount.value * percentage) / (100 + percentage)) * 100) / 100
-		return (amountAfterDiscount.value * percentage) / 100
+		return Math.round(amountAfterDiscount.value * percentage) / 100
 	})
 
 	const total = computed(() =>

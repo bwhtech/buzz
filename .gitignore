@@ -78,3 +78,4 @@ context_local.md
 # Working documents for agents; never committed
 specs/
 PROGRESS.md
+.hypothesis/
