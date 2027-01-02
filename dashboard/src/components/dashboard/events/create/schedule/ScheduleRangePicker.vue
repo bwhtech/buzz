@@ -47,7 +47,7 @@ const isPicked = (start: string, end: string) =>
 			</button>
 		</template>
 
-		<div class="flex w-[min(580px,calc(100vw-2rem))] flex-col gap-4 p-4">
+		<div class="flex w-[min(680px,calc(100vw-2rem))] flex-col gap-4 p-4">
 			<SchedulePhaseTabs
 				v-model="phase"
 				:schedule="schedule"

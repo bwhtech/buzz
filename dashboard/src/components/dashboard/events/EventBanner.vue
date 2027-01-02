@@ -4,19 +4,7 @@ import { refDebounced } from "@vueuse/core"
 import { Button, ErrorMessage } from "frappe-ui"
 import { computed, ref, watch } from "vue"
 
-import ImageCropUploader from "@/components/common/ImageCropUploader.vue"
-
-// The picker is filtered to these, and the file that comes back is checked against the
-// same list: `accept` is a hint the OS may ignore, and a drag-drop never consults it.
-// Raster only — an SVG banner would be same-origin markup, which a banner has no need
-// to be. Neither check is enforcement; the upload endpoint takes what it is given.
-const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"]
-
-function validateImage(file: File): string | void {
-	if (!IMAGE_TYPES.includes(file.type)) {
-		return "Choose a PNG, JPEG, WebP or GIF image"
-	}
-}
+import BannerUploader from "@/components/dashboard/events/BannerUploader.vue"
 
 // The event title. The generated pattern is seeded by it, so a draft banner settles into
 // the one the event keeps.
@@ -50,20 +38,7 @@ watch(image, () => {
 </script>
 
 <template>
-	<!-- Always a JPEG: a banner needs no transparency, a 2400px PNG photo runs to megabytes,
-		 and link previews read JPEG everywhere.
-		 2:1 to match the event page's banner; the crop is baked into the uploaded file, so
-		 every other place the banner appears keeps its own object-cover with no extra
-		 field to carry a position. -->
-	<ImageCropUploader
-		:aspect-ratio="2"
-		:output-width="2400"
-		output-type="image/jpeg"
-		:optimize="false"
-		:file-types="IMAGE_TYPES"
-		:validate-file="validateImage"
-		@success="(file: { file_url: string }) => (image = file.file_url)"
-	>
+	<BannerUploader @uploaded="(url) => (image = url)">
 		<template #default="{ openFileSelector, uploading, error: uploadError }">
 			<!-- The slot sits outside the clipped banner so an overlay can straddle its edge. -->
 			<div class="relative">
@@ -130,5 +105,5 @@ watch(image, () => {
 			<!-- The slot types its error as {}, so the message needs narrowing. -->
 			<ErrorMessage v-if="uploadError" class="mt-2" :message="String(uploadError)" />
 		</template>
-	</ImageCropUploader>
+	</BannerUploader>
 </template>

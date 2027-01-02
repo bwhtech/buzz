@@ -1,63 +1,41 @@
 <script setup lang="ts">
-import { useClipboard } from "@vueuse/core"
 import { computed } from "vue"
 
-// The event link, ready to share: the address beside a copy button.
+import CopyButton from "@/components/common/CopyButton.vue"
+import { eventUrl } from "@/utils/eventUrl"
+
+// The event link, ready to share. It lies over the banner on its own surface, so it reads
+// on any picture.
 const props = defineProps<{ route: string }>()
 
-const url = computed(() => `${window.location.origin}/${props.route}`)
+const url = computed(() => eventUrl(props.route))
 const display = computed(() => url.value.replace(/^https?:\/\//, ""))
-const { copy: copyText, copied } = useClipboard({ legacy: true, copiedDuring: 1600 })
-const copy = () => copyText(url.value)
 </script>
 
 <template>
-	<div class="flex h-7 min-w-0 items-center gap-1 rounded-4 bg-surface-gray-2 pl-2.5 pr-0.5">
-		<span class="lucide-link size-3.5 shrink-0 text-ink-gray-5" aria-hidden="true" />
-		<span class="min-w-0 flex-1 truncate text-p-sm text-ink-gray-6">{{ display }}</span>
-		<button
-			type="button"
-			class="copy-button grid h-6 shrink-0 place-items-center rounded-3 px-2 text-p-sm font-medium text-ink-gray-8"
-			:data-copied="copied || undefined"
-			@click="copy"
-		>
-			<span class="copy-label col-start-1 row-start-1">Copy</span>
-			<span class="copy-done col-start-1 row-start-1 text-ink-green-6">Copied</span>
-		</button>
+	<div class="copy-link flex h-7 min-w-0 items-center gap-1.5 rounded-4 pl-2 pr-0.5">
+		<span class="lucide-globe size-4 shrink-0 text-ink-gray-5" aria-hidden="true" />
+		<span class="min-w-0 flex-1 truncate text-p-sm text-ink-gray-6" :title="display">{{
+			display
+		}}</span>
+		<CopyButton size="xs" :text="url" label="Copy event link" message="Event link copied" />
 	</div>
 </template>
 
 <style scoped>
-/* The label swaps through a short blur, so it reads as one control changing state. */
-.copy-button {
-	transition:
-		background-color 150ms ease,
-		transform 160ms var(--ease-out);
+.copy-link {
+	background: color-mix(in srgb, var(--surface-elevation-1) 88%, transparent);
+	-webkit-backdrop-filter: blur(12px);
+	backdrop-filter: blur(12px);
+	box-shadow:
+		0 0 0 1px rgb(0 0 0 / 0.06),
+		0 1px 3px rgb(0 0 0 / 0.1);
 }
-.copy-button:active {
-	transform: scale(0.96);
+[data-theme="dark"] .copy-link {
+	box-shadow: 0 0 0 1px rgb(255 255 255 / 0.1);
 }
-@media (hover: hover) and (pointer: fine) {
-	.copy-button:hover {
-		background: var(--surface-gray-3);
-	}
-}
-.copy-label,
-.copy-done {
-	transition:
-		opacity 200ms ease,
-		filter 200ms ease,
-		transform 200ms var(--ease-out);
-}
-.copy-done,
-[data-copied] .copy-label {
-	opacity: 0;
-	filter: blur(2px);
-	transform: scale(0.9);
-}
-[data-copied] .copy-done {
-	opacity: 1;
-	filter: none;
-	transform: none;
+/* The shared button's check is green; here it stays in the card's greys. */
+.copy-link :deep(.done) {
+	color: var(--ink-gray-9);
 }
 </style>
